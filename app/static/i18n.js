@@ -2,7 +2,10 @@
   "use strict";
 
   const STORAGE_KEY = "fridgechef_language";
-  const LANGS = ["zh-CN", "en", "es"];
+  const LANGS = [
+    "zh-CN", "zh-TW", "en", "es", "ja", "ko", "fr", "de", "it", "pt",
+    "ru", "ar", "hi", "th", "vi", "id", "tr", "nl", "pl", "sv", "uk", "cs", "da",
+  ];
   const EN = {
     "FridgeChef 饮食健康管家": "FridgeChef Diet & Health Assistant",
     "FridgeChef · 让冰箱里的食材都有下一顿": "FridgeChef · Every fridge ingredient deserves its next meal",
@@ -103,6 +106,8 @@
     "把习惯调成你的": "Make it yours",
     "语言和语言播报会保存在这台设备上，下次打开还会记得。": "Language and voice settings are saved on this device and remembered next time.",
     "语言": "Language",
+    "搜索语言": "Search languages",
+    "没有匹配的语言": "No languages found",
     "选择界面文字和语音播报使用的语言。": "Choose the language for the interface.",
     "语言播报": "Voice playback",
     "控制助手回复和菜谱步骤的语音播报。": "Control voice playback for assistant replies and recipe steps.",
@@ -229,6 +234,8 @@
     "把习惯调成你的": "Hazlo a tu medida",
     "语言和语言播报会保存在这台设备上，下次打开还会记得。": "El idioma y la narración se guardan en este dispositivo y se recuerdan la próxima vez.",
     "语言": "Idioma",
+    "搜索语言": "Buscar idiomas",
+    "没有匹配的语言": "No se encontraron idiomas",
     "选择界面文字和语音播报使用的语言。": "Elige el idioma de la interfaz.",
     "语言播报": "Narración de voz",
     "控制助手回复和菜谱步骤的语音播报。": "Controla la narración de las respuestas del asistente y de los pasos de las recetas.",
@@ -255,7 +262,7 @@
     "当前已选健身目标；要改目标，去聊天里说「选择健身目标」。": "Ya tienes objetivos de fitness; para cambiarlos, di «Elegir objetivos de fitness» en el chat.",
     "只做健康信息参考，不诊断、不开药，不能替代医生。要改模式，去聊天里说「医疗健康」或「选择健身目标」。": "Solo información general de salud; no diagnostica, no receta medicación ni sustituye a un médico. Para cambiar de modo, di «Salud médica» o «Elegir objetivos de fitness» en el chat.",
   };
-  const dictionaries = { "zh-CN": {}, en: EN, es: ES };
+  const dictionaries = { "zh-CN": {}, en: EN, es: ES, ...(window.FridgeChefLocales || {}) };
   const textState = new WeakMap();
   const attrState = new WeakMap();
 
@@ -269,7 +276,7 @@
     const dict = dictionaries[lang] || {};
     const trimmed = source.trim();
     if (!trimmed) return source;
-    const hit = dict[trimmed];
+    const hit = dict[trimmed] || EN[trimmed];
     if (!hit) return source;
     return source.replace(trimmed, hit);
   }
@@ -307,6 +314,7 @@
   function apply() {
     const lang = language();
     document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         const parent = node.parentElement;
@@ -335,7 +343,9 @@
     return translate(source, language());
   }
 
-  window.FridgeChefI18n = { apply, setLanguage, getLanguage: language, t };
+  window.FridgeChefI18n = {
+    apply, setLanguage, getLanguage: language, t, dictionaries, languageCodes: LANGS,
+  };
 
   function start() {
     apply();
