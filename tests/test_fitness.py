@@ -1,0 +1,181 @@
+"""T-36/T-37 验收：健身档案接口 + Mifflin-St Jeor / TDEE / 模式调整 / 安全下限。"""
+
+from collections.abc import Generator
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel, create_engine
+
+from app.database import get_session
+from app.main import app
+from app.models import User
+from app.services.fitness import (
+    ACTIVITY_FACTORS,
+    GOAL_ADJUST,
+    calculate_bmr,
+    calculate_targets,
+)
+
+
+PROFILE = {
+    "sex": "male",
+    "age": 25,
+    "height_cm": 175,
+    "weight_kg": 70,
+    "activity_level": "moderate",
+    "goal": "gain_muscle",
+    "target_weight_kg": 75,
+}
+
+
+@pytest.fixture()
+def client_ctx():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    SQLModel.metadata.create_all(engine)
+
+    def override_get_session() -> Generator[Session, None, None]:
+        with Session(engine) as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override_get_session
+    with TestClient(app) as test_client:
+        yield test_client, engine
+    app.dependency_overrides.clear()
+
+
+def test_bmr_formula() -> None:
+    assert calculate_bmr("male", 25, 175, 70) == 1673.75
+    assert calculate_bmr("female", 30, 165, 60) == 1320.25
+    assert ACTIVITY_FACTORS["sedentary"] == 1.2
+    assert ACTIVITY_FACTORS["very_active"] == 1.9
+
+
+def test_design_example_targets() -> None:
+    result = calculate_targets("male", 25, 175, 70, "moderate", "gain_muscle")
+    assert result["bmr"] == 1673.75
+    assert result["tdee"] == pytest.approx(2594.31, abs=0.01)
+    assert result["mode"] == "gain_muscle"
+    assert result["mode_label"] == "增肌"
+    assert result["mode_adjust_kcal"] == 250
+    assert result["calorie_target_kcal"] == 2844
+    assert result["protein_target_g"] == 126
+    assert result["adjusted_to_safety_floor"] is False
+    assert any("仅供参考" in note for note in result["notes"])
+
+
+def test_all_goals_adjust_and_protein() -> None:
+    for goal, adjust in GOAL_ADJUST.items():
+        result = calculate_targets("male", 25, 175, 70, "moderate", goal)
+        assert result["mode"] == goal
+        assert result["mode_adjust_kcal"] == adjust
+        assert abs(result["calorie_target_kcal"] - (result["tdee"] + adjust)) <= 1
+        expected_protein = round(70 * (1.2 if goal == "maintain" else 1.8))
+        assert result["protein_target_g"] == expected_protein
+    assert calculate_targets("male", 25, 175, 70, "moderate", None)["mode"] == "maintain"
+
+
+def test_safety_floor_and_underage_note() -> None:
+    result = calculate_targets("female", 20, 150, 45, "sedentary", "lose_weight")
+    assert result["calorie_target_kcal"] == 1200
+    assert result["adjusted_to_safety_floor"] is True
+    assert any("已按安全下限调整" in note for note in result["notes"])
+    young = calculate_targets("female", 16, 160, 50, "light", "maintain")
+    assert any("未成年人" in note for note in young["notes"])
+
+
+def test_invalid_formula_inputs_raise() -> None:
+    with pytest.raises(ValueError):
+        calculate_targets("male", 25, 175, 70, "moderate", "eat_more")
+    with pytest.raises(ValueError):
+        calculate_targets("other", 25, 175, 70, "moderate", "maintain")
+    with pytest.raises(ValueError):
+        calculate_targets("male", 25, 175, 70, "weekend", "maintain")
+
+
+def test_profile_api_empty_save_get_targets_and_switch(client_ctx) -> None:
+    client, engine = client_ctx
+    assert client.get("/api/profile").status_code == 401
+    assert client.put("/api/profile", json=PROFILE).status_code == 401
+
+    registered = client.post(
+        "/api/auth/register", json={"username": "增肌小王", "password": "secret123"}
+    )
+    assert registered.status_code == 201
+    user_id = registered.json()["user"]["id"]
+    headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+
+    empty = client.get("/api/profile", headers=headers)
+    assert empty.status_code == 200
+    assert empty.json() == {"profile": None, "targets": None}
+    assert client.get("/api/profile/targets", headers=headers).json() is None
+
+    saved = client.put("/api/profile", json=PROFILE, headers=headers)
+    assert saved.status_code == 200
+    body = saved.json()
+    assert body["profile"]["sex"] == "male"
+    assert body["profile"]["weight_kg"] == 70
+    assert body["profile"]["goal"] == "gain_muscle"
+    assert body["profile"]["daily_calorie_target"] == 2844
+    assert body["profile"]["protein_target_g"] == 126
+    assert body["targets"]["bmr"] == 1673.75
+    assert body["targets"]["tdee"] == pytest.approx(2594.31, abs=0.01)
+    assert body["targets"]["calorie_target_kcal"] == 2844
+    assert body["targets"]["protein_target_g"] == 126
+    assert body["targets"]["mode"] == "gain_muscle"
+    assert body["targets"]["mode_label"] == "增肌"
+    assert body["targets"]["mode_adjust_kcal"] == 250
+
+    again = client.get("/api/profile", headers=headers)
+    assert again.json() == body
+    assert client.get("/api/profile/targets", headers=headers).json() == body["targets"]
+
+    with Session(engine) as session:
+        user = session.get(User, user_id)
+        assert user is not None
+        assert user.daily_calorie_target == 2844
+        assert user.protein_target_g == 126
+        assert user.target_weight_kg == 75
+
+    switched = client.put(
+        "/api/profile",
+        json={**PROFILE, "goal": "lose_fat", "taste_prefs": [" 清淡 ", "清淡", ""], "allergens": ["Peanut"]},
+        headers=headers,
+    )
+    assert switched.status_code == 200
+    new_body = switched.json()
+    assert new_body["targets"]["mode"] == "lose_fat"
+    assert new_body["targets"]["mode_adjust_kcal"] == -400
+    assert new_body["targets"]["calorie_target_kcal"] == 2194
+    assert new_body["profile"]["taste_prefs"] == ["清淡"]
+    assert new_body["profile"]["allergens"] == ["peanut"]
+
+
+def test_profile_api_safety_floor_and_validation(client_ctx) -> None:
+    client, _engine = client_ctx
+    registered = client.post(
+        "/api/auth/register", json={"username": "小体重", "password": "secret123"}
+    )
+    headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+    payload = {
+        "sex": "female",
+        "age": 20,
+        "height_cm": 150,
+        "weight_kg": 45,
+        "activity_level": "sedentary",
+        "goal": "lose_weight",
+    }
+    response = client.put("/api/profile", json=payload, headers=headers)
+    assert response.status_code == 200
+    targets = response.json()["targets"]
+    assert targets["calorie_target_kcal"] == 1200
+    assert targets["adjusted_to_safety_floor"] is True
+    assert any("已按安全下限调整" in note for note in targets["notes"])
+
+    assert client.put("/api/profile", json={**payload, "age": 9}, headers=headers).status_code == 422
+    assert client.put("/api/profile", json={**payload, "sex": "x"}, headers=headers).status_code == 422
+    assert client.put("/api/profile", json={**payload, "goal": "bulk"}, headers=headers).status_code == 422

@@ -116,3 +116,44 @@ class ChatRequest(BaseModel):
         if not value:
             raise ValueError("message 不能为空")
         return value
+
+
+Sex = Literal["male", "female"]
+ActivityLevel = Literal["sedentary", "light", "moderate", "active", "very_active"]
+
+
+class ProfileUpdate(BaseModel):
+    sex: Sex
+    age: int = Field(ge=10, le=100)
+    height_cm: float = Field(ge=100, le=250)
+    weight_kg: float = Field(ge=25, le=300)
+    activity_level: ActivityLevel
+    goal: FitnessGoal | None = None
+    target_weight_kg: float | None = Field(default=None, ge=25, le=300)
+    taste_prefs: list[str] | None = Field(default=None, max_length=20)
+    allergens: list[str] | None = Field(default=None, max_length=20)
+
+
+class NutritionTargets(BaseModel):
+    bmr: float
+    tdee: float
+    calorie_target_kcal: int
+    protein_target_g: int
+    mode: FitnessGoal
+    mode_label: str
+    mode_adjust_kcal: int
+    adjusted_to_safety_floor: bool
+    notes: list[str]
+
+
+class ProfileOut(ProfileUpdate):
+    goal: FitnessGoal = "maintain"
+    taste_prefs: list[str] = Field(default_factory=list)
+    allergens: list[str] = Field(default_factory=list)
+    daily_calorie_target: int | None = None
+    protein_target_g: int | None = None
+
+
+class ProfileResponse(BaseModel):
+    profile: ProfileOut | None = None
+    targets: NutritionTargets | None = None
