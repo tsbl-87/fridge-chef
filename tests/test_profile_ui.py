@@ -43,6 +43,7 @@ def test_chat_links_to_profile_page() -> None:
     assert 'href="/ui/profile"' in html
     assert "健身档案" in html
     assert 'data-prompt="我要选择健身目标"' in html
+    assert 'data-prompt="我要切换到医疗健康模式"' in html
 
 
 def test_profile_script_contract() -> None:
@@ -60,6 +61,7 @@ def test_profile_script_contract() -> None:
         "goalSummary",
         "fitness_goals",
         "主目标",
+        "医疗健康",
         "已保存，目标已更新。",
         "重新加载",
     ):

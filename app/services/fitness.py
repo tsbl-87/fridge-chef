@@ -54,6 +54,12 @@ FITNESS_GOAL_OPTIONS = (
     "body_recomp",
 )
 FITNESS_GOAL_LABELS = {code: GOAL_LABELS[code] for code in FITNESS_GOAL_OPTIONS}
+PROFILE_DIRECTIONS = ("fitness", "healthy", "medical")
+PROFILE_DIRECTION_LABELS = {
+    "fitness": "健身",
+    "healthy": "健康饮食",
+    "medical": "医疗健康",
+}
 
 DISCLAIMER = "按 Mifflin-St Jeor 估算，仅供参考，不构成医疗建议。"
 
@@ -133,6 +139,16 @@ def selected_fitness_goals(user: User) -> list[str]:
     return [g for g in (user.fitness_goals or []) if g in FITNESS_GOAL_OPTIONS]
 
 
+def profile_direction(user: User) -> str:
+    """医疗模式必须显式记住；健身 / 健康饮食可由已选目标推导。"""
+    stored = getattr(user, "profile_direction", None)
+    if stored == "medical":
+        return "medical"
+    if selected_fitness_goals(user):
+        return "fitness"
+    return "healthy"
+
+
 def normalize_goal_choice(
     fitness_goals: list[str] | None,
     primary_goal: str | None = None,
@@ -160,8 +176,40 @@ def apply_goal_choice(
 ) -> dict[str, Any] | None:
     """写入方向选择并重算营养目标；档案不完整时返回 None。"""
     goals, primary = normalize_goal_choice(fitness_goals, primary_goal)
-    user.fitness_goals = goals
-    user.goal = primary
+    return apply_profile_direction(
+        user,
+        "fitness" if goals else "healthy",
+        fitness_goals=goals,
+        primary_goal=primary,
+    )
+
+
+def apply_profile_direction(
+    user: User,
+    direction: str,
+    fitness_goals: list[str] | None = None,
+    primary_goal: str | None = None,
+) -> dict[str, Any] | None:
+    """切换三个顶层方向之一，并重算营养目标。"""
+    if direction not in PROFILE_DIRECTIONS:
+        raise ValueError("方向只能选健身、健康饮食或医疗健康")
+    if direction == "medical":
+        if fitness_goals:
+            raise ValueError("医疗健康模式不设健身目标")
+        if primary_goal not in (None, "maintain"):
+            raise ValueError("医疗健康模式的主目标只能是 maintain")
+        user.fitness_goals = []
+        user.goal = "maintain"
+    elif direction == "healthy":
+        user.fitness_goals = []
+        user.goal = "maintain"
+    else:
+        goals, primary = normalize_goal_choice(fitness_goals, primary_goal)
+        if not goals:
+            raise ValueError("健身模式至少要选一个健身目标")
+        user.fitness_goals = goals
+        user.goal = primary
+    user.profile_direction = direction
     targets = targets_for_user(user)
     if targets is not None:
         user.daily_calorie_target = targets["calorie_target_kcal"]
@@ -181,7 +229,7 @@ def profile_dict(user: User) -> dict[str, Any] | None:
         "weight_kg": user.weight_kg,
         "activity_level": user.activity_level,
         "goal": user.goal or "maintain",
-        "direction": "fitness" if fitness_goals else "healthy",
+        "direction": profile_direction(user),
         "fitness_goals": fitness_goals,
         "target_weight_kg": user.target_weight_kg,
         "taste_prefs": user.taste_prefs or [],

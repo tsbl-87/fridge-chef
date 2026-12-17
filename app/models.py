@@ -28,6 +28,7 @@ class User(SQLModel, table=True):
     activity_level: str | None = None  # sedentary/light/moderate/active/very_active
     goal: str | None = None  # gain_weight/gain_muscle/lose_weight/lose_fat/body_recomp/maintain
     fitness_goals: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    profile_direction: str = "healthy"  # fitness / healthy / medical
     target_weight_kg: float | None = None
     daily_calorie_target: int | None = None
     protein_target_g: int | None = None

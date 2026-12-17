@@ -255,3 +255,32 @@ def test_fallback_fitness_goals_multi_select_and_healthy_direction() -> None:
     assert user.fitness_goals == []
     assert user.goal == "maintain"
     assert user.daily_calorie_target == 2594
+
+
+def test_fallback_medical_health_mode() -> None:
+    session, user = _ctx()
+    user.sex = "male"
+    user.age = 25
+    user.height_cm = 175
+    user.weight_kg = 70
+    user.activity_level = "moderate"
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+
+    prompt = fallback_chat("我要选择健身目标", current_user=user, session=session)
+    assert "医疗健康" in prompt["text"]
+    assert "不能替代医生" in prompt["text"]
+
+    result = fallback_chat("我要切换到医疗健康模式", current_user=user, session=session)
+    assert "医疗健康" in result["text"]
+    assert "不能替代医生" in result["text"]
+    assert user.profile_direction == "medical"
+    assert user.fitness_goals == []
+    assert user.goal == "maintain"
+    assert user.daily_calorie_target == 2594
+
+    back = fallback_chat("增肌、塑形，主目标增肌", current_user=user, session=session)
+    assert "已保存健身目标" in back["text"]
+    assert user.profile_direction == "fitness"
+    assert user.fitness_goals == ["gain_muscle", "body_recomp"]

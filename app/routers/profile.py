@@ -9,7 +9,9 @@ from app.models import User
 from app.schemas import NutritionTargets, ProfileOut, ProfileResponse, ProfileUpdate
 from app.services.fitness import (
     apply_goal_choice,
+    apply_profile_direction,
     normalize_goal_choice,
+    profile_direction,
     profile_dict,
     selected_fitness_goals,
     targets_for_user,
@@ -51,22 +53,28 @@ def put_profile(
     current_user.weight_kg = payload.weight_kg
     current_user.activity_level = payload.activity_level
 
-    if payload.fitness_goals is not None:
-        goals = payload.fitness_goals
-    elif payload.goal is not None:
-        # 兼容只传单目标 goal 的旧客户端。
-        goals = [] if payload.goal == "maintain" else [payload.goal]
+    direction_change = payload.fitness_goals is not None or payload.goal is not None
+    if not direction_change and profile_direction(current_user) == "medical":
+        # 档案页只改身体数据时，不动聊天里选好的医疗健康模式。
+        apply_profile_direction(current_user, "medical")
     else:
-        goals = selected_fitness_goals(current_user)
-    primary = payload.goal
-    if primary is None and payload.fitness_goals is None:
-        current_goal = current_user.goal or "maintain"
-        if current_goal in goals or (not goals and current_goal == "maintain"):
-            primary = current_goal
-    try:
-        goals, primary = normalize_goal_choice(list(goals), primary)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if payload.fitness_goals is not None:
+            goals = payload.fitness_goals
+        elif payload.goal is not None:
+            # 兼容只传单目标 goal 的旧客户端。
+            goals = [] if payload.goal == "maintain" else [payload.goal]
+        else:
+            goals = selected_fitness_goals(current_user)
+        primary = payload.goal
+        if primary is None and payload.fitness_goals is None:
+            current_goal = current_user.goal or "maintain"
+            if current_goal in goals or (not goals and current_goal == "maintain"):
+                primary = current_goal
+        try:
+            goals, primary = normalize_goal_choice(list(goals), primary)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        apply_goal_choice(current_user, goals, primary)
 
     if "target_weight_kg" in payload.model_fields_set:
         current_user.target_weight_kg = payload.target_weight_kg
@@ -79,7 +87,6 @@ def put_profile(
             item.strip().lower() for item in payload.allergens if item and item.strip()
         ))
 
-    apply_goal_choice(current_user, goals, primary)
     session.add(current_user)
     session.commit()
     session.refresh(current_user)

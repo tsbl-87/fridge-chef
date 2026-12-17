@@ -121,7 +121,7 @@ class ChatRequest(BaseModel):
 Sex = Literal["male", "female"]
 ActivityLevel = Literal["sedentary", "light", "moderate", "active", "very_active"]
 FitnessSubGoal = Literal["gain_muscle", "gain_weight", "lose_fat", "lose_weight", "body_recomp"]
-ProfileDirection = Literal["fitness", "healthy"]
+ProfileDirection = Literal["fitness", "healthy", "medical"]
 
 
 class ProfileUpdate(BaseModel):

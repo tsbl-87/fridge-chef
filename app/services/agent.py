@@ -129,7 +129,10 @@ _FITNESS_SUBGOAL_WORDS = (
 
 def _fitness_goal_prompt(current_user: User) -> str:
     goals = fitness_service.selected_fitness_goals(current_user)
-    if goals:
+    direction = fitness_service.profile_direction(current_user)
+    if direction == "medical":
+        current = "现在是医疗健康模式，只做饮食和健康信息参考，不能替代医生"
+    elif goals:
         current = (
             "现在选的是健身：" + "、".join(fitness_service.GOAL_LABELS[g] for g in goals)
             + "；主目标 " + fitness_service.GOAL_LABELS.get(current_user.goal or "maintain", "保持")
@@ -140,8 +143,9 @@ def _fitness_goal_prompt(current_user: User) -> str:
         "你想选哪个方向？",
         "1. 健身：增肌、增重、减脂、减肥、塑形，可以多选。",
         "2. 健康饮食：不设健身目标，按日常均衡饮食和维持热量算。",
+        "3. 医疗健康：做饮食与健康信息参考，不诊断、不开药，不能替代医生。",
         current + "。",
-        "直接回复就行，例如「增肌、塑形，主目标增肌」；换成健康饮食就说「健康饮食」。",
+        "直接回复就行，例如「增肌、塑形，主目标增肌」「健康饮食」或「医疗健康」。",
     ])
 
 
@@ -154,7 +158,12 @@ def _goal_choice_answer(
     direction: str,
 ) -> dict[str, Any]:
     try:
-        targets = fitness_service.apply_goal_choice(current_user, goals, primary)
+        targets = fitness_service.apply_profile_direction(
+            current_user,
+            direction,
+            fitness_goals=goals if direction == "fitness" else None,
+            primary_goal=primary if direction == "fitness" else None,
+        )
     except ValueError as exc:
         return {"text": str(exc), "engine": "rule", "recommendations": []}
     session.add(current_user)
@@ -164,12 +173,23 @@ def _goal_choice_answer(
         names = "、".join(fitness_service.GOAL_LABELS[g] for g in goals)
         primary_label = fitness_service.GOAL_LABELS.get(primary or current_user.goal or "maintain", "保持")
         lines = [f"已保存健身目标：{names}。主目标：{primary_label}。"]
+    elif direction == "medical":
+        lines = [
+            "已切换到医疗健康模式。这里只做饮食和健康信息参考，不诊断、不开药，也不能替代医生。",
+            "如果出现胸痛、呼吸困难、意识不清等急症，请立即就医或拨打急救电话。",
+        ]
     else:
         lines = ["已切换到健康饮食：不设健身子目标，热量按保持（TDEE）计算。"]
     if targets is not None:
-        lines.append(
-            f"每日热量目标 {targets['calorie_target_kcal']} kcal，蛋白质 {targets['protein_target_g']} g。"
-        )
+        if direction == "medical":
+            lines.append(
+                f"日常热量先按维持估算：{targets['calorie_target_kcal']} kcal，蛋白质 {targets['protein_target_g']} g。"
+                "具体饮食安排请听医生或注册营养师的建议。"
+            )
+        else:
+            lines.append(
+                f"每日热量目标 {targets['calorie_target_kcal']} kcal，蛋白质 {targets['protein_target_g']} g。"
+            )
         lines.append("补充：饮食数字只是估算，仅供参考，不构成医疗建议。")
     else:
         lines.append("身体数据还没填全，暂时算不出热量。先去「健身档案」页补全身高、体重和活动量。")
@@ -182,7 +202,7 @@ def _fitness_goal_selection_fallback(
     current_user: User,
     session: Session,
 ) -> dict[str, Any] | None:
-    """在聊天里切换健身 / 健康饮食方向，并支持多选健身目标与主目标。"""
+    """在聊天里切换健身 / 健康饮食 / 医疗健康方向，支持多选健身目标与主目标。"""
     goal_hits = [
         (message.find(word), code)
         for word, code in _FITNESS_SUBGOAL_WORDS
@@ -200,6 +220,13 @@ def _fitness_goal_selection_fallback(
         message.strip(" \t\r\n。！!.") == "健康饮食"
         or any(word in message for word in ("选", "改", "切换", "换", "设置", "我要"))
     )
+    cleaned = message.strip(" \t\r\n。！!.")
+    is_medical_choice = "医疗" in message and (
+        cleaned in ("医疗", "医疗健康", "医疗模式", "医疗健康模式")
+        or any(word in message for word in ("选", "切换", "改", "换", "设置", "我要"))
+    )
+    if is_medical_choice:
+        return _goal_choice_answer(current_user, session, [], "maintain", direction="medical")
     if is_health_choice and not goals:
         return _goal_choice_answer(current_user, session, [], "maintain", direction="healthy")
     if trigger and not goals:

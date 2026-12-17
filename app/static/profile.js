@@ -79,10 +79,15 @@
   function renderGoalSummary(profile) {
     if (!profile) {
       goalSummary.textContent = "还没设置";
-      goalSummaryDetail.textContent = "在聊天里点「选健身目标」，可以选健身或健康饮食，也可以多选健身目标。";
+      goalSummaryDetail.textContent = "在聊天里点「选健身目标」，可以选健身、健康饮食或医疗健康；健身可多选目标。";
       return;
     }
     const goals = profile.fitness_goals || [];
+    if (profile.direction === "medical") {
+      goalSummary.textContent = "医疗健康";
+      goalSummaryDetail.textContent = "不设健身目标，不诊断、不开药，不能替代医生。要改方向，去聊天里说「选健身目标」。";
+      return;
+    }
     if (profile.direction === "fitness" || goals.length) {
       goalSummary.textContent = "健身：" + goals.map(goalLabel).join("、");
       goalSummaryDetail.textContent =
@@ -124,12 +129,16 @@
     let label = targets.mode_label || mode;
     if (currentDirection === "healthy" && mode === "maintain") label = "健康饮食";
 
-    $("targetMode").textContent =
-      adjust > 0
-        ? label + "：在 TDEE 上加 " + adjust + " kcal"
-        : adjust < 0
-          ? label + "：在 TDEE 上减 " + Math.abs(adjust) + " kcal"
-          : label + "：按 TDEE 吃";
+    if (currentDirection === "medical" && mode === "maintain") {
+      $("targetMode").textContent = "医疗健康：按 TDEE 估算";
+    } else {
+      $("targetMode").textContent =
+        adjust > 0
+          ? label + "：在 TDEE 上加 " + adjust + " kcal"
+          : adjust < 0
+            ? label + "：在 TDEE 上减 " + Math.abs(adjust) + " kcal"
+            : label + "：按 TDEE 吃";
+    }
     $("calorieTarget").textContent = formatNumber(calorie);
     $("bmrValue").textContent = formatNumber(targets.bmr) + " kcal";
     $("tdeeValue").textContent = formatNumber(tdee) + " kcal";

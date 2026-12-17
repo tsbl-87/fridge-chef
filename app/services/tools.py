@@ -399,6 +399,33 @@ def set_fitness_goals(
     }
 
 
+def set_health_mode(
+    *,
+    current_user: User,
+    session: Session,
+    mode: str,
+) -> dict[str, Any]:
+    """切换健康饮食 / 医疗健康模式。健身模式请用 set_fitness_goals 带上目标。"""
+    if mode not in ("healthy", "medical"):
+        raise ToolError("mode 只能是 healthy 或 medical；健身请用 set_fitness_goals 并选目标")
+    try:
+        targets = fitness_service.apply_profile_direction(current_user, mode)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    session.add(current_user)
+    session.commit()
+    session.refresh(current_user)
+    if mode == "medical":
+        message = "已切换到医疗健康模式。这里只做饮食与健康信息参考，不诊断、不开药，不能替代医生。"
+    else:
+        message = "已切换到健康饮食模式。"
+    return {
+        "profile": fitness_service.profile_dict(current_user),
+        "targets": targets,
+        "message": message,
+    }
+
+
 TOOL_FUNCTIONS = {
     "get_pantry": get_pantry,
     "add_pantry_items": add_pantry_items,
@@ -413,6 +440,7 @@ TOOL_FUNCTIONS = {
     "get_daily_fitness_advice": get_daily_fitness_advice,
     "get_fitness_profile": get_fitness_profile,
     "set_fitness_goals": set_fitness_goals,
+    "set_health_mode": set_health_mode,
 }
 
 
@@ -577,7 +605,7 @@ TOOLS = [
     ),
     _tool(
         "get_fitness_profile",
-        "读当前用户的健身档案：方向（健身 / 健康饮食）、多选健身目标、主目标以及 BMR / TDEE / 热量 / 蛋白质目标。用户问每天吃多少、目标设置时先调用。",
+        "读当前用户的档案：方向（健身 / 健康饮食 / 医疗健康）、多选健身目标、主目标以及 BMR / TDEE / 热量 / 蛋白质目标。用户问每天吃多少、目标或模式设置时先调用。",
         {},
     ),
     _tool(
@@ -599,6 +627,18 @@ TOOLS = [
             },
         },
         ["fitness_goals"],
+    ),
+    _tool(
+        "set_health_mode",
+        "切到健康饮食或医疗健康模式。医疗健康只做饮食和健康信息参考，不诊断、不开药、不替代医生；健身模式请用 set_fitness_goals 并带目标。",
+        {
+            "mode": {
+                "type": "string",
+                "enum": ["healthy", "medical"],
+                "description": "healthy=健康饮食，medical=医疗健康",
+            },
+        },
+        ["mode"],
     ),
 ]
 
