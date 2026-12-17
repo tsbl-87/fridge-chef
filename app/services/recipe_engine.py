@@ -148,15 +148,26 @@ def recommend_recipes(
             "_total": total,
         })
 
-    rows.sort(
-        key=lambda row: (
-            -row["_total"],
-            -row["wish_score"],
-            len(row["missing_ingredients"]),
-            row["recipe"].time_minutes or 0,
-            row["recipe"].title,
+    if extra_set:
+        # 用户明确写了「还想吃」的食材：先保证这些菜排前面（AC-17a）。
+        rows.sort(
+            key=lambda row: (
+                -row["wish_score"],
+                -row["_total"],
+                len(row["missing_ingredients"]),
+                row["recipe"].time_minutes or 0,
+                row["recipe"].title,
+            )
         )
-    )
+    else:
+        rows.sort(
+            key=lambda row: (
+                -row["_total"],
+                len(row["missing_ingredients"]),
+                row["recipe"].time_minutes or 0,
+                row["recipe"].title,
+            )
+        )
     for row in rows:
         row.pop("_total", None)
     return rows[:limit]
