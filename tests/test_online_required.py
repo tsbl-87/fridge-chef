@@ -76,3 +76,22 @@ def test_local_launcher_files_exist_and_loopback_only() -> None:
     # cmd.exe 对 LF-only / 无 BOM 的 UTF-8 批处理会解析错（曾导致双击启动失败）
     assert batch_bytes.count(b"\r\n") == batch_bytes.count(b"\n")
     assert all(byte < 128 for byte in batch_bytes)
+
+
+def test_no_server_offline_shell_opens_but_is_locked() -> None:
+    root = Path(__file__).resolve().parents[1]
+    html = (root / "offline.html").read_text(encoding="utf-8")
+    assert '<div id="offlineGate"' in html
+    assert 'class="offline-gate"' in html
+    assert "hidden" not in html.split('<div id="offlineGate"', 1)[1].split(">", 1)[0]
+    assert "当前没有可用服务器" in html
+    assert '<main class="page-shell" inert>' in html
+    assert 'disabled></textarea>' in html
+    assert 'type="submit" disabled' in html
+    assert "<script" not in html
+    assert 'href="app/static/chat.css"' in html
+
+    setup = (root / "open_offline.bat").read_bytes()
+    assert setup.count(b"\r\n") == setup.count(b"\n")
+    assert all(byte < 128 for byte in setup)
+    assert b"offline.html" in setup
