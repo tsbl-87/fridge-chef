@@ -195,3 +195,20 @@ def test_agent_fallback_web_engine_event(monkeypatch) -> None:
     assert events[-1]["finish_reason"] == "fallback"
     assert events[-1]["engine"] == "web"
     assert "https://example.com/x" in "".join(e.get("text", "") for e in events)
+
+
+def test_fallback_exercise_from_message_goal() -> None:
+    session, user = _ctx()
+    result = fallback_chat("我在增肌，今天练什么？", current_user=user, session=session)
+    assert result["engine"] == "rule"
+    assert "增肌" in result["text"]
+    assert "组 ×" in result["text"]
+    assert "运动建议仅供参考" in result["text"]
+    assert result["recommendations"] == []
+
+
+def test_fallback_exercise_without_goal_asks_for_goal() -> None:
+    session, user = _ctx()
+    result = fallback_chat("今天练什么？", current_user=user, session=session)
+    assert "增肌" in result["text"] and "减脂" in result["text"]
+    assert "组 ×" not in result["text"]

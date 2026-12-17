@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from app.database import init_db
 from app.routers.auth import router as auth_router
 from app.routers.chat import router as chat_router
+from app.routers.exercise import router as exercise_router
 from app.routers.pantry import router as pantry_router
 from app.routers.recipes import router as recipes_router
 from app.routers.web import router as web_router
@@ -40,6 +41,7 @@ app.include_router(pantry_router)
 app.include_router(recipes_router)
 app.include_router(chat_router)
 app.include_router(web_router)
+app.include_router(exercise_router)
 
 
 @app.get("/docs", include_in_schema=False)

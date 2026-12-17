@@ -1,0 +1,1054 @@
+[
+  {
+    "name": "自重深蹲",
+    "category": "力量",
+    "muscle_groups": [
+      "股四头肌",
+      "臀部",
+      "核心"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 8,
+    "sets": 3,
+    "reps": "12~15 次",
+    "rest_seconds": 60,
+    "calories_per_minute": 6.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp",
+      "lose_fat",
+      "maintain",
+      "lose_weight"
+    ],
+    "steps": [
+      "双脚与肩同宽，脚尖稍微朝外。",
+      "屈髋屈膝下蹲，到大腿接近与地面平行。",
+      "脚掌发力站起，膝盖不要内扣。"
+    ],
+    "notes": "膝盖不舒服时减小下蹲幅度。"
+  },
+  {
+    "name": "弓步蹲",
+    "category": "力量",
+    "muscle_groups": [
+      "股四头肌",
+      "臀部"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 8,
+    "sets": 3,
+    "reps": "每侧 10 次",
+    "rest_seconds": 60,
+    "calories_per_minute": 6.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp",
+      "lose_fat",
+      "maintain",
+      "lose_weight"
+    ],
+    "steps": [
+      "一腿向前迈一大步，上身保持直立。",
+      "两膝弯曲下蹲，前膝不要超过脚尖太多。",
+      "前脚发力回到起始位置，换边。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "臀桥",
+    "category": "力量",
+    "muscle_groups": [
+      "臀部",
+      "腘绳肌",
+      "核心"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 6,
+    "sets": 3,
+    "reps": "15 次",
+    "rest_seconds": 45,
+    "calories_per_minute": 4.0,
+    "goal_tags": [
+      "body_recomp",
+      "gain_muscle",
+      "gain_weight",
+      "maintain",
+      "lose_fat"
+    ],
+    "steps": [
+      "仰卧屈膝，脚掌踩地。",
+      "臀部发力抬起髋部，到肩、髋、膝成一直线。",
+      "顶端停 1 秒再缓慢放下。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "标准俯卧撑",
+    "category": "力量",
+    "muscle_groups": [
+      "胸",
+      "肩",
+      "肱三头肌",
+      "核心"
+    ],
+    "equipment": "none",
+    "difficulty": "进阶",
+    "minutes": 6,
+    "sets": 3,
+    "reps": "8~12 次",
+    "rest_seconds": 60,
+    "calories_per_minute": 7.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp",
+      "lose_fat"
+    ],
+    "steps": [
+      "双手比肩略宽撑地，身体成一直线。",
+      "屈肘让胸口接近地面。",
+      "推地回到起始位置，保持核心收紧。"
+    ],
+    "notes": "做不了标准俯卧撑可改用跪姿版本。"
+  },
+  {
+    "name": "跪姿俯卧撑",
+    "category": "力量",
+    "muscle_groups": [
+      "胸",
+      "肱三头肌",
+      "肩"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 5,
+    "sets": 3,
+    "reps": "10~15 次",
+    "rest_seconds": 45,
+    "calories_per_minute": 5.0,
+    "goal_tags": [
+      "body_recomp",
+      "lose_fat",
+      "maintain",
+      "gain_muscle"
+    ],
+    "steps": [
+      "膝盖着地，双手比肩略宽。",
+      "从头到膝保持一条直线，屈肘下压。",
+      "推起身体，肘部不要完全锁死。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "平板支撑",
+    "category": "核心",
+    "muscle_groups": [
+      "腹部",
+      "核心",
+      "肩"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 5,
+    "sets": 3,
+    "reps": "30~45 秒",
+    "rest_seconds": 45,
+    "calories_per_minute": 4.0,
+    "goal_tags": [
+      "maintain",
+      "body_recomp",
+      "lose_fat",
+      "lose_weight"
+    ],
+    "steps": [
+      "前臂撑地，肘部在肩正下方。",
+      "脚尖点地，头、背、腿保持一条直线。",
+      "收紧核心和臀部，不要塌腰。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "卷腹",
+    "category": "核心",
+    "muscle_groups": [
+      "腹直肌",
+      "核心"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 5,
+    "sets": 3,
+    "reps": "15~20 次",
+    "rest_seconds": 45,
+    "calories_per_minute": 4.0,
+    "goal_tags": [
+      "lose_fat",
+      "body_recomp",
+      "lose_weight",
+      "maintain"
+    ],
+    "steps": [
+      "仰卧屈膝，双手轻放耳侧。",
+      "用腹部发力抬起肩胛骨，不要拉扯脖子。",
+      "缓慢放下。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "靠墙静蹲",
+    "category": "力量",
+    "muscle_groups": [
+      "股四头肌",
+      "臀部"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 5,
+    "sets": 3,
+    "reps": "40~60 秒",
+    "rest_seconds": 45,
+    "calories_per_minute": 4.0,
+    "goal_tags": [
+      "maintain",
+      "lose_weight",
+      "lose_fat",
+      "body_recomp"
+    ],
+    "steps": [
+      "背靠墙，双脚向前迈一步。",
+      "沿墙下滑到膝盖约 90 度。",
+      "保持均匀呼吸，不要憋气。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "登山跑",
+    "category": "有氧",
+    "muscle_groups": [
+      "全身",
+      "核心"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 6,
+    "sets": 3,
+    "reps": "30 秒",
+    "rest_seconds": 30,
+    "calories_per_minute": 8.0,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "body_recomp",
+      "maintain"
+    ],
+    "steps": [
+      "俯撑姿势，双手在肩下。",
+      "交替把膝盖快速提向胸口，像原地爬坡。",
+      "保持核心稳定，不要塌腰。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "开合跳",
+    "category": "有氧",
+    "muscle_groups": [
+      "全身"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 5,
+    "sets": 3,
+    "reps": "40 秒",
+    "rest_seconds": 30,
+    "calories_per_minute": 8.0,
+    "goal_tags": [
+      "lose_weight",
+      "lose_fat",
+      "maintain",
+      "body_recomp"
+    ],
+    "steps": [
+      "双脚并拢站立，跳起时双脚打开。",
+      "双手同时从身体两侧举过头顶。",
+      "再跳回并拢，轻落地。"
+    ],
+    "notes": "膝踝不适可改成左右点地开合步。"
+  },
+  {
+    "name": "高抬腿",
+    "category": "有氧",
+    "muscle_groups": [
+      "下肢",
+      "核心"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 5,
+    "sets": 3,
+    "reps": "30 秒",
+    "rest_seconds": 30,
+    "calories_per_minute": 8.0,
+    "goal_tags": [
+      "lose_weight",
+      "lose_fat",
+      "maintain"
+    ],
+    "steps": [
+      "原地站立，交替抬起膝盖到接近髋部高度。",
+      "手臂自然摆动，前脚掌轻落地。",
+      "保持上身直立。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "波比跳",
+    "category": "有氧",
+    "muscle_groups": [
+      "全身"
+    ],
+    "equipment": "none",
+    "difficulty": "进阶",
+    "minutes": 8,
+    "sets": 3,
+    "reps": "8~10 次",
+    "rest_seconds": 45,
+    "calories_per_minute": 10.0,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "body_recomp"
+    ],
+    "steps": [
+      "下蹲双手撑地，双脚跳到后滑成俯撑。",
+      "收回双脚到双手边，站起向上跳。",
+      "落地缓冲，进入下一次。"
+    ],
+    "notes": "动作强度高，新手先从无跳跃版本做起。"
+  },
+  {
+    "name": "原地慢跑",
+    "category": "有氧",
+    "muscle_groups": [
+      "全身"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 15,
+    "sets": 1,
+    "reps": "连续 15 分钟",
+    "rest_seconds": 0,
+    "calories_per_minute": 7.0,
+    "goal_tags": [
+      "lose_weight",
+      "lose_fat",
+      "maintain"
+    ],
+    "steps": [
+      "保持轻松配速原地小跑。",
+      "前脚掌先落地，呼吸均匀。",
+      "结束前放慢速度走 1 分钟。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "快走",
+    "category": "有氧",
+    "muscle_groups": [
+      "全身"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 20,
+    "sets": 1,
+    "reps": "连续 20 分钟",
+    "rest_seconds": 0,
+    "calories_per_minute": 5.0,
+    "goal_tags": [
+      "maintain",
+      "lose_weight",
+      "lose_fat",
+      "body_recomp"
+    ],
+    "steps": [
+      "抬头挺胸，步幅自然加大。",
+      "摆臂，保持能说完整句子的强度。",
+      "结束后做 1 分钟慢走。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "椅子臂屈伸",
+    "category": "力量",
+    "muscle_groups": [
+      "肱三头肌",
+      "肩"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 6,
+    "sets": 3,
+    "reps": "10~12 次",
+    "rest_seconds": 45,
+    "calories_per_minute": 4.0,
+    "goal_tags": [
+      "body_recomp",
+      "maintain",
+      "lose_fat",
+      "gain_muscle"
+    ],
+    "steps": [
+      "背对稳固椅子，双手撑在椅面边缘。",
+      "屈肘让身体贴近椅子，再推起。",
+      "肘部朝后，不要耸肩。"
+    ],
+    "notes": "手腕或肩部不适时不要勉强。"
+  },
+  {
+    "name": "跳绳",
+    "category": "有氧",
+    "muscle_groups": [
+      "全身",
+      "小腿"
+    ],
+    "equipment": "rope",
+    "difficulty": "入门",
+    "minutes": 10,
+    "sets": 4,
+    "reps": "1 分钟",
+    "rest_seconds": 40,
+    "calories_per_minute": 10.0,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "body_recomp",
+      "maintain"
+    ],
+    "steps": [
+      "双手握绳，前臂带动手腕摇绳。",
+      "前脚掌轻跳，绳子从脚下通过。",
+      "落地保持膝盖微屈，分组完成。"
+    ],
+    "notes": "从双脚慢跳开始，不必追求速度。"
+  },
+  {
+    "name": "哑铃高脚杯深蹲",
+    "category": "力量",
+    "muscle_groups": [
+      "股四头肌",
+      "臀部",
+      "核心"
+    ],
+    "equipment": "dumbbell",
+    "difficulty": "入门",
+    "minutes": 10,
+    "sets": 3,
+    "reps": "10~12 次",
+    "rest_seconds": 60,
+    "calories_per_minute": 7.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp",
+      "lose_fat"
+    ],
+    "steps": [
+      "双手捧一个哑铃在胸前。",
+      "屈髋屈膝下蹲，保持背挺直。",
+      "脚掌发力站起，哑铃贴近胸口。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "哑铃卧推",
+    "category": "力量",
+    "muscle_groups": [
+      "胸",
+      "肱三头肌",
+      "肩"
+    ],
+    "equipment": "dumbbell",
+    "difficulty": "入门",
+    "minutes": 10,
+    "sets": 3,
+    "reps": "8~12 次",
+    "rest_seconds": 60,
+    "calories_per_minute": 6.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp"
+    ],
+    "steps": [
+      "仰卧，双手各握一只哑铃置于胸部两侧。",
+      "向上推起哑铃至手臂接近伸直。",
+      "慢慢下放到胸口两侧。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "哑铃划船",
+    "category": "力量",
+    "muscle_groups": [
+      "背阔肌",
+      "肱二头肌",
+      "核心"
+    ],
+    "equipment": "dumbbell",
+    "difficulty": "入门",
+    "minutes": 10,
+    "sets": 3,
+    "reps": "每侧 10 次",
+    "rest_seconds": 60,
+    "calories_per_minute": 6.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp",
+      "maintain"
+    ],
+    "steps": [
+      "一手撑在凳子上，另一手持哑铃。",
+      "保持背部平直，把哑铃拉向髋部。",
+      "肩胛骨向后夹，再慢慢放下。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "哑铃肩推",
+    "category": "力量",
+    "muscle_groups": [
+      "三角肌",
+      "肱三头肌"
+    ],
+    "equipment": "dumbbell",
+    "difficulty": "入门",
+    "minutes": 8,
+    "sets": 3,
+    "reps": "8~12 次",
+    "rest_seconds": 60,
+    "calories_per_minute": 6.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp"
+    ],
+    "steps": [
+      "坐姿或站姿，双手各握哑铃在肩侧。",
+      "向上推起哑铃到头顶上方。",
+      "缓慢下落回肩侧，不要耸肩。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "哑铃罗马尼亚硬拉",
+    "category": "力量",
+    "muscle_groups": [
+      "臀部",
+      "腘绳肌",
+      "竖脊肌"
+    ],
+    "equipment": "dumbbell",
+    "difficulty": "入门",
+    "minutes": 10,
+    "sets": 3,
+    "reps": "10 次",
+    "rest_seconds": 60,
+    "calories_per_minute": 7.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp",
+      "lose_fat"
+    ],
+    "steps": [
+      "双手握哑铃，双脚与髋同宽。",
+      "臀部向后推，哑铃沿腿前下放，背保持平直。",
+      "臀部发力站起，顶峰夹臀。"
+    ],
+    "notes": "腰背酸痛时立刻停下，重量宁轻勿重。"
+  },
+  {
+    "name": "哑铃弯举",
+    "category": "力量",
+    "muscle_groups": [
+      "肱二头肌"
+    ],
+    "equipment": "dumbbell",
+    "difficulty": "入门",
+    "minutes": 6,
+    "sets": 3,
+    "reps": "10~12 次",
+    "rest_seconds": 45,
+    "calories_per_minute": 4.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp",
+      "maintain"
+    ],
+    "steps": [
+      "双手握哑铃，掌心朝前。",
+      "屈肘把哑铃举到肩前，上臂贴近身体。",
+      "慢慢放下，不要甩动身体。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "农夫行走",
+    "category": "力量",
+    "muscle_groups": [
+      "前臂",
+      "核心",
+      "全身"
+    ],
+    "equipment": "dumbbell",
+    "difficulty": "入门",
+    "minutes": 8,
+    "sets": 3,
+    "reps": "30 秒",
+    "rest_seconds": 60,
+    "calories_per_minute": 7.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp",
+      "maintain",
+      "lose_fat"
+    ],
+    "steps": [
+      "双手各握一只哑铃，站直。",
+      "肩膀下沉、核心收紧，小步向前走。",
+      "保持躯干稳定，不要左右摇晃。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "弹力带划船",
+    "category": "力量",
+    "muscle_groups": [
+      "背",
+      "肱二头肌"
+    ],
+    "equipment": "band",
+    "difficulty": "入门",
+    "minutes": 8,
+    "sets": 3,
+    "reps": "12~15 次",
+    "rest_seconds": 45,
+    "calories_per_minute": 5.0,
+    "goal_tags": [
+      "body_recomp",
+      "maintain",
+      "lose_fat",
+      "gain_muscle",
+      "lose_weight"
+    ],
+    "steps": [
+      "弹力带固定在前方，双手拉紧。",
+      "双肘朝后拉，肩胛骨向中间夹。",
+      "慢慢还原，控制回弹。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "杠铃深蹲",
+    "category": "力量",
+    "muscle_groups": [
+      "股四头肌",
+      "臀部",
+      "核心"
+    ],
+    "equipment": "gym",
+    "difficulty": "进阶",
+    "minutes": 15,
+    "sets": 4,
+    "reps": "6~8 次",
+    "rest_seconds": 90,
+    "calories_per_minute": 8.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp"
+    ],
+    "steps": [
+      "杠铃稳定放在上背，站稳。",
+      "屈髋屈膝下蹲到合适深度。",
+      "全脚掌发力站起，核心全程收紧。"
+    ],
+    "notes": "先学动作，再加重量；建议有人保护。"
+  },
+  {
+    "name": "杠铃卧推",
+    "category": "力量",
+    "muscle_groups": [
+      "胸",
+      "肩",
+      "肱三头肌"
+    ],
+    "equipment": "gym",
+    "difficulty": "进阶",
+    "minutes": 12,
+    "sets": 4,
+    "reps": "6~8 次",
+    "rest_seconds": 90,
+    "calories_per_minute": 7.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp"
+    ],
+    "steps": [
+      "仰卧在卧推凳，握距略宽于肩。",
+      "控制杠铃下降到胸口。",
+      "推起回到起始位置，全程脚踩稳。"
+    ],
+    "notes": "大重量务必使用保护杠或请人保护。"
+  },
+  {
+    "name": "杠铃硬拉",
+    "category": "力量",
+    "muscle_groups": [
+      "臀腿",
+      "背部",
+      "后链"
+    ],
+    "equipment": "gym",
+    "difficulty": "进阶",
+    "minutes": 15,
+    "sets": 4,
+    "reps": "5~6 次",
+    "rest_seconds": 120,
+    "calories_per_minute": 8.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp"
+    ],
+    "steps": [
+      "双脚站在杠铃中间，屈髋握杆。",
+      "背部平直，脚蹬地、髋伸展拉起杠铃。",
+      "顺着腿前慢慢放回地面。"
+    ],
+    "notes": "腰背不要弓起；动作不熟先请教教练。"
+  },
+  {
+    "name": "高位下拉",
+    "category": "力量",
+    "muscle_groups": [
+      "背阔肌",
+      "肱二头肌"
+    ],
+    "equipment": "gym",
+    "difficulty": "入门",
+    "minutes": 10,
+    "sets": 3,
+    "reps": "10~12 次",
+    "rest_seconds": 60,
+    "calories_per_minute": 6.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp",
+      "maintain"
+    ],
+    "steps": [
+      "握距比肩宽，坐稳。",
+      "肩胛骨先下沉，把横杆拉向锁骨。",
+      "慢慢还原，不要借力后仰。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "坐姿划船",
+    "category": "力量",
+    "muscle_groups": [
+      "背部",
+      "肱二头肌"
+    ],
+    "equipment": "gym",
+    "difficulty": "入门",
+    "minutes": 10,
+    "sets": 3,
+    "reps": "10~12 次",
+    "rest_seconds": 60,
+    "calories_per_minute": 6.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp",
+      "maintain"
+    ],
+    "steps": [
+      "坐稳，双手握把手，背部挺直。",
+      "肘部向后拉，肩胛骨夹紧。",
+      "控制还原，躯干不要大幅后仰。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "腿举",
+    "category": "力量",
+    "muscle_groups": [
+      "股四头肌",
+      "臀部"
+    ],
+    "equipment": "gym",
+    "difficulty": "入门",
+    "minutes": 10,
+    "sets": 3,
+    "reps": "10~12 次",
+    "rest_seconds": 60,
+    "calories_per_minute": 7.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp"
+    ],
+    "steps": [
+      "坐稳，脚掌放在踏板上。",
+      "屈膝下放，让膝盖沿脚尖方向走。",
+      "脚掌发力推回，不要完全锁死膝盖。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "站姿杠铃推举",
+    "category": "力量",
+    "muscle_groups": [
+      "肩",
+      "肱三头肌",
+      "核心"
+    ],
+    "equipment": "gym",
+    "difficulty": "进阶",
+    "minutes": 10,
+    "sets": 4,
+    "reps": "6~8 次",
+    "rest_seconds": 90,
+    "calories_per_minute": 6.0,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp"
+    ],
+    "steps": [
+      "杠铃放在锁骨前，站直。",
+      "收紧核心，把杠铃推过头顶。",
+      "慢慢放回锁骨前，不要后仰过多。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "划船机",
+    "category": "有氧",
+    "muscle_groups": [
+      "全身",
+      "背部",
+      "腿"
+    ],
+    "equipment": "cardio_machine",
+    "difficulty": "入门",
+    "minutes": 15,
+    "sets": 1,
+    "reps": "连续 15 分钟",
+    "rest_seconds": 0,
+    "calories_per_minute": 9.0,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "body_recomp",
+      "maintain"
+    ],
+    "steps": [
+      "先蹬腿，再身体后仰、拉手柄。",
+      "回程按相反顺序：伸手、前倾、屈膝。",
+      "保持节奏均匀，呼吸顺畅。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "骑车",
+    "category": "有氧",
+    "muscle_groups": [
+      "下肢",
+      "心肺"
+    ],
+    "equipment": "cardio_machine",
+    "difficulty": "入门",
+    "minutes": 20,
+    "sets": 1,
+    "reps": "连续 20 分钟",
+    "rest_seconds": 0,
+    "calories_per_minute": 8.0,
+    "goal_tags": [
+      "lose_weight",
+      "lose_fat",
+      "maintain",
+      "body_recomp"
+    ],
+    "steps": [
+      "调整座椅高度，踩到底时膝盖微屈。",
+      "保持中等阻力、均匀踏频。",
+      "结束后慢速骑 1 分钟放松。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "游泳",
+    "category": "有氧",
+    "muscle_groups": [
+      "全身",
+      "心肺"
+    ],
+    "equipment": "pool",
+    "difficulty": "入门",
+    "minutes": 20,
+    "sets": 1,
+    "reps": "连续 20 分钟",
+    "rest_seconds": 0,
+    "calories_per_minute": 9.0,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "body_recomp",
+      "maintain"
+    ],
+    "steps": [
+      "下水前先热身 3~5 分钟。",
+      "选熟悉的泳姿，保持均匀呼吸。",
+      "量力而行，不要单独去深水区。"
+    ],
+    "notes": "注意安全，量力而行。"
+  },
+  {
+    "name": "猫牛式",
+    "category": "拉伸",
+    "muscle_groups": [
+      "脊柱",
+      "背部"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 3,
+    "sets": 1,
+    "reps": "10 次",
+    "rest_seconds": 0,
+    "calories_per_minute": 2.0,
+    "goal_tags": [
+      "maintain",
+      "body_recomp",
+      "lose_weight"
+    ],
+    "steps": [
+      "四点跪姿，吸气抬头塌腰。",
+      "呼气低头拱背，慢慢来回。",
+      "动作配合呼吸，不要急促。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "婴儿式",
+    "category": "拉伸",
+    "muscle_groups": [
+      "背部",
+      "髋"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 3,
+    "sets": 1,
+    "reps": "保持 30 秒",
+    "rest_seconds": 0,
+    "calories_per_minute": 2.0,
+    "goal_tags": [
+      "maintain",
+      "body_recomp"
+    ],
+    "steps": [
+      "跪坐，臀部靠近脚跟。",
+      "上半身前趴，双手向前伸。",
+      "保持自然呼吸，放松背部。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "髋屈肌拉伸",
+    "category": "拉伸",
+    "muscle_groups": [
+      "髋部",
+      "股四头肌"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 3,
+    "sets": 1,
+    "reps": "每侧 30 秒",
+    "rest_seconds": 0,
+    "calories_per_minute": 2.0,
+    "goal_tags": [
+      "maintain",
+      "body_recomp",
+      "lose_weight"
+    ],
+    "steps": [
+      "单膝跪地成弓步。",
+      "收腹，骨盆轻轻向前推。",
+      "换边，保持自然呼吸。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "靠墙小腿拉伸",
+    "category": "拉伸",
+    "muscle_groups": [
+      "小腿"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 3,
+    "sets": 1,
+    "reps": "每侧 30 秒",
+    "rest_seconds": 0,
+    "calories_per_minute": 2.0,
+    "goal_tags": [
+      "maintain",
+      "body_recomp"
+    ],
+    "steps": [
+      "双手扶墙，一腿向后伸直。",
+      "后脚跟踩地，身体向前轻压。",
+      "换边，保持均匀呼吸。"
+    ],
+    "notes": ""
+  },
+  {
+    "name": "胸肩拉伸",
+    "category": "拉伸",
+    "muscle_groups": [
+      "胸",
+      "肩"
+    ],
+    "equipment": "none",
+    "difficulty": "入门",
+    "minutes": 3,
+    "sets": 1,
+    "reps": "30 秒",
+    "rest_seconds": 0,
+    "calories_per_minute": 2.0,
+    "goal_tags": [
+      "maintain",
+      "body_recomp"
+    ],
+    "steps": [
+      "站在墙边，手臂贴墙成 90 度。",
+      "身体慢慢向反方向转，感受胸肩打开。",
+      "不要耸肩，换边。"
+    ],
+    "notes": ""
+  }
+]
