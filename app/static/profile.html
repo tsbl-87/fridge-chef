@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>健身档案 · FridgeChef</title>
+  <link rel="stylesheet" href="/static/chat.css">
+  <link rel="stylesheet" href="/static/profile.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">FC</span>
+        <p class="profile-brand-title">FridgeChef <span>冰箱清道夫</span></p>
+      </div>
+      <nav class="profile-nav" aria-label="健身档案页面导航">
+        <a class="ghost-button profile-nav-link" href="/ui">返回聊天</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-shell profile-page">
+    <p id="profileLoading" class="paper-card profile-state" role="status">正在读取你的健身档案…</p>
+
+    <div id="profileError" class="paper-card profile-state is-error" role="alert" hidden>
+      <p id="profileErrorText"></p>
+      <div class="profile-error-actions">
+        <button id="retryBtn" class="ghost-button" type="button">重新加载</button>
+        <a class="ghost-button profile-nav-link" href="/ui">返回聊天</a>
+      </div>
+    </div>
+
+    <div id="profilePage" hidden>
+      <header class="profile-intro">
+        <p class="section-kicker">健身档案</p>
+        <h1>把身体数据记成一张底账</h1>
+        <p class="profile-lede">填一次年龄、身高、体重和活动量，FridgeChef 会按 Mifflin-St Jeor 估算你每天的热量和蛋白质目标。体重变了、目标换了，随时回来改。</p>
+      </header>
+
+      <div class="profile-layout">
+        <form id="profileForm" class="paper-card profile-form" aria-labelledby="profileFormTitle">
+          <h2 id="profileFormTitle" class="sr-only">填写健身档案</h2>
+
+          <fieldset class="form-section">
+            <legend>身体数据</legend>
+            <div class="field-grid">
+              <div class="field">
+                <label for="sex">性别</label>
+                <select id="sex" name="sex" required>
+                  <option value="" disabled selected>请选择</option>
+                  <option value="male">男</option>
+                  <option value="female">女</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="age">年龄</label>
+                <input id="age" name="age" type="number" min="10" max="100" step="1" inputmode="numeric" placeholder="例如 25" required>
+              </div>
+              <div class="field">
+                <label for="height_cm">身高（cm）</label>
+                <input id="height_cm" name="height_cm" type="number" min="100" max="250" step="0.1" inputmode="decimal" placeholder="例如 175" required>
+              </div>
+              <div class="field">
+                <label for="weight_kg">体重（kg）</label>
+                <input id="weight_kg" name="weight_kg" type="number" min="25" max="300" step="0.1" inputmode="decimal" placeholder="例如 70" required>
+              </div>
+              <div class="field">
+                <label for="activity_level">日常活动量</label>
+                <select id="activity_level" name="activity_level" required>
+                  <option value="" disabled selected>请选择</option>
+                  <option value="sedentary">久坐，几乎不运动</option>
+                  <option value="light">轻度活动，每周运动 1 至 2 次</option>
+                  <option value="moderate">中度活动，每周运动 3 至 4 次</option>
+                  <option value="active">活跃，每周运动 5 至 6 次</option>
+                  <option value="very_active">非常活跃，每天训练或体力工作</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="target_weight_kg">目标体重（kg，可选）</label>
+                <input id="target_weight_kg" name="target_weight_kg" type="number" min="25" max="300" step="0.1" inputmode="decimal" placeholder="例如 65">
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>你的目标</legend>
+            <div class="goal-grid">
+              <label class="goal-option">
+                <input type="radio" name="goal" value="gain_muscle">
+                <span class="goal-name">增肌</span>
+                <span class="goal-rule">TDEE + 250 kcal</span>
+              </label>
+              <label class="goal-option">
+                <input type="radio" name="goal" value="gain_weight">
+                <span class="goal-name">增重</span>
+                <span class="goal-rule">TDEE + 400 kcal</span>
+              </label>
+              <label class="goal-option">
+                <input type="radio" name="goal" value="lose_fat">
+                <span class="goal-name">减脂</span>
+                <span class="goal-rule">TDEE − 400 kcal</span>
+              </label>
+              <label class="goal-option">
+                <input type="radio" name="goal" value="lose_weight">
+                <span class="goal-name">减肥</span>
+                <span class="goal-rule">TDEE − 400 kcal</span>
+              </label>
+              <label class="goal-option">
+                <input type="radio" name="goal" value="body_recomp">
+                <span class="goal-name">塑形</span>
+                <span class="goal-rule">按 TDEE 吃</span>
+              </label>
+              <label class="goal-option">
+                <input type="radio" name="goal" value="maintain" checked>
+                <span class="goal-name">保持</span>
+                <span class="goal-rule">按 TDEE 吃</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="form-actions">
+            <button id="saveBtn" class="primary-button" type="submit">保存档案并计算目标</button>
+            <p id="saveStatus" class="form-status" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+
+        <aside class="profile-result" aria-labelledby="targetTitle">
+          <div class="result-heading">
+            <p class="section-kicker">计算结果</p>
+            <h2 id="targetTitle">每天吃多少</h2>
+          </div>
+
+          <div id="targetsEmpty" class="paper-card target-empty">
+            <p>档案保存后，这里会算出你的 BMR、TDEE、每天的热量和蛋白质目标。</p>
+          </div>
+
+          <section id="targetsCard" class="paper-card targets-card" aria-live="polite" hidden>
+            <p class="target-mode" id="targetMode"></p>
+            <div class="target-kcal">
+              <strong id="calorieTarget"></strong>
+              <span>kcal / 天</span>
+            </div>
+            <p class="target-rule" id="targetRule"></p>
+
+            <dl class="target-grid">
+              <div>
+                <dt>基础代谢 BMR</dt>
+                <dd id="bmrValue"></dd>
+              </div>
+              <div>
+                <dt>每日消耗 TDEE</dt>
+                <dd id="tdeeValue"></dd>
+              </div>
+              <div>
+                <dt>蛋白质目标</dt>
+                <dd id="proteinValue"></dd>
+              </div>
+            </dl>
+
+            <ul id="targetNotes" class="target-notes"></ul>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">FridgeChef · 先记下来，再慢慢调整</footer>
+  <script src="/static/profile.js" defer></script>
+</body>
+</html>

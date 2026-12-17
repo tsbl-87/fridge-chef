@@ -1,0 +1,57 @@
+"""T-38 验收：健身档案页 + 目标结果展示静态契约。"""
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def test_profile_page_and_controls() -> None:
+    page = client.get("/ui/profile")
+    assert page.status_code == 200
+    assert "text/html" in page.headers["content-type"]
+    for token in (
+        "健身档案",
+        'id="profileForm"',
+        'name="sex"',
+        'name="age"',
+        'name="height_cm"',
+        'name="weight_kg"',
+        'name="activity_level"',
+        'name="goal"',
+        'value="gain_muscle"',
+        'value="maintain"',
+        'id="targetsCard"',
+        'id="calorieTarget"',
+        'id="saveStatus"',
+        'id="retryBtn"',
+        "/static/profile.js",
+    ):
+        assert token in page.text
+    assert client.get("/static/profile.js").status_code == 200
+    assert client.get("/static/profile.css").status_code == 200
+
+
+def test_chat_links_to_profile_page() -> None:
+    html = client.get("/ui").text
+    assert 'href="/ui/profile"' in html
+    assert "健身档案" in html
+
+
+def test_profile_script_contract() -> None:
+    js = client.get("/static/profile.js").text
+    for token in (
+        "fetch(\"/api/profile\"",
+        "method: \"PUT\"",
+        "fillProfile",
+        "renderTargets",
+        "calorie_target_kcal",
+        "protein_target_g",
+        "mode_adjust_kcal",
+        "adjusted_to_safety_floor",
+        "target_weight_kg",
+        "已保存，目标已更新。",
+        "重新加载",
+    ):
+        assert token in js
