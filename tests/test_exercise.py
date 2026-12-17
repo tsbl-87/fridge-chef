@@ -125,3 +125,27 @@ def test_exercise_api(client_ctx) -> None:
     )
     assert short.status_code == 200
     assert short.json()["total_minutes"] <= 20
+
+
+def test_daily_advice_api(client_ctx) -> None:
+    client, _ = client_ctx
+    assert client.get("/api/fitness/daily-advice", params={"goal": "gain_muscle"}).status_code == 401
+    reg = client.post("/api/auth/register", json={"username": "每日建议用户", "password": "secret123"})
+    headers = {"Authorization": "Bearer " + reg.json()["access_token"]}
+    assert client.get("/api/fitness/daily-advice", headers=headers).status_code == 400
+    ok = client.get(
+        "/api/fitness/daily-advice",
+        params={"goal": "gain_muscle", "date": "2026-12-17"},
+        headers=headers,
+    )
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["date"] == "2026-12-17"
+    assert body["goal"] == "gain_muscle"
+    assert body["advice"]["nutrition"]
+    assert body["workout"]
+    assert client.get(
+        "/api/fitness/daily-advice",
+        params={"goal": "gain_muscle", "date": "bad-date"},
+        headers=headers,
+    ).status_code == 422
