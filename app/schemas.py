@@ -1,9 +1,9 @@
 """Pydantic 请求 / 响应模型（T-09 起）。"""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 FitnessGoal = Literal[
     "gain_weight", "gain_muscle", "lose_weight", "lose_fat", "body_recomp", "maintain"
@@ -162,3 +162,49 @@ class ProfileOut(ProfileUpdate):
 class ProfileResponse(BaseModel):
     profile: ProfileOut | None = None
     targets: NutritionTargets | None = None
+
+
+MealType = Literal["breakfast", "lunch", "dinner", "snack"]
+
+
+class MealLogCreate(BaseModel):
+    recipe_id: int | None = None
+    dish_name: str | None = Field(default=None, max_length=80)
+    meal_type: MealType = "lunch"
+    servings: float = Field(default=1, gt=0, le=20)
+    eaten_at: datetime | None = None
+    calories_kcal: int | None = Field(default=None, ge=0, le=5000)
+    protein_g: float | None = Field(default=None, ge=0, le=500)
+
+
+class MealLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    recipe_id: int | None = None
+    dish_name: str | None = None
+    source: str
+    meal_type: str
+    servings: float
+    eaten_at: datetime
+    calories_kcal: int
+    protein_g: float
+
+    @computed_field
+    @property
+    def title(self) -> str:
+        return self.dish_name or ""
+
+
+class ProgressBucketOut(BaseModel):
+    consumed: float
+    target: int | None = None
+    remaining: float | None = None
+
+
+class DailyProgressOut(BaseModel):
+    date: date
+    calories: ProgressBucketOut
+    protein_g: ProgressBucketOut
+    meal_count: int
+    meals: list[MealLogOut] = Field(default_factory=list)
