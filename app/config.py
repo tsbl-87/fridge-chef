@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     vision_model: str = "qwen-vl-plus"
     mock_vision: bool = False
 
-    jwt_secret: str = "change-me"
+    jwt_secret: str = "dev-only-change-me-please-use-a-32-byte-secret"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 24 * 60
 
