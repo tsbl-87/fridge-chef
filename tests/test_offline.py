@@ -108,7 +108,11 @@ def test_local_launcher_files_exist_and_loopback_only() -> None:
 
     root = Path(__file__).resolve().parents[1]
     launcher = (root / "run_local.py").read_text(encoding="utf-8")
-    batch = (root / "start_local.bat").read_text(encoding="utf-8")
+    batch_bytes = (root / "start_local.bat").read_bytes()
+    batch = batch_bytes.decode("ascii")
     assert 'host="127.0.0.1"' in launcher
     assert "127.0.0.1" in launcher
     assert "run_local.py" in batch
+    # cmd.exe 对 LF-only / 无 BOM 的 UTF-8 批处理会解析错（曾导致双击启动失败）
+    assert batch_bytes.count(b"\r\n") == batch_bytes.count(b"\n")
+    assert all(byte < 128 for byte in batch_bytes)
