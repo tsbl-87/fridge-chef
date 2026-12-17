@@ -1,4 +1,7 @@
-"""设置页：三种语言、语音播报开关/音量、普通默认模式、入口链接。"""
+"""设置页：多语言搜索选择器、语音播报开关/音量、普通默认模式、入口链接。"""
+
+import json
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -13,17 +16,19 @@ def test_settings_page_controls_and_defaults() -> None:
     assert "text/html" in page.headers["content-type"]
     for token in (
         "简体中文",
-        "English",
-        "Español",
-        'name="language"',
-        'value="zh-CN"',
-        'value="en"',
-        'value="es"',
+        'id="languageButton"',
+        'role="combobox"',
+        'aria-haspopup="listbox"',
+        'id="languageSearch"',
+        'id="languageList"',
+        'id="languageCurrent"',
+        "搜索语言",
         'id="ttsEnabled"',
         'id="ttsVolume"',
         'min="0" max="100" step="5" value="100"',
         'id="currentMode"',
         "普通（默认）",
+        "/static/locales.js",
         "/static/i18n.js",
         "/static/settings.js",
     ):
@@ -31,6 +36,9 @@ def test_settings_page_controls_and_defaults() -> None:
     assert client.get("/static/settings.js").status_code == 200
     assert client.get("/static/settings.css").status_code == 200
     assert client.get("/static/i18n.js").status_code == 200
+    settings_js = client.get("/static/settings.js").text
+    for name in ("English", "Español", "日本語", "한국어", "Français", "Deutsch", "العربية", "हिन्दी"):
+        assert name in settings_js
 
 
 def test_settings_links_exist_and_default_mode_is_normal() -> None:
@@ -43,7 +51,10 @@ def test_settings_links_exist_and_default_mode_is_normal() -> None:
 
 def test_i18n_has_three_languages() -> None:
     js = client.get("/static/i18n.js").text
-    for token in ("zh-CN", "en", "es", "fridgechef_language", "Settings", "Ajustes"):
+    for token in (
+        "zh-CN", "zh-TW", "en", "es", "ja", "ko", "fr", "de", "ru", "ar",
+        "fridgechef_language", "Settings", "Ajustes",
+    ):
         assert token in js
 
 
@@ -54,7 +65,28 @@ def test_settings_script_persists_preferences() -> None:
         "fridgechef_auto_speak",
         "fridgechef_tts_volume",
         "FridgeChefI18n",
+        "LANGUAGE_OPTIONS",
+        "renderLanguageOptions",
+        "languageSearch",
         "loadCurrentMode",
         "普通（默认）",
     ):
         assert token in js
+
+
+def test_locale_catalog_has_complete_major_languages() -> None:
+    locales = Path(__file__).resolve().parents[1] / "app" / "static" / "locales"
+    files = sorted(locales.glob("*.json"))
+    assert len(files) == 20
+    baseline = None
+    for path in files:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        assert len(data) == 126
+        assert all(isinstance(value, str) and value.strip() for value in data.values())
+        if baseline is None:
+            baseline = set(data)
+        else:
+            assert set(data) == baseline
+    js = client.get("/static/locales.js").text
+    for code in ("ja", "ko", "fr", "de", "ar", "hi", "da"):
+        assert f'"{code}": {{' in js

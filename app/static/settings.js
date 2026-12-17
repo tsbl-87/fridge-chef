@@ -6,7 +6,32 @@
   const SPEAK_KEY = "fridgechef_auto_speak";
   const VOLUME_KEY = "fridgechef_tts_volume";
   const TOKEN_KEY = "fridgechef_token";
-  const languages = ["zh-CN", "en", "es"];
+  const LANGUAGE_OPTIONS = [
+    { code: "zh-CN", name: "简体中文", search: "chinese simplified 简体 繁体 英文 中文 简体中文" },
+    { code: "zh-TW", name: "繁體中文", search: "chinese traditional 繁體 繁体 中文" },
+    { code: "en", name: "English", search: "english 英语 英文" },
+    { code: "es", name: "Español", search: "spanish espanol 西班牙语" },
+    { code: "ja", name: "日本語", search: "japanese 日语" },
+    { code: "ko", name: "한국어", search: "korean 韩语" },
+    { code: "fr", name: "Français", search: "french francais 法语" },
+    { code: "de", name: "Deutsch", search: "german 德语" },
+    { code: "it", name: "Italiano", search: "italian 意大利语" },
+    { code: "pt", name: "Português", search: "portuguese portugues 葡萄牙语" },
+    { code: "ru", name: "Русский", search: "russian 俄语" },
+    { code: "ar", name: "العربية", search: "arabic 阿拉伯语" },
+    { code: "hi", name: "हिन्दी", search: "hindi 印地语" },
+    { code: "th", name: "ไทย", search: "thai 泰语" },
+    { code: "vi", name: "Tiếng Việt", search: "vietnamese tieng viet 越南语" },
+    { code: "id", name: "Bahasa Indonesia", search: "indonesian 印尼语" },
+    { code: "tr", name: "Türkçe", search: "turkish turkce 土耳其语" },
+    { code: "nl", name: "Nederlands", search: "dutch 荷兰语" },
+    { code: "pl", name: "Polski", search: "polish 波兰语" },
+    { code: "sv", name: "Svenska", search: "swedish 瑞典语" },
+    { code: "uk", name: "Українська", search: "ukrainian 乌克兰语" },
+    { code: "cs", name: "Čeština", search: "czech cestina 捷克语" },
+    { code: "da", name: "Dansk", search: "danish 丹麦语" },
+  ];
+  const languages = LANGUAGE_OPTIONS.map((option) => option.code);
 
   const ttsEnabled = $("ttsEnabled");
   const ttsVolume = $("ttsVolume");
@@ -14,7 +39,13 @@
   const status = $("settingsStatus");
   const currentMode = $("currentMode");
   const modeDetail = $("modeDetail");
-  const languageInputs = document.querySelectorAll('input[name="language"]');
+  const languagePicker = $("languagePicker");
+  const languageButton = $("languageButton");
+  const languageCurrent = $("languageCurrent");
+  const languageMenu = $("languageMenu");
+  const languageSearch = $("languageSearch");
+  const languageList = $("languageList");
+  const languageNoResults = $("languageNoResults");
 
   function currentLanguage() {
     const saved = localStorage.getItem(LANGUAGE_KEY) || "zh-CN";
@@ -30,11 +61,69 @@
     return i18n ? i18n.t(key) : key;
   }
 
+  function normalizeSearch(value) {
+    return (value || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+  }
+
+  function languageOption(code) {
+    return LANGUAGE_OPTIONS.find((option) => option.code === code) || LANGUAGE_OPTIONS[0];
+  }
+
+  function renderLanguageOptions(query = "") {
+    const needle = normalizeSearch(query.trim());
+    const selected = currentLanguage();
+    let visible = 0;
+    languageList.textContent = "";
+    for (const option of LANGUAGE_OPTIONS) {
+      if (needle && !normalizeSearch(option.name + " " + option.search).includes(needle)) continue;
+      const item = document.createElement("li");
+      item.className = "lang-option";
+      item.setAttribute("role", "option");
+      item.setAttribute("tabindex", "-1");
+      item.dataset.language = option.code;
+      item.setAttribute("aria-selected", String(option.code === selected));
+      const name = document.createElement("span");
+      name.textContent = option.name;
+      const check = document.createElement("span");
+      check.className = "lang-check";
+      check.setAttribute("aria-hidden", "true");
+      check.textContent = "✓";
+      item.append(name, check);
+      item.addEventListener("click", () => chooseLanguage(option.code));
+      languageList.appendChild(item);
+      visible += 1;
+    }
+    languageNoResults.hidden = visible > 0;
+  }
+
   function syncLanguageControls() {
-    const lang = currentLanguage();
-    languageInputs.forEach((input) => {
-      input.checked = input.value === lang;
-    });
+    const option = languageOption(currentLanguage());
+    languageCurrent.textContent = option.name;
+    renderLanguageOptions(languageSearch.value);
+  }
+
+  function openLanguageMenu() {
+    if (!languageMenu.hidden) return;
+    languageMenu.hidden = false;
+    languageButton.setAttribute("aria-expanded", "true");
+    languageSearch.value = "";
+    renderLanguageOptions("");
+    languageSearch.focus();
+  }
+
+  function closeLanguageMenu(returnFocus = false) {
+    if (languageMenu.hidden) return;
+    languageMenu.hidden = true;
+    languageButton.setAttribute("aria-expanded", "false");
+    if (returnFocus) languageButton.focus();
+  }
+
+  function chooseLanguage(code) {
+    closeLanguageMenu(true);
+    applyAndStoreLanguage(code);
   }
 
   function syncVoiceControls() {
@@ -63,10 +152,6 @@
     ttsVolumeValue.textContent = ttsVolume.value + "%";
     ttsVolume.disabled = !ttsEnabled.checked;
     showStatus(labelFromDictionary("设置已保存。"));
-  }
-
-  function onLanguageChange(event) {
-    if (event.target.checked) applyAndStoreLanguage(event.target.value);
   }
 
   function onVoiceChange() {
@@ -124,7 +209,57 @@
     }
   }
 
-  languageInputs.forEach((input) => input.addEventListener("change", onLanguageChange));
+  languageButton.addEventListener("click", () => {
+    if (languageMenu.hidden) openLanguageMenu();
+    else closeLanguageMenu(true);
+  });
+  languageButton.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      openLanguageMenu();
+    }
+  });
+  languageSearch.addEventListener("input", () => {
+    renderLanguageOptions(languageSearch.value);
+  });
+  languageSearch.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeLanguageMenu(true);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const first = languageList.querySelector(".lang-option:not([hidden])");
+      if (first) first.click();
+    }
+  });
+  languageList.addEventListener("keydown", (event) => {
+    const options = Array.from(languageList.querySelectorAll(".lang-option:not([hidden])"));
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeLanguageMenu(true);
+      return;
+    }
+    if ((event.key === "Enter" || event.key === " ") && document.activeElement
+        && document.activeElement.classList.contains("lang-option")) {
+      event.preventDefault();
+      document.activeElement.click();
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const index = options.indexOf(document.activeElement);
+    const nextIndex = event.key === "ArrowDown"
+      ? Math.min(index + 1, options.length - 1)
+      : Math.max(index - 1, 0);
+    if (index === -1 && options[0]) {
+      options[event.key === "ArrowDown" ? 0 : options.length - 1].focus();
+    } else if (options[nextIndex]) {
+      options[nextIndex].focus();
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (!languagePicker.contains(event.target)) closeLanguageMenu(false);
+  });
   ttsEnabled.addEventListener("change", onVoiceChange);
   ttsVolume.addEventListener("input", () => {
     ttsVolumeValue.textContent = ttsVolume.value + "%";

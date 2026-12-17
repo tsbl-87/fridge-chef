@@ -29,24 +29,30 @@
     </header>
 
     <div class="paper-card settings-card">
-      <fieldset class="settings-section">
-        <legend>语言</legend>
-        <p class="settings-hint">选择界面文字和语音播报使用的语言。</p>
-        <div class="language-grid">
-          <label class="language-option">
-            <input type="radio" name="language" value="zh-CN" checked>
-            <span class="language-name">简体中文</span>
-          </label>
-          <label class="language-option">
-            <input type="radio" name="language" value="en">
-            <span class="language-name">English</span>
-          </label>
-          <label class="language-option">
-            <input type="radio" name="language" value="es">
-            <span class="language-name">Español</span>
-          </label>
+      <section class="settings-section" aria-labelledby="languageHeading">
+        <div class="language-heading">
+          <div>
+            <h2 id="languageHeading">语言</h2>
+            <p id="languageHint" class="settings-hint">选择界面文字和语音播报使用的语言。</p>
+          </div>
+          <div class="language-picker" id="languagePicker">
+            <button id="languageButton" class="language-button" type="button" role="combobox"
+                    aria-haspopup="listbox" aria-expanded="false" aria-controls="languageMenu"
+                    aria-labelledby="languageHeading languageCurrent">
+              <span id="languageCurrent">简体中文</span>
+              <span class="language-chevron" aria-hidden="true">⌄</span>
+            </button>
+            <div id="languageMenu" class="language-menu" hidden>
+              <label for="languageSearch" class="sr-only">搜索语言</label>
+              <input id="languageSearch" class="language-search" type="search"
+                     placeholder="搜索语言" autocomplete="off" spellcheck="false">
+              <ul id="languageList" class="language-list" role="listbox"
+                  aria-labelledby="languageHeading"></ul>
+              <p id="languageNoResults" class="language-empty" hidden>没有匹配的语言</p>
+            </div>
+          </div>
         </div>
-      </fieldset>
+      </section>
 
       <section class="settings-section" aria-labelledby="ttsHeading">
         <h2 id="ttsHeading">语言播报</h2>
@@ -88,6 +94,7 @@
   </main>
 
   <footer class="site-footer">FridgeChef · 语言、播报和模式，都可以自己选</footer>
+  <script src="/static/locales.js" defer></script>
   <script src="/static/i18n.js" defer></script>
   <script src="/static/settings.js" defer></script>
 </body>
