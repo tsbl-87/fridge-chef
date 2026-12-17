@@ -14,19 +14,16 @@ from app.main import app
 from app.services import web as web_service
 from app.services.tools import execute_tool
 
-RSS = """<?xml version="1.0" encoding="utf-8"?>
-<rss version="2.0"><channel><title>测试搜索</title>
-<item>
-  <title>番茄炒蛋的热量是多少</title>
-  <link>https://example.com/tomato-egg</link>
-  <description>&lt;p&gt;一份番茄炒蛋约 &lt;b&gt;200 kcal&lt;/b&gt;。&lt;/p&gt;</description>
-</item>
-<item>
-  <title>第二个结果</title>
-  <link>https://example.org/second</link>
-  <description>摘要二</description>
-</item>
-</channel></rss>"""
+SEARCH_HTML = """<!doctype html><html><body><ol id="b_results">
+<li class="b_algo" data-id="1">
+  <h2><a href="https://example.com/tomato-egg">番茄炒蛋的热量是多少</a></h2>
+  <div class="b_caption"><p>一份番茄炒蛋约 <strong>200 kcal</strong>。</p></div>
+</li>
+<li class="b_algo" data-id="2">
+  <h2><a href="https://example.org/second">第二个结果</a></h2>
+  <p>摘要二 <a href="https://example.org/second">阅读更多</a></p>
+</li>
+</ol></body></html>"""
 
 HTML = """<!doctype html><html><head><title>番茄炒蛋做法</title>
 <script>evil_script()</script></head><body>
@@ -46,23 +43,30 @@ def _public_dns(monkeypatch) -> None:
     monkeypatch.setattr(web_service.socket, "getaddrinfo", fake_getaddrinfo)
 
 
-def test_search_web_parses_bing_rss() -> None:
+def test_search_web_parses_bing_html() -> None:
     seen = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen["host"] = request.url.host
         seen["q"] = request.url.params.get("q")
-        seen["format"] = request.url.params.get("format")
-        return httpx.Response(200, content=RSS.encode("utf-8"), headers={"content-type": "text/xml"})
+        seen["setlang"] = request.url.params.get("setlang")
+        return httpx.Response(
+            200, content=SEARCH_HTML.encode("utf-8"), headers={"content-type": "text/html"}
+        )
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         result = web_service.search_web("番茄炒蛋 热量", max_results=1, client=client)
-    assert seen == {"host": "cn.bing.com", "q": "番茄炒蛋 热量", "format": "rss"}
-    assert result["engine"] == "bing_rss"
+    assert seen == {"host": "cn.bing.com", "q": "番茄炒蛋 热量", "setlang": "zh-cn"}
+    assert result["engine"] == "bing_web"
     assert result["count"] == 1
     assert result["results"][0]["title"] == "番茄炒蛋的热量是多少"
     assert result["results"][0]["url"] == "https://example.com/tomato-egg"
     assert "200 kcal" in result["results"][0]["snippet"]
+    assert len(result["results"]) == 1
+    # max_results=1 时不应解析第二条
+    result2 = web_service._parse_bing_html(SEARCH_HTML, 2)
+    assert result2[1]["title"] == "第二个结果"
+    assert "阅读更多" not in result2[1]["snippet"]
     assert result["fetched_at"]
 
 

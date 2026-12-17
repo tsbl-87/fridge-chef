@@ -187,3 +187,32 @@ def test_chat_isolation(ctx, monkeypatch) -> None:
     assert client.get("/api/chat/history", headers=headers_b).json() == []
     assert client.delete("/api/chat/history", headers=headers_b).status_code == 200
     assert len(client.get("/api/chat/history", headers=headers_a).json()) == 2
+
+
+def test_chat_auto_web_fallback(ctx, monkeypatch) -> None:
+    client, _ = ctx
+    headers = _register(client)
+    monkeypatch.setattr(
+        agent_module, "LLMClient",
+        lambda: LLMClient(api_key="", base_url="https://example.test"),
+    )
+    monkeypatch.setattr(
+        agent_module.web_service, "search_web",
+        lambda query, max_results=5: {
+            "query": query, "engine": "fake", "fetched_at": "now", "count": 1,
+            "results": [{
+                "title": "红烧狮子头做法",
+                "url": "https://example.com/lion-head",
+                "snippet": "肉馅加葱姜水，团成丸子后炖煮。",
+            }],
+        },
+    )
+    response = client.post(
+        "/api/chat", headers=headers, json={"message": "红烧狮子头怎么做"}
+    )
+    assert response.status_code == 200
+    events, _ = _sse_events(response)
+    final = next(e for e in events if e["type"] == "final")
+    assert final["engine"] == "web"
+    assert "https://example.com/lion-head" in final["content"]
+    assert any(e["type"] == "error" and "自动联网搜索" in e["message"] for e in events)

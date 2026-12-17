@@ -7,6 +7,7 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
 from app.models import PantryItem, User
+from app.services import agent as agent_module
 from app.services.agent import fallback_chat, run_agent
 from app.services.llm import LLMNotConfigured, ToolCall
 from data.seed import seed_recipes
@@ -139,3 +140,58 @@ def test_fallback_chat_with_pantry() -> None:
     assert result["engine"] == "rule"
     assert result["recommendations"]
     assert "本地规则" in result["text"]
+
+
+def test_fallback_unknown_dish_searches_web_automatically(monkeypatch) -> None:
+    session, user = _ctx()
+    seen = {}
+
+    def fake_search(query, max_results=5):
+        seen["query"] = query
+        return {
+            "query": query, "engine": "fake", "fetched_at": "now", "count": 1,
+            "results": [{
+                "title": "红烧狮子头的家常做法",
+                "url": "https://example.com/lion-head",
+                "snippet": "五花肉剁馅，加马蹄和葱姜水，团成丸子炖 40 分钟。",
+            }],
+        }
+
+    monkeypatch.setattr(agent_module.web_service, "search_web", fake_search)
+    result = fallback_chat("红烧狮子头怎么做", current_user=user, session=session)
+    assert result["engine"] == "web"
+    assert "红烧狮子头" in seen["query"]
+    assert "https://example.com/lion-head" in result["text"]
+    assert "自动联网" in result["text"]
+
+
+def test_fallback_local_dish_does_not_search_web(monkeypatch) -> None:
+    session, user = _ctx()
+
+    def should_not_call(*args, **kwargs):
+        raise AssertionError("本地已有这道菜，不应该联网")
+
+    monkeypatch.setattr(agent_module.web_service, "search_web", should_not_call)
+    result = fallback_chat("番茄炒蛋怎么做", current_user=user, session=session)
+    assert result["engine"] == "rule"
+    assert "番茄炒蛋" in result["text"]
+    assert "步骤" in result["text"]
+    assert "鸡蛋打散" in result["text"]
+
+
+def test_agent_fallback_web_engine_event(monkeypatch) -> None:
+    session, user = _ctx()
+    monkeypatch.setattr(
+        agent_module.web_service, "search_web",
+        lambda query, max_results=5: {
+            "query": query, "engine": "fake", "fetched_at": "now", "count": 1,
+            "results": [{"title": "结果", "url": "https://example.com/x", "snippet": "摘要"}],
+        },
+    )
+    llm = NoKeyLLM([])
+    events = anyio.run(
+        lambda: _collect(run_agent("红烧狮子头怎么做", current_user=user, session=session, client=llm))
+    )
+    assert events[-1]["finish_reason"] == "fallback"
+    assert events[-1]["engine"] == "web"
+    assert "https://example.com/x" in "".join(e.get("text", "") for e in events)

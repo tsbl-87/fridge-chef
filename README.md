@@ -63,7 +63,7 @@
 - ✅ T-18 LLM 客户端：OpenAI 兼容 `chat/completions` + SSE 流 + tool_calls 累积（pytest 51 passed）
 - ✅ T-19 Function Calling：7 个基础工具 + agent loop（≤3 轮）+ 本地兜底（pytest 60 passed）
 - ✅ T-20 `/api/chat` SSE 接口 + 聊天窗口 `/ui`（pytest 66 passed；Playwright 冒烟通过）
-- ✅ T-81 实时联网：`web_search`（Bing RSS）+ `fetch_webpage` + `GET /api/web/search`（pytest 73 passed；真实搜索结果已验证）
+- ✅ T-81/T-82 实时联网：`web_search`（Bing 网页搜索）+ `fetch_webpage` + `GET /api/web/search`；**本地找不到菜时自动联网回答，不用用户说「联网」**（pytest 77 passed；真实搜索 / 自动兜底已验证）
 - ⬜ 下一步：T-21 语音输入（浏览器 Web Speech API + `/api/voice/transcribe` 兜底）
 
 ## 本地运行（T-06 起）
@@ -80,7 +80,7 @@ Copy-Item .env.example .env   # 然后填自己的 API Key；.env 不会进 git
 聊天窗口：<http://127.0.0.1:8000/ui>（注册 / 登录后即可聊天；有 Key 走大模型，没 Key 自动用本地规则兜底）。
 界面预览：![FridgeChef 聊天窗口](docs/screenshots/T-20-chat.png)
 
-联网搜索接口：`GET /api/web/search?query=番茄炒蛋+热量&max_results=5`（需要 Bearer token）。Agent 对话里也可以直接说「帮我联网查一下番茄炒蛋的热量」，大模型会调用 `web_search` / `fetch_webpage` 并把来源链接带回来。
+联网搜索接口：`GET /api/web/search?query=番茄炒蛋+热量&max_results=5`（需要 Bearer token）。Agent 对话里直接问「红烧狮子头怎么做」这类本地没有的菜，会自动调用 `web_search` / `fetch_webpage` 并带回来源链接；本地有的菜优先用本地菜谱。用户不需要特意说「联网」或「搜索」。
 
 测试：`.\.venv\Scripts\python.exe -m pytest -q`
 

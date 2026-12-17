@@ -11,6 +11,7 @@ from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from app.models import PantryItem, Recipe, User
+from app.services import web as web_service
 from app.services.llm import LLMClient, LLMError, LLMNotConfigured
 from app.services.recipe_engine import recommend_recipes
 from app.services.tools import TOOLS, execute_tool, tool_result_to_json
@@ -24,8 +25,82 @@ def system_prompt() -> str:
     return _PROMPT_FILE.read_text(encoding="utf-8")
 
 
+_WEB_TRIGGER_WORDS = (
+    "联网", "搜索", "搜一下", "查一下", "查一查", "最新", "实时", "新闻",
+    "价格", "多少钱", "热量", "营养",
+)
+_RECIPE_QUERY_WORDS = ("做法", "怎么做", "怎么烧", "怎么煮", "菜谱", "教程", "步骤", "用料")
+
+
+def _local_recipe_text(recipe: Recipe) -> str:
+    """用户点名的菜在本地有：直接用本地菜谱回答，不联网。"""
+    ingredients = []
+    for ing in recipe.ingredients or []:
+        if isinstance(ing, dict):
+            name = str(ing.get("name") or "")
+            amount = str(ing.get("amount") or "")
+            unit = str(ing.get("unit") or "")
+            if name:
+                ingredients.append(f"{name} {amount}{unit}".strip())
+    lines = [
+        f"《{recipe.title}》",
+        f"约 {recipe.time_minutes} 分钟，每份约 {recipe.calories_kcal} kcal，蛋白 {recipe.protein_g:g} g。",
+    ]
+    if ingredients:
+        lines.append("用料：" + "、".join(ingredients))
+    lines.append("步骤：")
+    lines.extend(f"{i}. {step}" for i, step in enumerate(recipe.steps or [], 1))
+    lines.append("（营养为估算，仅供参考；食材要新鲜、彻底加热。）")
+    return "\n".join(lines)
+
+
+def _web_fallback_answer(message: str) -> dict[str, Any] | None:
+    """本地找不到时自动联网，不要求用户说「联网」或「搜索」。"""
+    raw = (message or "").strip()
+    if not raw:
+        return None
+    query = raw
+    for prefix in (
+        "请帮我查一下", "麻烦帮我查一下", "请帮我搜一下", "帮我查一下", "帮我搜一下",
+        "帮我搜索", "帮我联网", "联网查一下", "查一下", "查一查", "搜一下", "搜索", "联网",
+    ):
+        if query.startswith(prefix):
+            query = query[len(prefix):].strip()
+            break
+    if not query:
+        query = raw
+    try:
+        found = web_service.search_web(query, max_results=3)
+    except web_service.WebError:
+        return None
+    results = found.get("results") or []
+    if not results:
+        return None
+    lines = ["本地菜谱没找到，我已自动联网查了一下："]
+    sources = []
+    for i, row in enumerate(results, 1):
+        lines.append(f"{i}. {row['title']}")
+        if row.get("snippet"):
+            lines.append(f"   {row['snippet'][:220]}")
+        lines.append(f"   来源：{row['url']}")
+        sources.append({"title": row["title"], "url": row["url"]})
+    lines.append("（来源：Bing 实时搜索，点链接可核对完整内容。）")
+    return {
+        "text": "\n".join(lines),
+        "engine": "web",
+        "recommendations": [],
+        "sources": sources,
+    }
+
+
 def fallback_chat(message: str, *, current_user: User, session: Session) -> dict[str, Any]:
-    """大模型不可用时的本地兜底：用现有食材 + 提到的食材做规则推荐。"""
+    """大模型不可用时的兜底：本地优先；找不到就自动联网，不提示用户自己去搜。"""
+    message = (message or "").strip()
+    if any(word in message for word in _WEB_TRIGGER_WORDS):
+        web_answer = _web_fallback_answer(message)
+        if web_answer is not None:
+            return web_answer
+
     pantry_names = list(
         session.exec(
             select(PantryItem.name).where(PantryItem.user_id == current_user.id)
@@ -38,6 +113,26 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
             )
         ).all()
     )
+
+    # 用户点名的菜在本地有：直接给本地做法。
+    local_hit = next(
+        (r for r in sorted(recipes, key=lambda x: len(x.title or ""), reverse=True)
+         if r.title and r.title in message),
+        None,
+    )
+    if local_hit is not None:
+        return {
+            "text": _local_recipe_text(local_hit),
+            "engine": "rule",
+            "recommendations": [{"id": local_hit.id, "title": local_hit.title}],
+        }
+
+    # 点名了本地没有的菜 / 问做法：不用等用户说「联网」，直接自动搜。
+    if any(word in message for word in _RECIPE_QUERY_WORDS):
+        web_answer = _web_fallback_answer(message)
+        if web_answer is not None:
+            return web_answer
+
     all_names: list[str] = []
     for r in recipes:
         for ing in r.ingredients or []:
@@ -47,6 +142,9 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
 
     available = list(dict.fromkeys([*pantry_names, *mentioned]))
     if not available:
+        web_answer = _web_fallback_answer(message)
+        if web_answer is not None:
+            return web_answer
         text = (
             "目前大模型不可用，已切换到本地规则。你的冰箱里还没有食材，"
             "先添加食材（或告诉我你想吃什么）我再推荐。"
@@ -63,6 +161,9 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
         exclude_allergens=current_user.allergens or [],
     )
     if not rows:
+        web_answer = _web_fallback_answer(message)
+        if web_answer is not None:
+            return web_answer
         text = "目前大模型不可用，已切换到本地规则。按现在这些食材，我暂时没找到合适的菜谱。"
         return {"text": text, "engine": "rule", "recommendations": []}
 
@@ -129,7 +230,7 @@ async def run_agent(
                 yield {
                     "type": "done",
                     "finish_reason": "fallback",
-                    "engine": "rule",
+                    "engine": fallback.get("engine", "rule"),
                     "error": str(exc),
                 }
                 return

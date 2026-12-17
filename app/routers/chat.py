@@ -135,10 +135,16 @@ async def chat(
                     elif kind == "done":
                         final_content = "".join(assistant_parts)
                         is_fallback = event.get("finish_reason") == "fallback"
-                        if is_fallback:
+                        engine = event.get("engine") or ("rule" if is_fallback else "llm")
+                        if is_fallback and engine == "rule":
                             yield _sse({
                                 "type": "error",
                                 "message": "模型暂时不可用，已使用本地推荐",
+                            })
+                        elif is_fallback and engine == "web":
+                            yield _sse({
+                                "type": "error",
+                                "message": "模型暂时不可用，已自动联网搜索",
                             })
                         if final_content:
                             db.add(ChatMessage(
@@ -149,7 +155,7 @@ async def chat(
                             "type": "final",
                             "content": final_content,
                             "tools_used": tools_used,
-                            "engine": "rule" if is_fallback else "llm",
+                            "engine": engine,
                         })
                         yield "data: [DONE]\n\n"
                         return
