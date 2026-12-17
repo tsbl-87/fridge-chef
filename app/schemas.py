@@ -208,3 +208,32 @@ class DailyProgressOut(BaseModel):
     protein_g: ProgressBucketOut
     meal_count: int
     meals: list[MealLogOut] = Field(default_factory=list)
+
+
+class WeightLogCreate(BaseModel):
+    weight_kg: float = Field(ge=25, le=300)
+    recorded_at: datetime | None = None
+
+
+class WeightLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    weight_kg: float
+    recorded_at: datetime
+
+
+class WeightPoint(BaseModel):
+    date: date
+    weight_kg: float
+
+
+class WeightHistoryOut(BaseModel):
+    records: list[WeightLogOut] = Field(default_factory=list)
+    trend: list[WeightPoint] = Field(default_factory=list)
+    latest_weight_kg: float | None = None
+    previous_weight_kg: float | None = None
+    change_kg: float | None = None
+    trend_direction: Literal["up", "down", "stable"] | None = None
+    target_weight_kg: float | None = None
+    distance_to_target_kg: float | None = None

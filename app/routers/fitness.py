@@ -9,8 +9,17 @@ from sqlmodel import Session, select
 
 from app.database import get_session
 from app.deps import get_current_user
-from app.models import MealLog, Recipe, User, utcnow
-from app.schemas import DailyProgressOut, MealLogCreate, MealLogOut, ProgressBucketOut
+from app.models import MealLog, Recipe, User, WeightLog, utcnow
+from app.schemas import (
+    DailyProgressOut,
+    MealLogCreate,
+    MealLogOut,
+    ProgressBucketOut,
+    WeightHistoryOut,
+    WeightLogCreate,
+    WeightLogOut,
+    WeightPoint,
+)
 from app.services.fitness import targets_for_user
 
 router = APIRouter(prefix="/api/fitness", tags=["fitness"])
@@ -145,4 +154,65 @@ def daily_progress(
         ),
         meal_count=len(meals),
         meals=[MealLogOut.model_validate(log) for log in meals],
+    )
+
+
+@router.post("/weight", response_model=WeightLogOut, status_code=201, summary="记一次体重")
+def log_weight(
+    payload: WeightLogCreate,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> WeightLog:
+    recorded_at = (
+        _as_utc(payload.recorded_at) if payload.recorded_at is not None else utcnow()
+    )
+    log = WeightLog(
+        user_id=current_user.id or 0,
+        weight_kg=round(payload.weight_kg, 2),
+        recorded_at=recorded_at,
+    )
+    session.add(log)
+    session.commit()
+    session.refresh(log)
+    return log
+
+
+@router.get("/weight", response_model=WeightHistoryOut, summary="体重历史、趋势与距目标")
+def weight_history(
+    limit: int = Query(default=100, ge=1, le=500),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> WeightHistoryOut:
+    rows = list(
+        session.exec(
+            select(WeightLog)
+            .where(WeightLog.user_id == current_user.id)
+            .order_by(WeightLog.recorded_at.asc(), WeightLog.id.asc())
+        ).all()
+    )
+    records = rows[-limit:]
+    trend = [
+        WeightPoint(date=_local_date(row.recorded_at), weight_kg=row.weight_kg)
+        for row in records
+    ]
+    latest = records[-1].weight_kg if records else None
+    previous = records[-2].weight_kg if len(records) >= 2 else None
+    change = round(latest - previous, 2) if latest is not None and previous is not None else None
+    direction = None
+    if change is not None:
+        direction = "down" if change < -0.01 else "up" if change > 0.01 else "stable"
+    target = current_user.target_weight_kg
+    return WeightHistoryOut(
+        records=[WeightLogOut.model_validate(row) for row in records],
+        trend=trend,
+        latest_weight_kg=latest,
+        previous_weight_kg=previous,
+        change_kg=change,
+        trend_direction=direction,
+        target_weight_kg=target,
+        distance_to_target_kg=(
+            round(abs(latest - target), 2)
+            if latest is not None and target is not None
+            else None
+        ),
     )
