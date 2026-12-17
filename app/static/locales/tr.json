@@ -124,5 +124,13 @@
   "当前已选健身目标；要改目标，去聊天里说「选择健身目标」。": "Şu anda fitness hedefleri seçili; değiştirmek için sohbette “Fitness hedeflerini seç” yazın.",
   "只做健康信息参考，不诊断、不开药、不能替代医生。要改模式，去聊天里说「医疗健康」或「选择健身目标」。": "Yalnızca genel sağlık bilgisi; tanı konulmaz, ilaç yazılmaz, doktorun yerine geçmez. Modu değiştirmek için sohbette “Sağlık” ya da “Fitness hedeflerini seç” yazın.",
   "搜索语言": "Dil ara",
-  "没有匹配的语言": "Eşleşen dil bulunamadı"
+  "没有匹配的语言": "Eşleşen dil bulunamadı",
+  "当前离线": "Şu anda çevrimdışısınız",
+  "页面已打开，但暂时无法使用 FridgeChef": "Sayfa açık, ancak FridgeChef geçici olarak kullanılamıyor",
+  "FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。": "FridgeChef'in çalışması için internet bağlantısı gerekir. İnternete bağlanıp yeniden deneyin; bağlantı geri geldiğinde sayfanın kilidi otomatik olarak açılır.",
+  "重新检测": "Tekrar kontrol et",
+  "正在检测网络…": "Ağ kontrol ediliyor…",
+  "仍然无法连接网络，请检查网络设置后再试。": "Hâlâ ağa bağlanılamıyor. Lütfen ağ ayarlarınızı kontrol edip tekrar deneyin.",
+  "需要联网": "İnternet gerekli",
+  "页面可以离线打开，但需要连接网络后才能使用。断网时所有功能会暂时不可用，恢复网络后自动恢复。": "Sayfa çevrimdışıyken açılabilir, ancak kullanılabilmesi için internet bağlantısı gerekir. Bağlantı yokken tüm özellikler geçici olarak kullanılamaz ve bağlantı geri geldiğinde otomatik olarak yeniden çalışır."
 }

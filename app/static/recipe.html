@@ -50,8 +50,18 @@
   </main>
 
   <footer class="site-footer">FridgeChef · 做菜的时候，让小胜念给你听</footer>
+  <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
+    <div class="offline-card">
+      <p class="offline-kicker">当前离线</p>
+      <h2 id="offlineTitle">页面已打开，但暂时无法使用 FridgeChef</h2>
+      <p id="offlineDesc">FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。</p>
+      <button id="offlineRetryBtn" class="primary-button" type="button">重新检测</button>
+      <p id="offlineRetryStatus" class="offline-retry-status" role="status" aria-live="polite"></p>
+    </div>
+  </div>
   <script src="/static/locales.js" defer></script>
   <script src="/static/i18n.js" defer></script>
+  <script src="/static/online-gate.js" defer></script>
   <script src="/static/recipe.js" defer></script>
 </body>
 </html>

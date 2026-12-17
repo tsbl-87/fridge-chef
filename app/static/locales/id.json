@@ -124,5 +124,13 @@
   "当前已选健身目标；要改目标，去聊天里说「选择健身目标」。": "Target kebugaran sudah dipilih; untuk mengubahnya, katakan «Pilih target kebugaran» di chat.",
   "只做健康信息参考，不诊断、不开药、不能替代医生。要改模式，去聊天里说「医疗健康」或「选择健身目标」。": "Hanya untuk informasi kesehatan, tidak mendiagnosis, tidak meresepkan obat, dan bukan pengganti dokter. Untuk mengubah mode, katakan «Kesehatan medis» atau «Pilih target kebugaran» di chat.",
   "搜索语言": "Cari bahasa",
-  "没有匹配的语言": "Tidak ada bahasa yang ditemukan"
+  "没有匹配的语言": "Tidak ada bahasa yang ditemukan",
+  "当前离线": "Anda sedang offline",
+  "页面已打开，但暂时无法使用 FridgeChef": "Halaman terbuka, tetapi FridgeChef untuk sementara tidak tersedia",
+  "FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。": "FridgeChef memerlukan koneksi internet agar bisa digunakan. Sambungkan ke internet lalu coba lagi; halaman akan terbuka otomatis setelah koneksi kembali.",
+  "重新检测": "Periksa lagi",
+  "正在检测网络…": "Memeriksa jaringan…",
+  "仍然无法连接网络，请检查网络设置后再试。": "Masih belum dapat terhubung ke internet. Periksa pengaturan jaringan lalu coba lagi.",
+  "需要联网": "Perlu internet",
+  "页面可以离线打开，但需要连接网络后才能使用。断网时所有功能会暂时不可用，恢复网络后自动恢复。": "Halaman dapat dibuka secara offline, tetapi FridgeChef memerlukan koneksi internet agar bisa digunakan. Semua fitur untuk sementara tidak tersedia saat offline dan akan aktif kembali otomatis setelah koneksi pulih."
 }

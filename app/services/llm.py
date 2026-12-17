@@ -106,8 +106,6 @@ class LLMClient:
         timeout: float = 60.0,
         transport: httpx.AsyncBaseTransport | None = None,
     ):
-        # 真实 HTTP 只在显式传入测试用 transport 时允许；离线版本不启用外部大模型。
-        self._has_test_transport = transport is not None
         self.base_url = (base_url or settings.llm_base_url).rstrip("/")
         self.api_key = api_key if api_key is not None else settings.llm_api_key
         self.model = model or settings.llm_model
@@ -135,8 +133,6 @@ class LLMClient:
         tool_choice: str | None = None,
         **options: Any,
     ) -> LLMStream:
-        if not self._has_test_transport:
-            raise LLMNotConfigured("本地离线模式：已禁用外部大模型调用")
         if not self.api_key or self.api_key.strip() in {"sk-xxxx", "change-me"}:
             raise LLMNotConfigured("未配置 LLM_API_KEY")
         payload: dict[str, Any] = {

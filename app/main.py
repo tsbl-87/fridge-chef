@@ -17,6 +17,7 @@ from app.routers.profile import router as profile_router
 from app.routers.recipes import router as recipes_router
 from app.routers.voice import router as voice_router
 from app.routers.web import router as web_router
+from app.services.connectivity import is_online
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -104,3 +105,12 @@ def root() -> dict[str, str]:
 @app.get("/api/health", tags=["system"], summary="健康检查")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/api/connectivity", tags=["system"], summary="当前是否可以联网使用")
+def connectivity() -> dict[str, object]:
+    online = is_online()
+    return {
+        "online": online,
+        "message": "在线" if online else "当前离线：页面可以打开，但需要联网后才能使用",
+    }

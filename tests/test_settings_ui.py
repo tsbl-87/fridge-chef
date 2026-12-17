@@ -81,7 +81,7 @@ def test_locale_catalog_has_complete_major_languages() -> None:
     baseline = None
     for path in files:
         data = json.loads(path.read_text(encoding="utf-8"))
-        assert len(data) == 126
+        assert len(data) == 134
         assert all(isinstance(value, str) and value.strip() for value in data.values())
         if baseline is None:
             baseline = set(data)

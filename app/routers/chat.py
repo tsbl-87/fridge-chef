@@ -139,7 +139,7 @@ async def chat(
                         if is_fallback and engine == "rule":
                             yield _sse({
                                 "type": "error",
-                                "message": "本地离线模式：已用本地规则回复",
+                                "message": "AI 服务暂时不可用，已使用本地推荐",
                             })
                         elif is_fallback and engine == "web":
                             yield _sse({

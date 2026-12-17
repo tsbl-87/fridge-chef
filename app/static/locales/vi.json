@@ -124,5 +124,13 @@
   "当前已选健身目标；要改目标，去聊天里说「选择健身目标」。": "Đã chọn mục tiêu thể lực; để đổi mục tiêu, hãy nói \"Chọn mục tiêu thể lực\" trong trò chuyện.",
   "只做健康信息参考，不诊断、不开药、不能替代医生。要改模式，去聊天里说「医疗健康」或「选择健身目标」。": "Chỉ dùng để tham khảo thông tin sức khỏe, không chẩn đoán, không kê đơn và không thể thay thế bác sĩ. Để đổi chế độ, hãy nói \"Y tế & sức khỏe\" hoặc \"Chọn mục tiêu thể lực\" trong trò chuyện.",
   "搜索语言": "Tìm ngôn ngữ",
-  "没有匹配的语言": "Không tìm thấy ngôn ngữ"
+  "没有匹配的语言": "Không tìm thấy ngôn ngữ",
+  "当前离线": "Bạn đang ngoại tuyến",
+  "页面已打开，但暂时无法使用 FridgeChef": "Trang đã mở nhưng tạm thời không thể sử dụng FridgeChef",
+  "FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。": "FridgeChef cần kết nối internet để sử dụng. Vui lòng kết nối mạng rồi thử lại; trang sẽ tự động mở khóa khi có kết nối trở lại.",
+  "重新检测": "Kiểm tra lại",
+  "正在检测网络…": "Đang kiểm tra mạng…",
+  "仍然无法连接网络，请检查网络设置后再试。": "Vẫn không thể kết nối internet. Vui lòng kiểm tra cài đặt mạng rồi thử lại.",
+  "需要联网": "Cần kết nối internet",
+  "页面可以离线打开，但需要连接网络后才能使用。断网时所有功能会暂时不可用，恢复网络后自动恢复。": "Trang có thể mở khi ngoại tuyến, nhưng cần kết nối internet để sử dụng. Khi mất mạng, mọi tính năng tạm thời không khả dụng và sẽ tự động hoạt động trở lại khi có mạng."
 }

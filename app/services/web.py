@@ -123,8 +123,6 @@ def search_web(
         raise WebError("搜索词不能为空")
     if len(q) > 200:
         raise WebError("搜索词太长（最多 200 字）")
-    if client is None:
-        raise WebError("本地离线模式：已禁用联网搜索")
     n = max(1, min(int(max_results or 5), 10))
     close_client = client is None
     cli = client or httpx.Client(
@@ -232,8 +230,6 @@ def fetch_webpage(
     max_chars: int = 6000,
 ) -> dict[str, Any]:
     """读取公开网页正文（限制 2.5MB、最多 4 次重定向、默认截断到 6000 字）。"""
-    if client is None:
-        raise WebError("本地离线模式：已禁用网页抓取")
     close_client = client is None
     cli = client or httpx.Client(
         timeout=timeout,

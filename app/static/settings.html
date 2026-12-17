@@ -85,8 +85,8 @@
 
       <section class="settings-section" aria-labelledby="runtimeHeading">
         <h2 id="runtimeHeading">运行模式</h2>
-        <p class="settings-mode">本地离线</p>
-        <p class="settings-hint">页面、菜谱、对话规则和设置都在本机运行，不调用外部大模型、联网搜索或在线资源。</p>
+        <p class="settings-mode">需要联网</p>
+        <p class="settings-hint">页面可以离线打开，但需要连接网络后才能使用。断网时所有功能会暂时不可用，恢复网络后自动恢复。</p>
       </section>
 
       <p id="settingsStatus" class="settings-status" role="status" aria-live="polite"></p>
@@ -94,8 +94,18 @@
   </main>
 
   <footer class="site-footer">FridgeChef · 语言、播报和模式，都可以自己选</footer>
+  <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
+    <div class="offline-card">
+      <p class="offline-kicker">当前离线</p>
+      <h2 id="offlineTitle">页面已打开，但暂时无法使用 FridgeChef</h2>
+      <p id="offlineDesc">FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。</p>
+      <button id="offlineRetryBtn" class="primary-button" type="button">重新检测</button>
+      <p id="offlineRetryStatus" class="offline-retry-status" role="status" aria-live="polite"></p>
+    </div>
+  </div>
   <script src="/static/locales.js" defer></script>
   <script src="/static/i18n.js" defer></script>
+  <script src="/static/online-gate.js" defer></script>
   <script src="/static/settings.js" defer></script>
 </body>
 </html>

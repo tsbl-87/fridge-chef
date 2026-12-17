@@ -124,5 +124,13 @@
   "当前已选健身目标；要改目标，去聊天里说「选择健身目标」。": "Gli obiettivi fitness sono selezionati; per modificarli, scrivi in chat «Scegli gli obiettivi fitness».",
   "只做健康信息参考，不诊断、不开药、不能替代医生。要改模式，去聊天里说「医疗健康」或「选择健身目标」。": "Solo informazioni generali sulla salute; non formula diagnosi né prescrizioni e non sostituisce il medico. Per cambiare modalità, scrivi in chat «Salute» o «Scegli gli obiettivi fitness».",
   "搜索语言": "Cerca lingue",
-  "没有匹配的语言": "Nessuna lingua trovata"
+  "没有匹配的语言": "Nessuna lingua trovata",
+  "当前离线": "Sei offline",
+  "页面已打开，但暂时无法使用 FridgeChef": "La pagina è aperta, ma FridgeChef non è temporaneamente disponibile.",
+  "FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。": "FridgeChef richiede una connessione a Internet per funzionare. Connettiti a Internet e riprova; la pagina si sbloccherà automaticamente quando la connessione torna disponibile.",
+  "重新检测": "Controlla di nuovo",
+  "正在检测网络…": "Controllo della rete…",
+  "仍然无法连接网络，请检查网络设置后再试。": "Non è ancora possibile connettersi a Internet. Controlla le impostazioni di rete e riprova.",
+  "需要联网": "Richiede Internet",
+  "页面可以离线打开，但需要连接网络后才能使用。断网时所有功能会暂时不可用，恢复网络后自动恢复。": "La pagina può aprirsi offline, ma FridgeChef richiede una connessione a Internet per funzionare. Senza connessione, tutte le funzioni sono temporaneamente non disponibili e si riattivano automaticamente quando la rete torna disponibile."
 }

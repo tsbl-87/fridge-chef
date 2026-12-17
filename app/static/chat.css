@@ -54,6 +54,52 @@ button:disabled {
   outline-offset: 2px;
 }
 
+.offline-gate {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow-y: auto;
+  background: rgba(245, 240, 226, 0.97);
+}
+
+.offline-card {
+  width: min(100%, 520px);
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 16px 40px rgba(30, 56, 43, 0.12);
+}
+
+.offline-kicker {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.offline-card h2 {
+  margin: 0 0 10px;
+  font-size: 1.36rem;
+  line-height: 1.4;
+}
+
+.offline-card p {
+  margin: 0 0 18px;
+  color: var(--muted);
+  line-height: 1.75;
+}
+
+.offline-card .offline-retry-status {
+  min-height: 1.5em;
+  margin: 12px 0 0;
+  font-size: 0.88rem;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
