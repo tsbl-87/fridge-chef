@@ -30,10 +30,12 @@
   let mode = "login";
   let busy = false;
   let token = localStorage.getItem(TOKEN_KEY) || "";
-  let speechRecognition = null;
-  let listening = false;
-  let voiceError = "";
   let voiceTranscript = "";
+  let voiceState = "idle";
+  let localStream = null;
+  let localRecorder = null;
+  let localChunks = [];
+  let voiceRequestId = 0;
   let autoSpeak = localStorage.getItem("fridgechef_auto_speak") !== "0";
   let speakingUtterance = null;
   let speakingBubble = null;
@@ -93,105 +95,247 @@
   }
 
   function updateVoiceUi() {
-    voiceBtn.classList.toggle("is-listening", listening);
-    voiceBtn.setAttribute("aria-pressed", String(listening));
-    voiceBtn.textContent = listening ? "正在听，松开" : "按住说话";
+    const recording = voiceState === "recording";
+    voiceBtn.classList.toggle("is-listening", recording);
+    voiceBtn.setAttribute("aria-pressed", String(recording));
+    voiceBtn.textContent = recording ? "正在听，松开" : "按住说话";
+    voiceBtn.disabled = busy || voiceState === "transcribing";
   }
 
-  function startVoiceInput() {
-    if (listening) return;
-    if (busy) {
-      setVoiceStatus("助手还在回复，请稍等一下再语音输入。");
-      return;
+  function supportsLocalVoice() {
+    return Boolean(
+      navigator.mediaDevices
+      && typeof navigator.mediaDevices.getUserMedia === "function"
+      && typeof window.MediaRecorder !== "undefined"
+      && (window.AudioContext || window.webkitAudioContext)
+    );
+  }
+
+  function stopLocalStream(stream) {
+    if (!stream || typeof stream.getTracks !== "function") return;
+    stream.getTracks().forEach((track) => {
+      try {
+        track.stop();
+      } catch (_error) {
+        // 已经停止的音轨不需要再处理。
+      }
+    });
+  }
+
+  function audioBufferToWav(audioBuffer, targetRate = 16000) {
+    const input = audioBuffer.getChannelData(0);
+    const sourceRate = audioBuffer.sampleRate || targetRate;
+    const ratio = sourceRate / targetRate;
+    const length = Math.max(1, Math.ceil(input.length / ratio));
+    const pcm = new Int16Array(length);
+    for (let i = 0; i < length; i += 1) {
+      const position = i * ratio;
+      const index = Math.floor(position);
+      const fraction = position - index;
+      const first = input[index] || 0;
+      const second = input[index + 1] !== undefined ? input[index + 1] : first;
+      const sample = Math.max(-1, Math.min(1, first + (second - first) * fraction));
+      pcm[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
     }
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Recognition) {
-      setVoiceStatus("麦克风不可用，请用文字输入");
-      return;
-    }
-    voiceError = "";
-    voiceTranscript = "";
-    stopSpeaking();
-    let rec;
+    const buffer = new ArrayBuffer(44 + pcm.length * 2);
+    const view = new DataView(buffer);
+    const writeText = (offset, text) => {
+      for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i));
+    };
+    writeText(0, "RIFF");
+    view.setUint32(4, 36 + pcm.length * 2, true);
+    writeText(8, "WAVE");
+    writeText(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, targetRate, true);
+    view.setUint32(28, targetRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeText(36, "data");
+    view.setUint32(40, pcm.length * 2, true);
+    pcm.forEach((sample, index) => view.setInt16(44 + index * 2, sample, true));
+    return new Blob([view], { type: "audio/wav" });
+  }
+
+  async function encodeBlobToWav(blob) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) throw new Error("audio context unavailable");
+    const context = new AudioContextClass();
     try {
-      rec = new Recognition();
-    } catch (_error) {
-      setVoiceStatus("麦克风不可用，请用文字输入");
+      const audioBuffer = await context.decodeAudioData(await blob.arrayBuffer());
+      return audioBufferToWav(audioBuffer, 16000);
+    } finally {
+      try {
+        await context.close();
+      } catch (_error) {
+        // 某些浏览器不能手动关闭；本次转码结束后会自行回收。
+      }
+    }
+  }
+
+  async function handleRecordingStop(requestId, mimeType) {
+    const captured = localChunks.slice();
+    localChunks = [];
+    if (localStream) {
+      stopLocalStream(localStream);
+      localStream = null;
+    }
+    localRecorder = null;
+    if (requestId !== voiceRequestId) return;
+    if (!captured.length) {
+      voiceState = "idle";
+      updateVoiceUi();
+      setVoiceStatus("没有听清，请再试一次或直接用文字输入。");
       return;
     }
-    rec.lang = "zh-CN";
-    rec.continuous = false;
-    rec.interimResults = true;
-    rec.maxAlternatives = 1;
-    rec.onstart = () => {
-      listening = true;
-      updateVoiceUi();
-      setVoiceStatus("正在听，松开按钮结束。");
-    };
-    rec.onresult = (event) => {
-      let finalText = "";
-      let interimText = "";
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const result = event.results[i];
-        const piece = result[0] && result[0].transcript ? result[0].transcript : "";
-        if (result.isFinal) finalText += piece;
-        else interimText += piece;
+    try {
+      const wav = await encodeBlobToWav(new Blob(captured, { type: mimeType || "audio/webm" }));
+      if (requestId !== voiceRequestId) return;
+      const response = await fetch("/api/voice/transcribe", {
+        method: "POST",
+        headers: { ...authHeaders(), "Content-Type": "audio/wav" },
+        body: wav,
+      });
+      if (requestId !== voiceRequestId) return;
+      if (response.status === 401) {
+        voiceState = "idle";
+        updateVoiceUi();
+        showAuth();
+        authError.textContent = "登录已过期，请重新登录。";
+        return;
       }
-      if (finalText.trim()) {
-        voiceTranscript = finalText.trim();
+      if (!response.ok) throw new Error("speech transcription failed");
+      const data = await readJson(response);
+      if (requestId !== voiceRequestId) return;
+      const text = (data.text || "").trim();
+      voiceState = "idle";
+      updateVoiceUi();
+      if (text) {
+        voiceTranscript = text;
         messageInput.value = voiceTranscript;
-      } else if (interimText.trim()) {
-        messageInput.value = interimText.trim();
-      }
-    };
-    rec.onerror = (event) => {
-      if ((event.error || "") === "aborted") return;
-      voiceError = "麦克风不可用，请用文字输入";
-      setVoiceStatus(voiceError);
-    };
-    rec.onend = () => {
-      listening = false;
-      if (speechRecognition === rec) speechRecognition = null;
-      updateVoiceUi();
-      if (voiceError) {
-        setVoiceStatus(voiceError);
-      } else if (voiceTranscript) {
         setVoiceStatus("已转成文字，确认后点发送。");
         messageInput.focus();
       } else {
         setVoiceStatus("没有听清，请再试一次或直接用文字输入。");
       }
-    };
-    speechRecognition = rec;
-    try {
-      rec.start();
     } catch (_error) {
-      speechRecognition = null;
-      listening = false;
+      if (requestId !== voiceRequestId) return;
+      voiceState = "idle";
       updateVoiceUi();
-      setVoiceStatus("麦克风不可用，请用文字输入");
+      setVoiceStatus("语音识别失败，请重试或用文字输入。");
     }
   }
 
-  function stopVoiceInput() {
-    if (!speechRecognition) return;
+  async function startVoiceInput() {
+    if (voiceState !== "idle") return;
+    if (busy) {
+      setVoiceStatus("助手还在回复，请稍等一下再语音输入。");
+      return;
+    }
+    if (!supportsLocalVoice()) {
+      setVoiceStatus("麦克风不可用，请用文字输入");
+      return;
+    }
+    voiceTranscript = "";
+    stopSpeaking();
+    voiceState = "starting";
+    const requestId = ++voiceRequestId;
+    setVoiceStatus("正在打开麦克风…");
+    let stream;
     try {
-      speechRecognition.stop();
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (_error) {
-      // 浏览器已经结束识别时，stop 可能抛错；忽略即可。
+      if (requestId !== voiceRequestId) return;
+      voiceState = "idle";
+      updateVoiceUi();
+      setVoiceStatus("麦克风不可用，请用文字输入");
+      return;
+    }
+    if (requestId !== voiceRequestId) {
+      stopLocalStream(stream);
+      return;
+    }
+    localStream = stream;
+    localChunks = [];
+    let recorder;
+    try {
+      recorder = new MediaRecorder(stream);
+    } catch (_error) {
+      stopLocalStream(stream);
+      localStream = null;
+      voiceState = "idle";
+      updateVoiceUi();
+      setVoiceStatus("麦克风不可用，请用文字输入");
+      return;
+    }
+    localRecorder = recorder;
+    recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size) localChunks.push(event.data);
+    };
+    recorder.onstop = () => {
+      handleRecordingStop(requestId, recorder.mimeType);
+    };
+    try {
+      recorder.start();
+    } catch (_error) {
+      localRecorder = null;
+      stopLocalStream(stream);
+      localStream = null;
+      voiceState = "idle";
+      updateVoiceUi();
+      setVoiceStatus("麦克风不可用，请用文字输入");
+      return;
+    }
+    voiceState = "recording";
+    updateVoiceUi();
+    setVoiceStatus("正在听，松开按钮结束。");
+  }
+
+  function stopVoiceInput() {
+    if (voiceState === "starting") {
+      voiceRequestId += 1;
+      voiceState = "idle";
+      updateVoiceUi();
+      setVoiceStatus("");
+      return;
+    }
+    if (voiceState !== "recording" || !localRecorder) return;
+    voiceState = "transcribing";
+    updateVoiceUi();
+    setVoiceStatus("正在转成文字…");
+    try {
+      localRecorder.stop();
+    } catch (_error) {
+      localRecorder = null;
+      if (localStream) {
+        stopLocalStream(localStream);
+        localStream = null;
+      }
+      voiceState = "idle";
+      updateVoiceUi();
+      setVoiceStatus("语音识别失败，请重试或用文字输入。");
     }
   }
 
   function abortVoiceInput() {
-    if (!speechRecognition) return;
-    const rec = speechRecognition;
-    speechRecognition = null;
-    listening = false;
-    try {
-      rec.abort();
-    } catch (_error) {
-      // 已经结束的识别器不需要再处理。
+    voiceRequestId += 1;
+    if (localRecorder) {
+      localRecorder.onstop = null;
+      try {
+        if (localRecorder.state !== "inactive") localRecorder.stop();
+      } catch (_error) {
+        // 录音已经停止时不需要再处理。
+      }
+      localRecorder = null;
     }
+    if (localStream) {
+      stopLocalStream(localStream);
+      localStream = null;
+    }
+    localChunks = [];
+    voiceState = "idle";
     updateVoiceUi();
   }
 
@@ -239,7 +383,9 @@
       const voices = window.speechSynthesis.getVoices
         ? window.speechSynthesis.getVoices()
         : [];
-      const zhVoice = voices.find((voice) => voice.lang && voice.lang.toLowerCase().startsWith("zh"));
+      const localVoices = voices.filter((voice) => voice.localService === true);
+      const zhVoice = localVoices.find((voice) => voice.lang && voice.lang.toLowerCase().startsWith("zh"))
+        || localVoices.find((voice) => voice.lang);
       if (zhVoice) utterance.voice = zhVoice;
     } catch (_error) {
       // 有些浏览器拿不到 voice 列表，用默认声音也可以。
@@ -317,6 +463,7 @@
     newChatBtn.disabled = value;
     if (value) stopVoiceInput();
     chatStatus.textContent = value ? "冰箱助手正在想，请稍等。" : "回复完成。";
+    updateVoiceUi();
   }
 
   function addToolChip(bubble, name, summary, args) {
@@ -551,11 +698,11 @@
   });
 
   window.addEventListener("pointerup", () => {
-    if (speechRecognition) stopVoiceInput();
+    if (voiceState === "starting" || voiceState === "recording") stopVoiceInput();
   });
 
   window.addEventListener("pointercancel", () => {
-    if (speechRecognition) stopVoiceInput();
+    if (voiceState === "starting" || voiceState === "recording") stopVoiceInput();
   });
 
   voiceBtn.addEventListener("keydown", (event) => {
@@ -568,7 +715,7 @@
   voiceBtn.addEventListener("keyup", (event) => {
     if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
-      stopVoiceInput();
+      if (voiceState === "starting" || voiceState === "recording") stopVoiceInput();
     }
   });
 
