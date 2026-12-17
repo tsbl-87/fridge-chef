@@ -1,0 +1,8 @@
+# FridgeChef 运行 + 测试依赖（T-06 起；T-07 再补配置相关）
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+pydantic>=2.7,<3.0
+
+# 测试
+pytest>=8.0,<9.0
+httpx>=0.27,<1.0
