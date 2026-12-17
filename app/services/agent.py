@@ -1,0 +1,183 @@
+"""Agent loop + Function Calling（T-19）。"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import AsyncIterator
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import or_
+from sqlmodel import Session, select
+
+from app.models import PantryItem, Recipe, User
+from app.services.llm import LLMClient, LLMError, LLMNotConfigured
+from app.services.recipe_engine import recommend_recipes
+from app.services.tools import TOOLS, execute_tool, tool_result_to_json
+
+MAX_TOOL_ROUNDS = 3
+
+_PROMPT_FILE = Path(__file__).resolve().parent.parent / "prompts" / "system.md"
+
+
+def system_prompt() -> str:
+    return _PROMPT_FILE.read_text(encoding="utf-8")
+
+
+def fallback_chat(message: str, *, current_user: User, session: Session) -> dict[str, Any]:
+    """大模型不可用时的本地兜底：用现有食材 + 提到的食材做规则推荐。"""
+    pantry_names = list(
+        session.exec(
+            select(PantryItem.name).where(PantryItem.user_id == current_user.id)
+        ).all()
+    )
+    recipes = list(
+        session.exec(
+            select(Recipe).where(
+                or_(Recipe.owner_id.is_(None), Recipe.owner_id == current_user.id)
+            )
+        ).all()
+    )
+    all_names: list[str] = []
+    for r in recipes:
+        for ing in r.ingredients or []:
+            if isinstance(ing, dict) and ing.get("name"):
+                all_names.append(str(ing["name"]))
+    mentioned = list(dict.fromkeys(n for n in all_names if n and n in (message or "")))
+
+    available = list(dict.fromkeys([*pantry_names, *mentioned]))
+    if not available:
+        text = (
+            "目前大模型不可用，已切换到本地规则。你的冰箱里还没有食材，"
+            "先添加食材（或告诉我你想吃什么）我再推荐。"
+        )
+        return {"text": text, "engine": "rule", "recommendations": []}
+
+    rows = recommend_recipes(
+        recipes,
+        pantry_names,
+        limit=3,
+        goal=current_user.goal,
+        extra_ingredients=mentioned,
+        taste_prefs=current_user.taste_prefs or [],
+        exclude_allergens=current_user.allergens or [],
+    )
+    if not rows:
+        text = "目前大模型不可用，已切换到本地规则。按现在这些食材，我暂时没找到合适的菜谱。"
+        return {"text": text, "engine": "rule", "recommendations": []}
+
+    lines = ["大模型暂时不可用，已用本地规则给你推荐："]
+    recs = []
+    for i, row in enumerate(rows, 1):
+        r = row["recipe"]
+        miss = "、".join(row["missing_ingredients"]) or "无"
+        lines.append(
+            f"{i}. {r.title}（{r.time_minutes} 分钟，{r.calories_kcal} kcal，"
+            f"蛋白 {r.protein_g:g} g；缺：{miss}）"
+        )
+        recs.append({
+            "id": r.id, "title": r.title, "time_minutes": r.time_minutes,
+            "calories_kcal": r.calories_kcal, "protein_g": r.protein_g,
+            "match_score": row["match_score"],
+            "missing_ingredients": row["missing_ingredients"],
+        })
+    lines.append("（以上为本地规则推荐，营养为估算。）")
+    return {"text": "\n".join(lines), "engine": "rule", "recommendations": recs}
+
+
+def _tool_call_payload(call: Any) -> dict[str, Any]:
+    return {
+        "id": call.id,
+        "type": "function",
+        "function": {"name": call.name, "arguments": call.arguments or "{}"},
+    }
+
+
+async def run_agent(
+    message: str,
+    *,
+    current_user: User,
+    session: Session,
+    history: list[dict[str, Any]] | None = None,
+    client: LLMClient | None = None,
+) -> AsyncIterator[dict[str, Any]]:
+    """一次对话：流式文本 → 执行工具（≤3 轮）→ 最终文本。产出 dict 事件。
+
+    事件：{"type": "text", "text": ...}
+          {"type": "tool_call", "id", "name", "arguments", "result"}
+          {"type": "done", "finish_reason", "engine"?}
+    """
+    owns_client = client is None
+    llm = client or LLMClient()
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": system_prompt()},
+        *((history or [])[-10:]),
+        {"role": "user", "content": message},
+    ]
+
+    try:
+        for _round in range(MAX_TOOL_ROUNDS):
+            try:
+                stream = llm.stream_chat(messages, tools=TOOLS)
+                text_parts: list[str] = []
+                async for delta in stream:
+                    text_parts.append(delta)
+                    yield {"type": "text", "text": delta}
+            except (LLMNotConfigured, LLMError) as exc:
+                fallback = fallback_chat(message, current_user=current_user, session=session)
+                yield {"type": "text", "text": fallback["text"]}
+                yield {
+                    "type": "done",
+                    "finish_reason": "fallback",
+                    "engine": "rule",
+                    "error": str(exc),
+                }
+                return
+
+            if stream.finish_reason == "tool_calls" and stream.tool_calls:
+                messages.append({
+                    "role": "assistant",
+                    "content": "".join(text_parts),
+                    "tool_calls": [_tool_call_payload(c) for c in stream.tool_calls],
+                })
+                for call in stream.tool_calls:
+                    arguments: Any = {}
+                    error: dict[str, str] | None = None
+                    try:
+                        arguments = json.loads(call.arguments or "{}")
+                        if not isinstance(arguments, dict):
+                            error = {"error": "工具参数必须是 JSON 对象"}
+                    except (json.JSONDecodeError, TypeError):
+                        error = {"error": "工具参数不是合法 JSON"}
+                    result = (
+                        error
+                        if error is not None
+                        else execute_tool(
+                            call.name, arguments, current_user=current_user, session=session
+                        )
+                    )
+                    yield {
+                        "type": "tool_call",
+                        "id": call.id,
+                        "name": call.name,
+                        "arguments": arguments if isinstance(arguments, dict) else call.arguments,
+                        "result": result,
+                    }
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": call.id,
+                        "content": tool_result_to_json(result),
+                    })
+                continue
+
+            yield {"type": "done", "finish_reason": stream.finish_reason or "stop"}
+            return
+
+        yield {
+            "type": "text",
+            "text": "工具调用已经超过 3 轮了，我先停在这里。你可以换个说法再问我。",
+        }
+        yield {"type": "done", "finish_reason": "max_tool_rounds"}
+    finally:
+        if owns_client:
+            await llm.aclose()
