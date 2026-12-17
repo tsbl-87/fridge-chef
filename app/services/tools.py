@@ -18,6 +18,7 @@ from app.models import (
     User,
 )
 from app.schemas import PantryItemCreate
+from app.services import web as web_service
 from app.services.recipe_engine import recommend_recipes as _engine_recommend
 
 
@@ -263,6 +264,33 @@ def create_reminder(
     }
 
 
+def web_search(
+    *,
+    current_user: User | None = None,
+    session: Session | None = None,
+    query: str,
+    max_results: int = 5,
+) -> dict[str, Any]:
+    """实时联网搜索（Bing RSS）。只返回公开网页的标题 / 链接 / 摘要。"""
+    try:
+        return web_service.search_web(query, max_results=max_results)
+    except web_service.WebError as exc:
+        raise ToolError(f"联网搜索失败：{exc}") from exc
+
+
+def fetch_webpage(
+    *,
+    current_user: User | None = None,
+    session: Session | None = None,
+    url: str,
+) -> dict[str, Any]:
+    """读取公开网页正文；会拦截 localhost / 内网 / 云元数据地址。"""
+    try:
+        return web_service.fetch_webpage(url)
+    except web_service.WebError as exc:
+        raise ToolError(str(exc)) from exc
+
+
 TOOL_FUNCTIONS = {
     "get_pantry": get_pantry,
     "add_pantry_items": add_pantry_items,
@@ -271,6 +299,8 @@ TOOL_FUNCTIONS = {
     "get_recipe": get_recipe,
     "add_shopping_items": add_shopping_items,
     "create_reminder": create_reminder,
+    "web_search": web_search,
+    "fetch_webpage": fetch_webpage,
 }
 
 
@@ -389,6 +419,21 @@ TOOLS = [
             "ingredient_id": {"type": "integer", "description": "可选，关联的食材 id"},
         },
         ["text", "remind_at"],
+    ),
+    _tool(
+        "web_search",
+        "实时联网搜索最新信息（菜谱、营养、食材、新闻等）；返回标题、链接、摘要和抓取时间。需要时再用 fetch_webpage 读正文。",
+        {
+            "query": {"type": "string", "description": "搜索关键词，例如：番茄炒蛋 热量"},
+            "max_results": {"type": "integer", "description": "返回条数 1-10，默认 5"},
+        },
+        ["query"],
+    ),
+    _tool(
+        "fetch_webpage",
+        "读取一个公开网页的正文（最多约 6000 字）；只支持 http/https 公网链接，不访问内网。",
+        {"url": {"type": "string", "description": "要读取的公开网页 URL"}},
+        ["url"],
     ),
 ]
 
