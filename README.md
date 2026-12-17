@@ -1,4 +1,4 @@
-# 冰箱清道夫 FridgeChef
+# 饮食健康管家 FridgeChef
 
 > 远程仓库：<https://gitee.com/tsbl-87/fridge-chef>
 
