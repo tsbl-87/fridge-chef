@@ -12,13 +12,16 @@ from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from app.models import (
+    MealLog,
     PantryItem,
     Recipe,
     Reminder,
     ShoppingItem,
     User,
+    WeightLog,
+    utcnow,
 )
-from app.schemas import PantryItemCreate
+from app.schemas import MealLogCreate, PantryItemCreate
 from app.services import web as web_service
 from app.services import fitness as fitness_service
 from app.services.exercise_engine import (
@@ -375,6 +378,211 @@ def get_fitness_profile(
     return {"profile": profile, "targets": targets}
 
 
+def _local_day(value: datetime) -> date:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone().date()
+
+
+def _meal_dict(log: MealLog) -> dict[str, Any]:
+    return {
+        "id": log.id,
+        "recipe_id": log.recipe_id,
+        "dish_name": log.dish_name,
+        "meal_type": log.meal_type,
+        "servings": log.servings,
+        "eaten_at": log.eaten_at.isoformat() if log.eaten_at else None,
+        "calories_kcal": log.calories_kcal,
+        "protein_g": log.protein_g,
+    }
+
+
+def _daily_progress_data(
+    current_user: User, session: Session, target_day: date
+) -> dict[str, Any]:
+    rows = list(
+        session.exec(
+            select(MealLog)
+            .where(MealLog.user_id == current_user.id)
+            .order_by(MealLog.eaten_at.desc(), MealLog.id.desc())
+        ).all()
+    )
+    meals = [log for log in rows if _local_day(log.eaten_at) == target_day]
+    consumed = round(sum(log.calories_kcal for log in meals), 1)
+    protein = round(sum(log.protein_g for log in meals), 1)
+    targets = fitness_service.targets_for_user(current_user)
+    calorie_target = targets["calorie_target_kcal"] if targets is not None else None
+    protein_target = targets["protein_target_g"] if targets is not None else None
+    result: dict[str, Any] = {
+        "date": target_day.isoformat(),
+        "calories": {
+            "consumed": consumed,
+            "target": calorie_target,
+            "remaining": (
+                round(calorie_target - consumed, 1)
+                if calorie_target is not None
+                else None
+            ),
+        },
+        "protein_g": {
+            "consumed": protein,
+            "target": protein_target,
+            "remaining": (
+                round(protein_target - protein, 1)
+                if protein_target is not None
+                else None
+            ),
+        },
+        "meal_count": len(meals),
+        "meals": [_meal_dict(log) for log in meals],
+    }
+    if targets is None:
+        result["message"] = (
+            "健身档案还没填完整，算不出每日热量和蛋白质目标；"
+            "请先到「健身档案」页补全身高、体重和活动量。"
+        )
+    return result
+
+
+def log_meal(
+    *,
+    current_user: User,
+    session: Session,
+    recipe_id: int | None = None,
+    meal_type: str = "lunch",
+    servings: float = 1,
+    dish_name: str | None = None,
+    eaten_at: str | datetime | None = None,
+    calories_kcal: int | None = None,
+    protein_g: float | None = None,
+) -> dict[str, Any]:
+    """记一餐：优先用菜谱 id 和份数计算，也支持手工给菜名与热量。"""
+    try:
+        payload = MealLogCreate(
+            recipe_id=recipe_id,
+            dish_name=dish_name,
+            meal_type=meal_type,
+            servings=servings,
+            eaten_at=eaten_at,
+            calories_kcal=calories_kcal,
+            protein_g=protein_g,
+        )
+    except ValidationError as exc:
+        raise ToolError(f"记餐参数不对：{exc.errors()[0].get('msg', '参数错误')}") from exc
+
+    recipe: Recipe | None = None
+    if payload.recipe_id is not None:
+        recipe = session.get(Recipe, payload.recipe_id)
+        if recipe is None or (
+            recipe.owner_id is not None and recipe.owner_id != current_user.id
+        ):
+            raise ToolError("菜谱不存在，或者不属于你")
+        calories = (
+            payload.calories_kcal
+            if payload.calories_kcal is not None
+            else round(recipe.calories_kcal * payload.servings)
+        )
+        protein = (
+            payload.protein_g
+            if payload.protein_g is not None
+            else round(recipe.protein_g * payload.servings, 1)
+        )
+        name = (payload.dish_name or "").strip() or recipe.title
+        source = "recipe"
+    else:
+        name = (payload.dish_name or "").strip()
+        if not name:
+            raise ToolError("请提供菜谱 recipe_id 或菜名 dish_name")
+        if payload.calories_kcal is None:
+            raise ToolError("手工记餐需要 calories_kcal")
+        calories = payload.calories_kcal
+        protein = payload.protein_g or 0.0
+        source = "manual"
+
+    eaten = payload.eaten_at if payload.eaten_at is not None else utcnow()
+    if eaten.tzinfo is None:
+        eaten = eaten.replace(tzinfo=datetime.now().astimezone().tzinfo)
+    eaten = eaten.astimezone(timezone.utc)
+    log = MealLog(
+        user_id=current_user.id or 0,
+        recipe_id=recipe.id if recipe is not None else None,
+        dish_name=name,
+        source=source,
+        meal_type=payload.meal_type,
+        servings=payload.servings,
+        eaten_at=eaten,
+        calories_kcal=int(calories),
+        protein_g=float(protein),
+    )
+    session.add(log)
+    session.commit()
+    session.refresh(log)
+    result = _meal_dict(log)
+    result["progress"] = _daily_progress_data(current_user, session, _local_day(eaten))
+    result["message"] = f"已记录这一餐：{name}（{payload.servings:g} 份）。"
+    return result
+
+
+def get_daily_progress(
+    *,
+    current_user: User,
+    session: Session,
+    date: str | None = None,
+) -> dict[str, Any]:
+    """读某天（默认今天）的饮食记录、已摄入、目标和剩余。"""
+    if date:
+        try:
+            target_day = dt.date.fromisoformat(date)
+        except ValueError as exc:
+            raise ToolError("date 要写成 YYYY-MM-DD") from exc
+    else:
+        target_day = datetime.now().astimezone().date()
+    return _daily_progress_data(current_user, session, target_day)
+
+
+def log_weight(
+    *,
+    current_user: User,
+    session: Session,
+    weight_kg: float,
+) -> dict[str, Any]:
+    """记录一次体重，返回体重、与上次的变化和距目标。"""
+    try:
+        weight = float(weight_kg)
+    except (TypeError, ValueError) as exc:
+        raise ToolError("体重 weight_kg 必须是数字") from exc
+    if not 25 <= weight <= 300:
+        raise ToolError("体重应在 25 到 300 kg 之间")
+    previous = session.exec(
+        select(WeightLog)
+        .where(WeightLog.user_id == current_user.id)
+        .order_by(WeightLog.recorded_at.desc(), WeightLog.id.desc())
+    ).first()
+    log = WeightLog(
+        user_id=current_user.id or 0,
+        weight_kg=round(weight, 2),
+        recorded_at=utcnow(),
+    )
+    session.add(log)
+    session.commit()
+    session.refresh(log)
+    result: dict[str, Any] = {
+        "id": log.id,
+        "weight_kg": log.weight_kg,
+        "recorded_at": log.recorded_at.isoformat(),
+        "message": f"已记录体重 {log.weight_kg:g} kg。",
+    }
+    if previous is not None:
+        result["previous_weight_kg"] = previous.weight_kg
+        result["change_kg"] = round(log.weight_kg - previous.weight_kg, 2)
+    if current_user.target_weight_kg is not None:
+        result["target_weight_kg"] = current_user.target_weight_kg
+        result["distance_to_target_kg"] = round(
+            abs(log.weight_kg - current_user.target_weight_kg), 2
+        )
+    return result
+
+
 def set_fitness_goals(
     *,
     current_user: User,
@@ -439,6 +647,9 @@ TOOL_FUNCTIONS = {
     "recommend_exercises": recommend_exercises,
     "get_daily_fitness_advice": get_daily_fitness_advice,
     "get_fitness_profile": get_fitness_profile,
+    "log_meal": log_meal,
+    "get_daily_progress": get_daily_progress,
+    "log_weight": log_weight,
     "set_fitness_goals": set_fitness_goals,
     "set_health_mode": set_health_mode,
 }
@@ -607,6 +818,43 @@ TOOLS = [
         "get_fitness_profile",
         "读当前用户的档案：方向（健身 / 普通 / 医疗健康）、多选健身目标、主目标以及 BMR / TDEE / 热量 / 蛋白质目标。用户问每天吃多少、目标或模式设置时先调用。",
         {},
+    ),
+    _tool(
+        "log_meal",
+        "记录用户吃的一餐（写入 meal_log）。用菜谱时传 recipe_id、meal_type 和份数，热量/蛋白按份数从菜谱计算；手工记餐传 dish_name、calories_kcal。用户说「记一下午饭的番茄炒蛋」时使用，不确定菜谱或餐次就先问。",
+        {
+            "recipe_id": {"type": "integer", "description": "菜谱 id；从 get_recipe / recommend_recipes 的结果里取"},
+            "meal_type": {
+                "type": "string",
+                "enum": ["breakfast", "lunch", "dinner", "snack"],
+                "description": "早餐 breakfast / 午餐 lunch / 晚餐 dinner / 加餐 snack，默认 lunch",
+            },
+            "servings": {"type": "number", "description": "份数，默认 1", "minimum": 0.1, "maximum": 20},
+            "dish_name": {"type": "string", "description": "菜名；菜谱记餐时可省；手工记餐时必填"},
+            "eaten_at": {"type": "string", "description": "可选的 ISO 日期时间，默认现在"},
+            "calories_kcal": {"type": "integer", "description": "仅手工记餐：这餐热量（kcal）", "minimum": 0},
+            "protein_g": {"type": "number", "description": "仅手工记餐：蛋白质（g）", "minimum": 0},
+        },
+    ),
+    _tool(
+        "get_daily_progress",
+        "读某天（默认今天）已经吃了多少、每日热量/蛋白质目标与剩余。用户问「今天还能吃多少 / 今日进度 / 已摄入多少」时必须调用。target 是 null 时说明档案不完整，要提示用户先补健身档案，不要编数字。",
+        {
+            "date": {"type": "string", "description": "可选 YYYY-MM-DD，默认今天"},
+        },
+    ),
+    _tool(
+        "log_weight",
+        "记录一次体重（kg）到 weight_log，返回和上次的变化、距目标。用户说「体重 68.5 公斤」或让记体重时使用。",
+        {
+            "weight_kg": {
+                "type": "number",
+                "description": "体重，单位 kg，范围 25-300",
+                "minimum": 25,
+                "maximum": 300,
+            },
+        },
+        ["weight_kg"],
     ),
     _tool(
         "set_fitness_goals",

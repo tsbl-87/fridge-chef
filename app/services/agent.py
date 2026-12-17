@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import AsyncIterator
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -313,6 +314,121 @@ def _exercise_fallback(message: str, current_user: User) -> dict[str, Any] | Non
     return {"text": "\n".join(lines), "engine": "rule", "recommendations": []}
 
 
+_PROGRESS_HINTS = (
+    "还能吃多少", "还可以吃多少", "还能吃多少热量", "今日进度", "今天进度",
+    "已摄入", "摄入多少", "今天吃了多少", "剩余热量", "还剩多少热量", "热量还剩",
+)
+
+
+def _progress_text(progress: dict[str, Any]) -> str:
+    calories = progress["calories"]
+    protein = progress["protein_g"]
+    if calories.get("target") is None:
+        return (
+            f"今天已摄入 {calories['consumed']:g} kcal、蛋白质 {protein['consumed']:g} g。"
+            "你的健身档案还没填完整，算不出每日目标；先到「健身档案」页补全身高、"
+            "体重和活动量，我不会编一个目标数给你。"
+        )
+    return (
+        f"今天已摄入 {calories['consumed']:g} / {calories['target']:g} kcal，"
+        f"剩余 {calories['remaining']:g} kcal；蛋白质 {protein['consumed']:g} / "
+        f"{protein['target']:g} g，剩余 {protein['remaining']:g} g。"
+        f"今天共 {progress['meal_count']} 条饮食记录。营养为估算，仅供参考。"
+    )
+
+
+def _tracking_fallback(
+    message: str, *, current_user: User, session: Session
+) -> dict[str, Any] | None:
+    """没有大模型时也能查今日进度、记体重和记一餐（只处理明确的短句）。"""
+    if any(word in message for word in _PROGRESS_HINTS):
+        args: dict[str, Any] = {}
+        if "昨天" in message:
+            args["date"] = (date.today() - timedelta(days=1)).isoformat()
+        result = execute_tool(
+            "get_daily_progress", args, current_user=current_user, session=session
+        )
+        if "error" in result:
+            return {"text": str(result["error"]), "engine": "rule", "recommendations": []}
+        return {"text": _progress_text(result), "engine": "rule", "recommendations": []}
+
+    if "体重" in message and "目标体重" not in message:
+        match = re.search(r"(\d{2,3}(?:\.\d+)?)\s*(kg|KG|公斤|千克|斤)", message)
+        if match:
+            weight = float(match.group(1))
+            if match.group(2) == "斤":
+                weight /= 2
+            result = execute_tool(
+                "log_weight",
+                {"weight_kg": weight},
+                current_user=current_user,
+                session=session,
+            )
+            if "error" in result:
+                return {"text": str(result["error"]), "engine": "rule", "recommendations": []}
+            text = f"已记录体重 {result['weight_kg']:g} kg。"
+            if result.get("change_kg") is not None:
+                change = result["change_kg"]
+                if change < 0:
+                    text += f"比上次下降 {abs(change):g} kg。"
+                elif change > 0:
+                    text += f"比上次上升 {change:g} kg。"
+                else:
+                    text += "和上次一样。"
+            if result.get("distance_to_target_kg") is not None:
+                text += (
+                    f"距目标体重 {result['target_weight_kg']:g} kg 还有 "
+                    f"{result['distance_to_target_kg']:g} kg。"
+                )
+            return {"text": text, "engine": "rule", "recommendations": []}
+
+    has_record_word = any(word in message for word in ("记一下", "记录", "帮我记", "记一餐", "记个", "记下"))
+    meal_words = (
+        ("早餐", "breakfast"), ("早饭", "breakfast"),
+        ("午餐", "lunch"), ("午饭", "lunch"), ("中午", "lunch"),
+        ("晚餐", "dinner"), ("晚饭", "dinner"), ("晚上", "dinner"),
+        ("加餐", "snack"), ("零食", "snack"),
+    )
+    meal_type = next((code for word, code in meal_words if word in message), None)
+    if (has_record_word or (meal_type is not None and "吃了" in message)):
+        recipes = list(
+            session.exec(
+                select(Recipe).where(
+                    or_(Recipe.owner_id.is_(None), Recipe.owner_id == current_user.id)
+                )
+            ).all()
+        )
+        hit = next((r for r in sorted(recipes, key=lambda x: len(x.title or ""), reverse=True)
+                    if r.title and r.title in message), None)
+        if hit is not None:
+            if meal_type is None:
+                return {
+                    "text": "这顿是早餐、午餐、晚餐还是加餐？告诉我餐次我再记。",
+                    "engine": "rule", "recommendations": [],
+                }
+            servings_match = re.search(r"(\d+(?:\.\d+)?)\s*份", message)
+            servings = float(servings_match.group(1)) if servings_match else 1
+            result = execute_tool(
+                "log_meal",
+                {"recipe_id": hit.id, "meal_type": meal_type, "servings": servings},
+                current_user=current_user,
+                session=session,
+            )
+            if "error" in result:
+                return {"text": str(result["error"]), "engine": "rule", "recommendations": []}
+            label = next(word for word, code in meal_words if code == meal_type and word != "中午")
+            text = (
+                f"已记录{label}：{result['dish_name']}（{result['servings']:g} 份），"
+                f"热量 {result['calories_kcal']} kcal、蛋白质 {result['protein_g']:g} g。"
+            )
+            return {
+                "text": text + _progress_text(result["progress"]),
+                "engine": "rule",
+                "recommendations": [{"id": hit.id, "title": hit.title}],
+            }
+    return None
+
+
 def fallback_chat(message: str, *, current_user: User, session: Session) -> dict[str, Any]:
     """大模型不可用时的兜底：本地优先；找不到就自动联网，不提示用户自己去搜。"""
     message = (message or "").strip()
@@ -324,6 +440,25 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
     exercise_answer = _exercise_fallback(message, current_user)
     if exercise_answer is not None:
         return exercise_answer
+    tracking_answer = _tracking_fallback(
+        message, current_user=current_user, session=session
+    )
+    if tracking_answer is not None:
+        return tracking_answer
+    message_goal = next((code for word, code in _EXERCISE_GOAL_WORDS if word in message), None)
+    if (
+        (message_goal is not None or "健身餐" in message)
+        and fitness_service.targets_for_user(current_user) is None
+    ):
+        return {
+            "text": (
+                "你的健身档案还没填完整，算不出热量和蛋白质目标。"
+                "先到「健身档案」页补全身高、体重和活动量（也要选目标），"
+                "我再按这些数字推荐；现在不会编一个目标给你。"
+            ),
+            "engine": "rule",
+            "recommendations": [],
+        }
     if any(word in message for word in _WEB_TRIGGER_WORDS):
         web_answer = _web_fallback_answer(message)
         if web_answer is not None:
@@ -383,7 +518,7 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
         recipes,
         pantry_names,
         limit=3,
-        goal=current_user.goal,
+        goal=message_goal or current_user.goal,
         extra_ingredients=mentioned,
         taste_prefs=current_user.taste_prefs or [],
         exclude_allergens=current_user.allergens or [],
