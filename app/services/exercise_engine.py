@@ -32,10 +32,39 @@ DISCLAIMER = (
     "请先咨询医生或专业教练；运动时量力而行，不舒服立即停止。"
 )
 
+SCENE_LABELS = {
+    "home": "居家健身",
+    "gym": "健身房健身",
+}
+SCENE_PROMPT = "请选择【居家健身】或【健身房健身】。"
+_SCENE_ALIASES = {
+    "home": "home",
+    "居家": "home",
+    "居家健身": "home",
+    "gym": "gym",
+    "健身房": "gym",
+    "健身房健身": "gym",
+}
+# 居家方案只用徒手动作；健身房方案使用健身房器械或常见健身器材。
+_SCENE_EQUIPMENT = {
+    "home": {"none"},
+    "gym": {"gym", "dumbbell", "band", "rope", "cardio_machine", "pool"},
+}
+
 _LEVEL_ALLOWED = {
     "beginner": {"入门"},
     "intermediate": {"入门", "进阶"},
 }
+
+
+def normalize_scene(scene: str | None) -> str | None:
+    """把中文/英文健身场景归一成 home / gym；空值返回 None。"""
+    if scene is None or not str(scene).strip():
+        return None
+    key = str(scene).strip().lower()
+    if key not in _SCENE_ALIASES:
+        raise ValueError("健身场景只能是 home（居家健身）或 gym（健身房健身）")
+    return _SCENE_ALIASES[key]
 
 
 @lru_cache(maxsize=1)
@@ -81,18 +110,22 @@ def recommend_exercises(
     level: str | None = None,
     max_time_minutes: int | None = None,
     limit: int = 6,
+    scene: str | None = None,
 ) -> dict[str, Any]:
     """返回 {goal, goal_label, goal_fit, exercises, total_minutes, tips, disclaimer}。"""
     if goal not in GOAL_LABELS:
         raise ValueError(f"未知目标：{goal}")
     if level is not None and level not in _LEVEL_ALLOWED:
         raise ValueError(f"未知水平：{level}")
+    scene = normalize_scene(scene)
     allowed = _LEVEL_ALLOWED.get(level) if level else None
     n = max(1, min(int(limit or 6), 20))
 
     pool: list[tuple[float, int, dict[str, Any]]] = []
     for idx, ex in enumerate(exercises):
         if goal not in (ex.get("goal_tags") or []):
+            continue
+        if scene is not None and ex.get("equipment") not in _SCENE_EQUIPMENT[scene]:
             continue
         if allowed is not None and ex.get("difficulty") not in allowed:
             continue
@@ -130,4 +163,50 @@ def recommend_exercises(
             "先热身 5 分钟；动作全程不要憋气；出现疼痛立即停止。",
         ],
         "disclaimer": DISCLAIMER,
+        "scene": scene,
+        "scene_label": SCENE_LABELS.get(scene) if scene else None,
+        "scene_prompt": SCENE_PROMPT,
     }
+
+
+def recommend_scene_plans(
+    exercises: Sequence[dict[str, Any]],
+    goal: str,
+    *,
+    scene: str | None = None,
+    level: str | None = None,
+    max_time_minutes: int | None = None,
+    limit: int = 6,
+) -> dict[str, Any]:
+    """按已记住的场景给一套，未选择时同时给居家 / 健身房两套。"""
+    chosen_scene = normalize_scene(scene)
+    scenes = [chosen_scene] if chosen_scene is not None else ["home", "gym"]
+    full_plans = [
+        recommend_exercises(
+            exercises,
+            goal,
+            level=level,
+            max_time_minutes=max_time_minutes,
+            limit=limit,
+            scene=item,
+        )
+        for item in scenes
+    ]
+    result = dict(full_plans[0])
+    result.update({
+        "scene": chosen_scene,
+        "scene_label": SCENE_LABELS.get(chosen_scene) if chosen_scene else None,
+        "scene_prompt": SCENE_PROMPT,
+        "scene_choice_required": chosen_scene is None,
+        "plans": [
+            {
+                "scene": plan["scene"],
+                "scene_label": plan["scene_label"],
+                "exercises": plan["exercises"],
+                "count": plan["count"],
+                "total_minutes": plan["total_minutes"],
+            }
+            for plan in full_plans
+        ],
+    })
+    return result

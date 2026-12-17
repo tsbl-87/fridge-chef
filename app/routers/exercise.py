@@ -11,7 +11,7 @@ from app.schemas import FitnessGoal
 from app.services.exercise_engine import (
     GOAL_LABELS,
     load_exercises,
-    recommend_exercises,
+    recommend_scene_plans,
 )
 from app.services.fitness_advice import build_daily_advice
 
@@ -34,9 +34,10 @@ def get_exercises(
         )
     if chosen not in GOAL_LABELS:
         raise HTTPException(status_code=400, detail="健身目标无效")
-    return recommend_exercises(
+    return recommend_scene_plans(
         load_exercises(),
         chosen,
+        scene=current_user.fitness_scene,
         level=level,
         max_time_minutes=max_time_minutes,
         limit=limit,
@@ -64,4 +65,5 @@ def get_daily_advice(
         on=on,
         level=level,
         max_time_minutes=max_time_minutes,
+        scene=current_user.fitness_scene,
     )

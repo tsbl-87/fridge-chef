@@ -51,6 +51,8 @@ def _migrate_sqlite(target_engine: Engine) -> None:
             conn.exec_driver_sql(
                 "ALTER TABLE user ADD COLUMN profile_direction VARCHAR DEFAULT 'healthy'"
             )
+        if "fitness_scene" not in columns:
+            conn.exec_driver_sql("ALTER TABLE user ADD COLUMN fitness_scene VARCHAR")
         rows = conn.execute(
             text(
                 "SELECT id, goal FROM user "
