@@ -223,3 +223,35 @@ def test_fallback_daily_fitness_advice() -> None:
     assert "营养：" in result["text"]
     assert "恢复：" in result["text"]
     assert "仅供参考" in result["text"]
+
+
+def test_fallback_fitness_goals_multi_select_and_healthy_direction() -> None:
+    session, user = _ctx()
+    user.sex = "male"
+    user.age = 25
+    user.height_cm = 175
+    user.weight_kg = 70
+    user.activity_level = "moderate"
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+
+    prompt = fallback_chat("我要选择健身目标", current_user=user, session=session)
+    assert prompt["engine"] == "rule"
+    assert "可以多选" in prompt["text"]
+    assert "健康饮食" in prompt["text"]
+    assert user.fitness_goals == []
+
+    chosen = fallback_chat("增肌、塑形，主目标增肌", current_user=user, session=session)
+    assert "已保存健身目标" in chosen["text"]
+    assert "增肌" in chosen["text"] and "塑形" in chosen["text"]
+    assert user.fitness_goals == ["gain_muscle", "body_recomp"]
+    assert user.goal == "gain_muscle"
+    assert user.daily_calorie_target == 2844
+    assert "2844" in chosen["text"]
+
+    healthy = fallback_chat("健康饮食", current_user=user, session=session)
+    assert "健康饮食" in healthy["text"]
+    assert user.fitness_goals == []
+    assert user.goal == "maintain"
+    assert user.daily_calorie_target == 2594

@@ -20,6 +20,7 @@ from app.models import (
 )
 from app.schemas import PantryItemCreate
 from app.services import web as web_service
+from app.services import fitness as fitness_service
 from app.services.exercise_engine import (
     GOAL_LABELS as EXERCISE_GOAL_LABELS,
     load_exercises,
@@ -357,6 +358,47 @@ def get_daily_fitness_advice(
     )
 
 
+def get_fitness_profile(
+    *,
+    current_user: User,
+    session: Session,
+) -> dict[str, Any]:
+    """读当前用户的健身档案、选中的多个健身目标和营养目标。"""
+    profile = fitness_service.profile_dict(current_user)
+    targets = fitness_service.targets_for_user(current_user)
+    if profile is None:
+        return {
+            "profile": None,
+            "targets": None,
+            "message": "还没填健身档案。先在健身档案页填身体数据，或在对话里设置方向。",
+        }
+    return {"profile": profile, "targets": targets}
+
+
+def set_fitness_goals(
+    *,
+    current_user: User,
+    session: Session,
+    fitness_goals: list[str],
+    primary_goal: str | None = None,
+) -> dict[str, Any]:
+    """设置健身方向和多选目标；fitness_goals=[] 表示健康饮食，主目标为 maintain。"""
+    try:
+        targets = fitness_service.apply_goal_choice(
+            current_user, fitness_goals, primary_goal
+        )
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    session.add(current_user)
+    session.commit()
+    session.refresh(current_user)
+    return {
+        "profile": fitness_service.profile_dict(current_user),
+        "targets": targets,
+        "message": "已保存健身方向与目标。" if targets else "目标已保存；还需补全身体数据才能计算每日热量。",
+    }
+
+
 TOOL_FUNCTIONS = {
     "get_pantry": get_pantry,
     "add_pantry_items": add_pantry_items,
@@ -369,6 +411,8 @@ TOOL_FUNCTIONS = {
     "fetch_webpage": fetch_webpage,
     "recommend_exercises": recommend_exercises,
     "get_daily_fitness_advice": get_daily_fitness_advice,
+    "get_fitness_profile": get_fitness_profile,
+    "set_fitness_goals": set_fitness_goals,
 }
 
 
@@ -530,6 +574,31 @@ TOOLS = [
             "level": {"type": "string", "enum": ["beginner", "intermediate"]},
             "max_time_minutes": {"type": "integer", "description": "今天能练多久（分钟）"},
         },
+    ),
+    _tool(
+        "get_fitness_profile",
+        "读当前用户的健身档案：方向（健身 / 健康饮食）、多选健身目标、主目标以及 BMR / TDEE / 热量 / 蛋白质目标。用户问每天吃多少、目标设置时先调用。",
+        {},
+    ),
+    _tool(
+        "set_fitness_goals",
+        "设置当前用户的健身方向：fitness_goals 传一个或多个健身子目标；传空数组表示健康饮食。primary_goal 必须是已选的子目标之一，健康饮食用 maintain。",
+        {
+            "fitness_goals": {
+                "type": "array",
+                "items": {
+                    "type": "string",
+                    "enum": ["gain_muscle", "gain_weight", "lose_fat", "lose_weight", "body_recomp"],
+                },
+                "description": "可多选：增肌 / 增重 / 减脂 / 减肥 / 塑形；健康饮食传 []",
+            },
+            "primary_goal": {
+                "type": "string",
+                "enum": ["gain_muscle", "gain_weight", "lose_fat", "lose_weight", "body_recomp", "maintain"],
+                "description": "用来算热量和蛋白质的主目标；必须是 fitness_goals 之一；健康饮食为 maintain",
+            },
+        },
+        ["fitness_goals"],
     ),
 ]
 

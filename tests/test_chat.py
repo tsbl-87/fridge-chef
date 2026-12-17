@@ -216,3 +216,39 @@ def test_chat_auto_web_fallback(ctx, monkeypatch) -> None:
     assert final["engine"] == "web"
     assert "https://example.com/lion-head" in final["content"]
     assert any(e["type"] == "error" and "自动联网搜索" in e["message"] for e in events)
+
+
+def test_chat_fallback_goal_selection_multi(ctx, monkeypatch) -> None:
+    client, _ = ctx
+    headers = _register(client, "健身聊天")
+    profile = {
+        "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,
+        "activity_level": "moderate", "goal": "maintain", "fitness_goals": [],
+    }
+    assert client.put("/api/profile", headers=headers, json=profile).status_code == 200
+    monkeypatch.setattr(
+        agent_module, "LLMClient",
+        lambda: LLMClient(api_key="", base_url="https://example.test"),
+    )
+
+    prompt = client.post(
+        "/api/chat", headers=headers, json={"message": "我要选择健身目标"}
+    )
+    assert prompt.status_code == 200
+    prompt_events, _ = _sse_events(prompt)
+    prompt_final = next(e for e in prompt_events if e["type"] == "final")
+    assert prompt_final["engine"] == "rule"
+    assert "可以多选" in prompt_final["content"]
+    assert "健康饮食" in prompt_final["content"]
+
+    chosen = client.post(
+        "/api/chat", headers=headers, json={"message": "增肌、塑形，主目标增肌"}
+    )
+    chosen_events, _ = _sse_events(chosen)
+    chosen_final = next(e for e in chosen_events if e["type"] == "final")
+    assert "已保存健身目标" in chosen_final["content"]
+    saved = client.get("/api/profile", headers=headers).json()
+    assert saved["profile"]["direction"] == "fitness"
+    assert saved["profile"]["fitness_goals"] == ["gain_muscle", "body_recomp"]
+    assert saved["profile"]["goal"] == "gain_muscle"
+    assert saved["targets"]["calorie_target_kcal"] == 2844

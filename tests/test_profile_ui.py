@@ -19,9 +19,13 @@ def test_profile_page_and_controls() -> None:
         'name="height_cm"',
         'name="weight_kg"',
         'name="activity_level"',
-        'name="goal"',
+        'name="direction"',
+        'name="fitness_goals"',
+        'id="primaryGoal"',
+        'id="fitnessGoalsPanel"',
+        'value="fitness"',
+        'value="healthy"',
         'value="gain_muscle"',
-        'value="maintain"',
         'id="targetsCard"',
         'id="calorieTarget"',
         'id="saveStatus"',
@@ -37,6 +41,7 @@ def test_chat_links_to_profile_page() -> None:
     html = client.get("/ui").text
     assert 'href="/ui/profile"' in html
     assert "健身档案" in html
+    assert 'data-prompt="我要选择健身目标"' in html
 
 
 def test_profile_script_contract() -> None:
@@ -51,6 +56,10 @@ def test_profile_script_contract() -> None:
         "mode_adjust_kcal",
         "adjusted_to_safety_floor",
         "target_weight_kg",
+        "fitness_goals",
+        "primaryGoal",
+        "direction",
+        "主目标",
         "已保存，目标已更新。",
         "重新加载",
     ):

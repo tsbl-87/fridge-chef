@@ -14,6 +14,7 @@ from sqlmodel import Session, select
 from app.models import PantryItem, Recipe, User
 from app.services import exercise_engine
 from app.services import fitness_advice
+from app.services import fitness as fitness_service
 from app.services import web as web_service
 from app.services.llm import LLMClient, LLMError, LLMNotConfigured
 from app.services.recipe_engine import recommend_recipes
@@ -109,6 +110,112 @@ _EXERCISE_GOAL_WORDS = (
     ("保持", "maintain"),
 )
 
+_FITNESS_GOAL_CHOICE_TRIGGERS = (
+    "选择健身目标",
+    "选健身目标",
+    "设置健身目标",
+    "修改健身目标",
+    "改健身目标",
+    "切换健身目标",
+)
+_FITNESS_SUBGOAL_WORDS = (
+    ("增肌", "gain_muscle"),
+    ("增重", "gain_weight"),
+    ("减脂", "lose_fat"),
+    ("减肥", "lose_weight"),
+    ("塑形", "body_recomp"),
+)
+
+
+def _fitness_goal_prompt(current_user: User) -> str:
+    goals = fitness_service.selected_fitness_goals(current_user)
+    if goals:
+        current = (
+            "现在选的是健身：" + "、".join(fitness_service.GOAL_LABELS[g] for g in goals)
+            + "；主目标 " + fitness_service.GOAL_LABELS.get(current_user.goal or "maintain", "保持")
+        )
+    else:
+        current = "现在是健康饮食，按维持热量吃"
+    return "\n".join([
+        "你想选哪个方向？",
+        "1. 健身：增肌、增重、减脂、减肥、塑形，可以多选。",
+        "2. 健康饮食：不设健身目标，按日常均衡饮食和维持热量算。",
+        current + "。",
+        "直接回复就行，例如「增肌、塑形，主目标增肌」；换成健康饮食就说「健康饮食」。",
+    ])
+
+
+def _goal_choice_answer(
+    current_user: User,
+    session: Session,
+    goals: list[str],
+    primary: str | None,
+    *,
+    direction: str,
+) -> dict[str, Any]:
+    try:
+        targets = fitness_service.apply_goal_choice(current_user, goals, primary)
+    except ValueError as exc:
+        return {"text": str(exc), "engine": "rule", "recommendations": []}
+    session.add(current_user)
+    session.commit()
+    session.refresh(current_user)
+    if direction == "fitness":
+        names = "、".join(fitness_service.GOAL_LABELS[g] for g in goals)
+        primary_label = fitness_service.GOAL_LABELS.get(primary or current_user.goal or "maintain", "保持")
+        lines = [f"已保存健身目标：{names}。主目标：{primary_label}。"]
+    else:
+        lines = ["已切换到健康饮食：不设健身子目标，热量按保持（TDEE）计算。"]
+    if targets is not None:
+        lines.append(
+            f"每日热量目标 {targets['calorie_target_kcal']} kcal，蛋白质 {targets['protein_target_g']} g。"
+        )
+        lines.append("补充：饮食数字只是估算，仅供参考，不构成医疗建议。")
+    else:
+        lines.append("身体数据还没填全，暂时算不出热量。先去「健身档案」页补全身高、体重和活动量。")
+    return {"text": "\n".join(lines), "engine": "rule", "recommendations": []}
+
+
+def _fitness_goal_selection_fallback(
+    message: str,
+    *,
+    current_user: User,
+    session: Session,
+) -> dict[str, Any] | None:
+    """在聊天里切换健身 / 健康饮食方向，并支持多选健身目标与主目标。"""
+    goal_hits = [
+        (message.find(word), code)
+        for word, code in _FITNESS_SUBGOAL_WORDS
+        if word in message
+    ]
+    goal_hits.sort()
+    goals = [code for _, code in goal_hits]
+    trigger = next((word for word in _FITNESS_GOAL_CHOICE_TRIGGERS if word in message), None)
+    choose_word = any(
+        word in message
+        for word in ("选择", "选", "设置", "改成", "改为", "设为", "切换", "主目标")
+    )
+    has_exercise = any(word in message for word in _EXERCISE_HINTS)
+    is_health_choice = "健康饮食" in message and (
+        message.strip(" \t\r\n。！!.") == "健康饮食"
+        or any(word in message for word in ("选", "改", "切换", "换", "设置", "我要"))
+    )
+    if is_health_choice and not goals:
+        return _goal_choice_answer(current_user, session, [], "maintain", direction="healthy")
+    if trigger and not goals:
+        return {"text": _fitness_goal_prompt(current_user), "engine": "rule", "recommendations": []}
+    if not goals:
+        return None
+    if not ("主目标" in message or choose_word or (len(goals) >= 2 and not has_exercise)):
+        return None
+    primary = None
+    match = re.search(r"主目标\s*[是为：: ]*\s*(增肌|增重|减脂|减肥|塑形)", message)
+    if match:
+        primary = next(code for word, code in _FITNESS_SUBGOAL_WORDS if word == match.group(1))
+    elif goals:
+        primary = goals[0]
+    return _goal_choice_answer(current_user, session, goals, primary, direction="fitness")
+
 
 def _exercise_fallback(message: str, current_user: User) -> dict[str, Any] | None:
     """用户问训练 / 运动时，没有大模型也直接按目标给一套动作。"""
@@ -180,6 +287,11 @@ def _exercise_fallback(message: str, current_user: User) -> dict[str, Any] | Non
 def fallback_chat(message: str, *, current_user: User, session: Session) -> dict[str, Any]:
     """大模型不可用时的兜底：本地优先；找不到就自动联网，不提示用户自己去搜。"""
     message = (message or "").strip()
+    goal_answer = _fitness_goal_selection_fallback(
+        message, current_user=current_user, session=session
+    )
+    if goal_answer is not None:
+        return goal_answer
     exercise_answer = _exercise_fallback(message, current_user)
     if exercise_answer is not None:
         return exercise_answer

@@ -120,6 +120,8 @@ class ChatRequest(BaseModel):
 
 Sex = Literal["male", "female"]
 ActivityLevel = Literal["sedentary", "light", "moderate", "active", "very_active"]
+FitnessSubGoal = Literal["gain_muscle", "gain_weight", "lose_fat", "lose_weight", "body_recomp"]
+ProfileDirection = Literal["fitness", "healthy"]
 
 
 class ProfileUpdate(BaseModel):
@@ -129,6 +131,7 @@ class ProfileUpdate(BaseModel):
     weight_kg: float = Field(ge=25, le=300)
     activity_level: ActivityLevel
     goal: FitnessGoal | None = None
+    fitness_goals: list[FitnessSubGoal] | None = Field(default=None, max_length=5)
     target_weight_kg: float | None = Field(default=None, ge=25, le=300)
     taste_prefs: list[str] | None = Field(default=None, max_length=20)
     allergens: list[str] | None = Field(default=None, max_length=20)
@@ -148,6 +151,8 @@ class NutritionTargets(BaseModel):
 
 class ProfileOut(ProfileUpdate):
     goal: FitnessGoal = "maintain"
+    direction: ProfileDirection = "healthy"
+    fitness_goals: list[FitnessSubGoal] = Field(default_factory=list)
     taste_prefs: list[str] = Field(default_factory=list)
     allergens: list[str] = Field(default_factory=list)
     daily_calorie_target: int | None = None
