@@ -54,7 +54,8 @@
 - ✅ T-06 FastAPI 骨架 + `GET /api/health`（pytest 3 passed）
 - ✅ T-07 配置：`app/config.py` 读 `.env` + `.env.example`（pytest 5 passed）
 - ✅ T-08 数据库：`app/models.py`（SQLModel 11 张表）+ `app/database.py`（启动时 `init_db()` 建表，pytest 8 passed）
-- ⬜ 下一步：T-09 鉴权（register / login / me + JWT）
+- ✅ T-09 鉴权：`register / login / me / PATCH me` + JWT + bcrypt（pytest 22 passed）
+- ⬜ 下一步：T-11 食材 CRUD API（T-10 前端骨架可一起排）
 
 ## 本地运行（T-06 起）
 
