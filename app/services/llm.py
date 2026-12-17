@@ -1,0 +1,158 @@
+"""OpenAI 兼容 Chat Completions 客户端（T-18）：httpx 异步流式。"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from typing import Any, AsyncIterator
+
+import httpx
+
+from app.config import settings
+
+
+class LLMError(RuntimeError):
+    """大模型调用失败。"""
+
+
+class LLMNotConfigured(LLMError):
+    """没配 LLM_API_KEY。"""
+
+
+class LLMAPIError(LLMError):
+    def __init__(self, message: str, status_code: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+@dataclass
+class ToolCall:
+    id: str
+    name: str
+    arguments: str
+
+
+@dataclass
+class LLMStream:
+    """异步文本增量流；遍历完可读 finish_reason / tool_calls。"""
+
+    client: "LLMClient"
+    payload: dict[str, Any]
+    finish_reason: str | None = None
+    tool_calls: list[ToolCall] = field(default_factory=list)
+    _partial_tools: dict[int, dict[str, str]] = field(default_factory=dict, repr=False)
+
+    async def __aiter__(self) -> AsyncIterator[str]:
+        async with self.client._client.stream(
+            "POST", self.client.endpoint, json=self.payload
+        ) as response:
+            if response.status_code >= 400:
+                body = (await response.aread()).decode("utf-8", errors="replace")[:500]
+                raise LLMAPIError(
+                    f"大模型返回 HTTP {response.status_code}: {body}", response.status_code
+                )
+
+            async for line in response.aiter_lines():
+                line = line.strip()
+                if not line or not line.startswith("data:"):
+                    continue
+                raw = line[5:].strip()
+                if raw == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(raw)
+                except json.JSONDecodeError:
+                    continue
+                if chunk.get("error"):
+                    raise LLMAPIError(str(chunk["error"]))
+                choices = chunk.get("choices") or []
+                if not choices:
+                    continue
+                choice = choices[0]
+                delta = choice.get("delta") or {}
+                content = delta.get("content")
+                if content:
+                    yield content
+                for tc in delta.get("tool_calls") or []:
+                    idx = int(tc.get("index", 0))
+                    part = self._partial_tools.setdefault(idx, {"id": "", "name": "", "arguments": ""})
+                    if tc.get("id"):
+                        part["id"] = tc["id"]
+                    fn = tc.get("function") or {}
+                    if fn.get("name"):
+                        part["name"] += fn["name"]
+                    if fn.get("arguments"):
+                        part["arguments"] += fn["arguments"]
+                if choice.get("finish_reason"):
+                    self.finish_reason = choice["finish_reason"]
+
+        self.tool_calls = [
+            ToolCall(id=p["id"], name=p["name"], arguments=p["arguments"])
+            for _, p in sorted(self._partial_tools.items())
+        ]
+        if self.finish_reason is None:
+            self.finish_reason = "tool_calls" if self.tool_calls else "stop"
+
+
+class LLMClient:
+    """OpenAI 兼容 /chat/completions；可换 base_url / model（DeepSeek、通义千问等）。"""
+
+    def __init__(
+        self,
+        *,
+        base_url: str | None = None,
+        api_key: str | None = None,
+        model: str | None = None,
+        timeout: float = 60.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ):
+        self.base_url = (base_url or settings.llm_base_url).rstrip("/")
+        self.api_key = api_key if api_key is not None else settings.llm_api_key
+        self.model = model or settings.llm_model
+        self.endpoint = f"{self.base_url}/chat/completions"
+        self._client = httpx.AsyncClient(
+            timeout=timeout,
+            transport=transport,
+            headers={"Authorization": f"Bearer {self.api_key}"},
+        )
+
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
+    async def __aenter__(self) -> "LLMClient":
+        return self
+
+    async def __aexit__(self, *_exc) -> None:
+        await self.aclose()
+
+    def stream_chat(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | None = None,
+        **options: Any,
+    ) -> LLMStream:
+        if not self.api_key or self.api_key.strip() in {"sk-xxxx", "change-me"}:
+            raise LLMNotConfigured("未配置 LLM_API_KEY")
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "stream": True,
+            **options,
+        }
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = tool_choice or "auto"
+        return LLMStream(client=self, payload=payload)
+
+    async def complete(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        tools: list[dict[str, Any]] | None = None,
+        **options: Any,
+    ) -> str:
+        """非流式调用便捷入口：把流式增量拼成完整文本。"""
+        stream = self.stream_chat(messages, tools=tools, **options)
+        return "".join([delta async for delta in stream])
