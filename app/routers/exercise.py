@@ -1,0 +1,41 @@
+"""健身运动推荐接口（T-83）：GET /api/fitness/exercises。"""
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from app.deps import get_current_user
+from app.models import User
+from app.schemas import FitnessGoal
+from app.services.exercise_engine import (
+    GOAL_LABELS,
+    load_exercises,
+    recommend_exercises,
+)
+
+router = APIRouter(prefix="/api/fitness", tags=["fitness"])
+
+
+@router.get("/exercises", summary="按健身目标推荐运动")
+def get_exercises(
+    goal: FitnessGoal | None = Query(default=None),
+    level: Literal["beginner", "intermediate"] | None = Query(default=None),
+    max_time_minutes: int | None = Query(default=None, ge=5, le=180),
+    limit: int = Query(default=6, ge=1, le=20),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    chosen = goal or current_user.goal
+    if not chosen:
+        raise HTTPException(
+            status_code=400,
+            detail="先告诉我想增肌、减脂、塑形、增重、减肥还是保持",
+        )
+    if chosen not in GOAL_LABELS:
+        raise HTTPException(status_code=400, detail="健身目标无效")
+    return recommend_exercises(
+        load_exercises(),
+        chosen,
+        level=level,
+        max_time_minutes=max_time_minutes,
+        limit=limit,
+    )

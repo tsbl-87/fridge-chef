@@ -19,6 +19,11 @@ from app.models import (
 )
 from app.schemas import PantryItemCreate
 from app.services import web as web_service
+from app.services.exercise_engine import (
+    GOAL_LABELS as EXERCISE_GOAL_LABELS,
+    load_exercises,
+    recommend_exercises as _engine_exercise_recommend,
+)
 from app.services.recipe_engine import recommend_recipes as _engine_recommend
 
 
@@ -291,6 +296,34 @@ def fetch_webpage(
         raise ToolError(str(exc)) from exc
 
 
+def recommend_exercises(
+    *,
+    current_user: User,
+    session: Session,
+    goal: str | None = None,
+    level: str | None = None,
+    max_time_minutes: int | None = None,
+    limit: int = 6,
+) -> dict[str, Any]:
+    """按健身目标推荐运动（组数次数、用时、注意事项）。"""
+    chosen = goal or current_user.goal
+    if not chosen:
+        raise ToolError("还没有健身目标，先告诉我想增肌、减脂、塑形、增重、减肥还是保持")
+    if chosen not in EXERCISE_GOAL_LABELS:
+        raise ToolError("健身目标只能是增重 / 增肌 / 减肥 / 减脂 / 塑形 / 保持")
+    if level not in (None, "beginner", "intermediate"):
+        raise ToolError("level 只能是 beginner 或 intermediate")
+    if max_time_minutes is not None and not (5 <= int(max_time_minutes) <= 180):
+        raise ToolError("max_time_minutes 要在 5~180 分钟之间")
+    return _engine_exercise_recommend(
+        load_exercises(),
+        chosen,
+        level=level,
+        max_time_minutes=max_time_minutes,
+        limit=limit,
+    )
+
+
 TOOL_FUNCTIONS = {
     "get_pantry": get_pantry,
     "add_pantry_items": add_pantry_items,
@@ -301,6 +334,7 @@ TOOL_FUNCTIONS = {
     "create_reminder": create_reminder,
     "web_search": web_search,
     "fetch_webpage": fetch_webpage,
+    "recommend_exercises": recommend_exercises,
 }
 
 
@@ -434,6 +468,20 @@ TOOLS = [
         "读取一个公开网页的正文（最多约 6000 字）；只支持 http/https 公网链接，不访问内网。",
         {"url": {"type": "string", "description": "要读取的公开网页 URL"}},
         ["url"],
+    ),
+    _tool(
+        "recommend_exercises",
+        "按健身目标推荐今天练的运动（动作、组数次数、休息、用时、要点）。用户问运动/训练/今天练什么时使用；不知道目标就先问用户。",
+        {
+            "goal": {
+                "type": "string",
+                "enum": ["gain_weight", "gain_muscle", "lose_weight", "lose_fat", "body_recomp", "maintain"],
+                "description": "健身目标；不填就用档案里已设的目标",
+            },
+            "level": {"type": "string", "enum": ["beginner", "intermediate"]},
+            "max_time_minutes": {"type": "integer", "description": "这次能练多久（分钟）"},
+            "limit": {"type": "integer", "description": "推荐动作数量，默认 6"},
+        },
     ),
 ]
 

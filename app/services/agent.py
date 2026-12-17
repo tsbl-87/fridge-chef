@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from app.models import PantryItem, Recipe, User
+from app.services import exercise_engine
 from app.services import web as web_service
 from app.services.llm import LLMClient, LLMError, LLMNotConfigured
 from app.services.recipe_engine import recommend_recipes
@@ -93,9 +95,74 @@ def _web_fallback_answer(message: str) -> dict[str, Any] | None:
     }
 
 
+_EXERCISE_HINTS = (
+    "运动", "训练", "锻炼", "练什么", "怎么练", "撸铁", "健身",
+    "有氧", "力量训练", "练腿", "练胸", "练背", "练肩", "腹肌",
+)
+_EXERCISE_GOAL_WORDS = (
+    ("增肌", "gain_muscle"),
+    ("增重", "gain_weight"),
+    ("减脂", "lose_fat"),
+    ("减肥", "lose_weight"),
+    ("塑形", "body_recomp"),
+    ("保持", "maintain"),
+)
+
+
+def _exercise_fallback(message: str, current_user: User) -> dict[str, Any] | None:
+    """用户问训练 / 运动时，没有大模型也直接按目标给一套动作。"""
+    if not any(word in message for word in _EXERCISE_HINTS):
+        return None
+    if any(word in message for word in ("吃", "餐", "菜谱", "食谱", "做饭", "食材")):
+        return None
+    goal = next((code for word, code in _EXERCISE_GOAL_WORDS if word in message), None)
+    goal = goal or current_user.goal
+    if not goal or goal not in exercise_engine.GOAL_LABELS:
+        return {
+            "text": (
+                "你的健身目标是什么？告诉我「增肌」「减脂」「塑形」「增重」「减肥」或「保持」，"
+                "我马上给你排今天练什么。"
+            ),
+            "engine": "rule",
+            "recommendations": [],
+        }
+    time_match = re.search(r"(\d{1,3})\s*分钟", message)
+    max_time = int(time_match.group(1)) if time_match else None
+    if max_time is not None and not (5 <= max_time <= 180):
+        max_time = None
+    level = "beginner" if any(word in message for word in ("新手", "入门", "刚开始")) else None
+    plan = exercise_engine.recommend_exercises(
+        exercise_engine.load_exercises(),
+        goal,
+        level=level,
+        max_time_minutes=max_time,
+        limit=5,
+    )
+    exercises = plan["exercises"]
+    if not exercises:
+        return {
+            "text": "按这个时间和水平，暂时没排到合适的动作。可以放宽一点时间，或者告诉我你的水平。",
+            "engine": "rule",
+            "recommendations": [],
+        }
+    lines = [f"按你的目标「{plan['goal_label']}」，今天练这些（约 {plan['total_minutes']} 分钟）："]
+    for i, ex in enumerate(exercises, 1):
+        kcal = round(int(ex.get("minutes") or 0) * float(ex.get("calories_per_minute") or 0))
+        lines.append(
+            f"{i}. {ex['name']}：{ex['sets']} 组 × {ex['reps']}，组间休息 {ex['rest_seconds']} 秒"
+            f"（约 {ex['minutes']} 分钟，约 {kcal} kcal）"
+        )
+    lines.append("每周建议：" + plan["weekly_tip"])
+    lines.append(plan["disclaimer"])
+    return {"text": "\n".join(lines), "engine": "rule", "recommendations": []}
+
+
 def fallback_chat(message: str, *, current_user: User, session: Session) -> dict[str, Any]:
     """大模型不可用时的兜底：本地优先；找不到就自动联网，不提示用户自己去搜。"""
     message = (message or "").strip()
+    exercise_answer = _exercise_fallback(message, current_user)
+    if exercise_answer is not None:
+        return exercise_answer
     if any(word in message for word in _WEB_TRIGGER_WORDS):
         web_answer = _web_fallback_answer(message)
         if web_answer is not None:
