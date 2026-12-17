@@ -52,13 +52,15 @@
 - ✅ SDD 三件套已定稿 + 04 标杆 + 05 无短板自评（v2.1：无短板补齐 + 质量门禁）
 - ✅ T-01 Git 仓库、Gitee 远程、SDD 基线 tag `sdd-v2.1`
 - ✅ T-06 FastAPI 骨架 + `GET /api/health`（pytest 3 passed）
-- ⬜ 下一步：T-07 配置（`config.py` + `.env.example`）
+- ✅ T-07 配置：`app/config.py` 读 `.env` + `.env.example`（pytest 5 passed）
+- ⬜ 下一步：T-08 数据库（`database.py` + `models.py`）
 
 ## 本地运行（T-06 起）
 
 ```powershell
 uv venv .venv --python 3.12
 uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+Copy-Item .env.example .env   # 然后填自己的 API Key；.env 不会进 git
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
