@@ -271,7 +271,7 @@ def web_search(
     query: str,
     max_results: int = 5,
 ) -> dict[str, Any]:
-    """实时联网搜索（Bing RSS）。只返回公开网页的标题 / 链接 / 摘要。"""
+    """实时联网搜索（Bing 网页结果）。只返回公开网页的标题 / 链接 / 摘要。"""
     try:
         return web_service.search_web(query, max_results=max_results)
     except web_service.WebError as exc:

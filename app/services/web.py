@@ -6,7 +6,6 @@ import html
 import ipaddress
 import re
 import socket
-import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from typing import Any
@@ -77,6 +76,40 @@ def _strip_tags(text: str) -> str:
     return _clean(re.sub(r"<[^>]+>", " ", text or ""))
 
 
+def _parse_bing_html(text: str, max_results: int) -> list[dict[str, str]]:
+    """从 Bing 网页结果里提取标题 / 链接 / 摘要（比 RSS 结果更贴合中文菜谱查询）。"""
+    starts = [
+        m.start()
+        for m in re.finditer(r'<li[^>]*class="[^"]*\bb_algo\b', text, flags=re.I)
+    ]
+    results: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for idx, start in enumerate(starts):
+        if len(results) >= max_results:
+            break
+        end = starts[idx + 1] if idx + 1 < len(starts) else len(text)
+        block = text[start:end]
+        match = re.search(
+            r'<h2[^>]*>\s*<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>',
+            block,
+            flags=re.S | re.I,
+        )
+        if not match:
+            continue
+        link = html.unescape(match.group(1)).strip()
+        if link.startswith("/"):
+            link = urljoin(SEARCH_URL, link)
+        title = _strip_tags(match.group(2))
+        if not title or not link.startswith(("http://", "https://")) or link in seen:
+            continue
+        seen.add(link)
+        pm = re.search(r"<p[^>]*>(.*?)</p>", block, flags=re.S | re.I)
+        snippet = _strip_tags(pm.group(1)) if pm else ""
+        snippet = snippet.split("阅读更多")[0].strip()
+        results.append({"title": title[:160], "url": link, "snippet": snippet[:360]})
+    return results
+
+
 def search_web(
     query: str,
     max_results: int = 5,
@@ -84,7 +117,7 @@ def search_web(
     client: httpx.Client | None = None,
     timeout: float = 15.0,
 ) -> dict[str, Any]:
-    """通过 Bing RSS 做实时搜索：返回标题 / 链接 / 摘要 + 抓取时间。"""
+    """通过 Bing 网页结果做实时搜索：返回标题 / 链接 / 摘要 + 抓取时间。"""
     q = (query or "").strip()
     if not q:
         raise WebError("搜索词不能为空")
@@ -98,34 +131,17 @@ def search_web(
         headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.5"},
     )
     try:
-        response = cli.get(
-            SEARCH_URL,
-            params={"q": q, "format": "rss", "setlang": "zh-cn"},
-        )
+        response = cli.get(SEARCH_URL, params={"q": q, "setlang": "zh-cn"})
         response.raise_for_status()
-        try:
-            root = ET.fromstring(response.text)
-        except ET.ParseError as exc:
-            raise WebError("搜索结果解析失败") from exc
     except httpx.HTTPError as exc:
         raise WebError(f"联网搜索失败：{exc}") from exc
     finally:
         if close_client:
             cli.close()
-
-    results: list[dict[str, str]] = []
-    for item in root.findall("./channel/item"):
-        if len(results) >= n:
-            break
-        link = (item.findtext("link") or "").strip()
-        title = _strip_tags(item.findtext("title") or "")
-        snippet = _strip_tags(item.findtext("description") or "")
-        if not title or not link:
-            continue
-        results.append({"title": title[:160], "url": link, "snippet": snippet[:360]})
+    results = _parse_bing_html(response.text, n)
     return {
         "query": q,
-        "engine": "bing_rss",
+        "engine": "bing_web",
         "fetched_at": _now_iso(),
         "count": len(results),
         "results": results,

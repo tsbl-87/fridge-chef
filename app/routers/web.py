@@ -9,7 +9,7 @@ from app.services import web as web_service
 router = APIRouter(prefix="/api/web", tags=["web"])
 
 
-@router.get("/search", summary="实时联网搜索（Bing RSS）")
+@router.get("/search", summary="实时联网搜索（Bing 网页结果）")
 def search(
     query: str = Query(min_length=1, max_length=200),
     max_results: int = Query(default=5, ge=1, le=10),
