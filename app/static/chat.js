@@ -20,6 +20,8 @@
   const sendBtn = $("sendBtn");
   const voiceBtn = $("voiceBtn");
   const voiceStatus = $("voiceStatus");
+  const autoSpeakToggle = $("autoSpeakToggle");
+  const stopSpeakBtn = $("stopSpeakBtn");
   const messagesBox = $("messages");
   const newChatBtn = $("newChatBtn");
   const logoutBtn = $("logoutBtn");
@@ -32,6 +34,9 @@
   let listening = false;
   let voiceError = "";
   let voiceTranscript = "";
+  let autoSpeak = localStorage.getItem("fridgechef_auto_speak") !== "0";
+  let speakingUtterance = null;
+  let speakingBubble = null;
 
   function errorText(data) {
     if (!data) return "请求失败，请稍后再试。";
@@ -71,6 +76,7 @@
     token = "";
     localStorage.removeItem(TOKEN_KEY);
     abortVoiceInput();
+    stopSpeaking();
     setVoiceStatus("");
     chatPanel.hidden = true;
     userBox.hidden = true;
@@ -105,6 +111,7 @@
     }
     voiceError = "";
     voiceTranscript = "";
+    stopSpeaking();
     let rec;
     try {
       rec = new Recognition();
@@ -186,6 +193,66 @@
       // 已经结束的识别器不需要再处理。
     }
     updateVoiceUi();
+  }
+
+  function supportsSynthesis() {
+    return Boolean(window.speechSynthesis) && typeof window.SpeechSynthesisUtterance === "function";
+  }
+
+  function clearSpeechUi() {
+    if (speakingBubble) {
+      speakingBubble.classList.remove("is-speaking");
+      speakingBubble = null;
+    }
+    speakingUtterance = null;
+    stopSpeakBtn.hidden = true;
+  }
+
+  function stopSpeaking() {
+    if (supportsSynthesis()) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_error) {
+        // 浏览器已经结束时 cancel 可能抛错，忽略。
+      }
+    }
+    clearSpeechUi();
+  }
+
+  function speakReply(text, bubble) {
+    if (!autoSpeak || !text || !supportsSynthesis()) return;
+    stopSpeaking();
+    const utterance = new window.SpeechSynthesisUtterance(text);
+    utterance.lang = "zh-CN";
+    utterance.rate = 1.05;
+    utterance.pitch = 1;
+    try {
+      const voices = window.speechSynthesis.getVoices
+        ? window.speechSynthesis.getVoices()
+        : [];
+      const zhVoice = voices.find((voice) => voice.lang && voice.lang.toLowerCase().startsWith("zh"));
+      if (zhVoice) utterance.voice = zhVoice;
+    } catch (_error) {
+      // 有些浏览器拿不到 voice 列表，用默认声音也可以。
+    }
+    speakingUtterance = utterance;
+    speakingBubble = bubble || null;
+    if (speakingBubble) speakingBubble.classList.add("is-speaking");
+    stopSpeakBtn.hidden = false;
+    utterance.onend = () => {
+      if (speakingUtterance !== utterance) return;
+      clearSpeechUi();
+    };
+    utterance.onerror = (event) => {
+      if (speakingUtterance !== utterance) return;
+      if (event.error === "interrupted" || event.error === "canceled") return;
+      clearSpeechUi();
+    };
+    try {
+      window.speechSynthesis.speak(utterance);
+    } catch (_error) {
+      clearSpeechUi();
+    }
   }
 
   function removeEmptyNotes() {
@@ -389,6 +456,7 @@
       messageInput.focus();
       return;
     }
+    stopSpeaking();
     addMessage("user", message);
     messageInput.value = "";
     setVoiceStatus("");
@@ -413,6 +481,8 @@
       if (!bubble.querySelector("p").textContent.trim()) {
         bubble.querySelector("p").textContent = "我暂时没有组织好回答，换个说法再试试。";
       }
+      const replyText = bubble.querySelector("p").textContent.trim();
+      speakReply(replyText, bubble);
     } catch (error) {
       const errorLine = document.createElement("div");
       errorLine.className = "message-error";
@@ -493,6 +563,7 @@
   newChatBtn.addEventListener("click", async () => {
     if (busy) return;
     if (!window.confirm("清空聊天记录并开始新对话？")) return;
+    stopSpeaking();
     try {
       const response = await fetch("/api/chat/history", {
         method: "DELETE",
@@ -511,6 +582,20 @@
     showAuth();
     setMode("login");
   });
+
+  autoSpeakToggle.addEventListener("change", () => {
+    autoSpeak = autoSpeakToggle.checked;
+    localStorage.setItem("fridgechef_auto_speak", autoSpeak ? "1" : "0");
+    if (!autoSpeak) stopSpeaking();
+  });
+  stopSpeakBtn.addEventListener("click", stopSpeaking);
+  if (!supportsSynthesis()) {
+    autoSpeak = false;
+    autoSpeakToggle.checked = false;
+    autoSpeakToggle.disabled = true;
+  } else {
+    autoSpeakToggle.checked = autoSpeak;
+  }
 
   setMode("login");
   checkToken();
