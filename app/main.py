@@ -82,6 +82,12 @@ def profile_ui() -> FileResponse:
     return FileResponse(STATIC_DIR / "profile.html")
 
 
+@app.get("/ui/settings", include_in_schema=False)
+def settings_ui() -> FileResponse:
+    """设置页：语言 / 语言播报 / 当前模式。"""
+    return FileResponse(STATIC_DIR / "settings.html")
+
+
 @app.get("/", include_in_schema=False)
 def root() -> dict[str, str]:
     """根路径：告诉访问者 API 活着，文档在哪。"""

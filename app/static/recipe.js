@@ -28,6 +28,18 @@
   const synth = window.speechSynthesis;
   const SpeechUtterance = window.SpeechSynthesisUtterance;
   const supportsTTS = Boolean(synth) && typeof SpeechUtterance === "function";
+  const SPEAK_KEY = "fridgechef_auto_speak";
+  const VOLUME_KEY = "fridgechef_tts_volume";
+  let ttsEnabled = localStorage.getItem(SPEAK_KEY) !== "0";
+  let ttsVolume = readVoiceVolume();
+
+  function readVoiceVolume() {
+    const raw = localStorage.getItem(VOLUME_KEY);
+    if (raw === null || raw === "") return 1;
+    const stored = Number(raw);
+    if (!Number.isFinite(stored)) return 1;
+    return Math.min(1, Math.max(0, stored / 100));
+  }
 
   function showError(message) {
     recipeLoading.hidden = true;
@@ -133,6 +145,8 @@
         setTtsStatus("这个浏览器不支持语音朗读，请直接看文字步骤。");
       } else if (!steps.length) {
         setTtsStatus("这道菜还没有步骤可以朗读。");
+      } else if (!ttsEnabled) {
+        setTtsStatus("语音播报已在设置里关闭，可在设置里打开。");
       }
     } catch (_error) {
       showError("网络开小差了，菜谱加载失败，请稍后重试。");
@@ -150,7 +164,7 @@
 
   function syncControls() {
     const active = state === "reading" || state === "paused";
-    startBtn.disabled = !supportsTTS || active || !steps.length;
+    startBtn.disabled = !supportsTTS || !ttsEnabled || active || !steps.length;
     pauseBtn.disabled = !supportsTTS || !active;
     nextBtn.disabled = !supportsTTS || !active;
     pauseBtn.textContent = state === "paused" ? "继续" : "暂停";
@@ -174,7 +188,7 @@
   }
 
   function speakStep(index) {
-    if (!supportsTTS || index < 0 || index >= steps.length) return;
+    if (!supportsTTS || !ttsEnabled || index < 0 || index >= steps.length) return;
     speechToken += 1;
     const tokenForThisStep = speechToken;
     try {
@@ -192,6 +206,7 @@
     utterance.lang = "zh-CN";
     utterance.rate = 1;
     utterance.pitch = 1;
+    utterance.volume = ttsVolume;
     utterance.onstart = () => {
       if (tokenForThisStep !== speechToken) return;
       setTtsStatus("正在朗读第 " + (index + 1) + " / " + steps.length + " 步");
@@ -222,7 +237,7 @@
   }
 
   function startReading() {
-    if (!supportsTTS || !steps.length) return;
+    if (!supportsTTS || !steps.length || !ttsEnabled) return;
     speakStep(0);
   }
 

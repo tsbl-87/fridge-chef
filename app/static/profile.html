@@ -16,6 +16,7 @@
       </div>
       <nav class="profile-nav" aria-label="健身档案页面导航">
         <a class="ghost-button profile-nav-link" href="/ui">返回聊天</a>
+        <a class="ghost-button profile-nav-link" href="/ui/settings">设置</a>
       </nav>
     </div>
   </header>
@@ -35,7 +36,7 @@
       <header class="profile-intro">
         <p class="section-kicker">健身档案</p>
         <h1>把身体数据记成一张底账</h1>
-        <p class="profile-lede">填一次年龄、身高、体重和活动量，FridgeChef 会按 Mifflin-St Jeor 估算你每天的热量和蛋白质目标。「健身 / 健康饮食 / 医疗健康」的方向和目标在聊天里设置，这里帮你记身体数据和看结果。</p>
+        <p class="profile-lede">填一次年龄、身高、体重和活动量，FridgeChef 会按 Mifflin-St Jeor 估算你每天的热量和蛋白质目标。「健身 / 普通 / 医疗健康」的方向和目标在聊天里设置，这里帮你记身体数据和看结果。</p>
       </header>
 
       <div class="profile-layout">
@@ -89,7 +90,7 @@
               <a class="ghost-button goal-change-link" href="/ui?prompt=我要选择健身目标">去聊天里改</a>
             </div>
             <p id="goalSummary" class="goal-summary">还没设置</p>
-            <p id="goalSummaryDetail" class="goal-detail">在聊天里点「选健身目标」，可以选健身、健康饮食或医疗健康；健身可多选目标。</p>
+            <p id="goalSummaryDetail" class="goal-detail">在聊天里点「选健身目标」，可以选健身、普通或医疗健康；健身可多选目标。</p>
           </section>
 
           <div class="form-actions">
@@ -139,6 +140,7 @@
   </main>
 
   <footer class="site-footer">FridgeChef · 先记下来，再慢慢调整</footer>
+  <script src="/static/i18n.js" defer></script>
   <script src="/static/profile.js" defer></script>
 </body>
 </html>

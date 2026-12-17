@@ -57,7 +57,7 @@ FITNESS_GOAL_LABELS = {code: GOAL_LABELS[code] for code in FITNESS_GOAL_OPTIONS}
 PROFILE_DIRECTIONS = ("fitness", "healthy", "medical")
 PROFILE_DIRECTION_LABELS = {
     "fitness": "健身",
-    "healthy": "健康饮食",
+    "healthy": "普通",
     "medical": "医疗健康",
 }
 
