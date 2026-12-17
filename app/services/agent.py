@@ -247,12 +247,48 @@ def _fitness_goal_selection_fallback(
     return _goal_choice_answer(current_user, session, goals, primary, direction="fitness")
 
 
-def _exercise_fallback(message: str, current_user: User) -> dict[str, Any] | None:
-    """用户问训练 / 运动时，没有大模型也直接按目标给一套动作。"""
+def _exercise_scene_from_message(message: str) -> str | None:
+    text = (message or "").lower()
+    if "居家" in text or "在家" in text or "home" in text:
+        return "home"
+    if "健身房" in text or "gym" in text:
+        return "gym"
+    return None
+
+
+def _exercise_plan_lines(plan: dict[str, Any]) -> list[str]:
+    lines = ["【" + plan["scene_label"] + "】约 " + str(plan["total_minutes"]) + " 分钟"]
+    exercises = plan.get("exercises") or plan.get("workout") or []
+    if not exercises:
+        lines.append("按这个时间和水平，这个场景暂时没排到合适的动作。")
+        return lines
+    for i, ex in enumerate(exercises, 1):
+        kcal = round(int(ex.get("minutes") or 0) * float(ex.get("calories_per_minute") or 0))
+        lines.append(
+            f"{i}. {ex['name']}：{ex['sets']} 组 × {ex['reps']}，组间休息 {ex['rest_seconds']} 秒"
+            f"（约 {ex['minutes']} 分钟，约 {kcal} kcal）"
+        )
+    return lines
+
+
+def _exercise_fallback(
+    message: str,
+    current_user: User,
+    session: Session | None = None,
+) -> dict[str, Any] | None:
+    """用户问训练 / 运动时，没有大模型也按目标和已记住的场景给动作。"""
     if not any(word in message for word in _EXERCISE_HINTS):
         return None
     if any(word in message for word in ("吃", "餐", "菜谱", "食谱", "做饭", "食材")):
         return None
+
+    chosen_scene = _exercise_scene_from_message(message)
+    if chosen_scene is not None and session is not None:
+        current_user.fitness_scene = chosen_scene
+        session.add(current_user)
+        session.commit()
+        session.refresh(current_user)
+
     goal = next((code for word, code in _EXERCISE_GOAL_WORDS if word in message), None)
     goal = goal or current_user.goal
     if not goal or goal not in exercise_engine.GOAL_LABELS:
@@ -269,48 +305,60 @@ def _exercise_fallback(message: str, current_user: User) -> dict[str, Any] | Non
     if max_time is not None and not (5 <= max_time <= 180):
         max_time = None
     level = "beginner" if any(word in message for word in ("新手", "入门", "刚开始")) else None
+    scene = current_user.fitness_scene
+
     if any(word in message for word in ("建议", "每天", "每日", "今日")):
         day_plan = fitness_advice.build_daily_advice(
-            goal, level=level, max_time_minutes=max_time
+            goal,
+            level=level,
+            max_time_minutes=max_time,
+            scene=scene,
         )
         day_lines = [
             f"今日健身建议 · {day_plan['date']} {day_plan['weekday']} · {day_plan['goal_label']}",
-            f"今天：{day_plan['focus']}（共约 {day_plan['total_minutes']} 分钟）",
         ]
-        for i, ex in enumerate(day_plan["workout"], 1):
-            day_lines.append(
-                f"{i}. {ex['name']}：{ex['sets']} 组 × {ex['reps']}，组间休息 {ex['rest_seconds']} 秒"
-            )
+        if scene is None:
+            day_lines.append("你还没有记录健身场景，下面两套方案都给你。")
+        else:
+            day_lines.append("已记住你的健身场景：" + day_plan["scene_label"] + "。")
+        for item in day_plan["plans"]:
+            day_lines.append("")
+            day_lines.append(f"【{item['scene_label']}】{item['focus']}（共约 {item['total_minutes']} 分钟）")
+            for i, ex in enumerate(item["workout"], 1):
+                day_lines.append(
+                    f"{i}. {ex['name']}：{ex['sets']} 组 × {ex['reps']}，组间休息 {ex['rest_seconds']} 秒"
+                )
         day_lines.extend([
+            "",
             "训练：" + day_plan["advice"]["training"],
             "营养：" + day_plan["advice"]["nutrition"],
             "恢复：" + day_plan["advice"]["recovery"],
             day_plan["disclaimer"],
+            "",
+            day_plan["scene_prompt"],
         ])
         return {"text": "\n".join(day_lines), "engine": "rule", "recommendations": []}
-    plan = exercise_engine.recommend_exercises(
+
+    plan = exercise_engine.recommend_scene_plans(
         exercise_engine.load_exercises(),
         goal,
+        scene=scene,
         level=level,
         max_time_minutes=max_time,
         limit=5,
     )
-    exercises = plan["exercises"]
-    if not exercises:
-        return {
-            "text": "按这个时间和水平，暂时没排到合适的动作。可以放宽一点时间，或者告诉我你的水平。",
-            "engine": "rule",
-            "recommendations": [],
-        }
-    lines = [f"按你的目标「{plan['goal_label']}」，今天练这些（约 {plan['total_minutes']} 分钟）："]
-    for i, ex in enumerate(exercises, 1):
-        kcal = round(int(ex.get("minutes") or 0) * float(ex.get("calories_per_minute") or 0))
-        lines.append(
-            f"{i}. {ex['name']}：{ex['sets']} 组 × {ex['reps']}，组间休息 {ex['rest_seconds']} 秒"
-            f"（约 {ex['minutes']} 分钟，约 {kcal} kcal）"
-        )
+    if scene is None:
+        lines = [f"按你的目标「{plan['goal_label']}」，你还没有记录健身场景，下面两套方案都给你："]
+    else:
+        lines = [f"按你的目标「{plan['goal_label']}」，已记住你的健身场景「{plan['scene_label']}」，今天练这些："]
+    for item in plan["plans"]:
+        lines.append("")
+        lines.extend(_exercise_plan_lines(item))
+    lines.append("")
     lines.append("每周建议：" + plan["weekly_tip"])
     lines.append(plan["disclaimer"])
+    lines.append("")
+    lines.append(plan["scene_prompt"])
     return {"text": "\n".join(lines), "engine": "rule", "recommendations": []}
 
 
@@ -437,7 +485,7 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
     )
     if goal_answer is not None:
         return goal_answer
-    exercise_answer = _exercise_fallback(message, current_user)
+    exercise_answer = _exercise_fallback(message, current_user, session)
     if exercise_answer is not None:
         return exercise_answer
     tracking_answer = _tracking_fallback(
@@ -573,6 +621,7 @@ async def run_agent(
     """
     owns_client = client is None
     llm = client or LLMClient()
+    exercise_recommended = False
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system_prompt()},
         *((history or [])[-10:]),
@@ -620,6 +669,11 @@ async def run_agent(
                             call.name, arguments, current_user=current_user, session=session
                         )
                     )
+                    if (
+                        call.name in {"recommend_exercises", "get_daily_fitness_advice"}
+                        and not (isinstance(result, dict) and result.get("error"))
+                    ):
+                        exercise_recommended = True
                     yield {
                         "type": "tool_call",
                         "id": call.id,
@@ -634,6 +688,11 @@ async def run_agent(
                     })
                 continue
 
+            if (
+                exercise_recommended
+                and not "".join(text_parts).rstrip().endswith(exercise_engine.SCENE_PROMPT)
+            ):
+                yield {"type": "text", "text": "\n\n" + exercise_engine.SCENE_PROMPT}
             yield {"type": "done", "finish_reason": stream.finish_reason or "stop"}
             return
 

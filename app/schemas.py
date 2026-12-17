@@ -157,6 +157,7 @@ class ProfileOut(ProfileUpdate):
     allergens: list[str] = Field(default_factory=list)
     daily_calorie_target: int | None = None
     protein_target_g: int | None = None
+    fitness_scene: Literal["home", "gym"] | None = None
 
 
 class ProfileResponse(BaseModel):

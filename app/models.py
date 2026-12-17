@@ -32,6 +32,7 @@ class User(SQLModel, table=True):
     target_weight_kg: float | None = None
     daily_calorie_target: int | None = None
     protein_target_g: int | None = None
+    fitness_scene: str | None = None  # home / gym，记住用户选择的运动场景
 
     # v1.7 口味 / v2.0 过敏原、自适应 TDEE
     taste_prefs: list[str] = Field(default_factory=list, sa_column=Column(JSON))

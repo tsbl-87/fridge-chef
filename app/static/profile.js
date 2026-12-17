@@ -17,6 +17,7 @@
   const targetsCard = $("targetsCard");
   const goalSummary = $("goalSummary");
   const goalSummaryDetail = $("goalSummaryDetail");
+  const sceneSummary = $("sceneSummary");
 
   const GOAL_LABELS = {
     gain_muscle: "增肌",
@@ -76,7 +77,21 @@
     return GOAL_LABELS[value] || value || "保持";
   }
 
+  function sceneLabel(value) {
+    if (value === "home") return "居家健身";
+    if (value === "gym") return "健身房健身";
+    return "";
+  }
+
+  function renderSceneSummary(profile) {
+    const label = sceneLabel(profile && profile.fitness_scene);
+    sceneSummary.textContent = label
+      ? "运动场景：" + label + "。想换场景，在聊天里回复【居家健身】或【健身房健身】。"
+      : "运动场景：还没选择。在聊天里回复【居家健身】或【健身房健身】，我会记住并按场景推荐。";
+  }
+
   function renderGoalSummary(profile) {
+    renderSceneSummary(profile);
     if (!profile) {
       goalSummary.textContent = "还没设置";
       goalSummaryDetail.textContent = "在聊天里点「选健身目标」，可以选健身、普通或医疗健康；健身可多选目标。";

@@ -26,8 +26,10 @@ from app.services import web as web_service
 from app.services import fitness as fitness_service
 from app.services.exercise_engine import (
     GOAL_LABELS as EXERCISE_GOAL_LABELS,
+    SCENE_LABELS as EXERCISE_SCENE_LABELS,
     load_exercises,
-    recommend_exercises as _engine_exercise_recommend,
+    normalize_scene,
+    recommend_scene_plans as _engine_recommend_scene_plans,
 )
 from app.services.fitness_advice import build_daily_advice
 from app.services.recipe_engine import recommend_recipes as _engine_recommend
@@ -311,7 +313,7 @@ def recommend_exercises(
     max_time_minutes: int | None = None,
     limit: int = 6,
 ) -> dict[str, Any]:
-    """按健身目标推荐运动（组数次数、用时、注意事项）。"""
+    """按目标与记忆中的运动场景推荐；未记录场景时同时返回居家 / 健身房两套。"""
     chosen = goal or current_user.goal
     if not chosen:
         raise ToolError("还没有健身目标，先告诉我想增肌、减脂、塑形、增重、减肥还是保持")
@@ -321,9 +323,10 @@ def recommend_exercises(
         raise ToolError("level 只能是 beginner 或 intermediate")
     if max_time_minutes is not None and not (5 <= int(max_time_minutes) <= 180):
         raise ToolError("max_time_minutes 要在 5~180 分钟之间")
-    return _engine_exercise_recommend(
+    return _engine_recommend_scene_plans(
         load_exercises(),
         chosen,
+        scene=current_user.fitness_scene,
         level=level,
         max_time_minutes=max_time_minutes,
         limit=limit,
@@ -358,7 +361,33 @@ def get_daily_fitness_advice(
         on=on,
         level=level,
         max_time_minutes=max_time_minutes,
+        scene=current_user.fitness_scene,
     )
+
+
+def set_fitness_scene(
+    *,
+    current_user: User,
+    session: Session,
+    scene: str,
+) -> dict[str, Any]:
+    """记住用户选择的运动场景（居家健身 / 健身房健身）。"""
+    try:
+        normalized = normalize_scene(scene)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    if normalized is None:
+        raise ToolError("健身场景只能是 home（居家健身）或 gym（健身房健身）")
+    current_user.fitness_scene = normalized
+    session.add(current_user)
+    session.commit()
+    session.refresh(current_user)
+    label = EXERCISE_SCENE_LABELS[normalized]
+    return {
+        "scene": normalized,
+        "scene_label": label,
+        "message": f"已记住你的健身场景：{label}。之后只推荐这个场景的运动；想换随时告诉我。",
+    }
 
 
 def get_fitness_profile(
@@ -647,6 +676,7 @@ TOOL_FUNCTIONS = {
     "recommend_exercises": recommend_exercises,
     "get_daily_fitness_advice": get_daily_fitness_advice,
     "get_fitness_profile": get_fitness_profile,
+    "set_fitness_scene": set_fitness_scene,
     "log_meal": log_meal,
     "get_daily_progress": get_daily_progress,
     "log_weight": log_weight,
@@ -788,7 +818,7 @@ TOOLS = [
     ),
     _tool(
         "recommend_exercises",
-        "按健身目标推荐今天练的运动（动作、组数次数、休息、用时、要点）。用户问运动/训练/今天练什么时使用；不知道目标就先问用户。",
+        "按健身目标推荐今天练的运动。读取记忆中的 fitness_scene：未选场景时返回 plans 两套（居家健身 + 健身房健身），已选时只返回对应的一套。用户问运动/训练/今天练什么时使用；不知道目标就先问目标；必须原样展示 plans，不要漏掉任一场景或补充别的场景。",
         {
             "goal": {
                 "type": "string",
@@ -802,7 +832,7 @@ TOOLS = [
     ),
     _tool(
         "get_daily_fitness_advice",
-        "今天的健身建议：是否训练日 / 恢复日、今天练什么、营养和恢复提示。用户问今日 / 每日健身建议、今天怎么练时使用。",
+        "今天的健身建议：是否训练日 / 恢复日、今天练什么、营养和恢复提示。读取 fitness_scene：未选返回 plans 两套，已选只返回对应一套。用户问今日 / 每日健身建议、今天怎么练时使用；必须原样展示 plans。",
         {
             "goal": {
                 "type": "string",
@@ -816,8 +846,20 @@ TOOLS = [
     ),
     _tool(
         "get_fitness_profile",
-        "读当前用户的档案：方向（健身 / 普通 / 医疗健康）、多选健身目标、主目标以及 BMR / TDEE / 热量 / 蛋白质目标。用户问每天吃多少、目标或模式设置时先调用。",
+        "读当前用户的档案：方向（健身 / 普通 / 医疗健康）、多选健身目标、主目标、fitness_scene 运动场景记忆以及 BMR / TDEE / 热量 / 蛋白质目标。用户问每天吃多少、目标或模式设置时先调用。",
         {},
+    ),
+    _tool(
+        "set_fitness_scene",
+        "记住用户选择的运动场景：home=居家健身，gym=健身房健身。用户回复「居家健身」或「健身房健身」、明确选择或切换场景时调用；保存后马上再调用 recommend_exercises 或 get_daily_fitness_advice，按新场景重新推荐。",
+        {
+            "scene": {
+                "type": "string",
+                "enum": ["home", "gym"],
+                "description": "home=居家健身，gym=健身房健身",
+            },
+        },
+        ["scene"],
     ),
     _tool(
         "log_meal",

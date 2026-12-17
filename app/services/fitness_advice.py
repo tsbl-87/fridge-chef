@@ -11,7 +11,10 @@ from typing import Any
 from app.services.exercise_engine import (
     DISCLAIMER,
     GOAL_LABELS,
+    SCENE_LABELS,
+    SCENE_PROMPT,
     load_exercises,
+    normalize_scene,
     recommend_exercises,
 )
 
@@ -57,20 +60,15 @@ def _stretch_for_rest_day(level: str | None) -> list[dict[str, Any]]:
     return stretches
 
 
-def build_daily_advice(
+def _workout_for_scene(
     goal: str,
+    day: date,
     *,
-    on: date | None = None,
-    level: str | None = None,
-    max_time_minutes: int | None = None,
-) -> dict[str, Any]:
-    """返回某一天的健身建议（同一天结果固定，方便重试 / 缓存）。"""
-    if goal not in GOAL_LABELS:
-        raise ValueError(f"未知目标：{goal}")
-    day = on or date.today()
-    tips = load_tips()
-    training_day = day.weekday() in TRAINING_WEEKDAYS[goal]
-
+    training_day: bool,
+    level: str | None,
+    max_time_minutes: int | None,
+    scene: str,
+) -> tuple[list[dict[str, Any]], int, str]:
     if training_day:
         pool = recommend_exercises(
             load_exercises(),
@@ -78,26 +76,63 @@ def build_daily_advice(
             level=level,
             max_time_minutes=max_time_minutes,
             limit=8,
+            scene=scene,
         )["exercises"]
         if pool:
             start = day.toordinal() % len(pool)
             pool = pool[start:] + pool[:start]
         chosen = pool[:3]
         total = sum(int(e.get("minutes") or 0) for e in chosen)
-        focus = "训练日"
-        headline = f"{GOAL_LABELS[goal]} · {focus}"
-    else:
-        stretches = _stretch_for_rest_day(level)
-        if stretches:
-            start = day.toordinal() % len(stretches)
-            stretches = stretches[start:] + stretches[:start]
-        chosen = [
-            {**ex, "goal_fit": 0.5, "reason": "恢复日：舒展一下，动作慢一点，不用上强度。"}
-            for ex in stretches[:2]
-        ]
-        total = sum(int(e.get("minutes") or 0) for e in chosen)
-        focus = "恢复日"
-        headline = f"{GOAL_LABELS[goal]} · {focus}"
+        return chosen, total, "训练日"
+
+    stretches = _stretch_for_rest_day(level)
+    if stretches:
+        start = day.toordinal() % len(stretches)
+        stretches = stretches[start:] + stretches[:start]
+    chosen = [
+        {**ex, "goal_fit": 0.5, "reason": "恢复日：舒展一下，动作慢一点，不用上强度。"}
+        for ex in stretches[:2]
+    ]
+    total = sum(int(e.get("minutes") or 0) for e in chosen)
+    return chosen, total, "恢复日"
+
+
+def build_daily_advice(
+    goal: str,
+    *,
+    on: date | None = None,
+    level: str | None = None,
+    max_time_minutes: int | None = None,
+    scene: str | None = None,
+) -> dict[str, Any]:
+    """返回某一天的健身建议（同一天结果固定，方便重试 / 缓存）。"""
+    if goal not in GOAL_LABELS:
+        raise ValueError(f"未知目标：{goal}")
+    day = on or date.today()
+    tips = load_tips()
+    training_day = day.weekday() in TRAINING_WEEKDAYS[goal]
+    chosen_scene = normalize_scene(scene)
+    scenes = [chosen_scene] if chosen_scene is not None else ["home", "gym"]
+    plans: list[dict[str, Any]] = []
+    for item in scenes:
+        workout, total_minutes, focus = _workout_for_scene(
+            goal,
+            day,
+            training_day=training_day,
+            level=level,
+            max_time_minutes=max_time_minutes,
+            scene=item,
+        )
+        plans.append({
+            "scene": item,
+            "scene_label": SCENE_LABELS[item],
+            "headline": f"{GOAL_LABELS[goal]} · {SCENE_LABELS[item]} · {focus}",
+            "focus": focus,
+            "workout": workout,
+            "total_minutes": total_minutes,
+        })
+    primary = plans[0]
+    focus = primary["focus"]
 
     training_list = tips["training"][goal]
     nutrition_list = tips["nutrition"][goal]
@@ -116,9 +151,14 @@ def build_daily_advice(
         "goal_label": GOAL_LABELS[goal],
         "is_rest_day": not training_day,
         "focus": focus,
-        "headline": headline,
-        "workout": chosen,
-        "total_minutes": total,
+        "headline": f"{GOAL_LABELS[goal]} · {focus}",
+        "workout": primary["workout"],
+        "total_minutes": primary["total_minutes"],
+        "scene": chosen_scene,
+        "scene_label": SCENE_LABELS.get(chosen_scene) if chosen_scene else None,
+        "scene_choice_required": chosen_scene is None,
+        "scene_prompt": SCENE_PROMPT,
+        "plans": plans,
         "advice": {
             "training": training_tip,
             "nutrition": nutrition_tip,
