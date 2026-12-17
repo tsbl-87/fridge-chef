@@ -15,6 +15,7 @@ from app.routers.exercise import router as exercise_router
 from app.routers.pantry import router as pantry_router
 from app.routers.profile import router as profile_router
 from app.routers.recipes import router as recipes_router
+from app.routers.voice import router as voice_router
 from app.routers.web import router as web_router
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -44,6 +45,7 @@ app.include_router(chat_router)
 app.include_router(web_router)
 app.include_router(exercise_router)
 app.include_router(profile_router)
+app.include_router(voice_router)
 
 
 @app.get("/docs", include_in_schema=False)
