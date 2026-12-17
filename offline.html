@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FridgeChef · 未连接服务器</title>
+  <link rel="stylesheet" href="app/static/chat.css">
+  <style>
+    .offline-shell-note {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">FC</span>
+        <div>
+          <h1>FridgeChef <span>饮食健康管家</span></h1>
+          <p class="tagline">当前没有连接服务器。</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell" inert>
+    <section class="paper-card chat-card" aria-labelledby="shellHeading">
+      <div class="chat-head">
+        <div>
+          <p class="section-kicker">FridgeChat</p>
+          <h2 id="shellHeading">今天，冰箱里有什么？</h2>
+        </div>
+      </div>
+      <div class="messages">
+        <div class="empty-note">
+          <p class="empty-title">还没开始聊</p>
+          <p>没有服务器时，这里只显示离线外壳，聊天和其他功能暂时不可用。</p>
+        </div>
+      </div>
+      <form class="composer">
+        <label class="sr-only" for="offlineMessage">输入消息</label>
+        <textarea id="offlineMessage" rows="2" placeholder="需要连接服务器后使用" disabled></textarea>
+        <button class="voice-button" type="button" disabled>按住说话</button>
+        <button class="primary-button send-button" type="submit" disabled>发送</button>
+      </form>
+      <p class="disclaimer">营养数字是估算，仅供参考，不构成医疗建议。食材请确保新鲜、彻底加热。</p>
+    </section>
+  </main>
+
+  <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc">
+    <div class="offline-card">
+      <p class="offline-kicker">没有服务器</p>
+      <h2 id="offlineTitle">页面已打开，但暂时无法使用 FridgeChef</h2>
+      <p id="offlineDesc">当前没有可用服务器，聊天、菜谱、档案和设置都用不了。连接服务器后，请打开 http://127.0.0.1:8000/ui。</p>
+      <p class="offline-shell-note">离线外壳 · 不启动本地服务</p>
+    </div>
+  </div>
+
+  <footer class="site-footer">FridgeChef · 页面能打开，服务器连上才能用</footer>
+</body>
+</html>
