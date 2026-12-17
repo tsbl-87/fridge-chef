@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FridgeChef 冰箱清道夫</title>
+  <link rel="stylesheet" href="/static/chat.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">FC</span>
+        <div>
+          <h1>FridgeChef <span>冰箱清道夫</span></h1>
+          <p class="tagline">把冰箱里的剩菜，变成今晚的一桌饭。</p>
+        </div>
+      </div>
+      <div id="userBox" class="user-box" hidden>
+        <span id="userName"></span>
+        <button id="logoutBtn" class="ghost-button" type="button">退出登录</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section id="authPanel" class="paper-card auth-card" aria-labelledby="authHeading">
+      <p class="section-kicker">从这里开始</p>
+      <h2 id="authHeading">登录你的冰箱</h2>
+      <p class="intro-copy">登录后，冰箱食材、聊天记录和推荐都只属于你。</p>
+
+      <div class="auth-tabs" role="group" aria-label="登录或注册">
+        <button id="loginTab" class="tab-button is-active" type="button" aria-pressed="true">登录</button>
+        <button id="registerTab" class="tab-button" type="button" aria-pressed="false">注册新账号</button>
+      </div>
+
+      <form id="authForm" class="auth-form" novalidate>
+        <label for="username">用户名</label>
+        <input id="username" name="username" autocomplete="username" required maxlength="20" placeholder="例如：小胜">
+        <p class="field-hint">1~20 个字，可以取中文名。</p>
+
+        <label for="password">密码</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72" placeholder="至少 8 位">
+        <p class="field-hint">至少 8 位，最多 72 位。</p>
+
+        <button id="authSubmit" class="primary-button" type="submit">登录</button>
+      </form>
+      <p id="authError" class="form-message is-error" role="alert"></p>
+    </section>
+
+    <section id="chatPanel" class="paper-card chat-card" aria-labelledby="chatHeading" hidden>
+      <div class="chat-head">
+        <div>
+          <p class="section-kicker">FridgeChat</p>
+          <h2 id="chatHeading">今天，冰箱里有什么？</h2>
+        </div>
+        <button id="newChatBtn" class="ghost-button" type="button">新对话</button>
+      </div>
+
+      <div class="quick-prompts" aria-label="快捷问题">
+        <button type="button" class="prompt-chip" data-prompt="我的冰箱里现在有什么？">看看冰箱</button>
+        <button type="button" class="prompt-chip" data-prompt="今天吃什么？推荐 3 道菜">今天吃什么</button>
+        <button type="button" class="prompt-chip" data-prompt="我想吃牛肉和土豆，有什么推荐？">我想吃牛肉土豆</button>
+      </div>
+
+      <div id="messages" class="messages" aria-live="polite" aria-label="聊天消息">
+        <div class="empty-note" id="emptyNote">
+          <p class="empty-title">还没开始聊</p>
+          <p>先问一句「今天吃什么」，或者直接说冰箱里有什么食材。</p>
+        </div>
+      </div>
+
+      <form id="chatForm" class="composer">
+        <label class="sr-only" for="messageInput">输入消息</label>
+        <textarea id="messageInput" name="message" rows="2" maxlength="2000" placeholder="比如：今天吃什么？" required></textarea>
+        <button id="sendBtn" class="primary-button send-button" type="submit">发送</button>
+      </form>
+      <p class="disclaimer">营养数字是估算，仅供参考，不构成医疗建议。食材请确保新鲜、彻底加热。</p>
+      <p id="chatStatus" class="sr-only" role="status"></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">FridgeChef · 让冰箱里的食材都有下一顿</footer>
+  <script src="/static/chat.js" defer></script>
+</body>
+</html>

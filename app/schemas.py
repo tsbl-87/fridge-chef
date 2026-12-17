@@ -98,3 +98,21 @@ class RecommendRequest(BaseModel):
     extra_ingredients: list[str] = Field(default_factory=list, max_length=30)
     taste: list[str] = Field(default_factory=list, max_length=20)
     craving: bool = False
+
+
+class ChatHistoryItem(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    history: list[ChatHistoryItem] | None = Field(default=None, max_length=20)
+
+    @field_validator("message")
+    @classmethod
+    def strip_message(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("message 不能为空")
+        return value

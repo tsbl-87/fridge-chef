@@ -5,11 +5,12 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.database import init_db
 from app.routers.auth import router as auth_router
+from app.routers.chat import router as chat_router
 from app.routers.pantry import router as pantry_router
 from app.routers.recipes import router as recipes_router
 
@@ -36,6 +37,7 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(auth_router)
 app.include_router(pantry_router)
 app.include_router(recipes_router)
+app.include_router(chat_router)
 
 
 @app.get("/docs", include_in_schema=False)
@@ -56,10 +58,21 @@ def redoc_redirect() -> RedirectResponse:
     return RedirectResponse(url="/docs")
 
 
+@app.get("/ui", include_in_schema=False)
+def chat_ui() -> FileResponse:
+    """一个能直接聊天的网页（T-20，不依赖外网 CDN）。"""
+    return FileResponse(STATIC_DIR / "chat.html")
+
+
 @app.get("/", include_in_schema=False)
 def root() -> dict[str, str]:
     """根路径：告诉访问者 API 活着，文档在哪。"""
-    return {"message": "FridgeChef API", "docs": "/docs", "health": "/api/health"}
+    return {
+        "message": "FridgeChef API",
+        "docs": "/docs",
+        "health": "/api/health",
+        "ui": "/ui",
+    }
 
 
 @app.get("/api/health", tags=["system"], summary="健康检查")
