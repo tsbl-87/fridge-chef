@@ -18,6 +18,8 @@
   const chatForm = $("chatForm");
   const messageInput = $("messageInput");
   const sendBtn = $("sendBtn");
+  const voiceBtn = $("voiceBtn");
+  const voiceStatus = $("voiceStatus");
   const messagesBox = $("messages");
   const newChatBtn = $("newChatBtn");
   const logoutBtn = $("logoutBtn");
@@ -26,6 +28,10 @@
   let mode = "login";
   let busy = false;
   let token = localStorage.getItem(TOKEN_KEY) || "";
+  let speechRecognition = null;
+  let listening = false;
+  let voiceError = "";
+  let voiceTranscript = "";
 
   function errorText(data) {
     if (!data) return "请求失败，请稍后再试。";
@@ -64,6 +70,8 @@
   function showAuth() {
     token = "";
     localStorage.removeItem(TOKEN_KEY);
+    abortVoiceInput();
+    setVoiceStatus("");
     chatPanel.hidden = true;
     userBox.hidden = true;
     authPanel.hidden = false;
@@ -72,6 +80,112 @@
 
   function scrollMessages() {
     messagesBox.scrollTop = messagesBox.scrollHeight;
+  }
+
+  function setVoiceStatus(text) {
+    voiceStatus.textContent = text || "";
+  }
+
+  function updateVoiceUi() {
+    voiceBtn.classList.toggle("is-listening", listening);
+    voiceBtn.setAttribute("aria-pressed", String(listening));
+    voiceBtn.textContent = listening ? "正在听，松开" : "按住说话";
+  }
+
+  function startVoiceInput() {
+    if (listening) return;
+    if (busy) {
+      setVoiceStatus("助手还在回复，请稍等一下再语音输入。");
+      return;
+    }
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) {
+      setVoiceStatus("麦克风不可用，请用文字输入");
+      return;
+    }
+    voiceError = "";
+    voiceTranscript = "";
+    let rec;
+    try {
+      rec = new Recognition();
+    } catch (_error) {
+      setVoiceStatus("麦克风不可用，请用文字输入");
+      return;
+    }
+    rec.lang = "zh-CN";
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    rec.onstart = () => {
+      listening = true;
+      updateVoiceUi();
+      setVoiceStatus("正在听，松开按钮结束。");
+    };
+    rec.onresult = (event) => {
+      let finalText = "";
+      let interimText = "";
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        const piece = result[0] && result[0].transcript ? result[0].transcript : "";
+        if (result.isFinal) finalText += piece;
+        else interimText += piece;
+      }
+      if (finalText.trim()) {
+        voiceTranscript = finalText.trim();
+        messageInput.value = voiceTranscript;
+      } else if (interimText.trim()) {
+        messageInput.value = interimText.trim();
+      }
+    };
+    rec.onerror = (event) => {
+      if ((event.error || "") === "aborted") return;
+      voiceError = "麦克风不可用，请用文字输入";
+      setVoiceStatus(voiceError);
+    };
+    rec.onend = () => {
+      listening = false;
+      if (speechRecognition === rec) speechRecognition = null;
+      updateVoiceUi();
+      if (voiceError) {
+        setVoiceStatus(voiceError);
+      } else if (voiceTranscript) {
+        setVoiceStatus("已转成文字，确认后点发送。");
+        messageInput.focus();
+      } else {
+        setVoiceStatus("没有听清，请再试一次或直接用文字输入。");
+      }
+    };
+    speechRecognition = rec;
+    try {
+      rec.start();
+    } catch (_error) {
+      speechRecognition = null;
+      listening = false;
+      updateVoiceUi();
+      setVoiceStatus("麦克风不可用，请用文字输入");
+    }
+  }
+
+  function stopVoiceInput() {
+    if (!speechRecognition) return;
+    try {
+      speechRecognition.stop();
+    } catch (_error) {
+      // 浏览器已经结束识别时，stop 可能抛错；忽略即可。
+    }
+  }
+
+  function abortVoiceInput() {
+    if (!speechRecognition) return;
+    const rec = speechRecognition;
+    speechRecognition = null;
+    listening = false;
+    try {
+      rec.abort();
+    } catch (_error) {
+      // 已经结束的识别器不需要再处理。
+    }
+    updateVoiceUi();
   }
 
   function removeEmptyNotes() {
@@ -122,8 +236,10 @@
   function setBusy(value) {
     busy = value;
     sendBtn.disabled = value;
+    voiceBtn.disabled = value;
     messageInput.disabled = value;
     newChatBtn.disabled = value;
+    if (value) stopVoiceInput();
     chatStatus.textContent = value ? "冰箱助手正在想，请稍等。" : "回复完成。";
   }
 
@@ -167,6 +283,8 @@
     chatPanel.hidden = false;
     userBox.hidden = false;
     userName.textContent = username || "";
+    setVoiceStatus("");
+    updateVoiceUi();
     clearMessages();
     showEmptyNote("还没开始聊", "先问一句「今天吃什么」吧。");
     await loadHistory();
@@ -273,6 +391,7 @@
     }
     addMessage("user", message);
     messageInput.value = "";
+    setVoiceStatus("");
     const bubble = addMessage("assistant", "");
     setBusy(true);
     try {
@@ -333,6 +452,34 @@
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       if (!busy) sendMessage(messageInput.value);
+    }
+  });
+
+  voiceBtn.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    startVoiceInput();
+  });
+
+  window.addEventListener("pointerup", () => {
+    if (speechRecognition) stopVoiceInput();
+  });
+
+  window.addEventListener("pointercancel", () => {
+    if (speechRecognition) stopVoiceInput();
+  });
+
+  voiceBtn.addEventListener("keydown", (event) => {
+    if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+      event.preventDefault();
+      startVoiceInput();
+    }
+  });
+
+  voiceBtn.addEventListener("keyup", (event) => {
+    if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      stopVoiceInput();
     }
   });
 

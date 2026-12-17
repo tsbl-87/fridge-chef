@@ -421,6 +421,35 @@ h2 {
   min-width: 84px;
 }
 
+.voice-button {
+  min-width: 96px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid #b9c7b2;
+  border-radius: 9px;
+  background: var(--green-soft);
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.voice-button:hover:not(:disabled) {
+  background: #d5e2cc;
+}
+
+.voice-button.is-listening {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--danger);
+}
+
+.voice-status {
+  min-height: 1.5em;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
 .disclaimer {
   margin: 12px 0 0;
   color: var(--muted);
@@ -455,6 +484,19 @@ h2 {
   .messages {
     max-height: 50vh;
     padding: 10px;
+  }
+
+  .composer {
+    flex-wrap: wrap;
+  }
+
+  .composer textarea {
+    flex-basis: 100%;
+  }
+
+  .voice-button,
+  .send-button {
+    flex: 1;
   }
 }
 
