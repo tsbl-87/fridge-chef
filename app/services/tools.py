@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 from datetime import date, datetime, timezone
 from typing import Any
@@ -24,6 +25,7 @@ from app.services.exercise_engine import (
     load_exercises,
     recommend_exercises as _engine_exercise_recommend,
 )
+from app.services.fitness_advice import build_daily_advice
 from app.services.recipe_engine import recommend_recipes as _engine_recommend
 
 
@@ -324,6 +326,37 @@ def recommend_exercises(
     )
 
 
+def get_daily_fitness_advice(
+    *,
+    current_user: User,
+    session: Session,
+    goal: str | None = None,
+    date: str | None = None,
+    level: str | None = None,
+    max_time_minutes: int | None = None,
+) -> dict[str, Any]:
+    """今天的健身建议：训练日 / 恢复日 + 动作 + 营养 / 恢复提示。"""
+    chosen = goal or current_user.goal
+    if not chosen:
+        raise ToolError("还没有健身目标，先告诉我想增肌、减脂、塑形、增重、减肥还是保持")
+    if chosen not in EXERCISE_GOAL_LABELS:
+        raise ToolError("健身目标只能是增重 / 增肌 / 减肥 / 减脂 / 塑形 / 保持")
+    if level not in (None, "beginner", "intermediate"):
+        raise ToolError("level 只能是 beginner 或 intermediate")
+    on = None
+    if date:
+        try:
+            on = dt.date.fromisoformat(date)
+        except ValueError as exc:
+            raise ToolError("date 要写成 YYYY-MM-DD") from exc
+    return build_daily_advice(
+        chosen,
+        on=on,
+        level=level,
+        max_time_minutes=max_time_minutes,
+    )
+
+
 TOOL_FUNCTIONS = {
     "get_pantry": get_pantry,
     "add_pantry_items": add_pantry_items,
@@ -335,6 +368,7 @@ TOOL_FUNCTIONS = {
     "web_search": web_search,
     "fetch_webpage": fetch_webpage,
     "recommend_exercises": recommend_exercises,
+    "get_daily_fitness_advice": get_daily_fitness_advice,
 }
 
 
@@ -481,6 +515,20 @@ TOOLS = [
             "level": {"type": "string", "enum": ["beginner", "intermediate"]},
             "max_time_minutes": {"type": "integer", "description": "这次能练多久（分钟）"},
             "limit": {"type": "integer", "description": "推荐动作数量，默认 6"},
+        },
+    ),
+    _tool(
+        "get_daily_fitness_advice",
+        "今天的健身建议：是否训练日 / 恢复日、今天练什么、营养和恢复提示。用户问今日 / 每日健身建议、今天怎么练时使用。",
+        {
+            "goal": {
+                "type": "string",
+                "enum": ["gain_weight", "gain_muscle", "lose_weight", "lose_fat", "body_recomp", "maintain"],
+                "description": "健身目标；不填就用档案里的目标",
+            },
+            "date": {"type": "string", "description": "可选 YYYY-MM-DD，默认今天"},
+            "level": {"type": "string", "enum": ["beginner", "intermediate"]},
+            "max_time_minutes": {"type": "integer", "description": "今天能练多久（分钟）"},
         },
     ),
 ]

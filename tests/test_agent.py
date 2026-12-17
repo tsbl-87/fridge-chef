@@ -212,3 +212,14 @@ def test_fallback_exercise_without_goal_asks_for_goal() -> None:
     result = fallback_chat("今天练什么？", current_user=user, session=session)
     assert "增肌" in result["text"] and "减脂" in result["text"]
     assert "组 ×" not in result["text"]
+
+
+def test_fallback_daily_fitness_advice() -> None:
+    session, user = _ctx()
+    result = fallback_chat("给我今天的健身建议，我在增肌", current_user=user, session=session)
+    assert result["engine"] == "rule"
+    assert "今日健身建议" in result["text"]
+    assert "训练：" in result["text"]
+    assert "营养：" in result["text"]
+    assert "恢复：" in result["text"]
+    assert "仅供参考" in result["text"]

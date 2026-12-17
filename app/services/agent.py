@@ -13,6 +13,7 @@ from sqlmodel import Session, select
 
 from app.models import PantryItem, Recipe, User
 from app.services import exercise_engine
+from app.services import fitness_advice
 from app.services import web as web_service
 from app.services.llm import LLMClient, LLMError, LLMNotConfigured
 from app.services.recipe_engine import recommend_recipes
@@ -131,6 +132,25 @@ def _exercise_fallback(message: str, current_user: User) -> dict[str, Any] | Non
     if max_time is not None and not (5 <= max_time <= 180):
         max_time = None
     level = "beginner" if any(word in message for word in ("新手", "入门", "刚开始")) else None
+    if any(word in message for word in ("建议", "每天", "每日", "今日")):
+        day_plan = fitness_advice.build_daily_advice(
+            goal, level=level, max_time_minutes=max_time
+        )
+        day_lines = [
+            f"今日健身建议 · {day_plan['date']} {day_plan['weekday']} · {day_plan['goal_label']}",
+            f"今天：{day_plan['focus']}（共约 {day_plan['total_minutes']} 分钟）",
+        ]
+        for i, ex in enumerate(day_plan["workout"], 1):
+            day_lines.append(
+                f"{i}. {ex['name']}：{ex['sets']} 组 × {ex['reps']}，组间休息 {ex['rest_seconds']} 秒"
+            )
+        day_lines.extend([
+            "训练：" + day_plan["advice"]["training"],
+            "营养：" + day_plan["advice"]["nutrition"],
+            "恢复：" + day_plan["advice"]["recovery"],
+            day_plan["disclaimer"],
+        ])
+        return {"text": "\n".join(day_lines), "engine": "rule", "recommendations": []}
     plan = exercise_engine.recommend_exercises(
         exercise_engine.load_exercises(),
         goal,

@@ -29,7 +29,7 @@
 - 后端：Python 3.11+ · FastAPI · Uvicorn · Pydantic v2
 - 数据：SQLModel · SQLite
 - 大模型：OpenAI 兼容接口（对话 + 多模态视觉），流式 SSE
-- 智能体：Function Calling（当前已接 10 个工具：查冰箱、加食材、推荐菜谱、读菜谱、购物清单、提醒、联网搜索、读网页、推荐运动 + 后续按任务补齐）
+- 智能体：Function Calling（当前已接 11 个工具：查冰箱、加食材、推荐菜谱、读菜谱、购物清单、提醒、联网搜索、读网页、推荐运动、每日健身建议 + 后续按任务补齐）
 - 语音：浏览器 Web Speech API（语音输入）+ speechSynthesis（TTS 朗读）
 - 前端：原生 HTML / CSS / JS（无构建）
 
@@ -38,7 +38,7 @@
 - **必备**：智能体（Function Calling）✓ · 语音输入 + TTS ✓ · 图片识别（**拍照识菜** → 菜名/主料 → 制定菜谱，业务融合）✓
 - **技术实现 40 分**：大模型 5 · FastAPI 5 · 智能体 7 · 语音 6 · 视觉 6 · 前端 4 · 数据库 4 · 拓展 3
 - **拓展**：Token 鉴权、定时任务（临期提醒）、**实时联网（web_search + fetch_webpage + /api/web/search）**、RAG / WebSocket（可选）
-- **健身目标**：BMR / TDEE → **按设定模式算每日摄入热量**（增肌 +250 / 增重 +400 / 减脂 · 减肥 −400 / 塑形 · 保持 = TDEE）；按目标排序推荐；**按目标推荐今天练什么运动**（39 个动作库）；饮食记录、今日进度、体重趋势；营养 / 运动建议仅为参考不构成医疗建议
+- **健身目标**：BMR / TDEE → **按设定模式算每日摄入热量**（增肌 +250 / 增重 +400 / 减脂 · 减肥 −400 / 塑形 · 保持 = TDEE）；按目标排序推荐；**按目标推荐今天练什么运动**（39 个动作库）；**每日健身建议（训练日 / 恢复日 + 动作 + 营养 / 恢复提示）**；饮食记录、今日进度、体重趋势；营养 / 运动建议仅为参考不构成医疗建议
 - **好吃推荐（v1.7）**：模式控热量之外，按**口味偏好** + **好吃指数**（口味标签 / 1–5 星评分）推荐；**「解馋推荐」**只推今日剩余热量装得下的那一份
 - **v2.0 行业顶尖**：自适应 TDEE（体重趋势 + 摄入反推、每周校准）、拍照记餐（餐盘图→热量估算→确认入账）、过敏原/忌口过滤、数据导出+删号、周报洞察、固定评测集
 - **用户名**：注册时由用户自己取（1–20 字、**允许单字**、唯一、不自动生成），可改
@@ -65,6 +65,7 @@
 - ✅ T-20 `/api/chat` SSE 接口 + 聊天窗口 `/ui`（pytest 66 passed；Playwright 冒烟通过）
 - ✅ T-81/T-82 实时联网：`web_search`（Bing 网页搜索）+ `fetch_webpage` + `GET /api/web/search`；**本地找不到菜时自动联网回答，不用用户说「联网」**（pytest 77 passed；真实搜索 / 自动兜底已验证）
 - ✅ T-83 健身运动推荐：39 个动作、6 个目标规则；`GET /api/fitness/exercises` + `recommend_exercises` 工具 + 无 Key fallback（pytest 84 passed）
+- ✅ T-84 每日健身建议：按日期 + 目标给训练日 / 恢复日、今日动作和三条提示；`GET /api/fitness/daily-advice` + `get_daily_fitness_advice` 工具（pytest 91 passed）
 - ⬜ 下一步：T-21 语音输入（浏览器 Web Speech API + `/api/voice/transcribe` 兜底）
 
 ## 本地运行（T-06 起）
@@ -82,6 +83,8 @@ Copy-Item .env.example .env   # 然后填自己的 API Key；.env 不会进 git
 界面预览：![FridgeChef 聊天窗口](docs/screenshots/T-20-chat.png)
 
 联网搜索接口：`GET /api/web/search?query=番茄炒蛋+热量&max_results=5`（需要 Bearer token）。Agent 对话里直接问「红烧狮子头怎么做」这类本地没有的菜，会自动调用 `web_search` / `fetch_webpage` 并带回来源链接；本地有的菜优先用本地菜谱。用户不需要特意说「联网」或「搜索」。
+
+每日健身建议：`GET /api/fitness/daily-advice?goal=gain_muscle&date=2026-12-17`（需要 Bearer token；不传 date 就是今天）。聊天里问「我在增肌，给我今天的健身建议」也可以。
 
 测试：`.\.venv\Scripts\python.exe -m pytest -q`
 
