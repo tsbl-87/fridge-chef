@@ -50,7 +50,21 @@
 ## 当前状态
 
 - ✅ SDD 三件套已定稿 + 04 标杆 + 05 无短板自评（v2.1：无短板补齐 + 质量门禁）
-- ⬜ 代码尚未开始（下一步：T-01 初始化仓库 → T-06 FastAPI 骨架）
+- ✅ T-01 Git 仓库、Gitee 远程、SDD 基线 tag `sdd-v2.1`
+- ✅ T-06 FastAPI 骨架 + `GET /api/health`（pytest 3 passed）
+- ⬜ 下一步：T-07 配置（`config.py` + `.env.example`）
+
+## 本地运行（T-06 起）
+
+```powershell
+uv venv .venv --python 3.12
+uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+打开 <http://127.0.0.1:8000/docs>（Swagger 文档），健康检查 <http://127.0.0.1:8000/api/health> → `{"status":"ok"}`。
+
+测试：`.\.venv\Scripts\python.exe -m pytest -q`
 
 ## 目录
 
