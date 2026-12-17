@@ -39,6 +39,7 @@ def test_tool_schemas() -> None:
     assert names == {
         "get_pantry", "add_pantry_items", "remove_pantry_item",
         "recommend_recipes", "get_recipe", "add_shopping_items", "create_reminder",
+        "web_search", "fetch_webpage",
     }
     assert all(t["function"]["parameters"]["type"] == "object" for t in TOOLS)
     assert all("user_id" not in t["function"]["parameters"]["properties"] for t in TOOLS)
