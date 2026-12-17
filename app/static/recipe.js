@@ -1,0 +1,276 @@
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const TOKEN_KEY = "fridgechef_token";
+  const token = localStorage.getItem(TOKEN_KEY) || "";
+
+  const recipeLoading = $("recipeLoading");
+  const recipeError = $("recipeError");
+  const recipeContent = $("recipeContent");
+  const recipeTitle = $("recipeTitle");
+  const recipeDescription = $("recipeDescription");
+  const recipeMeta = $("recipeMeta");
+  const ingredientList = $("ingredientList");
+  const stepsList = $("stepsList");
+  const startBtn = $("startBtn");
+  const pauseBtn = $("pauseBtn");
+  const nextBtn = $("nextBtn");
+  const ttsStatus = $("ttsStatus");
+
+  let steps = [];
+  let stepEls = [];
+  let currentIndex = 0;
+  let state = "idle";
+  let speechToken = 0;
+  let currentUtterance = null;
+
+  const synth = window.speechSynthesis;
+  const SpeechUtterance = window.SpeechSynthesisUtterance;
+  const supportsTTS = Boolean(synth) && typeof SpeechUtterance === "function";
+
+  function showError(message) {
+    recipeLoading.hidden = true;
+    recipeError.textContent = message;
+    recipeError.hidden = false;
+  }
+
+  function setTtsStatus(message) {
+    ttsStatus.textContent = message || "";
+  }
+
+  function getRecipeId() {
+    const match = window.location.pathname.match(/\/ui\/recipe\/(\d+)\/?$/);
+    return match ? Number(match[1]) : null;
+  }
+
+  function difficultyLabel(value) {
+    if (value === "easy") return "简单";
+    if (value === "medium") return "中等";
+    return value || "";
+  }
+
+  function renderRecipe(recipe) {
+    document.title = (recipe.title || "菜谱") + " · FridgeChef";
+    recipeTitle.textContent = recipe.title || "未命名菜谱";
+    recipeDescription.textContent = recipe.description || "";
+    recipeDescription.hidden = !recipe.description;
+
+    const metaItems = [
+      String(recipe.time_minutes) + " 分钟",
+      "难度：" + difficultyLabel(recipe.difficulty),
+      "每份约 " + recipe.calories_kcal + " kcal",
+      "蛋白质 " + recipe.protein_g + " g / 份",
+    ];
+    recipeMeta.textContent = "";
+    for (const item of metaItems) {
+      const li = document.createElement("li");
+      li.textContent = item;
+      recipeMeta.appendChild(li);
+    }
+    if (recipe.servings) {
+      const li = document.createElement("li");
+      li.textContent = "约 " + recipe.servings + " 人份";
+      recipeMeta.appendChild(li);
+    }
+
+    ingredientList.textContent = "";
+    for (const ing of recipe.ingredients || []) {
+      const li = document.createElement("li");
+      const amount = [ing.amount, ing.unit].filter(Boolean).join("");
+      li.textContent = [ing.name, amount].filter(Boolean).join(" ");
+      ingredientList.appendChild(li);
+    }
+
+    steps = Array.isArray(recipe.steps) ? recipe.steps : [];
+    stepsList.textContent = "";
+    stepEls = [];
+    steps.forEach((step, index) => {
+      const li = document.createElement("li");
+      li.className = "step-item";
+      li.id = "step-" + (index + 1);
+      const number = document.createElement("span");
+      number.className = "step-number";
+      number.textContent = String(index + 1) + ".";
+      const text = document.createElement("span");
+      text.textContent = step;
+      li.appendChild(number);
+      li.appendChild(text);
+      stepsList.appendChild(li);
+      stepEls.push(li);
+    });
+  }
+
+  async function loadRecipe() {
+    const recipeId = getRecipeId();
+    if (!recipeId) {
+      showError("菜谱编号不对，请返回聊天重新打开。");
+      return;
+    }
+    if (!token) {
+      showError("请先登录，再查看菜谱。");
+      return;
+    }
+    try {
+      const response = await fetch("/api/recipes/" + recipeId, {
+        headers: { Authorization: "Bearer " + token },
+      });
+      if (response.status === 401) {
+        showError("登录已过期，请返回聊天重新登录。");
+        return;
+      }
+      if (!response.ok) {
+        showError(response.status === 404 ? "菜谱不存在，或者不属于你。" : "菜谱加载失败，请稍后重试。");
+        return;
+      }
+      const recipe = await response.json();
+      renderRecipe(recipe);
+      recipeLoading.hidden = true;
+      recipeContent.hidden = false;
+      state = "idle";
+      syncControls();
+      if (!supportsTTS) {
+        setTtsStatus("这个浏览器不支持语音朗读，请直接看文字步骤。");
+      } else if (!steps.length) {
+        setTtsStatus("这道菜还没有步骤可以朗读。");
+      }
+    } catch (_error) {
+      showError("网络开小差了，菜谱加载失败，请稍后重试。");
+    }
+  }
+
+  function highlightStep(index) {
+    stepEls.forEach((el, i) => {
+      const active = i === index;
+      el.classList.toggle("is-reading", active);
+      if (active) el.setAttribute("aria-current", "step");
+      else el.removeAttribute("aria-current");
+    });
+  }
+
+  function syncControls() {
+    const active = state === "reading" || state === "paused";
+    startBtn.disabled = !supportsTTS || active || !steps.length;
+    pauseBtn.disabled = !supportsTTS || !active;
+    nextBtn.disabled = !supportsTTS || !active;
+    pauseBtn.textContent = state === "paused" ? "继续" : "暂停";
+    startBtn.textContent = state === "done" ? "重新朗读" : "开始朗读";
+  }
+
+  function finishReading() {
+    speechToken += 1;
+    if (supportsTTS) {
+      try {
+        synth.cancel();
+      } catch (_error) {
+        // 有些浏览器会在已经结束时抛错，忽略。
+      }
+    }
+    state = "done";
+    currentUtterance = null;
+    highlightStep(-1);
+    setTtsStatus("做完了");
+    syncControls();
+  }
+
+  function speakStep(index) {
+    if (!supportsTTS || index < 0 || index >= steps.length) return;
+    speechToken += 1;
+    const tokenForThisStep = speechToken;
+    try {
+      synth.cancel();
+    } catch (_error) {
+      // 还没有在播放时 cancel 可能抛错。
+    }
+    currentIndex = index;
+    state = "reading";
+    highlightStep(index);
+    syncControls();
+    setTtsStatus("正在准备第 " + (index + 1) + " / " + steps.length + " 步…");
+
+    const utterance = new SpeechUtterance("第 " + (index + 1) + " 步：" + steps[index]);
+    utterance.lang = "zh-CN";
+    utterance.rate = 1;
+    utterance.pitch = 1;
+    utterance.onstart = () => {
+      if (tokenForThisStep !== speechToken) return;
+      setTtsStatus("正在朗读第 " + (index + 1) + " / " + steps.length + " 步");
+    };
+    utterance.onend = () => {
+      if (tokenForThisStep !== speechToken) return;
+      if (state !== "reading") return;
+      if (currentIndex >= steps.length - 1) finishReading();
+      else speakStep(currentIndex + 1);
+    };
+    utterance.onerror = (event) => {
+      if (tokenForThisStep !== speechToken) return;
+      if (event.error === "interrupted" || event.error === "canceled") return;
+      state = "idle";
+      currentUtterance = null;
+      setTtsStatus("朗读出错了，可以重试，也可以直接看文字步骤。");
+      syncControls();
+    };
+    currentUtterance = utterance;
+    try {
+      synth.speak(utterance);
+    } catch (_error) {
+      state = "idle";
+      currentUtterance = null;
+      setTtsStatus("朗读出错了，可以重试，也可以直接看文字步骤。");
+      syncControls();
+    }
+  }
+
+  function startReading() {
+    if (!supportsTTS || !steps.length) return;
+    speakStep(0);
+  }
+
+  function togglePause() {
+    if (!supportsTTS) return;
+    if (state === "reading") {
+      try {
+        synth.pause();
+      } catch (_error) {
+        return;
+      }
+      state = "paused";
+      setTtsStatus("已暂停，当前第 " + (currentIndex + 1) + " 步。点继续接着读。");
+      syncControls();
+    } else if (state === "paused") {
+      try {
+        synth.resume();
+      } catch (_error) {
+        return;
+      }
+      state = "reading";
+      setTtsStatus("正在朗读第 " + (currentIndex + 1) + " / " + steps.length + " 步");
+      syncControls();
+    }
+  }
+
+  function nextStep() {
+    if (state !== "reading" && state !== "paused") return;
+    if (currentIndex >= steps.length - 1) {
+      finishReading();
+      return;
+    }
+    speakStep(currentIndex + 1);
+  }
+
+  startBtn.addEventListener("click", startReading);
+  pauseBtn.addEventListener("click", togglePause);
+  nextBtn.addEventListener("click", nextStep);
+  window.addEventListener("pagehide", () => {
+    if (supportsTTS) {
+      try {
+        synth.cancel();
+      } catch (_error) {
+        // 页面离开时不用再处理错误。
+      }
+    }
+  });
+
+  syncControls();
+  loadRecipe();
+})();

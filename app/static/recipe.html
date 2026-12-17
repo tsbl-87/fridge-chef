@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>菜谱详情 · FridgeChef</title>
+  <link rel="stylesheet" href="/static/chat.css">
+  <link rel="stylesheet" href="/static/recipe.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">FC</span>
+        <p class="recipe-brand-title">FridgeChef <span>冰箱清道夫</span></p>
+      </div>
+      <nav class="recipe-nav" aria-label="菜谱页面导航">
+        <a class="ghost-button recipe-nav-link" href="/ui">返回聊天</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-shell recipe-page">
+    <p id="recipeLoading" class="paper-card recipe-note">正在加载菜谱…</p>
+    <p id="recipeError" class="paper-card recipe-note is-error" role="alert" hidden></p>
+
+    <article id="recipeContent" class="paper-card recipe-card" hidden>
+      <p class="section-kicker">菜谱详情</p>
+      <h1 id="recipeTitle"></h1>
+      <p id="recipeDescription" class="recipe-desc"></p>
+      <ul id="recipeMeta" class="recipe-meta" aria-label="菜谱信息"></ul>
+
+      <h2>用料</h2>
+      <ul id="ingredientList" class="ingredient-list"></ul>
+
+      <h2>步骤</h2>
+      <ol id="stepsList" class="steps-list"></ol>
+
+      <section class="tts-panel" aria-labelledby="ttsHeading">
+        <h2 id="ttsHeading">听步骤</h2>
+        <div class="tts-controls">
+          <button id="startBtn" class="primary-button" type="button">开始朗读</button>
+          <button id="pauseBtn" class="ghost-button" type="button" disabled>暂停</button>
+          <button id="nextBtn" class="ghost-button" type="button" disabled>下一步</button>
+        </div>
+        <p id="ttsStatus" class="voice-status" role="status" aria-live="polite"></p>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer">FridgeChef · 做菜的时候，让小胜念给你听</footer>
+  <script src="/static/recipe.js" defer></script>
+</body>
+</html>
