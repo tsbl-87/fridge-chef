@@ -68,6 +68,12 @@ def chat_ui() -> FileResponse:
     return FileResponse(STATIC_DIR / "chat.html")
 
 
+@app.get("/ui/recipe/{recipe_id}", include_in_schema=False)
+def recipe_ui(recipe_id: int) -> FileResponse:
+    """菜谱详情页（T-22）：逐条朗读步骤。"""
+    return FileResponse(STATIC_DIR / "recipe.html")
+
+
 @app.get("/", include_in_schema=False)
 def root() -> dict[str, str]:
     """根路径：告诉访问者 API 活着，文档在哪。"""
