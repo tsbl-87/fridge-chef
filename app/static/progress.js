@@ -13,6 +13,11 @@
   const progressDate = $("progressDate");
   const progressSummary = $("progressSummary");
   const targetMissing = $("targetMissing");
+  const recommendBtn = $("recommendBtn");
+  const recommendHint = $("recommendHint");
+  const recommendStatus = $("recommendStatus");
+  const recommendEmpty = $("recommendEmpty");
+  const recommendList = $("recommendList");
   const mealForm = $("mealForm");
   const recipeSelect = $("recipeSelect");
   const mealType = $("mealType");
@@ -171,6 +176,9 @@
 
     progressDate.textContent = formatLongDate(data.date);
     targetMissing.hidden = hasTargets;
+    recommendHint.textContent = hasTargets
+      ? "按你的健身目标和冰箱里的食材，先看 3 道菜。"
+      : "还缺健身档案。点「按目标推荐」会提示先补全档案。";
 
     if (!hasTargets) {
       progressSummary.textContent =
@@ -240,6 +248,55 @@
       ? "已超出 " + formatNumber(Math.abs(remaining)) + " " + unit
       : "还剩 " + formatNumber(remaining) + " " + unit;
     meter.classList.toggle("is-over", over);
+  }
+
+  function renderRecommendations(rows) {
+    recommendList.textContent = "";
+    if (!rows.length) {
+      recommendEmpty.hidden = false;
+      recommendEmpty.textContent = "按现在的食材和条件，暂时没挑到合适的菜。可以先补几样食材，再试一次。";
+      return;
+    }
+    recommendEmpty.hidden = true;
+    for (const row of rows) {
+      const recipe = row.recipe || {};
+      const article = document.createElement("article");
+      article.className = "recommend-item";
+
+      const head = document.createElement("div");
+      head.className = "recommend-item-head";
+      const title = document.createElement("h3");
+      const link = document.createElement("a");
+      link.className = "recommend-link";
+      link.href = "/ui/recipe/" + encodeURIComponent(recipe.id);
+      link.textContent = recipe.title || "未命名菜谱";
+      title.appendChild(link);
+      const fit = document.createElement("span");
+      fit.className = "recommend-goal";
+      fit.textContent = "目标匹配 " + Math.round((Number(row.goal_fit) || 0) * 100) + "%";
+      head.append(title, fit);
+
+      const nutrition = document.createElement("p");
+      nutrition.className = "recommend-nutrition";
+      nutrition.textContent =
+        formatNumber(recipe.calories_kcal) + " kcal · 蛋白质 " +
+        formatNumber(recipe.protein_g) + " g";
+
+      const matched = (row.matched_ingredients || []).join("、") || "无";
+      const missing = (row.missing_ingredients || []).join("、") || "无";
+      const detail = document.createElement("p");
+      detail.className = "recommend-detail";
+      detail.textContent =
+        "匹配食材：" + matched + " · 缺少食材：" + missing +
+        " · 预计用时：" + formatNumber(recipe.time_minutes) + " 分钟";
+
+      const reason = document.createElement("p");
+      reason.className = "recommend-reason";
+      reason.textContent = row.reason || "";
+      article.append(head, nutrition, detail);
+      if (row.reason) article.appendChild(reason);
+      recommendList.appendChild(article);
+    }
   }
 
   function selectedRecipe() {
@@ -604,6 +661,38 @@
 
   recipeSelect.addEventListener("change", syncMealPreview);
   servings.addEventListener("input", syncMealPreview);
+  recommendBtn.addEventListener("click", async () => {
+    setStatus(recommendStatus, "", "");
+    recommendList.textContent = "";
+    if (!state.day || state.day.calories.target === null || state.day.calories.target === undefined) {
+      recommendEmpty.hidden = true;
+      setStatus(recommendStatus, "先完善健身档案，再按目标推荐。", "error");
+      return;
+    }
+    recommendBtn.disabled = true;
+    const originalLabel = recommendBtn.textContent;
+    recommendBtn.textContent = "正在挑选…";
+    recommendEmpty.hidden = true;
+    try {
+      const data = await api("/api/recipes/recommend", {
+        method: "POST",
+        body: JSON.stringify({ limit: 3 }),
+      });
+      const rows = Array.isArray(data.recommendations) ? data.recommendations : [];
+      renderRecommendations(rows);
+      if (rows.length) {
+        setStatus(recommendStatus, "已按你的目标排出 " + rows.length + " 道菜。", "success");
+      } else {
+        setStatus(recommendStatus, "按现在的食材和条件，暂时没挑到合适的菜。", "error");
+      }
+    } catch (error) {
+      recommendEmpty.hidden = true;
+      setStatus(recommendStatus, error.message || "推荐没出来，请稍后再试。", "error");
+    } finally {
+      recommendBtn.disabled = false;
+      recommendBtn.textContent = originalLabel;
+    }
+  });
   retryBtn.addEventListener("click", loadAll);
   void weightChart;
   void loadAll();
