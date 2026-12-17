@@ -1,5 +1,6 @@
 """T-36/T-37 验收：健身档案接口 + Mifflin-St Jeor / TDEE / 模式调整 / 安全下限。"""
 
+import json
 from collections.abc import Generator
 
 import pytest
@@ -7,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
-from app.database import get_session
+from app.database import get_session, init_db
 from app.main import app
 from app.models import User
 from app.services.fitness import (
@@ -16,6 +17,7 @@ from app.services.fitness import (
     calculate_bmr,
     calculate_targets,
 )
+from app.services.tools import execute_tool
 
 
 PROFILE = {
@@ -120,6 +122,8 @@ def test_profile_api_empty_save_get_targets_and_switch(client_ctx) -> None:
     assert body["profile"]["sex"] == "male"
     assert body["profile"]["weight_kg"] == 70
     assert body["profile"]["goal"] == "gain_muscle"
+    assert body["profile"]["direction"] == "fitness"
+    assert body["profile"]["fitness_goals"] == ["gain_muscle"]
     assert body["profile"]["daily_calorie_target"] == 2844
     assert body["profile"]["protein_target_g"] == 126
     assert body["targets"]["bmr"] == 1673.75
@@ -153,6 +157,7 @@ def test_profile_api_empty_save_get_targets_and_switch(client_ctx) -> None:
     assert new_body["targets"]["calorie_target_kcal"] == 2194
     assert new_body["profile"]["taste_prefs"] == ["清淡"]
     assert new_body["profile"]["allergens"] == ["peanut"]
+    assert new_body["profile"]["fitness_goals"] == ["lose_fat"]
 
 
 def test_profile_api_safety_floor_and_validation(client_ctx) -> None:
@@ -179,3 +184,129 @@ def test_profile_api_safety_floor_and_validation(client_ctx) -> None:
     assert client.put("/api/profile", json={**payload, "age": 9}, headers=headers).status_code == 422
     assert client.put("/api/profile", json={**payload, "sex": "x"}, headers=headers).status_code == 422
     assert client.put("/api/profile", json={**payload, "goal": "bulk"}, headers=headers).status_code == 422
+
+
+def test_profile_two_directions_multi_goals(client_ctx) -> None:
+    client, _engine = client_ctx
+    registered = client.post(
+        "/api/auth/register", json={"username": "方向多选", "password": "secret123"}
+    )
+    headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+    multi = {**PROFILE, "goal": "gain_muscle", "fitness_goals": ["gain_muscle", "body_recomp"]}
+    response = client.put("/api/profile", json=multi, headers=headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["profile"]["direction"] == "fitness"
+    assert body["profile"]["fitness_goals"] == ["gain_muscle", "body_recomp"]
+    assert body["profile"]["goal"] == "gain_muscle"
+    assert body["targets"]["mode"] == "gain_muscle"
+    assert body["targets"]["calorie_target_kcal"] == 2844
+
+    switched = client.put(
+        "/api/profile",
+        json={**multi, "goal": "body_recomp"},
+        headers=headers,
+    )
+    assert switched.status_code == 200
+    assert switched.json()["profile"]["fitness_goals"] == ["gain_muscle", "body_recomp"]
+    assert switched.json()["targets"]["mode"] == "body_recomp"
+    assert switched.json()["targets"]["mode_adjust_kcal"] == 0
+    assert switched.json()["targets"]["calorie_target_kcal"] == 2594
+
+    healthy = client.put(
+        "/api/profile",
+        json={**multi, "goal": "maintain", "fitness_goals": []},
+        headers=headers,
+    )
+    assert healthy.status_code == 200
+    healthy_body = healthy.json()
+    assert healthy_body["profile"]["direction"] == "healthy"
+    assert healthy_body["profile"]["fitness_goals"] == []
+    assert healthy_body["profile"]["goal"] == "maintain"
+    assert healthy_body["targets"]["mode"] == "maintain"
+    assert healthy_body["targets"]["calorie_target_kcal"] == 2594
+    assert healthy_body["targets"]["protein_target_g"] == 84
+
+    bad_primary = client.put(
+        "/api/profile",
+        json={**multi, "goal": "lose_fat"},
+        headers=headers,
+    )
+    assert bad_primary.status_code == 422
+    assert "主目标" in bad_primary.json()["detail"]
+    assert client.put(
+        "/api/profile",
+        json={**multi, "goal": "maintain", "fitness_goals": ["maintain"]},
+        headers=headers,
+    ).status_code == 422
+
+
+def test_goal_tools_save_and_read() -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as session:
+        user = User(
+            username="工具多选",
+            password_hash="x",
+            sex="male",
+            age=25,
+            height_cm=175,
+            weight_kg=70,
+            activity_level="moderate",
+        )
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        result = execute_tool(
+            "set_fitness_goals",
+            {"fitness_goals": ["gain_muscle", "body_recomp"], "primary_goal": "gain_muscle"},
+            current_user=user,
+            session=session,
+        )
+        assert "error" not in result
+        assert result["profile"]["direction"] == "fitness"
+        assert result["profile"]["fitness_goals"] == ["gain_muscle", "body_recomp"]
+        assert result["targets"]["calorie_target_kcal"] == 2844
+        fetched = execute_tool("get_fitness_profile", {}, current_user=user, session=session)
+        assert fetched["profile"]["goal"] == "gain_muscle"
+        assert fetched["profile"]["fitness_goals"] == ["gain_muscle", "body_recomp"]
+        healthy = execute_tool(
+            "set_fitness_goals",
+            {"fitness_goals": [], "primary_goal": "maintain"},
+            current_user=user,
+            session=session,
+        )
+        assert healthy["profile"]["direction"] == "healthy"
+        assert healthy["targets"]["mode"] == "maintain"
+        bad = execute_tool(
+            "set_fitness_goals",
+            {"fitness_goals": ["lose_fat"], "primary_goal": "gain_muscle"},
+            current_user=user,
+            session=session,
+        )
+        assert "主目标" in bad["error"]
+
+
+def test_sqlite_migration_backfills_fitness_goals(tmp_path) -> None:
+    engine = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            'CREATE TABLE "user" (id INTEGER PRIMARY KEY, username VARCHAR NOT NULL, '
+            "password_hash VARCHAR NOT NULL, goal VARCHAR)"
+        )
+        conn.exec_driver_sql(
+            'INSERT INTO "user" (id, username, password_hash, goal) '
+            "VALUES (1, 'old', 'x', 'gain_muscle')"
+        )
+    init_db(engine)
+    with engine.connect() as conn:
+        columns = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(user)")]
+        assert "fitness_goals" in columns
+        raw = conn.exec_driver_sql(
+            "SELECT fitness_goals FROM user WHERE id = 1"
+        ).scalar_one()
+        assert json.loads(raw) == ["gain_muscle"]

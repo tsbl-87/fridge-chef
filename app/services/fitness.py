@@ -46,6 +46,15 @@ PROTEIN_G_PER_KG = {
     "maintain": 1.2,
 }
 
+FITNESS_GOAL_OPTIONS = (
+    "gain_muscle",
+    "gain_weight",
+    "lose_fat",
+    "lose_weight",
+    "body_recomp",
+)
+FITNESS_GOAL_LABELS = {code: GOAL_LABELS[code] for code in FITNESS_GOAL_OPTIONS}
+
 DISCLAIMER = "按 Mifflin-St Jeor 估算，仅供参考，不构成医疗建议。"
 
 
@@ -119,10 +128,52 @@ def targets_for_user(user: User) -> dict[str, Any] | None:
         return None
 
 
+def selected_fitness_goals(user: User) -> list[str]:
+    """只返回合法的健身子目标（旧档案可能还没有这个字段）。"""
+    return [g for g in (user.fitness_goals or []) if g in FITNESS_GOAL_OPTIONS]
+
+
+def normalize_goal_choice(
+    fitness_goals: list[str] | None,
+    primary_goal: str | None = None,
+) -> tuple[list[str], str]:
+    """把「方向 + 多选目标 + 主目标」归一成落库值；健康饮食没有子目标，用 maintain。"""
+    goals = list(dict.fromkeys(fitness_goals or []))
+    for goal in goals:
+        if goal not in FITNESS_GOAL_OPTIONS:
+            raise ValueError("健身目标只能从增肌、增重、减脂、减肥、塑形里选")
+    if not goals:
+        if primary_goal and primary_goal != "maintain":
+            raise ValueError("健康饮食模式不需要健身主目标")
+        return [], "maintain"
+    if primary_goal is None:
+        primary_goal = goals[0]
+    if primary_goal not in goals:
+        raise ValueError("主目标必须是已勾选的健身目标之一")
+    return goals, primary_goal
+
+
+def apply_goal_choice(
+    user: User,
+    fitness_goals: list[str] | None,
+    primary_goal: str | None = None,
+) -> dict[str, Any] | None:
+    """写入方向选择并重算营养目标；档案不完整时返回 None。"""
+    goals, primary = normalize_goal_choice(fitness_goals, primary_goal)
+    user.fitness_goals = goals
+    user.goal = primary
+    targets = targets_for_user(user)
+    if targets is not None:
+        user.daily_calorie_target = targets["calorie_target_kcal"]
+        user.protein_target_g = targets["protein_target_g"]
+    return targets
+
+
 def profile_dict(user: User) -> dict[str, Any] | None:
     """把 User 的健身档案字段转成可 JSON 序列化的 dict。"""
     if targets_for_user(user) is None:
         return None
+    fitness_goals = selected_fitness_goals(user)
     return {
         "sex": user.sex,
         "age": user.age,
@@ -130,6 +181,8 @@ def profile_dict(user: User) -> dict[str, Any] | None:
         "weight_kg": user.weight_kg,
         "activity_level": user.activity_level,
         "goal": user.goal or "maintain",
+        "direction": "fitness" if fitness_goals else "healthy",
+        "fitness_goals": fitness_goals,
         "target_weight_kg": user.target_weight_kg,
         "taste_prefs": user.taste_prefs or [],
         "allergens": user.allergens or [],

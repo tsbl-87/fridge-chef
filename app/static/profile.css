@@ -144,6 +144,81 @@
   cursor: pointer;
 }
 
+.field select:disabled {
+  cursor: not-allowed;
+  background: #f2eee4;
+  color: var(--muted);
+}
+
+.direction-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.direction-option {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+  min-height: 64px;
+  padding: 10px;
+  border: 1px solid #9b927e;
+  border-radius: 9px;
+  background: #fffefb;
+  cursor: pointer;
+}
+
+.direction-option input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+
+.direction-name {
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.direction-desc {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.direction-option:hover {
+  border-color: var(--green);
+  background: #f1f5eb;
+}
+
+.direction-option:has(input:checked) {
+  border-color: var(--green);
+  background: var(--green-soft);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+
+.fitness-details {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.fitness-details-title {
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.primary-goal-field {
+  margin-top: 12px;
+}
+
 .goal-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -334,6 +409,7 @@
   }
 
   .field-grid,
+  .direction-grid,
   .goal-grid {
     grid-template-columns: minmax(0, 1fr);
   }

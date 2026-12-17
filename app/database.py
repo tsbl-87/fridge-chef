@@ -1,9 +1,10 @@
 """数据库连接、建表与会话依赖（T-08）。"""
 
 from collections.abc import Generator
+import json
 from pathlib import Path
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel
 
@@ -30,7 +31,34 @@ def init_db(target_engine: Engine | None = None) -> None:
     """建表；导入 models 让 SQLModel.metadata 知道全部表。"""
     from app import models  # noqa: F401
 
-    SQLModel.metadata.create_all(target_engine or engine)
+    target = target_engine or engine
+    SQLModel.metadata.create_all(target)
+    if target.dialect.name == "sqlite":
+        _migrate_sqlite(target)
+
+
+def _migrate_sqlite(target_engine: Engine) -> None:
+    """轻量补列：老 SQLite 库没有 fitness_goals 时补上，并从旧的单目标回填。"""
+    with target_engine.begin() as conn:
+        columns = {
+            row[1] for row in conn.exec_driver_sql("PRAGMA table_info(user)").fetchall()
+        }
+        if "fitness_goals" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE user ADD COLUMN fitness_goals JSON DEFAULT '[]'"
+            )
+        rows = conn.execute(
+            text(
+                "SELECT id, goal FROM user "
+                "WHERE goal IS NOT NULL AND goal != 'maintain' "
+                "AND (fitness_goals IS NULL OR fitness_goals = '[]')"
+            )
+        ).fetchall()
+        for user_id, goal in rows:
+            conn.execute(
+                text("UPDATE user SET fitness_goals = :goals WHERE id = :id"),
+                {"goals": json.dumps([goal]), "id": user_id},
+            )
 
 
 def get_session() -> Generator[Session, None, None]:

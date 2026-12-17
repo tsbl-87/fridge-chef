@@ -15,6 +15,18 @@
   const saveStatus = $("saveStatus");
   const targetsEmpty = $("targetsEmpty");
   const targetsCard = $("targetsCard");
+  const fitnessGoalsPanel = $("fitnessGoalsPanel");
+  const primaryGoal = $("primaryGoal");
+  const directionInputs = form.querySelectorAll('input[name="direction"]');
+  const fitnessGoalInputs = form.querySelectorAll('input[name="fitness_goals"]');
+
+  const GOAL_LABELS = {
+    gain_muscle: "增肌",
+    gain_weight: "增重",
+    lose_fat: "减脂",
+    lose_weight: "减肥",
+    body_recomp: "塑形",
+  };
 
   const fields = {
     sex: $("sex"),
@@ -59,33 +71,70 @@
     return number.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
   }
 
-  function setGoal(goal) {
-    const inputs = form.querySelectorAll('input[name="goal"]');
-    let found = false;
-    inputs.forEach((input) => {
-      const checked = input.value === goal;
-      input.checked = checked;
-      if (checked) found = true;
-    });
-    if (!found && inputs.length) {
-      const maintain = form.querySelector('input[name="goal"][value="maintain"]');
-      if (maintain) maintain.checked = true;
+  function getDirection() {
+    const checked = form.querySelector('input[name="direction"]:checked');
+    return checked ? checked.value : "healthy";
+  }
+
+  function getCheckedGoals() {
+    return Array.from(form.querySelectorAll('input[name="fitness_goals"]:checked'))
+      .map((input) => input.value);
+  }
+
+  function refreshPrimaryOptions(preferred) {
+    const goals = getCheckedGoals();
+    const previous = preferred ?? primaryGoal.value;
+    primaryGoal.textContent = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = goals.length ? "请选择主目标" : "先勾选一个健身目标";
+    primaryGoal.appendChild(placeholder);
+    for (const goal of goals) {
+      const option = document.createElement("option");
+      option.value = goal;
+      option.textContent = GOAL_LABELS[goal] || goal;
+      primaryGoal.appendChild(option);
     }
+    if (goals.length === 1) primaryGoal.value = goals[0];
+    else if (goals.includes(previous)) primaryGoal.value = previous;
+    else primaryGoal.value = "";
+    primaryGoal.disabled = getDirection() !== "fitness" || goals.length === 0;
+  }
+
+  function updateDirectionUi(preferred) {
+    fitnessGoalsPanel.hidden = getDirection() !== "fitness";
+    refreshPrimaryOptions(preferred);
   }
 
   function fillProfile(profile) {
+    form.reset();
+    fitnessGoalInputs.forEach((input) => {
+      input.checked = false;
+    });
     if (!profile) {
-      form.reset();
-      setGoal("maintain");
+      const healthy = form.querySelector('input[name="direction"][value="healthy"]');
+      if (healthy) healthy.checked = true;
+      updateDirectionUi("");
       return;
     }
+
     fields.sex.value = profile.sex || "";
     fields.age.value = profile.age ?? "";
     fields.height_cm.value = profile.height_cm ?? "";
     fields.weight_kg.value = profile.weight_kg ?? "";
     fields.activity_level.value = profile.activity_level || "";
     fields.target_weight_kg.value = profile.target_weight_kg ?? "";
-    setGoal(profile.goal || "maintain");
+
+    const goals = profile.fitness_goals || [];
+    const direction = profile.direction || (goals.length ? "fitness" : "healthy");
+    const directionInput = form.querySelector(
+      'input[name="direction"][value="' + direction + '"]'
+    );
+    if (directionInput) directionInput.checked = true;
+    fitnessGoalInputs.forEach((input) => {
+      input.checked = goals.includes(input.value);
+    });
+    updateDirectionUi(profile.goal || "");
   }
 
   function renderTargets(targets) {
@@ -95,10 +144,11 @@
       return;
     }
     const mode = targets.mode || "maintain";
-    const label = targets.mode_label || mode;
     const adjust = Number(targets.mode_adjust_kcal) || 0;
     const tdee = Number(targets.tdee) || 0;
     const calorie = Number(targets.calorie_target_kcal) || 0;
+    let label = targets.mode_label || mode;
+    if (getDirection() === "healthy" && mode === "maintain") label = "健康饮食";
 
     $("targetMode").textContent =
       adjust > 0
@@ -170,15 +220,17 @@
   }
 
   function readPayload() {
-    const goalInput = form.querySelector('input[name="goal"]:checked');
+    const direction = getDirection();
     const targetWeightRaw = fields.target_weight_kg.value.trim();
+    const goals = direction === "fitness" ? getCheckedGoals() : [];
     return {
       sex: fields.sex.value,
       age: Number(fields.age.value),
       height_cm: Number(fields.height_cm.value),
       weight_kg: Number(fields.weight_kg.value),
       activity_level: fields.activity_level.value,
-      goal: goalInput ? goalInput.value : "maintain",
+      goal: direction === "fitness" ? primaryGoal.value : "maintain",
+      fitness_goals: goals,
       target_weight_kg: targetWeightRaw ? Number(targetWeightRaw) : null,
     };
   }
@@ -186,6 +238,16 @@
   async function saveProfile(event) {
     event.preventDefault();
     setSaveStatus("", false);
+    const payload = readPayload();
+    if (getDirection() === "fitness" && payload.fitness_goals.length === 0) {
+      setSaveStatus("先勾选至少一个健身目标。", true);
+      return;
+    }
+    if (getDirection() === "fitness" && !payload.goal) {
+      setSaveStatus("多选以后，再挑一个主目标。", true);
+      primaryGoal.focus();
+      return;
+    }
     saveBtn.disabled = true;
     const originalLabel = saveBtn.textContent;
     saveBtn.textContent = "正在保存…";
@@ -196,7 +258,7 @@
           Authorization: "Bearer " + token,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(readPayload()),
+        body: JSON.stringify(payload),
       });
       if (response.status === 401) {
         showError("登录已过期，请返回聊天页重新登录。");
@@ -215,6 +277,13 @@
       saveBtn.textContent = originalLabel;
     }
   }
+
+  directionInputs.forEach((input) => {
+    input.addEventListener("change", () => updateDirectionUi());
+  });
+  fitnessGoalInputs.forEach((input) => {
+    input.addEventListener("change", () => refreshPrimaryOptions());
+  });
 
   form.addEventListener("submit", saveProfile);
   retryBtn.addEventListener("click", loadProfile);

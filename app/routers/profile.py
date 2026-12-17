@@ -1,13 +1,19 @@
 """健身档案 + 营养目标接口（T-36/T-37，FR-17/18）。"""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session
 
 from app.database import get_session
 from app.deps import get_current_user
 from app.models import User
 from app.schemas import NutritionTargets, ProfileOut, ProfileResponse, ProfileUpdate
-from app.services.fitness import calculate_targets, profile_dict, targets_for_user
+from app.services.fitness import (
+    apply_goal_choice,
+    normalize_goal_choice,
+    profile_dict,
+    selected_fitness_goals,
+    targets_for_user,
+)
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
 
@@ -44,10 +50,24 @@ def put_profile(
     current_user.height_cm = payload.height_cm
     current_user.weight_kg = payload.weight_kg
     current_user.activity_level = payload.activity_level
-    if payload.goal is not None:
-        current_user.goal = payload.goal
-    if current_user.goal is None:
-        current_user.goal = "maintain"
+
+    if payload.fitness_goals is not None:
+        goals = payload.fitness_goals
+    elif payload.goal is not None:
+        # 兼容只传单目标 goal 的旧客户端。
+        goals = [] if payload.goal == "maintain" else [payload.goal]
+    else:
+        goals = selected_fitness_goals(current_user)
+    primary = payload.goal
+    if primary is None and payload.fitness_goals is None:
+        current_goal = current_user.goal or "maintain"
+        if current_goal in goals or (not goals and current_goal == "maintain"):
+            primary = current_goal
+    try:
+        goals, primary = normalize_goal_choice(list(goals), primary)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     if "target_weight_kg" in payload.model_fields_set:
         current_user.target_weight_kg = payload.target_weight_kg
     if payload.taste_prefs is not None:
@@ -59,16 +79,7 @@ def put_profile(
             item.strip().lower() for item in payload.allergens if item and item.strip()
         ))
 
-    targets = calculate_targets(
-        current_user.sex,
-        current_user.age,
-        current_user.height_cm,
-        current_user.weight_kg,
-        current_user.activity_level,
-        current_user.goal,
-    )
-    current_user.daily_calorie_target = targets["calorie_target_kcal"]
-    current_user.protein_target_g = targets["protein_target_g"]
+    apply_goal_choice(current_user, goals, primary)
     session.add(current_user)
     session.commit()
     session.refresh(current_user)
