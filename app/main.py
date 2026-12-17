@@ -1,11 +1,24 @@
 """FridgeChef API 入口（T-06）。"""
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+
+from app.database import init_db
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """应用启动时建表（首次运行直接可用）。"""
+    init_db()
+    yield
+
 
 app = FastAPI(
     title="FridgeChef API",
     description="冰箱清道夫 FridgeChef —— 冰箱剩菜菜谱助手 API",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 
