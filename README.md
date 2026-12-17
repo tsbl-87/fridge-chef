@@ -1,12 +1,12 @@
-﻿# 饮食健康管家 FridgeChef
+# 饮食健康管家 FridgeChef
 
 > 远程仓库：<https://gitee.com/tsbl-87/fridge-chef>
 
 > **冰箱剩菜菜谱助手** —— 告诉你今晚吃什么，并把做法一句一句念给你听；想试新菜还能拍照识菜、制定菜谱。
 
-> **v2.8 完全离线版**：页面、静态资源、规则、菜谱数据与语音转写都在本机。运行时禁止调用外部大模型、联网搜索或在线资源；断网也能打开本机页面并使用本地功能。
+> **v3.0 在线使用模式**：页面可以离线打开，但所有功能都需要联网。断网时页面会显示全屏提示并锁定操作，联网恢复后自动解锁。
 
-《智能体开发技术（Python+FastAPI版）》期末项目 · SDD 基线 v2.8 · 2026-12-17
+《智能体开发技术（Python+FastAPI版）》期末项目 · SDD 基线 v3.0 · 2026-12-17
 
 ## 一句话
 
@@ -30,8 +30,8 @@
 
 - 后端：Python 3.11+ · FastAPI · Uvicorn · Pydantic v2
 - 数据：SQLModel · SQLite
-- 对话：本地规则 + 流式 SSE（本版本完全离线，不调用外部大模型）
-- 智能体：Function Calling 工具层（14 个工具；联网搜索 / 读网页工具在运行时禁用）
+- 大模型：OpenAI 兼容接口（对话 + 多模态视觉），流式 SSE
+- 智能体：Function Calling（14 个工具，含联网搜索 / 读网页）
 - 语音：浏览器 MediaRecorder 录音 → 本机 Windows System.Speech 离线转写；speechSynthesis（TTS 朗读，优先本地语音）
 - 前端：原生 HTML / CSS / JS（无构建）
 
@@ -39,7 +39,7 @@
 
 - **必备**：智能体（Function Calling）✓ · 语音输入 + TTS ✓ · 图片识别（**拍照识菜** → 菜名/主料 → 制定菜谱，业务融合）✓
 - **技术实现 40 分**：大模型 5 · FastAPI 5 · 智能体 7 · 语音 6 · 视觉 6 · 前端 4 · 数据库 4 · 拓展 3
-- **拓展**：Token 鉴权、定时任务（临期提醒）、联网搜索工具（v2.8 离线版运行时禁用）、RAG / WebSocket（可选）
+- **拓展**：Token 鉴权、定时任务（临期提醒）、**实时联网（web_search + fetch_webpage + /api/web/search）**、RAG / WebSocket（可选）
 - **健身目标**：BMR / TDEE → **按设定模式算每日摄入热量**（增肌 +250 / 增重 +400 / 减脂 · 减肥 −400 / 塑形 · 保持 = TDEE）；按目标排序推荐；**按目标推荐今天练什么运动**（39 个动作库）；**每日健身建议（训练日 / 恢复日 + 动作 + 营养 / 恢复提示）**；饮食记录、今日进度、体重趋势；营养 / 运动建议仅为参考不构成医疗建议
 - **好吃推荐（v1.7）**：模式控热量之外，按**口味偏好** + **好吃指数**（口味标签 / 1–5 星评分）推荐；**「解馋推荐」**只推今日剩余热量装得下的那一份
 - **v2.0 行业顶尖**：自适应 TDEE（体重趋势 + 摄入反推、每周校准）、拍照记餐（餐盘图→热量估算→确认入账）、过敏原/忌口过滤、数据导出+删号、周报洞察、固定评测集
@@ -65,20 +65,20 @@
 - ✅ T-18 LLM 客户端：OpenAI 兼容 `chat/completions` + SSE 流 + tool_calls 累积（pytest 51 passed）
 - ✅ T-19 Function Calling：7 个基础工具 + agent loop（≤3 轮）+ 本地兜底（pytest 60 passed）
 - ✅ T-20 `/api/chat` SSE 接口 + 聊天窗口 `/ui`（pytest 66 passed；Playwright 冒烟通过）
-- ✅ T-81/T-82 实时联网：`web_search`（Bing 网页搜索）+ `fetch_webpage` + `GET /api/web/search`；**本地找不到菜时自动联网回答，不用用户说「联网」**（pytest 77 passed；v2.8 起运行时禁用）
+- ✅ T-81/T-82 实时联网：`web_search`（Bing 网页搜索）+ `fetch_webpage` + `GET /api/web/search`；**本地找不到菜时自动联网回答，不用用户说「联网」**（pytest 77 passed）
 - ✅ T-83 健身运动推荐：39 个动作、6 个目标规则；`GET /api/fitness/exercises` + `recommend_exercises` 工具 + 无 Key fallback（pytest 84 passed）
 - ✅ T-84 每日健身建议：按日期 + 目标给训练日 / 恢复日、今日动作和三条提示；`GET /api/fitness/daily-advice` + `get_daily_fitness_advice` 工具（pytest 91 passed）
 - ✅ T-21 语音输入：聊天框「按住说话」，Web Speech API 转写进输入框；麦克风被拒 / 不支持提示「麦克风不可用，请用文字输入」（pytest 93 passed）
 - ✅ T-22 菜谱步骤朗读：`/ui/recipe/{id}` 详情页，逐条朗读 + 高亮当前步骤 + 暂停 / 继续 / 下一步 + 读完显示「做完了」（pytest 96 passed）
 - ✅ T-23 助手回复 TTS：回复完成后自动朗读 + 「自动朗读」开关 + 「停止朗读」（pytest 98 passed）
 - ✅ T-36/T-37 健身档案 + 营养目标：`GET/PUT /api/profile`、`GET /api/profile/targets`；BMR / TDEE / 六模式热量调整 / 蛋白质 / 安全下限（pytest 105 passed）
-- ✅ T-38 健身档案页：`/ui/profile` 身体数据 + 只读显示当前方向（健身 / 普通 / 医疗健康）/ 目标 + BMR / TDEE / 每日热量 / 蛋白质目标卡 + 空 / 加载 / 错误状态。方向和健身目标只在聊天里改（pytest 132 passed）
+- ✅ T-38 健身档案页：`/ui/profile` 身体数据 + 只读显示当前方向（健身 / 普通 / 医疗健康）/ 目标 + BMR / TDEE / 每日热量 / 蛋白质目标卡 + 空 / 加载 / 错误状态。方向和健身目标只在聊天里改（pytest 131 passed）
 - ✅ T-85 设置页：`/ui/settings`；语言播报开关默认开启、音量 0–100% 默认 100%；默认普通模式
-- ✅ T-86 完全离线：运行时禁用外部大模型 / 联网搜索；静态资源与数据全本地；Windows 离线语音转写；`run_local.py` / `start_local.bat` 本地启动（pytest 132 passed）
-- ✅ T-87 多语言：23 种语言字典 + 可搜索语言选择器（按中文名 / 英文名 / 本地名筛选，键盘可选，支持 RTL 与移动端）；pytest 132 passed
+- ✅ T-86/T-88 在线必需：页面仍可本地打开，但断网或连不上服务器时显示全屏门禁并锁定操作，恢复后自动解锁；恢复外部 LLM / 联网搜索；`run_local.py` / `start_local.bat` 本地启动（pytest 131 passed）
+- ✅ T-87 多语言：23 种语言字典 + 可搜索语言选择器（按中文名 / 英文名 / 本地名筛选，键盘可选，支持 RTL 与移动端）；pytest 131 passed
 - ⬜ 下一步：T-39 菜谱营养补全（给 30+ 道菜加热量 / 蛋白质 / 碳水 / 脂肪 / 目标标签）→ T-40 目标化推荐
 
-## 本地离线运行（T-86）
+## 本地运行（需联网使用）
 
 本机已有 `.venv` 时，双击项目根目录的 `start_local.bat`；或者：
 
@@ -86,13 +86,13 @@
 .\.venv\Scripts\python.exe run_local.py
 ```
 
-启动器只监听 `127.0.0.1:8000` 并自动打开 `http://127.0.0.1:8000/ui`。换端口用 `run_local.py --port 8010`，不自动打开浏览器加 `--no-browser`。本版本不需要 `.env`、API Key 或任何外网地址。
+启动器只监听 `127.0.0.1:8000` 并自动打开 `http://127.0.0.1:8000/ui`。换端口用 `run_local.py --port 8010`，不自动打开浏览器加 `--no-browser`。页面、静态资源、菜谱与设置仍可离线打开，但断网时会显示全屏「当前离线」门禁，所有功能不可用；联网后会自动解锁。大模型对话需要 `.env` 里的 `LLM_API_KEY` 和网络。
 
-运行依赖需要提前装进 `.venv`（可在一台能联网的机器上准备后整体拷贝；运行阶段不联网）。没有 `.venv` 时先安装 `requirements.txt`；安装动作本身需要可用的本地包源或离线 wheel。
+运行依赖需要提前装进 `.venv`；没有 `.venv` 时先安装 `requirements.txt`（安装动作需要网络或本地包源）。
 
 打开 <http://127.0.0.1:8000/docs>（Swagger 文档，Swagger 静态资源已本地化），健康检查 <http://127.0.0.1:8000/api/health> → `{"status":"ok"}`。
 
-聊天窗口：<http://127.0.0.1:8000/ui>（注册 / 登录后即可聊天；完全离线，使用本地规则）。输入框旁「按住说话」用浏览器录音，再发到本机 `/api/voice/transcribe` 用 Windows 离线听写（需要系统有中文语音识别包 `zh-CN`；首次要允许麦克风，不支持会提示用文字输入）。助手回复完成后会按「自动朗读」开关用 `speechSynthesis` 念出来（优先系统本地语音），可随时点「停止朗读」；音量在设置页调。
+聊天窗口：<http://127.0.0.1:8000/ui>（注册 / 登录后即可聊天；有 Key 走大模型，没 Key 自动用本地规则兜底；断网时页面只显示离线门禁）。输入框旁「按住说话」用浏览器录音，再发到本机 `/api/voice/transcribe` 用 Windows 离线听写（需要系统有中文语音识别包 `zh-CN`；首次要允许麦克风，不支持会提示用文字输入）。助手回复完成后会按「自动朗读」开关用 `speechSynthesis` 念出来（优先系统本地语音），可随时点「停止朗读」；音量在设置页调。
 界面预览：![FridgeChef 聊天窗口](docs/screenshots/T-20-chat.png)
 
 登录后右上角有「菜谱步骤朗读」入口，或直接打开 <http://127.0.0.1:8000/ui/recipe/1>：页面会用 `speechSynthesis` 逐条念步骤并高亮当前一步。
@@ -101,7 +101,7 @@
 
 设置页：<http://127.0.0.1:8000/ui/settings>。语言可用可搜索下拉选择 23 种（简体中文、繁體中文、English、Español、日本語、한국어、Français、Deutsch 等，含 العربية 和 हिन्दी）；语言播报默认开启，音量默认 100%，可随时关掉播报；默认模式是普通。首次打开就是这些默认值。
 
-离线边界：运行时禁用外部大模型（`LLMClient.stream_chat` 在非测试 transport 下直接拒绝）和联网搜索 / 网页抓取（`search_web` / `fetch_webpage` 无测试 client 时直接拒绝）；`/api/web/search` 会返回离线提示，不会发起请求。页面静态资源、Swagger 资源、菜谱 / 动作 / 健身数据全部在本地。语音输入使用 Windows 自带 `System.Speech` 离线听写；语音播报优先使用系统本地语音。
+在线门禁：四个页面都加载 `/static/online-gate.js`，并调用 `GET /api/connectivity`（服务端探测公网连通性）；`/api/connectivity` 请求失败（连不上服务器）、断网或 `navigator.onLine === false` 时显示 `#offlineGate` 全屏提示，并把 `main / header / footer` 设为 `inert`，所有功能不可操作；网络/服务器恢复后自动重新检测并解锁。页面静态资源、Swagger 资源、菜谱 / 动作 / 健身数据仍都在本地，所以断网时页面本身能打开。语音输入使用 Windows 自带 `System.Speech` 离线听写；语音播报优先使用系统本地语音。
 
 每日健身建议：`GET /api/fitness/daily-advice?goal=gain_muscle&date=2026-12-17`（需要 Bearer token；不传 date 就是今天）。聊天里问「我在增肌，给我今天的健身建议」也可以。
 

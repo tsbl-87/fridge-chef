@@ -374,7 +374,7 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
         if web_answer is not None:
             return web_answer
         text = (
-            "当前是本地离线模式，已用本地规则。你的冰箱里还没有食材，"
+            "AI 服务暂时不可用，已用本地规则。你的冰箱里还没有食材，"
             "先添加食材（或告诉我你想吃什么）我再推荐。"
         )
         return {"text": text, "engine": "rule", "recommendations": []}
@@ -392,10 +392,10 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
         web_answer = _web_fallback_answer(message)
         if web_answer is not None:
             return web_answer
-        text = "当前是本地离线模式，已用本地规则。按现在这些食材，我暂时没找到合适的菜谱。"
+        text = "AI 服务暂时不可用，已用本地规则。按现在这些食材，我暂时没找到合适的菜谱。"
         return {"text": text, "engine": "rule", "recommendations": []}
 
-    lines = ["当前是本地离线模式，已用本地规则给你推荐："]
+    lines = ["AI 服务暂时不可用，已用本地规则给你推荐："]
     recs = []
     for i, row in enumerate(rows, 1):
         r = row["recipe"]
