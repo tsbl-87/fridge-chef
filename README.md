@@ -67,7 +67,8 @@
 - ✅ T-83 健身运动推荐：39 个动作、6 个目标规则；`GET /api/fitness/exercises` + `recommend_exercises` 工具 + 无 Key fallback（pytest 84 passed）
 - ✅ T-84 每日健身建议：按日期 + 目标给训练日 / 恢复日、今日动作和三条提示；`GET /api/fitness/daily-advice` + `get_daily_fitness_advice` 工具（pytest 91 passed）
 - ✅ T-21 语音输入：聊天框「按住说话」，Web Speech API 转写进输入框；麦克风被拒 / 不支持提示「麦克风不可用，请用文字输入」（pytest 93 passed）
-- ⬜ 下一步：T-22 菜谱步骤朗读（逐条 TTS + 当前步骤高亮）
+- ✅ T-22 菜谱步骤朗读：`/ui/recipe/{id}` 详情页，逐条朗读 + 高亮当前步骤 + 暂停 / 继续 / 下一步 + 读完显示「做完了」（pytest 96 passed）
+- ⬜ 下一步：T-23 助手回复 TTS
 
 ## 本地运行（T-06 起）
 
@@ -82,6 +83,8 @@ Copy-Item .env.example .env   # 然后填自己的 API Key；.env 不会进 git
 
 聊天窗口：<http://127.0.0.1:8000/ui>（注册 / 登录后即可聊天；有 Key 走大模型，没 Key 自动用本地规则兜底）。输入框旁「按住说话」使用浏览器 Web Speech API（推荐 Edge / Chrome，首次要允许麦克风；不支持会提示用文字输入）。
 界面预览：![FridgeChef 聊天窗口](docs/screenshots/T-20-chat.png)
+
+登录后右上角有「菜谱步骤朗读」入口，或直接打开 <http://127.0.0.1:8000/ui/recipe/1>：页面会用 `speechSynthesis` 逐条念步骤并高亮当前一步。
 
 联网搜索接口：`GET /api/web/search?query=番茄炒蛋+热量&max_results=5`（需要 Bearer token）。Agent 对话里直接问「红烧狮子头怎么做」这类本地没有的菜，会自动调用 `web_search` / `fetch_webpage` 并带回来源链接；本地有的菜优先用本地菜谱。用户不需要特意说「联网」或「搜索」。
 
