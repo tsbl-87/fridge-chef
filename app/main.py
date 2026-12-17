@@ -87,6 +87,12 @@ def profile_ui() -> FileResponse:
     return FileResponse(STATIC_DIR / "profile.html")
 
 
+@app.get("/ui/progress", include_in_schema=False)
+def progress_ui() -> FileResponse:
+    """今日进度页（T-44）：热量 / 蛋白质进度条、记一餐表单、体重趋势。"""
+    return FileResponse(STATIC_DIR / "progress.html")
+
+
 @app.get("/ui/settings", include_in_schema=False)
 def settings_ui() -> FileResponse:
     """设置页：语言 / 语言播报 / 当前模式。"""

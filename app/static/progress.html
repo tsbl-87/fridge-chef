@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>今日进度 · FridgeChef</title>
+  <link rel="stylesheet" href="/static/chat.css">
+  <link rel="stylesheet" href="/static/progress.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">FC</span>
+        <p class="progress-brand-title">FridgeChef <span>饮食健康管家</span></p>
+      </div>
+      <nav class="progress-nav" aria-label="今日进度页面导航">
+        <a class="ghost-button progress-nav-link" href="/ui">返回聊天</a>
+        <a class="ghost-button progress-nav-link" href="/ui/profile">健身档案</a>
+        <a class="ghost-button progress-nav-link" href="/ui/settings">设置</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-shell progress-page">
+    <p id="progressLoading" class="paper-card progress-state" role="status">正在读取今天的饮食和体重记录…</p>
+
+    <div id="progressError" class="paper-card progress-state is-error" role="alert" hidden>
+      <p id="progressErrorText"></p>
+      <div class="progress-error-actions">
+        <button id="retryBtn" class="ghost-button" type="button">重新加载</button>
+        <a class="ghost-button progress-nav-link" href="/ui">返回聊天</a>
+      </div>
+    </div>
+
+    <div id="progressPage" hidden>
+      <header class="progress-intro">
+        <p class="section-kicker">今日进度</p>
+        <h1>今天吃了什么，记成一笔账</h1>
+        <p class="progress-lede">摄入、预算、体重，都放在同一页。记下一餐后，上面的进度会立刻更新。</p>
+        <p id="progressDate" class="progress-date"></p>
+      </header>
+
+      <section class="paper-card today-card" aria-labelledby="todayHeading">
+        <div class="today-head">
+          <div>
+            <p class="section-kicker">每日目标</p>
+            <h2 id="todayHeading">今天还能吃多少</h2>
+          </div>
+          <a class="ghost-button" href="/ui/profile">调整目标</a>
+        </div>
+
+        <p id="progressSummary" class="progress-summary" aria-live="polite">正在计算…</p>
+
+        <div class="progress-meter-grid">
+          <div class="progress-meter">
+            <div class="meter-head">
+              <span class="meter-name">热量</span>
+              <strong id="caloriePercent" class="meter-value"></strong>
+            </div>
+            <progress id="calorieProgress" max="1" value="0" aria-label="今日热量进度"></progress>
+            <p id="calorieDetail" class="meter-detail"></p>
+          </div>
+          <div class="progress-meter">
+            <div class="meter-head">
+              <span class="meter-name">蛋白质</span>
+              <strong id="proteinPercent" class="meter-value"></strong>
+            </div>
+            <progress id="proteinProgress" max="1" value="0" aria-label="今日蛋白质进度"></progress>
+            <p id="proteinDetail" class="meter-detail"></p>
+          </div>
+        </div>
+
+        <p id="targetMissing" class="target-missing" hidden>还没有完整的热量和蛋白质目标。先到「健身档案」补全身体数据，再回来这里看剩余量。</p>
+      </section>
+
+      <div class="progress-forms">
+        <section class="paper-card meal-form-card" aria-labelledby="mealFormTitle">
+          <p class="section-kicker">记一餐</p>
+          <h2 id="mealFormTitle">刚刚吃了什么</h2>
+          <form id="mealForm" class="meal-form">
+            <div class="field">
+              <label for="recipeSelect">从菜谱里选一道</label>
+              <select id="recipeSelect" name="recipe_id" required></select>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="mealType">餐次</label>
+                <select id="mealType" name="meal_type" required>
+                  <option value="breakfast">早餐</option>
+                  <option value="lunch" selected>午餐</option>
+                  <option value="dinner">晚餐</option>
+                  <option value="snack">加餐</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="servings">份数</label>
+                <input id="servings" name="servings" type="number" min="0.1" max="20" step="0.1" value="1" inputmode="decimal" required>
+              </div>
+            </div>
+            <p id="mealPreview" class="meal-preview" aria-live="polite"></p>
+            <div class="inline-actions">
+              <button id="mealSubmit" class="primary-button" type="submit">记下这餐</button>
+              <p id="mealStatus" class="form-status" role="status" aria-live="polite"></p>
+            </div>
+          </form>
+        </section>
+
+        <section class="paper-card weight-entry-card" aria-labelledby="weightFormTitle">
+          <p class="section-kicker">体重</p>
+          <h2 id="weightFormTitle">记下今天的体重</h2>
+          <form id="weightForm" class="weight-form">
+            <div class="field">
+              <label for="weightInput">体重（kg）</label>
+              <input id="weightInput" name="weight" type="number" min="25" max="300" step="0.1" inputmode="decimal" placeholder="例如 68.5" required>
+            </div>
+            <div class="inline-actions">
+              <button id="weightSubmit" class="primary-button" type="submit">记录体重</button>
+              <p id="weightStatus" class="form-status" role="status" aria-live="polite"></p>
+            </div>
+          </form>
+          <p class="weight-entry-note">用同一时间、同一个秤，前后更好比较。记录只保存在你的账户里。</p>
+        </section>
+      </div>
+
+      <div class="progress-details">
+        <section class="paper-card meal-history-card" aria-labelledby="mealHistoryTitle">
+          <div class="detail-head">
+            <div>
+              <p class="section-kicker">餐单</p>
+              <h2 id="mealHistoryTitle">今天的饮食记录</h2>
+            </div>
+            <p id="mealCount" class="count-label"></p>
+          </div>
+          <p id="mealEmpty" class="empty-state">今天还没有饮食记录。选一道菜记下第一餐，进度会从这里长出来。</p>
+          <ul id="mealList" class="meal-list"></ul>
+        </section>
+
+        <section class="paper-card weight-trend-card" aria-labelledby="weightTrendTitle">
+          <div class="detail-head">
+            <div>
+              <p class="section-kicker">趋势</p>
+              <h2 id="weightTrendTitle">体重往哪走</h2>
+            </div>
+            <p id="weightTrendBadge" class="trend-label" hidden></p>
+          </div>
+
+          <dl class="weight-stats">
+            <div>
+              <dt>最新体重</dt>
+              <dd id="latestWeight">还没记录</dd>
+            </div>
+            <div>
+              <dt>比上次</dt>
+              <dd id="weightChange">还没有上次记录</dd>
+            </div>
+            <div>
+              <dt>目标</dt>
+              <dd id="weightTarget">还没设目标体重</dd>
+            </div>
+          </dl>
+
+          <p id="weightEmpty" class="empty-state">还没有体重记录。记下第一笔，趋势会从这里开始。</p>
+          <div id="weightChartWrap" hidden>
+            <svg id="weightChart" class="weight-chart" viewBox="0 0 640 250" role="img" aria-labelledby="weightChartTitle weightChartDesc" preserveAspectRatio="xMidYMid meet">
+              <title id="weightChartTitle">体重趋势折线图</title>
+              <desc id="weightChartDesc"></desc>
+              <g id="weightChartGrid" aria-hidden="true"></g>
+              <polyline id="weightChartLine" class="chart-line" fill="none" points=""></polyline>
+              <g id="weightChartPoints" aria-hidden="true"></g>
+              <g id="weightChartLabels" aria-hidden="true"></g>
+            </svg>
+          </div>
+
+          <h3 class="weight-history-title">历史记录</h3>
+          <p id="weightHistoryEmpty" class="empty-state" hidden>还没有体重记录。</p>
+          <ol id="weightHistory" class="weight-history"></ol>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">FridgeChef · 今天记下来，明天更好调</footer>
+  <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
+    <div class="offline-card">
+      <p class="offline-kicker">当前离线</p>
+      <h2 id="offlineTitle">页面已打开，但暂时无法使用 FridgeChef</h2>
+      <p id="offlineDesc">FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。</p>
+      <button id="offlineRetryBtn" class="primary-button" type="button">重新检测</button>
+      <p id="offlineRetryStatus" class="offline-retry-status" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+  <script src="/static/locales.js" defer></script>
+  <script src="/static/i18n.js" defer></script>
+  <script src="/static/online-gate.js" defer></script>
+  <script src="/static/progress.js" defer></script>
+</body>
+</html>
