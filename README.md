@@ -53,7 +53,8 @@
 - ✅ T-01 Git 仓库、Gitee 远程、SDD 基线 tag `sdd-v2.1`
 - ✅ T-06 FastAPI 骨架 + `GET /api/health`（pytest 3 passed）
 - ✅ T-07 配置：`app/config.py` 读 `.env` + `.env.example`（pytest 5 passed）
-- ⬜ 下一步：T-08 数据库（`database.py` + `models.py`）
+- ✅ T-08 数据库：`app/models.py`（SQLModel 11 张表）+ `app/database.py`（启动时 `init_db()` 建表，pytest 8 passed）
+- ⬜ 下一步：T-09 鉴权（register / login / me + JWT）
 
 ## 本地运行（T-06 起）
 
