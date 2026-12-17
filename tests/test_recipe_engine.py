@@ -92,6 +92,7 @@ def test_extra_ingredients_wish_score() -> None:
     assert by_name["牛肉菜"]["wish_score"] == 1.0
     assert by_name["鸡蛋菜"]["wish_score"] == 0.0
     assert "牛肉" in by_name["牛肉菜"]["missing_ingredients"]
+    assert rows[0]["recipe"].title == "牛肉菜"
 
 
 def test_craving_budget() -> None:
