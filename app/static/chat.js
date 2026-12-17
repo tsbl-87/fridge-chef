@@ -355,7 +355,17 @@
     clearMessages();
     showEmptyNote("还没开始聊", "先问一句「今天吃什么」吧。");
     await loadHistory();
+    if (!messageInput.value.trim()) applyPromptFromUrl();
     messageInput.focus();
+  }
+
+  function applyPromptFromUrl() {
+    const url = new URL(window.location.href);
+    const prompt = (url.searchParams.get("prompt") || "").slice(0, 2000);
+    if (!prompt) return;
+    messageInput.value = prompt;
+    url.searchParams.delete("prompt");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
   }
 
   async function handleAuthSubmit(event) {
