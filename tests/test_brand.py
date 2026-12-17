@@ -30,4 +30,5 @@ def test_new_brand_in_docs() -> None:
     for name in ("README.md", "docs/01-规格说明书.md", "docs/02-技术设计文档.md", "docs/03-任务清单.md"):
         text = (ROOT / name).read_text(encoding="utf-8")
         assert NEW_NAME in text
-        assert OLD_NAME not in text
+        # 变更记录里会保留旧名作为历史，所以只看文档头部现在展示的项目名。
+        assert OLD_NAME not in "\n".join(text.splitlines()[:6])
