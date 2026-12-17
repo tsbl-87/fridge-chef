@@ -29,7 +29,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="FridgeChef API",
-    description="冰箱清道夫 FridgeChef —— 冰箱剩菜菜谱助手 API",
+    description="饮食健康管家 FridgeChef —— 冰箱剩菜菜谱助手 API",
     version="0.1.0",
     lifespan=lifespan,
     docs_url=None,
