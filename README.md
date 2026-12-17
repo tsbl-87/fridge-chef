@@ -69,7 +69,8 @@
 - ✅ T-21 语音输入：聊天框「按住说话」，Web Speech API 转写进输入框；麦克风被拒 / 不支持提示「麦克风不可用，请用文字输入」（pytest 93 passed）
 - ✅ T-22 菜谱步骤朗读：`/ui/recipe/{id}` 详情页，逐条朗读 + 高亮当前步骤 + 暂停 / 继续 / 下一步 + 读完显示「做完了」（pytest 96 passed）
 - ✅ T-23 助手回复 TTS：回复完成后自动朗读 + 「自动朗读」开关 + 「停止朗读」（pytest 98 passed）
-- ⬜ 下一步：T-36 健身档案（`PUT/GET /api/profile`）→ T-37 营养目标
+- ✅ T-36/T-37 健身档案 + 营养目标：`GET/PUT /api/profile`、`GET /api/profile/targets`；BMR / TDEE / 六模式热量调整 / 蛋白质 / 安全下限（pytest 105 passed；T-38 前端页待做）
+- ⬜ 下一步：T-38 前端「健身档案」页（身体数据 + 目标选择 + 展示 BMR/TDEE/日热量/日蛋白质）
 
 ## 本地运行（T-06 起）
 
