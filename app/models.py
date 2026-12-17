@@ -1,0 +1,189 @@
+"""SQLModel 数据模型：11 张表（T-08，对齐设计文档 §5）。"""
+
+from datetime import date, datetime, timezone
+from typing import Any
+
+from sqlalchemy import JSON, Column, UniqueConstraint
+from sqlmodel import Field, SQLModel
+
+
+def utcnow() -> datetime:
+    """SQLModel 0.0.51 的 UTCDateTime 要求带时区；统一存 UTC。"""
+    return datetime.now(timezone.utc)
+
+
+class User(SQLModel, table=True):
+    __tablename__ = "user"
+
+    id: int | None = Field(default=None, primary_key=True)
+    username: str = Field(index=True, unique=True, min_length=1, max_length=20)
+    password_hash: str
+    created_at: datetime = Field(default_factory=utcnow)
+
+    # 健身档案（可空：未填=传统用户）
+    sex: str | None = None  # male / female
+    age: int | None = None
+    height_cm: float | None = None
+    weight_kg: float | None = None
+    activity_level: str | None = None  # sedentary/light/moderate/active/very_active
+    goal: str | None = None  # gain_weight/gain_muscle/lose_weight/lose_fat/body_recomp/maintain
+    target_weight_kg: float | None = None
+    daily_calorie_target: int | None = None
+    protein_target_g: int | None = None
+
+    # v1.7 口味 / v2.0 过敏原、自适应 TDEE
+    taste_prefs: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    allergens: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    adaptive_tdee_kcal: float | None = None
+    tdee_updated_at: datetime | None = None
+
+
+class PantryItem(SQLModel, table=True):
+    __tablename__ = "pantry_item"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    name: str = Field(index=True)
+    quantity: float = 1
+    unit: str = "份"
+    category: str | None = None
+    expires_at: date | None = None
+    source: str = "manual"
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class Recipe(SQLModel, table=True):
+    __tablename__ = "recipe"
+
+    id: int | None = Field(default=None, primary_key=True)
+    title: str
+    description: str = ""
+    ingredients: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
+    steps: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    time_minutes: int = 30
+    difficulty: str = "easy"  # easy / medium
+    tags: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    servings: int = 2
+
+    # 每份营养（估算）
+    calories_kcal: int = 0
+    protein_g: float = 0.0
+    carbs_g: float | None = None
+    fat_g: float | None = None
+    goal_tags: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+
+    # 好吃 / 过敏原
+    flavor_tags: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    tasty_score: float = 0.0
+    rating_avg: float | None = None
+    rating_count: int = 0
+    allergens: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+
+    # 我的菜谱：owner_id 为空 = 内置；非空 = 自定义
+    owner_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    is_custom: bool = False
+    source: str = "builtin"  # builtin / ai
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class Favorite(SQLModel, table=True):
+    __tablename__ = "favorite"
+    __table_args__ = (UniqueConstraint("user_id", "recipe_id", name="uq_favorite_user_recipe"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    recipe_id: int = Field(foreign_key="recipe.id", index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ShoppingItem(SQLModel, table=True):
+    __tablename__ = "shopping_item"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    name: str
+    quantity: str | None = None
+    unit: str | None = None
+    done: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class Reminder(SQLModel, table=True):
+    __tablename__ = "reminder"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    ingredient_id: int | None = Field(default=None, foreign_key="pantry_item.id")
+    text: str
+    remind_at: datetime
+    sent: bool = False
+
+
+class CookHistory(SQLModel, table=True):
+    __tablename__ = "cook_history"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    recipe_id: int = Field(foreign_key="recipe.id", index=True)
+    cooked_at: datetime = Field(default_factory=utcnow)
+
+
+class ChatMessage(SQLModel, table=True):
+    __tablename__ = "chat_message"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    role: str  # user / assistant
+    content: str
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class MealLog(SQLModel, table=True):
+    __tablename__ = "meal_log"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    recipe_id: int | None = Field(default=None, foreign_key="recipe.id")
+    dish_name: str | None = None
+    source: str = "recipe"  # recipe / photo / manual
+    meal_type: str = "lunch"  # breakfast/lunch/dinner/snack
+    servings: float = 1
+    eaten_at: datetime = Field(default_factory=utcnow)
+    calories_kcal: int = 0
+    protein_g: float = 0.0
+
+
+class WeightLog(SQLModel, table=True):
+    __tablename__ = "weight_log"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    weight_kg: float
+    recorded_at: datetime = Field(default_factory=utcnow)
+
+
+class RecipeRating(SQLModel, table=True):
+    __tablename__ = "recipe_rating"
+    __table_args__ = (UniqueConstraint("user_id", "recipe_id", name="uq_rating_user_recipe"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    recipe_id: int = Field(foreign_key="recipe.id", index=True)
+    rating: int = Field(ge=1, le=5)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+ALL_TABLES = [
+    "user",
+    "pantry_item",
+    "recipe",
+    "favorite",
+    "shopping_item",
+    "reminder",
+    "cook_history",
+    "chat_message",
+    "meal_log",
+    "weight_log",
+    "recipe_rating",
+]
