@@ -1,8 +1,13 @@
 """Pydantic 请求 / 响应模型（T-09 起）。"""
 
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+FitnessGoal = Literal[
+    "gain_weight", "gain_muscle", "lose_weight", "lose_fat", "body_recomp", "maintain"
+]
 
 
 class UserPublic(BaseModel):
@@ -84,3 +89,12 @@ class PantryItemUpdate(BaseModel):
 
 class PantryBulkCreate(BaseModel):
     items: list[PantryItemCreate] = Field(min_length=1, max_length=100)
+
+
+class RecommendRequest(BaseModel):
+    limit: int = Field(default=3, ge=1, le=20)
+    max_time_minutes: int | None = Field(default=None, ge=1, le=300)
+    goal: FitnessGoal | None = None
+    extra_ingredients: list[str] = Field(default_factory=list, max_length=30)
+    taste: list[str] = Field(default_factory=list, max_length=20)
+    craving: bool = False
