@@ -21,7 +21,8 @@
 | [03-任务清单](docs/03-任务清单.md) | 任务拆解 T-01~T-80、依赖、验收、状态、变更记录、追踪矩阵 | 任务拆解与实施跟踪 3 分 |
 | [04-行业顶尖标杆](docs/04-行业顶尖标杆.md) | 「行业顶尖」= 6 条可验收标准 + 对标产品 + 指标 | 双创 / 创新思路 |
 | [05-无短板自评表](docs/05-无短板自评表.md) | 逐维短板审计 + 竞品矩阵 + 商业模式 + 隐私要点 + v2.1 质量门禁 | 双创 +2 / 答辩 |
-| [Git协作规范](docs/Git协作规范.md) | 分支 / 提交 / PR 评审 / DoD / 分工 | Git 10 分 |
+| [Git协作规范](docs/Git协作规范.md) | 分支 / 提交 / 当前 1 人组口径 / DoD | Git 10 分 |
+| [Git合规自检](docs/Git合规自检.md) | 对照评审细则的仓库规范 / 提交质量 / 分支证据 | Git 10 分 |
 
 ## 技术栈
 
@@ -45,7 +46,7 @@
 - **制定菜谱**：选食材（冰箱里的 + 冰箱外的都行）→ AI 生成菜谱（用料 / 步骤 / 热量 / 蛋白质）→ 保存到「我的菜谱」→ 可朗读、收藏、记一餐
 - **拍照识菜**：上传菜品/菜单照片 → 多模态识别菜名与主料 → 自动填入制定菜谱（**不做冰箱照片识别食材**，不写「我的冰箱」）
 - **SDD 10 分**：规格 3 · 设计 4 · 任务 3
-- **Git 10 分**：分支 `feat/T-xx-...` → PR → main；每个任务一个 commit；不一次性打包
+- **Git 10 分（1 人组）**：分支 `feat/T-xx-...` → `--no-ff` merge → main；每个任务一个 commit；不一次性打包；1 人组不强制 PR/MR
 
 ## 当前状态
 
@@ -61,7 +62,8 @@
 - ✅ T-17 菜谱接口：list / detail / recommend（pytest 47 passed）
 - ✅ T-18 LLM 客户端：OpenAI 兼容 `chat/completions` + SSE 流 + tool_calls 累积（pytest 51 passed）
 - ✅ T-19 Function Calling：7 个基础工具 + agent loop（≤3 轮）+ 本地兜底（pytest 60 passed）
-- ⬜ 下一步：T-20 `/api/chat` SSE 接口 + 前端聊天窗口
+- ✅ T-20 `/api/chat` SSE 接口 + 聊天窗口 `/ui`（pytest 66 passed；Playwright 冒烟通过）
+- ⬜ 下一步：T-21 语音输入（浏览器 Web Speech API + `/api/voice/transcribe` 兜底）
 
 ## 本地运行（T-06 起）
 
@@ -73,6 +75,9 @@ Copy-Item .env.example .env   # 然后填自己的 API Key；.env 不会进 git
 ```
 
 打开 <http://127.0.0.1:8000/docs>（Swagger 文档），健康检查 <http://127.0.0.1:8000/api/health> → `{"status":"ok"}`。
+
+聊天窗口：<http://127.0.0.1:8000/ui>（注册 / 登录后即可聊天；有 Key 走大模型，没 Key 自动用本地规则兜底）。
+界面预览：![FridgeChef 聊天窗口](docs/screenshots/T-20-chat.png)
 
 测试：`.\.venv\Scripts\python.exe -m pytest -q`
 
