@@ -37,7 +37,7 @@
 
 - **必备**：智能体（Function Calling）✓ · 语音输入 + TTS ✓ · 图片识别（**拍照识菜** → 菜名/主料 → 制定菜谱，业务融合）✓
 - **技术实现 40 分**：大模型 5 · FastAPI 5 · 智能体 7 · 语音 6 · 视觉 6 · 前端 4 · 数据库 4 · 拓展 3
-- **拓展**：Token 鉴权、定时任务（临期提醒）、RAG / WebSocket（可选）
+- **拓展**：Token 鉴权、定时任务（临期提醒）、**实时联网（web_search + fetch_webpage + /api/web/search）**、RAG / WebSocket（可选）
 - **健身目标**：BMR / TDEE → **按设定模式算每日摄入热量**（增肌 +250 / 增重 +400 / 减脂 · 减肥 −400 / 塑形 · 保持 = TDEE）；按目标排序推荐；饮食记录、今日进度、体重趋势；营养仅为参考不构成医疗建议
 - **好吃推荐（v1.7）**：模式控热量之外，按**口味偏好** + **好吃指数**（口味标签 / 1–5 星评分）推荐；**「解馋推荐」**只推今日剩余热量装得下的那一份
 - **v2.0 行业顶尖**：自适应 TDEE（体重趋势 + 摄入反推、每周校准）、拍照记餐（餐盘图→热量估算→确认入账）、过敏原/忌口过滤、数据导出+删号、周报洞察、固定评测集
@@ -63,6 +63,7 @@
 - ✅ T-18 LLM 客户端：OpenAI 兼容 `chat/completions` + SSE 流 + tool_calls 累积（pytest 51 passed）
 - ✅ T-19 Function Calling：7 个基础工具 + agent loop（≤3 轮）+ 本地兜底（pytest 60 passed）
 - ✅ T-20 `/api/chat` SSE 接口 + 聊天窗口 `/ui`（pytest 66 passed；Playwright 冒烟通过）
+- ✅ T-81 实时联网：`web_search`（Bing RSS）+ `fetch_webpage` + `GET /api/web/search`（pytest 73 passed；真实搜索结果已验证）
 - ⬜ 下一步：T-21 语音输入（浏览器 Web Speech API + `/api/voice/transcribe` 兜底）
 
 ## 本地运行（T-06 起）
@@ -78,6 +79,8 @@ Copy-Item .env.example .env   # 然后填自己的 API Key；.env 不会进 git
 
 聊天窗口：<http://127.0.0.1:8000/ui>（注册 / 登录后即可聊天；有 Key 走大模型，没 Key 自动用本地规则兜底）。
 界面预览：![FridgeChef 聊天窗口](docs/screenshots/T-20-chat.png)
+
+联网搜索接口：`GET /api/web/search?query=番茄炒蛋+热量&max_results=5`（需要 Bearer token）。Agent 对话里也可以直接说「帮我联网查一下番茄炒蛋的热量」，大模型会调用 `web_search` / `fetch_webpage` 并把来源链接带回来。
 
 测试：`.\.venv\Scripts\python.exe -m pytest -q`
 
