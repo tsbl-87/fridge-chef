@@ -1,0 +1,173 @@
+"""聊天接口（T-20）：POST /api/chat → SSE，可看到工具调用事件。"""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any
+
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
+from sqlalchemy import delete
+from sqlmodel import Session, select
+
+from app.database import get_session
+from app.deps import get_current_user
+from app.models import ChatMessage, User
+from app.schemas import ChatRequest
+from app.services.agent import run_agent
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/chat", tags=["chat"])
+
+SSE_HEADERS = {
+    "Cache-Control": "no-cache",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no",
+}
+
+
+def _sse(payload: dict[str, Any]) -> str:
+    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+def _tool_summary(name: str, result: Any) -> str:
+    """给前端显示的一句话工具摘要（不泄漏内部细节）。"""
+    if isinstance(result, dict) and result.get("error"):
+        return f"出错：{str(result['error'])[:80]}"
+    if name == "get_pantry":
+        return f"冰箱里有 {len(result)} 种食材" if isinstance(result, list) else "读取了冰箱"
+    if name == "add_pantry_items":
+        return f"已添加 {result.get('count', 0)} 个食材"
+    if name == "remove_pantry_item":
+        return f"已删除「{result.get('removed', '')}」"
+    if name == "recommend_recipes":
+        return f"返回 {result.get('count', 0)} 道菜"
+    if name == "get_recipe":
+        return f"已读菜谱「{result.get('title', '')}」"
+    if name == "add_shopping_items":
+        return f"已加入购物清单 {result.get('count', 0)} 项"
+    if name == "create_reminder":
+        return f"已建提醒「{str(result.get('text', ''))[:24]}」"
+    return "已完成"
+
+
+@router.get("/history", response_model=list[ChatMessage], summary="我的聊天记录")
+def get_chat_history(
+    limit: int = Query(default=50, ge=1, le=200),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> list[ChatMessage]:
+    rows = session.exec(
+        select(ChatMessage)
+        .where(ChatMessage.user_id == current_user.id)
+        .order_by(ChatMessage.id.desc())  # type: ignore[arg-type]
+        .limit(limit)
+    ).all()
+    return list(reversed(rows))
+
+
+@router.delete("/history", summary="清空我的聊天记录")
+def clear_chat_history(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict[str, bool]:
+    session.exec(delete(ChatMessage).where(ChatMessage.user_id == current_user.id))
+    session.commit()
+    return {"ok": True}
+
+
+@router.post("", summary="聊天（SSE 流式 + Function Calling）")
+async def chat(
+    payload: ChatRequest,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> StreamingResponse:
+    user_id = current_user.id or 0
+    user_snapshot = current_user.model_copy(deep=True)
+    message = payload.message
+
+    if payload.history is not None:
+        history = [{"role": m.role, "content": m.content} for m in payload.history][-10:]
+    else:
+        rows = session.exec(
+            select(ChatMessage)
+            .where(ChatMessage.user_id == user_id)
+            .order_by(ChatMessage.id.desc())  # type: ignore[arg-type]
+            .limit(10)
+        ).all()
+        history = [{"role": m.role, "content": m.content} for m in reversed(rows)]
+
+    bind = session.get_bind()
+    # StreamingResponse 的生成器在依赖清理之后才运行，这里自己开新 session。
+    session.close()
+
+    async def event_stream():
+        assistant_parts: list[str] = []
+        tools_used: list[str] = []
+        try:
+            with Session(bind) as db:
+                db.add(ChatMessage(user_id=user_id, role="user", content=message))
+                db.commit()
+
+                async for event in run_agent(
+                    message,
+                    current_user=user_snapshot,
+                    session=db,
+                    history=history,
+                ):
+                    kind = event.get("type")
+                    if kind == "text":
+                        piece = event.get("text") or ""
+                        if piece:
+                            assistant_parts.append(piece)
+                            yield _sse({"type": "delta", "content": piece})
+                    elif kind == "tool_call":
+                        name = event.get("name") or ""
+                        tools_used.append(name)
+                        yield _sse({
+                            "type": "tool_call",
+                            "name": name,
+                            "args": event.get("arguments") or {},
+                            "summary": _tool_summary(name, event.get("result")),
+                        })
+                    elif kind == "done":
+                        final_content = "".join(assistant_parts)
+                        is_fallback = event.get("finish_reason") == "fallback"
+                        if is_fallback:
+                            yield _sse({
+                                "type": "error",
+                                "message": "模型暂时不可用，已使用本地推荐",
+                            })
+                        if final_content:
+                            db.add(ChatMessage(
+                                user_id=user_id, role="assistant", content=final_content
+                            ))
+                            db.commit()
+                        yield _sse({
+                            "type": "final",
+                            "content": final_content,
+                            "tools_used": tools_used,
+                            "engine": "rule" if is_fallback else "llm",
+                        })
+                        yield "data: [DONE]\n\n"
+                        return
+
+            yield _sse({"type": "error", "message": "聊天服务没有返回最终结果，请重试"})
+            yield "data: [DONE]\n\n"
+        except Exception:
+            logger.exception("chat stream failed")
+            if assistant_parts:
+                try:
+                    with Session(bind) as db:
+                        db.add(ChatMessage(
+                            user_id=user_id, role="assistant", content="".join(assistant_parts)
+                        ))
+                        db.commit()
+                except Exception:  # noqa: BLE001
+                    pass
+            yield _sse({"type": "error", "message": "聊天服务暂时不可用，请稍后再试"})
+            yield "data: [DONE]\n\n"
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream", headers=SSE_HEADERS)
