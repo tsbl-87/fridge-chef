@@ -81,7 +81,8 @@
 - ✅ T-43 智能体加健身：`log_meal` / `get_daily_progress` / `log_weight` + `recommend_recipes(goal=...)`，带 system prompt 与无 Key 本地兜底；pytest 152 passed
 - ✅ T-44 今日进度 / 体重趋势页：`/ui/progress` 进度条、记一餐（菜谱/餐次/份数）与撤销、今日饮食记录、体重记录与 SVG 折线图、空/加载/错误态、375px；pytest 152 passed
 - ✅ T-90 运动场景记忆：`User.fitness_scene` + `set_fitness_scene`；未选时同时给居家 / 健身房两套，已选时只给对应场景；每次运动推荐末尾固定再问「请选择【居家健身】或【健身房健身】。」；pytest 152 passed
-- ⬜ 下一步：T-45 健身验收（AC-11~16）
+- ✅ T-45 健身验收：AC-11~16 通过；补 `/ui/progress`「按目标推荐」面板（无档案门槛 + 3 张菜谱卡片）与营养免责声明；pytest 152 passed
+- ⬜ 下一步：继续任务清单（T-46 起）
 
 ## 本地运行（需联网使用）
 

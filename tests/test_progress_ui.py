@@ -17,6 +17,11 @@ def test_progress_page_structure_and_navigation() -> None:
         'id="calorieProgress"',
         'id="proteinProgress"',
         'id="progressDate"',
+        'id="recommendBtn"',
+        'id="recommendHint"',
+        'id="recommendStatus"',
+        'id="recommendEmpty"',
+        'id="recommendList"',
         'id="mealForm"',
         'id="recipeSelect"',
         'id="mealType"',
@@ -40,6 +45,8 @@ def test_progress_page_structure_and_navigation() -> None:
     assert 'href="/ui/profile"' in page.text
     assert 'href="/ui/settings"' in page.text
     assert "FridgeChef 需要联网才能使用" in page.text
+    assert "营养数据为估算，仅供参考，不构成医疗建议。" in page.text
+    assert "营养数据为估算，仅供参考，不构成医疗建议。" in client.get("/ui/recipe/1").text
     for path in ("/static/progress.css", "/static/progress.js"):
         assert client.get(path).status_code == 200
 
@@ -58,6 +65,7 @@ def test_progress_script_wires_meal_progress_weight_and_chart() -> None:
         'api("/api/fitness/weight?limit=30")',
         'api("/api/fitness/weight"',
         'api("/api/recipes")',
+        'api("/api/recipes/recommend"',
     ):
         assert token in script
     for token in (
@@ -74,6 +82,11 @@ def test_progress_script_wires_meal_progress_weight_and_chart() -> None:
         "已记下这餐，今日进度已更新。",
         "撤销",
         "window.location.search",
+        "先完善健身档案",
+        "目标匹配",
+        "匹配食材",
+        "缺少食材",
+        "预计用时",
     ):
         assert token in script
     assert "chart-point" in client.get("/static/progress.css").text.replace("\n", "")
