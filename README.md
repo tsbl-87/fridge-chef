@@ -72,12 +72,13 @@
 - ✅ T-22 菜谱步骤朗读：`/ui/recipe/{id}` 详情页，逐条朗读 + 高亮当前步骤 + 暂停 / 继续 / 下一步 + 读完显示「做完了」（pytest 96 passed）
 - ✅ T-23 助手回复 TTS：回复完成后自动朗读 + 「自动朗读」开关 + 「停止朗读」（pytest 98 passed）
 - ✅ T-36/T-37 健身档案 + 营养目标：`GET/PUT /api/profile`、`GET /api/profile/targets`；BMR / TDEE / 六模式热量调整 / 蛋白质 / 安全下限（pytest 105 passed）
-- ✅ T-38 健身档案页：`/ui/profile` 身体数据 + 只读显示当前方向（健身 / 普通 / 医疗健康）/ 目标 + BMR / TDEE / 每日热量 / 蛋白质目标卡 + 空 / 加载 / 错误状态。方向和健身目标只在聊天里改（pytest 133 passed）
+- ✅ T-38 健身档案页：`/ui/profile` 身体数据 + 只读显示当前方向（健身 / 普通 / 医疗健康）/ 目标 + BMR / TDEE / 每日热量 / 蛋白质目标卡 + 空 / 加载 / 错误状态。方向和健身目标只在聊天里改（pytest 135 passed）
 - ✅ T-85 设置页：`/ui/settings`；语言播报开关默认开启、音量 0–100% 默认 100%；默认普通模式
-- ✅ T-86/T-88 在线必需：页面仍可本地打开，但断网或连不上服务器时显示全屏门禁并锁定操作，恢复后自动解锁；恢复外部 LLM / 联网搜索；`run_local.py` / `start_local.bat` 本地启动（pytest 133 passed）
-- ✅ T-87 多语言：23 种语言字典 + 可搜索语言选择器（按中文名 / 英文名 / 本地名筛选，键盘可选，支持 RTL 与移动端）；pytest 133 passed
-- ✅ T-41 饮食记录与今日进度：`POST/GET/DELETE /api/fitness/meals`、`GET /api/fitness/progress`（按餐次和份数记一餐，热量/蛋白质目标与剩余，可撤销）；pytest 133 passed
-- ⬜ 下一步：T-42 体重记录与趋势 → T-44 进度 UI
+- ✅ T-86/T-88 在线必需：页面仍可本地打开，但断网或连不上服务器时显示全屏门禁并锁定操作，恢复后自动解锁；恢复外部 LLM / 联网搜索；`run_local.py` / `start_local.bat` 本地启动（pytest 135 passed）
+- ✅ T-87 多语言：23 种语言字典 + 可搜索语言选择器（按中文名 / 英文名 / 本地名筛选，键盘可选，支持 RTL 与移动端）；pytest 135 passed
+- ✅ T-41 饮食记录与今日进度：`POST/GET/DELETE /api/fitness/meals`、`GET /api/fitness/progress`（按餐次和份数记一餐，热量/蛋白质目标与剩余，可撤销）；pytest 135 passed
+- ✅ T-42 体重记录与趋势：`POST/GET /api/fitness/weight`（历史、趋势点列、比上次变化、距目标）；pytest 135 passed
+- ⬜ 下一步：T-44 进度 / 体重 UI
 
 ## 本地运行（需联网使用）
 
