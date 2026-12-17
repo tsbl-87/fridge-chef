@@ -1,0 +1,2312 @@
+[
+  {
+    "title": "番茄炒蛋",
+    "description": "酸甜开胃的国民家常菜，十分钟上桌。",
+    "ingredients": [
+      {
+        "name": "番茄",
+        "amount": "2",
+        "unit": "个"
+      },
+      {
+        "name": "鸡蛋",
+        "amount": "3",
+        "unit": "个"
+      },
+      {
+        "name": "葱",
+        "amount": "1",
+        "unit": "根"
+      }
+    ],
+    "steps": [
+      "鸡蛋打散加少许盐；番茄切块。",
+      "热锅下油，倒入蛋液炒至半熟盛出。",
+      "下番茄炒出汁，倒回鸡蛋翻匀，撒葱花出锅。"
+    ],
+    "time_minutes": 10,
+    "difficulty": "easy",
+    "tags": [
+      "快手",
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 260,
+    "protein_g": 18,
+    "carbs_g": 14,
+    "fat_g": 16,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "酸甜",
+      "清淡"
+    ],
+    "tasty_score": 4.7,
+    "allergens": [
+      "egg"
+    ]
+  },
+  {
+    "title": "青椒炒蛋",
+    "description": "微辣鲜香，鸡蛋嫩滑。",
+    "ingredients": [
+      {
+        "name": "青椒",
+        "amount": "2",
+        "unit": "个"
+      },
+      {
+        "name": "鸡蛋",
+        "amount": "3",
+        "unit": "个"
+      }
+    ],
+    "steps": [
+      "青椒切丝，鸡蛋打散。",
+      "热锅下油炒香青椒，盛出备用。",
+      "炒熟鸡蛋后倒回青椒，加盐翻匀。"
+    ],
+    "time_minutes": 10,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 220,
+    "protein_g": 16,
+    "carbs_g": 10,
+    "fat_g": 13,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "香辣",
+      "清淡"
+    ],
+    "tasty_score": 4.5,
+    "allergens": [
+      "egg"
+    ]
+  },
+  {
+    "title": "韭菜炒蛋",
+    "description": "香气足，配粥配饭都好。",
+    "ingredients": [
+      {
+        "name": "韭菜",
+        "amount": "1",
+        "unit": "把"
+      },
+      {
+        "name": "鸡蛋",
+        "amount": "3",
+        "unit": "个"
+      }
+    ],
+    "steps": [
+      "韭菜洗净切段，鸡蛋打散。",
+      "热锅倒油炒散鸡蛋盛出。",
+      "下韭菜快炒，倒回鸡蛋调味即可。"
+    ],
+    "time_minutes": 10,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 230,
+    "protein_g": 17,
+    "carbs_g": 9,
+    "fat_g": 15,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.4,
+    "allergens": [
+      "egg"
+    ]
+  },
+  {
+    "title": "西红柿蛋花汤",
+    "description": "酸甜暖胃的一碗快手汤。",
+    "ingredients": [
+      {
+        "name": "番茄",
+        "amount": "2",
+        "unit": "个"
+      },
+      {
+        "name": "鸡蛋",
+        "amount": "2",
+        "unit": "个"
+      }
+    ],
+    "steps": [
+      "番茄切块，鸡蛋打散。",
+      "热锅少油炒番茄出汁，加水烧开。",
+      "淋入蛋液成蛋花，加盐调味。"
+    ],
+    "time_minutes": 12,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 150,
+    "protein_g": 10,
+    "carbs_g": 10,
+    "fat_g": 8,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "汤羹",
+      "酸甜",
+      "清淡"
+    ],
+    "tasty_score": 4.6,
+    "allergens": [
+      "egg"
+    ]
+  },
+  {
+    "title": "紫菜蛋花汤",
+    "description": "低卡又鲜的紫菜蛋花汤。",
+    "ingredients": [
+      {
+        "name": "紫菜",
+        "amount": "1",
+        "unit": "小把"
+      },
+      {
+        "name": "鸡蛋",
+        "amount": "2",
+        "unit": "个"
+      }
+    ],
+    "steps": [
+      "锅中加水烧开，放入撕碎的紫菜。",
+      "淋入打散的蛋液，转圈推开成蛋花。",
+      "加盐、滴几滴香油即可。"
+    ],
+    "time_minutes": 8,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 110,
+    "protein_g": 9,
+    "carbs_g": 6,
+    "fat_g": 5,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "汤羹",
+      "清淡"
+    ],
+    "tasty_score": 4.4,
+    "allergens": [
+      "egg"
+    ]
+  },
+  {
+    "title": "黄瓜炒蛋",
+    "description": "清爽低卡的夏日快手菜。",
+    "ingredients": [
+      {
+        "name": "黄瓜",
+        "amount": "1",
+        "unit": "根"
+      },
+      {
+        "name": "鸡蛋",
+        "amount": "2",
+        "unit": "个"
+      }
+    ],
+    "steps": [
+      "黄瓜切片，鸡蛋打散。",
+      "热锅下油炒熟鸡蛋盛出。",
+      "下黄瓜片炒 1 分钟，倒回鸡蛋加盐。"
+    ],
+    "time_minutes": 8,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 180,
+    "protein_g": 12,
+    "carbs_g": 8,
+    "fat_g": 11,
+    "goal_tags": [
+      "lose_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.3,
+    "allergens": [
+      "egg"
+    ]
+  },
+  {
+    "title": "酸辣土豆丝",
+    "description": "酸辣脆爽，下饭神器。",
+    "ingredients": [
+      {
+        "name": "土豆",
+        "amount": "2",
+        "unit": "个"
+      },
+      {
+        "name": "干辣椒",
+        "amount": "3",
+        "unit": "个"
+      },
+      {
+        "name": "醋",
+        "amount": "1",
+        "unit": "勺"
+      }
+    ],
+    "steps": [
+      "土豆切细丝，清水冲洗去淀粉。",
+      "热锅爆香干辣椒，下土豆丝大火翻炒。",
+      "沿锅边淋醋，加盐炒至断生。"
+    ],
+    "time_minutes": 15,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 220,
+    "protein_g": 5,
+    "carbs_g": 45,
+    "fat_g": 4,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "香辣",
+      "酸甜"
+    ],
+    "tasty_score": 4.8,
+    "allergens": []
+  },
+  {
+    "title": "清炒西兰花",
+    "description": "低卡高纤维，蒜香清爽。",
+    "ingredients": [
+      {
+        "name": "西兰花",
+        "amount": "1",
+        "unit": "颗"
+      },
+      {
+        "name": "蒜",
+        "amount": "3",
+        "unit": "瓣"
+      }
+    ],
+    "steps": [
+      "西兰花切小朵，沸水焯 1 分钟。",
+      "热锅下油爆香蒜末。",
+      "下西兰花大火翻炒，加盐调味。"
+    ],
+    "time_minutes": 12,
+    "difficulty": "easy",
+    "tags": [
+      "低卡",
+      "快手"
+    ],
+    "servings": 2,
+    "calories_kcal": 120,
+    "protein_g": 8,
+    "carbs_g": 16,
+    "fat_g": 4,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.4,
+    "allergens": []
+  },
+  {
+    "title": "蒜蓉菠菜",
+    "description": "补铁绿叶菜，清爽不腻。",
+    "ingredients": [
+      {
+        "name": "菠菜",
+        "amount": "1",
+        "unit": "把"
+      },
+      {
+        "name": "蒜",
+        "amount": "3",
+        "unit": "瓣"
+      }
+    ],
+    "steps": [
+      "菠菜洗净，焯水 30 秒后沥干。",
+      "热油爆香蒜末。",
+      "下菠菜快速翻炒，加盐出锅。"
+    ],
+    "time_minutes": 8,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 90,
+    "protein_g": 6,
+    "carbs_g": 10,
+    "fat_g": 3,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.2,
+    "allergens": []
+  },
+  {
+    "title": "蒜蓉生菜",
+    "description": "三分钟上桌的清爽小炒。",
+    "ingredients": [
+      {
+        "name": "生菜",
+        "amount": "1",
+        "unit": "颗"
+      },
+      {
+        "name": "蒜",
+        "amount": "3",
+        "unit": "瓣"
+      }
+    ],
+    "steps": [
+      "生菜掰开洗净，蒜切末。",
+      "热锅下油爆香蒜末。",
+      "大火下生菜炒软，加盐立刻出锅。"
+    ],
+    "time_minutes": 8,
+    "difficulty": "easy",
+    "tags": [
+      "快手"
+    ],
+    "servings": 2,
+    "calories_kcal": 80,
+    "protein_g": 4,
+    "carbs_g": 8,
+    "fat_g": 3,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.3,
+    "allergens": []
+  },
+  {
+    "title": "手撕包菜",
+    "description": "干辣椒炝锅，脆爽带辣。",
+    "ingredients": [
+      {
+        "name": "包菜",
+        "amount": "半颗",
+        "unit": ""
+      },
+      {
+        "name": "干辣椒",
+        "amount": "3",
+        "unit": "个"
+      },
+      {
+        "name": "蒜",
+        "amount": "3",
+        "unit": "瓣"
+      }
+    ],
+    "steps": [
+      "包菜手撕成片，洗净沥水。",
+      "热油爆香干辣椒和蒜末。",
+      "大火快炒包菜，加盐、沿锅边淋少许醋。"
+    ],
+    "time_minutes": 12,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 130,
+    "protein_g": 4,
+    "carbs_g": 18,
+    "fat_g": 5,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "香辣"
+    ],
+    "tasty_score": 4.5,
+    "allergens": []
+  },
+  {
+    "title": "麻婆豆腐",
+    "description": "麻辣鲜香，拌饭一流。",
+    "ingredients": [
+      {
+        "name": "豆腐",
+        "amount": "1",
+        "unit": "块"
+      },
+      {
+        "name": "牛肉末",
+        "amount": "100",
+        "unit": "g"
+      },
+      {
+        "name": "豆瓣酱",
+        "amount": "1",
+        "unit": "勺"
+      },
+      {
+        "name": "花椒粉",
+        "amount": "少许",
+        "unit": ""
+      }
+    ],
+    "steps": [
+      "豆腐切块，淡盐水里焯一下。",
+      "热锅炒散牛肉末，加豆瓣酱炒香。",
+      "加水和豆腐小火煮 5 分钟，勾薄芡撒花椒粉。"
+    ],
+    "time_minutes": 20,
+    "difficulty": "medium",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 360,
+    "protein_g": 24,
+    "carbs_g": 18,
+    "fat_g": 22,
+    "goal_tags": [
+      "gain_muscle",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "香辣"
+    ],
+    "tasty_score": 4.8,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "家常豆腐",
+    "description": "外焦里嫩的咸香豆腐。",
+    "ingredients": [
+      {
+        "name": "豆腐",
+        "amount": "1",
+        "unit": "块"
+      },
+      {
+        "name": "青椒",
+        "amount": "1",
+        "unit": "个"
+      },
+      {
+        "name": "木耳",
+        "amount": "1",
+        "unit": "小把"
+      }
+    ],
+    "steps": [
+      "豆腐切片煎至两面金黄。",
+      "热锅下青椒、木耳炒香。",
+      "倒回豆腐，加少许生抽和盐翻匀。"
+    ],
+    "time_minutes": 15,
+    "difficulty": "medium",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 280,
+    "protein_g": 18,
+    "carbs_g": 15,
+    "fat_g": 16,
+    "goal_tags": [
+      "lose_fat",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "香辣"
+    ],
+    "tasty_score": 4.5,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "红烧茄子",
+    "description": "软糯入味的家常茄子。",
+    "ingredients": [
+      {
+        "name": "茄子",
+        "amount": "2",
+        "unit": "根"
+      },
+      {
+        "name": "蒜",
+        "amount": "3",
+        "unit": "瓣"
+      }
+    ],
+    "steps": [
+      "茄子切条，撒盐腌 10 分钟后挤干。",
+      "热锅少油煎软茄子。",
+      "加蒜末、生抽和少许水收汁。"
+    ],
+    "time_minutes": 20,
+    "difficulty": "medium",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 260,
+    "protein_g": 5,
+    "carbs_g": 25,
+    "fat_g": 15,
+    "goal_tags": [
+      "lose_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "酱香"
+    ],
+    "tasty_score": 4.4,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "鱼香茄子",
+    "description": "酸甜微辣下饭，不用鱼也有鱼香。",
+    "ingredients": [
+      {
+        "name": "茄子",
+        "amount": "2",
+        "unit": "根"
+      },
+      {
+        "name": "猪肉末",
+        "amount": "100",
+        "unit": "g"
+      },
+      {
+        "name": "豆瓣酱",
+        "amount": "1",
+        "unit": "勺"
+      }
+    ],
+    "steps": [
+      "茄子切条，煎软盛出。",
+      "炒散肉末，加豆瓣酱、蒜末炒香。",
+      "倒入茄条，淋糖醋汁翻匀收汁。"
+    ],
+    "time_minutes": 20,
+    "difficulty": "medium",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 340,
+    "protein_g": 15,
+    "carbs_g": 24,
+    "fat_g": 19,
+    "goal_tags": [
+      "lose_fat",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "酸甜",
+      "香辣"
+    ],
+    "tasty_score": 4.6,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "宫保鸡丁",
+    "description": "鸡肉嫩、花生脆，酸甜微辣。",
+    "ingredients": [
+      {
+        "name": "鸡胸肉",
+        "amount": "250",
+        "unit": "g"
+      },
+      {
+        "name": "花生米",
+        "amount": "50",
+        "unit": "g"
+      },
+      {
+        "name": "黄瓜",
+        "amount": "半根",
+        "unit": ""
+      },
+      {
+        "name": "干辣椒",
+        "amount": "5",
+        "unit": "个"
+      }
+    ],
+    "steps": [
+      "鸡胸切丁，加生抽、淀粉抓匀腌 10 分钟。",
+      "热油滑熟鸡丁盛出。",
+      "爆香干辣椒，倒回鸡丁、花生、黄瓜丁，淋碗汁翻匀。"
+    ],
+    "time_minutes": 25,
+    "difficulty": "medium",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 420,
+    "protein_g": 32,
+    "carbs_g": 20,
+    "fat_g": 24,
+    "goal_tags": [
+      "gain_muscle",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "香辣"
+    ],
+    "tasty_score": 4.9,
+    "allergens": [
+      "peanut",
+      "soy"
+    ]
+  },
+  {
+    "title": "香煎鸡胸肉",
+    "description": "高蛋白低脂，健身餐常驻主角。",
+    "ingredients": [
+      {
+        "name": "鸡胸肉",
+        "amount": "250",
+        "unit": "g"
+      },
+      {
+        "name": "黑胡椒",
+        "amount": "少许",
+        "unit": ""
+      }
+    ],
+    "steps": [
+      "鸡胸肉从中间片薄，用盐和黑胡椒腌 10 分钟。",
+      "不粘锅少油，中火每面煎 3～4 分钟。",
+      "切条装盘，可挤几滴柠檬。"
+    ],
+    "time_minutes": 15,
+    "difficulty": "easy",
+    "tags": [
+      "高蛋白",
+      "健身"
+    ],
+    "servings": 2,
+    "calories_kcal": 260,
+    "protein_g": 42,
+    "carbs_g": 2,
+    "fat_g": 9,
+    "goal_tags": [
+      "gain_muscle",
+      "lose_fat",
+      "lose_weight",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "烧烤",
+      "清淡"
+    ],
+    "tasty_score": 4.5,
+    "allergens": []
+  },
+  {
+    "title": "鸡胸肉沙拉",
+    "description": "高蛋白低碳水的轻食沙拉。",
+    "ingredients": [
+      {
+        "name": "鸡胸肉",
+        "amount": "150",
+        "unit": "g"
+      },
+      {
+        "name": "生菜",
+        "amount": "1",
+        "unit": "颗"
+      },
+      {
+        "name": "番茄",
+        "amount": "1",
+        "unit": "个"
+      },
+      {
+        "name": "黄瓜",
+        "amount": "1",
+        "unit": "根"
+      }
+    ],
+    "steps": [
+      "鸡胸肉煎熟切块。",
+      "生菜撕片，番茄、黄瓜切块。",
+      "所有食材装碗，淋油醋汁拌匀。"
+    ],
+    "time_minutes": 15,
+    "difficulty": "easy",
+    "tags": [
+      "轻食",
+      "高蛋白"
+    ],
+    "servings": 2,
+    "calories_kcal": 300,
+    "protein_g": 30,
+    "carbs_g": 16,
+    "fat_g": 12,
+    "goal_tags": [
+      "gain_muscle",
+      "lose_fat",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.5,
+    "allergens": []
+  },
+  {
+    "title": "西兰花炒鸡胸肉",
+    "description": "增肌减脂都能吃的高蛋白快手菜。",
+    "ingredients": [
+      {
+        "name": "鸡胸肉",
+        "amount": "200",
+        "unit": "g"
+      },
+      {
+        "name": "西兰花",
+        "amount": "1",
+        "unit": "颗"
+      },
+      {
+        "name": "蒜",
+        "amount": "3",
+        "unit": "瓣"
+      }
+    ],
+    "steps": [
+      "鸡胸切丁腌 10 分钟，西兰花焯水。",
+      "热锅滑熟鸡丁盛出。",
+      "炒香蒜末和西兰花，倒回鸡丁调味。"
+    ],
+    "time_minutes": 20,
+    "difficulty": "easy",
+    "tags": [
+      "高蛋白",
+      "增肌"
+    ],
+    "servings": 2,
+    "calories_kcal": 350,
+    "protein_g": 38,
+    "carbs_g": 16,
+    "fat_g": 14,
+    "goal_tags": [
+      "gain_muscle",
+      "lose_fat",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.5,
+    "allergens": []
+  },
+  {
+    "title": "番茄炖牛腩",
+    "description": "酸香浓郁，一锅出菜。",
+    "ingredients": [
+      {
+        "name": "牛腩",
+        "amount": "400",
+        "unit": "g"
+      },
+      {
+        "name": "番茄",
+        "amount": "3",
+        "unit": "个"
+      },
+      {
+        "name": "土豆",
+        "amount": "1",
+        "unit": "个"
+      }
+    ],
+    "steps": [
+      "牛腩切块，冷水下锅焯水。",
+      "热锅炒番茄出汁，下牛腩翻炒。",
+      "加热水小火炖 40 分钟，加土豆再炖 15 分钟调味。"
+    ],
+    "time_minutes": 60,
+    "difficulty": "medium",
+    "tags": [
+      "硬菜",
+      "炖菜"
+    ],
+    "servings": 2,
+    "calories_kcal": 520,
+    "protein_g": 38,
+    "carbs_g": 26,
+    "fat_g": 28,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "汤羹",
+      "酸甜"
+    ],
+    "tasty_score": 4.9,
+    "allergens": []
+  },
+  {
+    "title": "红烧牛肉",
+    "description": "酱香软烂的经典硬菜。",
+    "ingredients": [
+      {
+        "name": "牛肉",
+        "amount": "400",
+        "unit": "g"
+      },
+      {
+        "name": "土豆",
+        "amount": "1",
+        "unit": "个"
+      },
+      {
+        "name": "胡萝卜",
+        "amount": "1",
+        "unit": "根"
+      }
+    ],
+    "steps": [
+      "牛肉切块焯水。",
+      "热锅下姜片、牛肉翻炒，加生抽老抽上色。",
+      "加热水炖 50 分钟，加土豆胡萝卜再炖 15 分钟收汁。"
+    ],
+    "time_minutes": 60,
+    "difficulty": "medium",
+    "tags": [
+      "硬菜",
+      "炖菜"
+    ],
+    "servings": 2,
+    "calories_kcal": 480,
+    "protein_g": 36,
+    "carbs_g": 28,
+    "fat_g": 24,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "酱香"
+    ],
+    "tasty_score": 4.7,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "黑椒牛柳",
+    "description": "牛肉嫩滑，黑椒够香。",
+    "ingredients": [
+      {
+        "name": "牛里脊",
+        "amount": "250",
+        "unit": "g"
+      },
+      {
+        "name": "青椒",
+        "amount": "1",
+        "unit": "个"
+      },
+      {
+        "name": "洋葱",
+        "amount": "半个",
+        "unit": ""
+      }
+    ],
+    "steps": [
+      "牛里脊切条，用生抽、淀粉腌 10 分钟。",
+      "大火快煎牛柳至变色盛出。",
+      "炒香洋葱青椒，倒回牛柳，撒黑椒碎炒匀。"
+    ],
+    "time_minutes": 20,
+    "difficulty": "medium",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 380,
+    "protein_g": 32,
+    "carbs_g": 14,
+    "fat_g": 20,
+    "goal_tags": [
+      "gain_muscle",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "烧烤",
+      "香辣"
+    ],
+    "tasty_score": 4.7,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "青椒肉丝",
+    "description": "家常下饭的经典组合。",
+    "ingredients": [
+      {
+        "name": "猪里脊",
+        "amount": "200",
+        "unit": "g"
+      },
+      {
+        "name": "青椒",
+        "amount": "2",
+        "unit": "个"
+      }
+    ],
+    "steps": [
+      "猪里脊切丝，加生抽、淀粉抓匀。",
+      "热油滑散肉丝盛出。",
+      "炒香青椒丝，倒回肉丝加盐翻匀。"
+    ],
+    "time_minutes": 20,
+    "difficulty": "medium",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 330,
+    "protein_g": 24,
+    "carbs_g": 14,
+    "fat_g": 19,
+    "goal_tags": [
+      "gain_muscle",
+      "lose_fat",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "香辣"
+    ],
+    "tasty_score": 4.6,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "回锅肉",
+    "description": "肥而不腻，香辣下饭。",
+    "ingredients": [
+      {
+        "name": "五花肉",
+        "amount": "250",
+        "unit": "g"
+      },
+      {
+        "name": "青椒",
+        "amount": "1",
+        "unit": "个"
+      },
+      {
+        "name": "青蒜",
+        "amount": "1",
+        "unit": "根"
+      }
+    ],
+    "steps": [
+      "五花肉煮至断生，切薄片。",
+      "热锅煸出油，加豆瓣酱炒香。",
+      "下青椒、青蒜和肉片大火翻炒。"
+    ],
+    "time_minutes": 25,
+    "difficulty": "medium",
+    "tags": [
+      "下饭"
+    ],
+    "servings": 2,
+    "calories_kcal": 560,
+    "protein_g": 24,
+    "carbs_g": 14,
+    "fat_g": 46,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "香辣"
+    ],
+    "tasty_score": 4.7,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "红烧肉",
+    "description": "肥瘦相间、入口即化的硬菜。",
+    "ingredients": [
+      {
+        "name": "五花肉",
+        "amount": "500",
+        "unit": "g"
+      },
+      {
+        "name": "姜",
+        "amount": "3",
+        "unit": "片"
+      },
+      {
+        "name": "冰糖",
+        "amount": "20",
+        "unit": "g"
+      }
+    ],
+    "steps": [
+      "五花肉切块，冷水下锅焯水。",
+      "小火炒冰糖至融化，下五花肉上色。",
+      "加姜片、生抽和热水，小火炖 50 分钟收汁。"
+    ],
+    "time_minutes": 70,
+    "difficulty": "medium",
+    "tags": [
+      "硬菜"
+    ],
+    "servings": 2,
+    "calories_kcal": 700,
+    "protein_g": 24,
+    "carbs_g": 22,
+    "fat_g": 58,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "酱香"
+    ],
+    "tasty_score": 4.8,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "糖醋里脊",
+    "description": "外酥里嫩，酸甜开胃。",
+    "ingredients": [
+      {
+        "name": "猪里脊",
+        "amount": "250",
+        "unit": "g"
+      },
+      {
+        "name": "番茄酱",
+        "amount": "2",
+        "unit": "勺"
+      },
+      {
+        "name": "淀粉",
+        "amount": "2",
+        "unit": "勺"
+      }
+    ],
+    "steps": [
+      "里脊切条，加盐、淀粉抓匀。",
+      "油温六成热下里脊炸至金黄捞出。",
+      "番茄酱、糖、醋加水煮成芡汁，下里脊裹匀。"
+    ],
+    "time_minutes": 25,
+    "difficulty": "medium",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 460,
+    "protein_g": 26,
+    "carbs_g": 34,
+    "fat_g": 24,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "酸甜"
+    ],
+    "tasty_score": 4.7,
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "title": "可乐鸡翅",
+    "description": "咸甜适口，小孩也爱吃。",
+    "ingredients": [
+      {
+        "name": "鸡翅中",
+        "amount": "8",
+        "unit": "个"
+      },
+      {
+        "name": "可乐",
+        "amount": "1",
+        "unit": "罐"
+      }
+    ],
+    "steps": [
+      "鸡翅两面划刀，焯水去沫。",
+      "热锅煎至两面金黄。",
+      "倒可乐没过鸡翅，加生抽，中火收汁。"
+    ],
+    "time_minutes": 25,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 520,
+    "protein_g": 30,
+    "carbs_g": 28,
+    "fat_g": 32,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "酸甜",
+      "酱香"
+    ],
+    "tasty_score": 4.6,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "清蒸鲈鱼",
+    "description": "鲜嫩少油，高蛋白。",
+    "ingredients": [
+      {
+        "name": "鲈鱼",
+        "amount": "1",
+        "unit": "条"
+      },
+      {
+        "name": "姜",
+        "amount": "3",
+        "unit": "片"
+      },
+      {
+        "name": "葱",
+        "amount": "1",
+        "unit": "根"
+      }
+    ],
+    "steps": [
+      "鲈鱼处理干净，两面划刀放姜片。",
+      "水开后上锅蒸 8～10 分钟。",
+      "倒掉汁水，淋蒸鱼豉油，放葱丝浇热油。"
+    ],
+    "time_minutes": 20,
+    "difficulty": "easy",
+    "tags": [
+      "高蛋白",
+      "蒸菜"
+    ],
+    "servings": 2,
+    "calories_kcal": 280,
+    "protein_g": 40,
+    "carbs_g": 4,
+    "fat_g": 12,
+    "goal_tags": [
+      "gain_muscle",
+      "lose_fat",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.8,
+    "allergens": [
+      "seafood",
+      "soy"
+    ]
+  },
+  {
+    "title": "香煎三文鱼",
+    "description": "外皮焦香，里面的肉嫩。",
+    "ingredients": [
+      {
+        "name": "三文鱼",
+        "amount": "200",
+        "unit": "g"
+      },
+      {
+        "name": "黑胡椒",
+        "amount": "少许",
+        "unit": ""
+      }
+    ],
+    "steps": [
+      "三文鱼用盐、黑胡椒腌 5 分钟。",
+      "不粘锅少油，中火每面煎 2～3 分钟。",
+      "挤柠檬汁装盘。"
+    ],
+    "time_minutes": 12,
+    "difficulty": "easy",
+    "tags": [
+      "高蛋白"
+    ],
+    "servings": 2,
+    "calories_kcal": 380,
+    "protein_g": 38,
+    "carbs_g": 2,
+    "fat_g": 24,
+    "goal_tags": [
+      "gain_muscle",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "烧烤",
+      "清淡"
+    ],
+    "tasty_score": 4.7,
+    "allergens": [
+      "seafood"
+    ]
+  },
+  {
+    "title": "蒜蓉粉丝蒸虾",
+    "description": "蒜香扑鼻，虾肉弹嫩。",
+    "ingredients": [
+      {
+        "name": "虾",
+        "amount": "300",
+        "unit": "g"
+      },
+      {
+        "name": "粉丝",
+        "amount": "1",
+        "unit": "把"
+      },
+      {
+        "name": "蒜",
+        "amount": "1",
+        "unit": "头"
+      }
+    ],
+    "steps": [
+      "粉丝泡软铺盘，虾开背摆在上面。",
+      "蒜末炒香，加生抽调成蒜蓉汁淋在虾上。",
+      "水开蒸 6 分钟，撒葱花。"
+    ],
+    "time_minutes": 20,
+    "difficulty": "medium",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 330,
+    "protein_g": 32,
+    "carbs_g": 30,
+    "fat_g": 10,
+    "goal_tags": [
+      "gain_muscle",
+      "lose_fat",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.8,
+    "allergens": [
+      "seafood",
+      "soy"
+    ]
+  },
+  {
+    "title": "虾仁滑蛋",
+    "description": "嫩滑鲜香，老人小孩都能吃。",
+    "ingredients": [
+      {
+        "name": "虾仁",
+        "amount": "200",
+        "unit": "g"
+      },
+      {
+        "name": "鸡蛋",
+        "amount": "3",
+        "unit": "个"
+      }
+    ],
+    "steps": [
+      "虾仁去虾线，加盐、淀粉抓匀。",
+      "鸡蛋打散，加少许盐。",
+      "热锅滑熟虾仁，倒入蛋液轻推至凝固。"
+    ],
+    "time_minutes": 15,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 300,
+    "protein_g": 30,
+    "carbs_g": 10,
+    "fat_g": 16,
+    "goal_tags": [
+      "gain_muscle",
+      "lose_fat",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.6,
+    "allergens": [
+      "seafood",
+      "egg"
+    ]
+  },
+  {
+    "title": "冬瓜排骨汤",
+    "description": "清爽解腻的一锅汤。",
+    "ingredients": [
+      {
+        "name": "冬瓜",
+        "amount": "300",
+        "unit": "g"
+      },
+      {
+        "name": "排骨",
+        "amount": "300",
+        "unit": "g"
+      },
+      {
+        "name": "姜",
+        "amount": "3",
+        "unit": "片"
+      }
+    ],
+    "steps": [
+      "排骨冷水下锅焯水。",
+      "加姜片和热水，小火炖 40 分钟。",
+      "下冬瓜再炖 15 分钟，加盐。"
+    ],
+    "time_minutes": 60,
+    "difficulty": "medium",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 380,
+    "protein_g": 26,
+    "carbs_g": 12,
+    "fat_g": 24,
+    "goal_tags": [
+      "gain_muscle",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "汤羹",
+      "清淡"
+    ],
+    "tasty_score": 4.5,
+    "allergens": []
+  },
+  {
+    "title": "玉米排骨汤",
+    "description": "清甜鲜香，全家都爱喝。",
+    "ingredients": [
+      {
+        "name": "玉米",
+        "amount": "2",
+        "unit": "根"
+      },
+      {
+        "name": "排骨",
+        "amount": "300",
+        "unit": "g"
+      },
+      {
+        "name": "胡萝卜",
+        "amount": "1",
+        "unit": "根"
+      }
+    ],
+    "steps": [
+      "排骨焯水。",
+      "玉米切段，胡萝卜切块。",
+      "全部入锅，加姜片和热水炖 50 分钟，加盐。"
+    ],
+    "time_minutes": 60,
+    "difficulty": "medium",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 420,
+    "protein_g": 26,
+    "carbs_g": 32,
+    "fat_g": 22,
+    "goal_tags": [
+      "gain_muscle",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "汤羹",
+      "清淡"
+    ],
+    "tasty_score": 4.5,
+    "allergens": []
+  },
+  {
+    "title": "香菇青菜",
+    "description": "清淡少油，配肉菜刚好。",
+    "ingredients": [
+      {
+        "name": "香菇",
+        "amount": "6",
+        "unit": "朵"
+      },
+      {
+        "name": "油菜",
+        "amount": "300",
+        "unit": "g"
+      },
+      {
+        "name": "蒜",
+        "amount": "3",
+        "unit": "瓣"
+      }
+    ],
+    "steps": [
+      "香菇切片，油菜洗净。",
+      "热油爆香蒜末。",
+      "下香菇炒软，加油菜炒断生，加盐。"
+    ],
+    "time_minutes": 12,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 120,
+    "protein_g": 8,
+    "carbs_g": 12,
+    "fat_g": 5,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.3,
+    "allergens": []
+  },
+  {
+    "title": "凉拌黄瓜",
+    "description": "酸爽开胃的零失败凉菜。",
+    "ingredients": [
+      {
+        "name": "黄瓜",
+        "amount": "2",
+        "unit": "根"
+      },
+      {
+        "name": "蒜",
+        "amount": "3",
+        "unit": "瓣"
+      },
+      {
+        "name": "醋",
+        "amount": "1",
+        "unit": "勺"
+      }
+    ],
+    "steps": [
+      "黄瓜拍碎切段，撒盐腌 5 分钟倒掉水。",
+      "蒜末、醋、生抽、少许糖调汁。",
+      "淋在黄瓜上拌匀。"
+    ],
+    "time_minutes": 8,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 80,
+    "protein_g": 3,
+    "carbs_g": 10,
+    "fat_g": 3,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "酸甜",
+      "清淡"
+    ],
+    "tasty_score": 4.5,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "凉拌木耳",
+    "description": "酸辣爽脆，低卡解腻。",
+    "ingredients": [
+      {
+        "name": "木耳",
+        "amount": "1",
+        "unit": "把"
+      },
+      {
+        "name": "青椒",
+        "amount": "1",
+        "unit": "个"
+      },
+      {
+        "name": "蒜",
+        "amount": "3",
+        "unit": "瓣"
+      },
+      {
+        "name": "醋",
+        "amount": "1",
+        "unit": "勺"
+      }
+    ],
+    "steps": [
+      "木耳泡发，沸水焯 2 分钟过凉。",
+      "青椒切丝，蒜切末。",
+      "全部加醋、生抽、少许辣椒油拌匀。"
+    ],
+    "time_minutes": 15,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 110,
+    "protein_g": 4,
+    "carbs_g": 16,
+    "fat_g": 4,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "酸辣"
+    ],
+    "tasty_score": 4.4,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "蛋炒饭",
+    "description": "剩米饭的最佳归宿。",
+    "ingredients": [
+      {
+        "name": "米饭",
+        "amount": "1",
+        "unit": "碗"
+      },
+      {
+        "name": "鸡蛋",
+        "amount": "2",
+        "unit": "个"
+      },
+      {
+        "name": "胡萝卜",
+        "amount": "半根",
+        "unit": ""
+      },
+      {
+        "name": "豌豆",
+        "amount": "50",
+        "unit": "g"
+      }
+    ],
+    "steps": [
+      "鸡蛋打散，胡萝卜切丁。",
+      "热油炒散鸡蛋盛出。",
+      "下米饭和配菜炒散，倒回鸡蛋加盐翻炒。"
+    ],
+    "time_minutes": 15,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 430,
+    "protein_g": 18,
+    "carbs_g": 52,
+    "fat_g": 18,
+    "goal_tags": [
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.6,
+    "allergens": [
+      "egg",
+      "soy"
+    ]
+  },
+  {
+    "title": "葱油拌面",
+    "description": "香喷喷的面，十分钟搞定。",
+    "ingredients": [
+      {
+        "name": "面条",
+        "amount": "200",
+        "unit": "g"
+      },
+      {
+        "name": "葱",
+        "amount": "2",
+        "unit": "根"
+      }
+    ],
+    "steps": [
+      "葱切段，小火熬至焦黄出葱油。",
+      "面条煮熟过凉，沥干。",
+      "加葱油、生抽、少许糖拌匀。"
+    ],
+    "time_minutes": 15,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 450,
+    "protein_g": 12,
+    "carbs_g": 72,
+    "fat_g": 14,
+    "goal_tags": [
+      "gain_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.4,
+    "allergens": [
+      "gluten",
+      "soy"
+    ]
+  },
+  {
+    "title": "蒸红薯",
+    "description": "低脂高纤维的简单早餐。",
+    "ingredients": [
+      {
+        "name": "红薯",
+        "amount": "2",
+        "unit": "个"
+      }
+    ],
+    "steps": [
+      "红薯洗净，不用削皮。",
+      "上汽后蒸 20～25 分钟，筷子能扎透即可。"
+    ],
+    "time_minutes": 25,
+    "difficulty": "easy",
+    "tags": [
+      "低卡",
+      "早餐"
+    ],
+    "servings": 2,
+    "calories_kcal": 220,
+    "protein_g": 3,
+    "carbs_g": 50,
+    "fat_g": 0,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.5,
+    "allergens": []
+  },
+  {
+    "title": "燕麦牛奶杯",
+    "description": "十分钟搞定的高纤早餐。",
+    "ingredients": [
+      {
+        "name": "燕麦",
+        "amount": "50",
+        "unit": "g"
+      },
+      {
+        "name": "牛奶",
+        "amount": "250",
+        "unit": "ml"
+      },
+      {
+        "name": "香蕉",
+        "amount": "1",
+        "unit": "根"
+      }
+    ],
+    "steps": [
+      "燕麦加牛奶浸泡 5 分钟。",
+      "香蕉切片放入。",
+      "可冷藏过夜或直接吃。"
+    ],
+    "time_minutes": 5,
+    "difficulty": "easy",
+    "tags": [
+      "早餐",
+      "快手"
+    ],
+    "servings": 1,
+    "calories_kcal": 380,
+    "protein_g": 16,
+    "carbs_g": 58,
+    "fat_g": 12,
+    "goal_tags": [
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡",
+      "酸甜"
+    ],
+    "tasty_score": 4.4,
+    "allergens": [
+      "dairy",
+      "gluten"
+    ]
+  },
+  {
+    "title": "酸奶水果杯",
+    "description": "无油无烟的清爽下午茶。",
+    "ingredients": [
+      {
+        "name": "酸奶",
+        "amount": "200",
+        "unit": "g"
+      },
+      {
+        "name": "香蕉",
+        "amount": "1",
+        "unit": "根"
+      },
+      {
+        "name": "草莓",
+        "amount": "6",
+        "unit": "个"
+      }
+    ],
+    "steps": [
+      "水果洗净切块。",
+      "酸奶倒进杯中。",
+      "放入水果，拌匀即可。"
+    ],
+    "time_minutes": 5,
+    "difficulty": "easy",
+    "tags": [
+      "早餐",
+      "甜品"
+    ],
+    "servings": 1,
+    "calories_kcal": 280,
+    "protein_g": 12,
+    "carbs_g": 42,
+    "fat_g": 7,
+    "goal_tags": [
+      "lose_fat",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "酸甜"
+    ],
+    "tasty_score": 4.6,
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "title": "香蕉燕麦饼",
+    "description": "无糖少油、香软的早餐饼。",
+    "ingredients": [
+      {
+        "name": "香蕉",
+        "amount": "1",
+        "unit": "根"
+      },
+      {
+        "name": "燕麦",
+        "amount": "50",
+        "unit": "g"
+      },
+      {
+        "name": "鸡蛋",
+        "amount": "1",
+        "unit": "个"
+      }
+    ],
+    "steps": [
+      "香蕉压成泥，加鸡蛋和燕麦拌成糊。",
+      "不粘锅小火，舀一勺摊平。",
+      "煎至两面金黄即可。"
+    ],
+    "time_minutes": 12,
+    "difficulty": "easy",
+    "tags": [
+      "早餐"
+    ],
+    "servings": 2,
+    "calories_kcal": 300,
+    "protein_g": 12,
+    "carbs_g": 48,
+    "fat_g": 8,
+    "goal_tags": [
+      "lose_fat",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡",
+      "酸甜"
+    ],
+    "tasty_score": 4.4,
+    "allergens": [
+      "egg",
+      "gluten"
+    ]
+  },
+  {
+    "title": "酸汤肥牛",
+    "description": "酸辣开胃，一锅热乎。",
+    "ingredients": [
+      {
+        "name": "肥牛",
+        "amount": "300",
+        "unit": "g"
+      },
+      {
+        "name": "金针菇",
+        "amount": "1",
+        "unit": "把"
+      },
+      {
+        "name": "番茄",
+        "amount": "2",
+        "unit": "个"
+      },
+      {
+        "name": "泡椒",
+        "amount": "5",
+        "unit": "个"
+      }
+    ],
+    "steps": [
+      "肥牛焯水，变色就捞出。",
+      "热锅炒番茄出汁，加泡椒和热水烧开。",
+      "下金针菇煮 3 分钟，再下肥牛，加盐和白醋调味。"
+    ],
+    "time_minutes": 25,
+    "difficulty": "medium",
+    "tags": [
+      "解馋",
+      "下饭"
+    ],
+    "servings": 2,
+    "calories_kcal": 520,
+    "protein_g": 30,
+    "carbs_g": 20,
+    "fat_g": 35,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "酸辣",
+      "汤羹"
+    ],
+    "tasty_score": 4.8,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "孜然羊肉",
+    "description": "烧烤风味，羊肉不膻。",
+    "ingredients": [
+      {
+        "name": "羊肉",
+        "amount": "300",
+        "unit": "g"
+      },
+      {
+        "name": "洋葱",
+        "amount": "半个",
+        "unit": ""
+      },
+      {
+        "name": "孜然",
+        "amount": "1",
+        "unit": "勺"
+      }
+    ],
+    "steps": [
+      "羊肉切片，加少许生抽、孜然腌 10 分钟。",
+      "大火热油滑炒羊肉至变色。",
+      "下洋葱丝和孜然粒，翻炒均匀。"
+    ],
+    "time_minutes": 20,
+    "difficulty": "medium",
+    "tags": [
+      "解馋"
+    ],
+    "servings": 2,
+    "calories_kcal": 450,
+    "protein_g": 32,
+    "carbs_g": 12,
+    "fat_g": 30,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "烧烤",
+      "香辣"
+    ],
+    "tasty_score": 4.7,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "香辣鸡胸肉",
+    "description": "减脂也能吃得有滋有味。",
+    "ingredients": [
+      {
+        "name": "鸡胸肉",
+        "amount": "250",
+        "unit": "g"
+      },
+      {
+        "name": "干辣椒",
+        "amount": "5",
+        "unit": "个"
+      },
+      {
+        "name": "蒜",
+        "amount": "3",
+        "unit": "瓣"
+      }
+    ],
+    "steps": [
+      "鸡胸切丁，加盐、淀粉腌 10 分钟。",
+      "热锅滑熟鸡丁。",
+      "爆香干辣椒、蒜末，倒回鸡丁炒匀。"
+    ],
+    "time_minutes": 20,
+    "difficulty": "easy",
+    "tags": [
+      "高蛋白",
+      "减脂"
+    ],
+    "servings": 2,
+    "calories_kcal": 310,
+    "protein_g": 40,
+    "carbs_g": 8,
+    "fat_g": 13,
+    "goal_tags": [
+      "gain_muscle",
+      "lose_fat",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "香辣"
+    ],
+    "tasty_score": 4.6,
+    "allergens": []
+  },
+  {
+    "title": "空气炸锅鸡翅",
+    "description": "少油版烤翅，外焦里嫩。",
+    "ingredients": [
+      {
+        "name": "鸡翅中",
+        "amount": "8",
+        "unit": "个"
+      },
+      {
+        "name": "孜然",
+        "amount": "1",
+        "unit": "勺"
+      },
+      {
+        "name": "黑胡椒",
+        "amount": "少许",
+        "unit": ""
+      }
+    ],
+    "steps": [
+      "鸡翅划刀，用盐、孜然、黑胡椒腌 30 分钟。",
+      "空气炸锅 200℃ 烤 12 分钟。",
+      "翻面再烤 5 分钟至金黄。"
+    ],
+    "time_minutes": 25,
+    "difficulty": "easy",
+    "tags": [
+      "解馋"
+    ],
+    "servings": 2,
+    "calories_kcal": 480,
+    "protein_g": 30,
+    "carbs_g": 4,
+    "fat_g": 38,
+    "goal_tags": [
+      "gain_muscle",
+      "gain_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "烧烤"
+    ],
+    "tasty_score": 4.6,
+    "allergens": []
+  },
+  {
+    "title": "香菇滑鸡",
+    "description": "香菇和鸡肉的鲜味互相成就。",
+    "ingredients": [
+      {
+        "name": "鸡腿肉",
+        "amount": "300",
+        "unit": "g"
+      },
+      {
+        "name": "香菇",
+        "amount": "6",
+        "unit": "朵"
+      },
+      {
+        "name": "姜",
+        "amount": "3",
+        "unit": "片"
+      }
+    ],
+    "steps": [
+      "鸡腿肉切块，加生抽、淀粉腌 15 分钟。",
+      "香菇泡发切片。",
+      "全部拌匀上锅蒸 20 分钟。"
+    ],
+    "time_minutes": 30,
+    "difficulty": "medium",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 420,
+    "protein_g": 30,
+    "carbs_g": 16,
+    "fat_g": 24,
+    "goal_tags": [
+      "gain_muscle",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "酱香"
+    ],
+    "tasty_score": 4.6,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "凉拌豆腐",
+    "description": "小葱拌豆腐，清爽又下饭。",
+    "ingredients": [
+      {
+        "name": "豆腐",
+        "amount": "1",
+        "unit": "块"
+      },
+      {
+        "name": "葱",
+        "amount": "1",
+        "unit": "根"
+      },
+      {
+        "name": "生抽",
+        "amount": "1",
+        "unit": "勺"
+      }
+    ],
+    "steps": [
+      "豆腐切小块，沸水焯 30 秒去豆腥。",
+      "葱切末。",
+      "淋生抽、香油，撒葱花拌匀。"
+    ],
+    "time_minutes": 8,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 180,
+    "protein_g": 16,
+    "carbs_g": 8,
+    "fat_g": 10,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "body_recomp",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.3,
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "title": "番茄豆腐汤",
+    "description": "酸甜暖胃，低脂高蛋白。",
+    "ingredients": [
+      {
+        "name": "番茄",
+        "amount": "2",
+        "unit": "个"
+      },
+      {
+        "name": "豆腐",
+        "amount": "1",
+        "unit": "块"
+      }
+    ],
+    "steps": [
+      "番茄切块，豆腐切小块。",
+      "热锅少油炒番茄出汁，加水烧开。",
+      "下豆腐小火煮 5 分钟，加盐调味。"
+    ],
+    "time_minutes": 15,
+    "difficulty": "easy",
+    "tags": [
+      "家常"
+    ],
+    "servings": 2,
+    "calories_kcal": 160,
+    "protein_g": 14,
+    "carbs_g": 14,
+    "fat_g": 6,
+    "goal_tags": [
+      "lose_fat",
+      "lose_weight",
+      "maintain"
+    ],
+    "flavor_tags": [
+      "汤羹",
+      "酸甜",
+      "清淡"
+    ],
+    "tasty_score": 4.5,
+    "allergens": [
+      "soy"
+    ]
+  }
+]
