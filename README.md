@@ -55,7 +55,8 @@
 - ✅ T-07 配置：`app/config.py` 读 `.env` + `.env.example`（pytest 5 passed）
 - ✅ T-08 数据库：`app/models.py`（SQLModel 11 张表）+ `app/database.py`（启动时 `init_db()` 建表，pytest 8 passed）
 - ✅ T-09 鉴权：`register / login / me / PATCH me` + JWT + bcrypt（pytest 22 passed）
-- ⬜ 下一步：T-11 食材 CRUD API（T-10 前端骨架可一起排）
+- ✅ T-11 食材 CRUD API + bulk + 过期排序/筛选 + 用户隔离（pytest 28 passed）
+- ⬜ 下一步：T-15 菜谱种子数据 → T-16 推荐引擎 → T-17 菜谱接口（T-10 前端骨架可插空做）
 
 ## 本地运行（T-06 起）
 
