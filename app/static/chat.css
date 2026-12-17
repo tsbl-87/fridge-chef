@@ -282,9 +282,40 @@ h2 {
 
 .chat-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+}
+
+.chat-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.tts-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tts-toggle input {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: var(--green);
+}
+
+.chat-head-actions .ghost-button {
+  min-height: 44px;
 }
 
 .quick-prompts {
@@ -378,6 +409,10 @@ h2 {
 
 .message-bubble p {
   margin: 0;
+}
+
+.message-bubble.is-speaking {
+  border-color: var(--accent);
 }
 
 .tool-chip {
