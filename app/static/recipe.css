@@ -49,6 +49,17 @@
   color: var(--muted);
 }
 
+.recipe-log-action {
+  margin: 0 0 16px;
+}
+
+.recipe-log-link {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0;
+  text-decoration: none;
+}
+
 .recipe-meta {
   display: flex;
   flex-wrap: wrap;

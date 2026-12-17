@@ -10,6 +10,7 @@
   const recipeContent = $("recipeContent");
   const recipeTitle = $("recipeTitle");
   const recipeDescription = $("recipeDescription");
+  const logMealLink = $("logMealLink");
   const recipeMeta = $("recipeMeta");
   const ingredientList = $("ingredientList");
   const stepsList = $("stepsList");
@@ -67,6 +68,8 @@
     recipeTitle.textContent = recipe.title || "未命名菜谱";
     recipeDescription.textContent = recipe.description || "";
     recipeDescription.hidden = !recipe.description;
+    logMealLink.href = "/ui/progress?recipe=" + encodeURIComponent(recipe.id);
+    logMealLink.hidden = false;
 
     const metaItems = [
       String(recipe.time_minutes) + " 分钟",
