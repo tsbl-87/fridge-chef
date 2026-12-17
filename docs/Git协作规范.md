@@ -50,7 +50,7 @@ git push -u origin feat/T-06-fastapi-skeleton
 
 ## 5. 远程仓库 / 成员
 
-- 远程：Gitee（`tsbl-87` 账号）——仓库链接待建好后填。
+- 远程：Gitee —— https://gitee.com/tsbl-87/fridge-chef （`origin` 已指到它；main 已推送）
 - 成员：老大 + 合作伙伴（**待补姓名 / Gitee 用户名 / 分工**）。
 - 合作者要被加进仓库成员并给 write 权限，才推得起分支。
 - 建议分工（评审细则提示）：**后端 + 智能体** ｜ **前端 + 语音 / 视觉**。
