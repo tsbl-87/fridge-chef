@@ -1,13 +1,14 @@
-# Git 协作规范（2 人组）
+# Git 协作规范（当前：1 人组）
 
 > 依据评审细则：Git 版本管理与协作 10 分 = 仓库规范 3 + 提交质量 4 + 分支与协作 3。
-> 2 人组**必须有** feature 分支 → main 的 PR/MR 与代码评审记录。
+> 2026-12-17 确认：**先按 1 人组申报**。1 人组不强制 PR/MR 与双人评审，但仍走 feature 分支 → merge commit → main，保留可追溯的合并记录。
+> 如果以后改为 2 人组，必须补上 Gitee PR/MR 与另一位成员的评审记录（见 §3 的 2 人组部分）。
 
 ## 1. 分支约定
 
 - `main` 永远可运行（随时能演示）。
 - 每个任务从 `main` 拉分支：`feat/T-xx-短描述`（例：`feat/T-06-fastapi-skeleton`）。
-- **禁止直接往 `main` push**；只能通过 Pull Request 合并。
+- 不直接往 `main` 提交；从 feature 分支合并。**1 人组**用本地 `git merge --no-ff`；**2 人组**必须走 Pull Request。
 - 合并后删除该任务分支。
 
 ```bash
@@ -29,8 +30,11 @@ git push -u origin feat/T-06-fastapi-skeleton
 - **一个任务一个提交（或几个小提交）**；严禁最后一次性打包提交。
 - 提交前确认：没有 `.env`、API Key、`*.db`、`data/uploads/`。
 
-## 3. PR / 代码评审（2 人组必须）
+## 3. PR / 代码评审（当前 1 人组不强制）
 
+**当前 1 人组**：没有另一位成员，不做 PR/MR 与双人评审；按 §1 走 feature 分支 → `--no-ff` merge → push `main` 并保留 merge commit 即可。**禁止伪造评审记录。**
+
+**若改为 2 人组，必须补：**
 1. 把任务分支 push 到远程仓库。
 2. 在 Gitee 提交 **Pull Request → `main`**（标题带 `T-xx`，描述用 PR 模板）。
 3. **另一位成员**看 diff、跑 `pytest -q`、核对任务清单状态，留下至少 1 条 review 评论 → 通过。
@@ -51,9 +55,9 @@ git push -u origin feat/T-06-fastapi-skeleton
 ## 5. 远程仓库 / 成员
 
 - 远程：Gitee —— https://gitee.com/tsbl-87/fridge-chef （`origin` 已指到它；main 已推送）
-- 成员：老大 + 合作伙伴（**待补姓名 / Gitee 用户名 / 分工**）。
-- 合作者要被加进仓库成员并给 write 权限，才推得起分支。
-- 建议分工（评审细则提示）：**后端 + 智能体** ｜ **前端 + 语音 / 视觉**。
+- 小组：**1 人组（老大）**，2026-12-17 确认先按 1 人组申报。
+- 合作伙伴暂不加入；如果以后加入并改为 2 人组，要改成 PR/MR + 评审流程并补记录。
+- 1 人组需要自己承担全部工作：后端、智能体、前端、语音 / 视觉。
 
 ## 6. 每天的最低动作
 
