@@ -19,13 +19,10 @@ def test_profile_page_and_controls() -> None:
         'name="height_cm"',
         'name="weight_kg"',
         'name="activity_level"',
-        'name="direction"',
-        'name="fitness_goals"',
-        'id="primaryGoal"',
-        'id="fitnessGoalsPanel"',
-        'value="fitness"',
-        'value="healthy"',
-        'value="gain_muscle"',
+        'id="goalSummary"',
+        'id="goalSummaryDetail"',
+        'href="/ui?prompt=我要选择健身目标"',
+        "去聊天里改",
         'id="targetsCard"',
         'id="calorieTarget"',
         'id="saveStatus"',
@@ -33,6 +30,10 @@ def test_profile_page_and_controls() -> None:
         "/static/profile.js",
     ):
         assert token in page.text
+    assert 'name="direction"' not in page.text
+    assert 'name="fitness_goals"' not in page.text
+    assert 'id="primaryGoal"' not in page.text
+    assert 'id="fitnessGoalsPanel"' not in page.text
     assert client.get("/static/profile.js").status_code == 200
     assert client.get("/static/profile.css").status_code == 200
 
@@ -56,11 +57,12 @@ def test_profile_script_contract() -> None:
         "mode_adjust_kcal",
         "adjusted_to_safety_floor",
         "target_weight_kg",
+        "goalSummary",
         "fitness_goals",
-        "primaryGoal",
-        "direction",
         "主目标",
         "已保存，目标已更新。",
         "重新加载",
     ):
         assert token in js
+    chat_js = client.get("/static/chat.js").text
+    assert "applyPromptFromUrl" in chat_js

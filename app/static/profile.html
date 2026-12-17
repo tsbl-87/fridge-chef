@@ -35,7 +35,7 @@
       <header class="profile-intro">
         <p class="section-kicker">健身档案</p>
         <h1>把身体数据记成一张底账</h1>
-        <p class="profile-lede">填一次年龄、身高、体重和活动量，FridgeChef 会按 Mifflin-St Jeor 估算你每天的热量和蛋白质目标。选「健身」可以多选细分目标，再挑一个主目标算热量；选「健康饮食」就按日常维持来算。</p>
+        <p class="profile-lede">填一次年龄、身高、体重和活动量，FridgeChef 会按 Mifflin-St Jeor 估算你每天的热量和蛋白质目标。「健身 / 健康饮食」的方向和健身目标在聊天里设置，这里帮你记身体数据和看结果。</p>
       </header>
 
       <div class="profile-layout">
@@ -83,59 +83,14 @@
             </div>
           </fieldset>
 
-          <fieldset class="form-section">
-            <legend>你的方向</legend>
-            <div class="direction-grid">
-              <label class="direction-option">
-                <input type="radio" name="direction" value="fitness">
-                <span class="direction-name">健身</span>
-                <span class="direction-desc">增肌、减脂、塑形，可多选</span>
-              </label>
-              <label class="direction-option">
-                <input type="radio" name="direction" value="healthy" checked>
-                <span class="direction-name">健康饮食</span>
-                <span class="direction-desc">不设健身目标，按日常均衡吃</span>
-              </label>
+          <section class="goal-readonly" aria-labelledby="goalReadonlyTitle">
+            <div class="goal-readonly-head">
+              <h2 id="goalReadonlyTitle">现在的饮食方向</h2>
+              <a class="ghost-button goal-change-link" href="/ui?prompt=我要选择健身目标">去聊天里改</a>
             </div>
-
-            <div id="fitnessGoalsPanel" class="fitness-details" hidden>
-              <p class="fitness-details-title">健身目标（可多选）</p>
-              <div class="goal-grid">
-                <label class="goal-option">
-                  <input type="checkbox" name="fitness_goals" value="gain_muscle">
-                  <span class="goal-name">增肌</span>
-                  <span class="goal-rule">TDEE + 250 kcal</span>
-                </label>
-                <label class="goal-option">
-                  <input type="checkbox" name="fitness_goals" value="gain_weight">
-                  <span class="goal-name">增重</span>
-                  <span class="goal-rule">TDEE + 400 kcal</span>
-                </label>
-                <label class="goal-option">
-                  <input type="checkbox" name="fitness_goals" value="lose_fat">
-                  <span class="goal-name">减脂</span>
-                  <span class="goal-rule">TDEE − 400 kcal</span>
-                </label>
-                <label class="goal-option">
-                  <input type="checkbox" name="fitness_goals" value="lose_weight">
-                  <span class="goal-name">减肥</span>
-                  <span class="goal-rule">TDEE − 400 kcal</span>
-                </label>
-                <label class="goal-option">
-                  <input type="checkbox" name="fitness_goals" value="body_recomp">
-                  <span class="goal-name">塑形</span>
-                  <span class="goal-rule">按 TDEE 吃</span>
-                </label>
-              </div>
-              <div class="field primary-goal-field">
-                <label for="primaryGoal">主目标（用来算热量和蛋白质）</label>
-                <select id="primaryGoal" name="primary_goal" disabled>
-                  <option value="">先勾选一个健身目标</option>
-                </select>
-                <p class="field-hint">可以多选健身目标，但每日热量按这里选的主目标算。</p>
-              </div>
-            </div>
-          </fieldset>
+            <p id="goalSummary" class="goal-summary">还没设置</p>
+            <p id="goalSummaryDetail" class="goal-detail">在聊天里点「选健身目标」，可以选健身或健康饮食，也可以多选健身目标。</p>
+          </section>
 
           <div class="form-actions">
             <button id="saveBtn" class="primary-button" type="submit">保存档案并计算目标</button>

@@ -310,3 +310,29 @@ def test_sqlite_migration_backfills_fitness_goals(tmp_path) -> None:
             "SELECT fitness_goals FROM user WHERE id = 1"
         ).scalar_one()
         assert json.loads(raw) == ["gain_muscle"]
+
+
+def test_profile_body_update_keeps_goal_choice(client_ctx) -> None:
+    """档案页只改身体数据时，不应把聊天里选的方向和目标清掉。"""
+    client, _engine = client_ctx
+    registered = client.post(
+        "/api/auth/register", json={"username": "只改身体", "password": "secret123"}
+    )
+    headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+    selected = {
+        **PROFILE, "goal": "gain_muscle",
+        "fitness_goals": ["gain_muscle", "body_recomp"],
+    }
+    assert client.put("/api/profile", json=selected, headers=headers).status_code == 200
+    body_only = {
+        "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 71,
+        "activity_level": "moderate", "target_weight_kg": 75,
+    }
+    updated = client.put("/api/profile", json=body_only, headers=headers)
+    assert updated.status_code == 200
+    updated_body = updated.json()
+    assert updated_body["profile"]["fitness_goals"] == ["gain_muscle", "body_recomp"]
+    assert updated_body["profile"]["goal"] == "gain_muscle"
+    assert updated_body["profile"]["direction"] == "fitness"
+    assert updated_body["targets"]["mode"] == "gain_muscle"
+    assert updated_body["targets"]["calorie_target_kcal"] == 2860
