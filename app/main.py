@@ -76,6 +76,12 @@ def recipe_ui(recipe_id: int) -> FileResponse:
     return FileResponse(STATIC_DIR / "recipe.html")
 
 
+@app.get("/ui/profile", include_in_schema=False)
+def profile_ui() -> FileResponse:
+    """健身档案页（T-38）：身体数据 + 目标选择 + 营养目标。"""
+    return FileResponse(STATIC_DIR / "profile.html")
+
+
 @app.get("/", include_in_schema=False)
 def root() -> dict[str, str]:
     """根路径：告诉访问者 API 活着，文档在哪。"""

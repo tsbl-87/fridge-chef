@@ -129,7 +129,9 @@ h1 span {
 
 .user-box {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
   color: var(--muted);
   font-size: 0.9rem;
