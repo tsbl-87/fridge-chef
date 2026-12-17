@@ -252,3 +252,15 @@ def test_chat_fallback_goal_selection_multi(ctx, monkeypatch) -> None:
     assert saved["profile"]["fitness_goals"] == ["gain_muscle", "body_recomp"]
     assert saved["profile"]["goal"] == "gain_muscle"
     assert saved["targets"]["calorie_target_kcal"] == 2844
+
+    medical = client.post(
+        "/api/chat", headers=headers, json={"message": "我要切换到医疗健康模式"}
+    )
+    medical_events, _ = _sse_events(medical)
+    medical_final = next(e for e in medical_events if e["type"] == "final")
+    assert "医疗健康" in medical_final["content"]
+    assert "不能替代医生" in medical_final["content"]
+    saved = client.get("/api/profile", headers=headers).json()
+    assert saved["profile"]["direction"] == "medical"
+    assert saved["profile"]["fitness_goals"] == []
+    assert saved["profile"]["goal"] == "maintain"

@@ -38,7 +38,7 @@ def init_db(target_engine: Engine | None = None) -> None:
 
 
 def _migrate_sqlite(target_engine: Engine) -> None:
-    """轻量补列：老 SQLite 库没有 fitness_goals 时补上，并从旧的单目标回填。"""
+    """轻量补列：老 SQLite 库补 fitness_goals / profile_direction，并回填旧目标。"""
     with target_engine.begin() as conn:
         columns = {
             row[1] for row in conn.exec_driver_sql("PRAGMA table_info(user)").fetchall()
@@ -46,6 +46,10 @@ def _migrate_sqlite(target_engine: Engine) -> None:
         if "fitness_goals" not in columns:
             conn.exec_driver_sql(
                 "ALTER TABLE user ADD COLUMN fitness_goals JSON DEFAULT '[]'"
+            )
+        if "profile_direction" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE user ADD COLUMN profile_direction VARCHAR DEFAULT 'healthy'"
             )
         rows = conn.execute(
             text(
@@ -59,6 +63,11 @@ def _migrate_sqlite(target_engine: Engine) -> None:
                 text("UPDATE user SET fitness_goals = :goals WHERE id = :id"),
                 {"goals": json.dumps([goal]), "id": user_id},
             )
+        conn.exec_driver_sql(
+            "UPDATE user SET profile_direction = 'fitness' "
+            "WHERE (profile_direction IS NULL OR profile_direction = 'healthy') "
+            "AND fitness_goals IS NOT NULL AND fitness_goals != '[]'"
+        )
 
 
 def get_session() -> Generator[Session, None, None]:

@@ -14,6 +14,7 @@ from app.models import User
 from app.services.fitness import (
     ACTIVITY_FACTORS,
     GOAL_ADJUST,
+    apply_profile_direction,
     calculate_bmr,
     calculate_targets,
 )
@@ -282,6 +283,18 @@ def test_goal_tools_save_and_read() -> None:
         )
         assert healthy["profile"]["direction"] == "healthy"
         assert healthy["targets"]["mode"] == "maintain"
+        medical = execute_tool(
+            "set_health_mode", {"mode": "medical"}, current_user=user, session=session
+        )
+        assert "error" not in medical
+        assert medical["profile"]["direction"] == "medical"
+        assert medical["profile"]["fitness_goals"] == []
+        assert medical["profile"]["goal"] == "maintain"
+        assert medical["targets"]["mode"] == "maintain"
+        assert "不能替代医生" in medical["message"]
+        assert "error" in execute_tool(
+            "set_health_mode", {"mode": "fitness"}, current_user=user, session=session
+        )
         bad = execute_tool(
             "set_fitness_goals",
             {"fitness_goals": ["lose_fat"], "primary_goal": "gain_muscle"},
@@ -306,10 +319,14 @@ def test_sqlite_migration_backfills_fitness_goals(tmp_path) -> None:
     with engine.connect() as conn:
         columns = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(user)")]
         assert "fitness_goals" in columns
+        assert "profile_direction" in columns
         raw = conn.exec_driver_sql(
             "SELECT fitness_goals FROM user WHERE id = 1"
         ).scalar_one()
         assert json.loads(raw) == ["gain_muscle"]
+        assert conn.exec_driver_sql(
+            "SELECT profile_direction FROM user WHERE id = 1"
+        ).scalar_one() == "fitness"
 
 
 def test_profile_body_update_keeps_goal_choice(client_ctx) -> None:
@@ -336,3 +353,38 @@ def test_profile_body_update_keeps_goal_choice(client_ctx) -> None:
     assert updated_body["profile"]["direction"] == "fitness"
     assert updated_body["targets"]["mode"] == "gain_muscle"
     assert updated_body["targets"]["calorie_target_kcal"] == 2860
+
+
+def test_medical_direction_survives_body_update(client_ctx) -> None:
+    client, engine = client_ctx
+    registered = client.post(
+        "/api/auth/register", json={"username": "医疗模式", "password": "secret123"}
+    )
+    assert registered.status_code == 201
+    user_id = registered.json()["user"]["id"]
+    headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+    healthy = {**PROFILE, "goal": "maintain", "fitness_goals": []}
+    assert client.put("/api/profile", json=healthy, headers=headers).status_code == 200
+    with Session(engine) as session:
+        user = session.get(User, user_id)
+        assert user is not None
+        targets = apply_profile_direction(user, "medical")
+        assert targets is not None and targets["mode"] == "maintain"
+        session.add(user)
+        session.commit()
+
+    medical = client.get("/api/profile", headers=headers).json()
+    assert medical["profile"]["direction"] == "medical"
+    assert medical["profile"]["fitness_goals"] == []
+    assert medical["profile"]["goal"] == "maintain"
+    assert medical["targets"]["mode"] == "maintain"
+
+    body_only = {
+        "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 71,
+        "activity_level": "moderate", "target_weight_kg": 75,
+    }
+    updated = client.put("/api/profile", json=body_only, headers=headers)
+    assert updated.status_code == 200
+    assert updated.json()["profile"]["direction"] == "medical"
+    assert updated.json()["profile"]["fitness_goals"] == []
+    assert updated.json()["targets"]["calorie_target_kcal"] == 2610
