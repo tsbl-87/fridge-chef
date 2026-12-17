@@ -138,14 +138,14 @@ def _fitness_goal_prompt(current_user: User) -> str:
             + "；主目标 " + fitness_service.GOAL_LABELS.get(current_user.goal or "maintain", "保持")
         )
     else:
-        current = "现在是健康饮食，按维持热量吃"
+        current = "现在是普通模式，按维持热量吃"
     return "\n".join([
         "你想选哪个方向？",
         "1. 健身：增肌、增重、减脂、减肥、塑形，可以多选。",
-        "2. 健康饮食：不设健身目标，按日常均衡饮食和维持热量算。",
+        "2. 普通：不设健身目标，按日常均衡饮食和维持热量算。",
         "3. 医疗健康：做饮食与健康信息参考，不诊断、不开药，不能替代医生。",
         current + "。",
-        "直接回复就行，例如「增肌、塑形，主目标增肌」「健康饮食」或「医疗健康」。",
+        "直接回复就行，例如「增肌、塑形，主目标增肌」「普通」或「医疗健康」。",
     ])
 
 
@@ -179,7 +179,7 @@ def _goal_choice_answer(
             "如果出现胸痛、呼吸困难、意识不清等急症，请立即就医或拨打急救电话。",
         ]
     else:
-        lines = ["已切换到健康饮食：不设健身子目标，热量按保持（TDEE）计算。"]
+        lines = ["已切换到普通模式：不设健身子目标，热量按保持（TDEE）计算。"]
     if targets is not None:
         if direction == "medical":
             lines.append(
@@ -202,7 +202,7 @@ def _fitness_goal_selection_fallback(
     current_user: User,
     session: Session,
 ) -> dict[str, Any] | None:
-    """在聊天里切换健身 / 健康饮食 / 医疗健康方向，支持多选健身目标与主目标。"""
+    """在聊天里切换健身 / 普通 / 医疗健康方向，支持多选健身目标与主目标。"""
     goal_hits = [
         (message.find(word), code)
         for word, code in _FITNESS_SUBGOAL_WORDS
@@ -216,11 +216,13 @@ def _fitness_goal_selection_fallback(
         for word in ("选择", "选", "设置", "改成", "改为", "设为", "切换", "主目标")
     )
     has_exercise = any(word in message for word in _EXERCISE_HINTS)
-    is_health_choice = "健康饮食" in message and (
-        message.strip(" \t\r\n。！!.") == "健康饮食"
+    cleaned = message.strip(" \t\r\n。！!.")
+    is_health_choice = (
+        "健康饮食" in message or "普通" in message
+    ) and (
+        cleaned in ("健康饮食", "健康饮食模式", "普通", "普通模式")
         or any(word in message for word in ("选", "改", "切换", "换", "设置", "我要"))
     )
-    cleaned = message.strip(" \t\r\n。！!.")
     is_medical_choice = "医疗" in message and (
         cleaned in ("医疗", "医疗健康", "医疗模式", "医疗健康模式")
         or any(word in message for word in ("选", "切换", "改", "换", "设置", "我要"))

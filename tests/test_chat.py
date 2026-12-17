@@ -239,7 +239,7 @@ def test_chat_fallback_goal_selection_multi(ctx, monkeypatch) -> None:
     prompt_final = next(e for e in prompt_events if e["type"] == "final")
     assert prompt_final["engine"] == "rule"
     assert "可以多选" in prompt_final["content"]
-    assert "健康饮食" in prompt_final["content"]
+    assert "普通" in prompt_final["content"]
 
     chosen = client.post(
         "/api/chat", headers=headers, json={"message": "增肌、塑形，主目标增肌"}

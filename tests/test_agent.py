@@ -239,7 +239,7 @@ def test_fallback_fitness_goals_multi_select_and_healthy_direction() -> None:
     prompt = fallback_chat("我要选择健身目标", current_user=user, session=session)
     assert prompt["engine"] == "rule"
     assert "可以多选" in prompt["text"]
-    assert "健康饮食" in prompt["text"]
+    assert "普通" in prompt["text"]
     assert user.fitness_goals == []
 
     chosen = fallback_chat("增肌、塑形，主目标增肌", current_user=user, session=session)
@@ -251,7 +251,7 @@ def test_fallback_fitness_goals_multi_select_and_healthy_direction() -> None:
     assert "2844" in chosen["text"]
 
     healthy = fallback_chat("健康饮食", current_user=user, session=session)
-    assert "健康饮食" in healthy["text"]
+    assert "普通" in healthy["text"]
     assert user.fitness_goals == []
     assert user.goal == "maintain"
     assert user.daily_calorie_target == 2594

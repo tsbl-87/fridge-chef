@@ -1,0 +1,359 @@
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "fridgechef_language";
+  const LANGS = ["zh-CN", "en", "es"];
+  const EN = {
+    "FridgeChef 饮食健康管家": "FridgeChef Diet & Health Assistant",
+    "FridgeChef · 让冰箱里的食材都有下一顿": "FridgeChef · Every fridge ingredient deserves its next meal",
+    "饮食健康管家": "Diet & Health Assistant",
+    "把冰箱里的剩菜，变成今晚的一桌饭。": "Turn fridge leftovers into tonight’s dinner.",
+    "健身档案": "Fitness profile",
+    "菜谱步骤朗读": "Read recipe steps",
+    "设置": "Settings",
+    "退出登录": "Log out",
+    "返回聊天": "Back to chat",
+    "从这里开始": "Start here",
+    "登录你的冰箱": "Sign in to your fridge",
+    "登录后，冰箱食材、聊天记录和推荐都只属于你。": "Once you sign in, your fridge items, chats and recommendations are only yours.",
+    "登录或注册": "Log in or sign up",
+    "登录": "Log in",
+    "注册新账号": "Create an account",
+    "注册并进入": "Sign up and enter",
+    "用户名": "Username",
+    "例如：小胜": "e.g. Xiaosheng",
+    "1~20 个字，可以取中文名。": "1–20 characters; Chinese names are fine.",
+    "密码": "Password",
+    "至少 8 位": "At least 8 characters",
+    "至少 8 位，最多 72 位。": "8 to 72 characters.",
+    "今天，冰箱里有什么？": "What’s in the fridge today?",
+    "自动朗读": "Auto read aloud",
+    "停止朗读": "Stop reading",
+    "新对话": "New chat",
+    "快捷问题": "Quick prompts",
+    "看看冰箱": "Check the fridge",
+    "今天吃什么": "What should I eat?",
+    "我想吃牛肉土豆": "Beef and potato ideas",
+    "增肌练什么": "Muscle-building workout",
+    "今日健身建议": "Today’s fitness advice",
+    "选健身目标": "Choose fitness goals",
+    "医疗健康": "Medical health",
+    "聊天消息": "Chat messages",
+    "还没开始聊": "No messages yet",
+    "先问一句「今天吃什么」，或者直接说冰箱里有什么食材。": "Ask “What should I eat?” or tell me what’s in the fridge.",
+    "输入消息": "Type a message",
+    "比如：今天吃什么？": "e.g. What should I eat today?",
+    "按住说话，松开结束": "Hold to talk, release to finish",
+    "按住说话": "Hold to talk",
+    "发送": "Send",
+    "营养数字是估算，仅供参考，不构成医疗建议。食材请确保新鲜、彻底加热。": "Nutrition figures are estimates for reference only, not medical advice. Keep food fresh and cook it thoroughly.",
+    "健身档案 · FridgeChef": "Fitness profile · FridgeChef",
+    "健身档案页面导航": "Fitness profile navigation",
+    "正在读取你的健身档案…": "Loading your fitness profile…",
+    "重新加载": "Reload",
+    "把身体数据记成一张底账": "Keep a record of your body data",
+    "填一次年龄、身高、体重和活动量，FridgeChef 会按 Mifflin-St Jeor 估算你每天的热量和蛋白质目标。「健身 / 普通 / 医疗健康」的方向和目标在聊天里设置，这里帮你记身体数据和看结果。": "Enter age, height, weight and activity once. FridgeChef estimates your daily calorie and protein targets with the Mifflin-St Jeor equation. Set Fitness / Normal / Medical health and goals in chat; this page keeps your data and shows the results.",
+    "填写健身档案": "Fill in fitness profile",
+    "身体数据": "Body data",
+    "性别": "Sex",
+    "请选择": "Please choose",
+    "男": "Male",
+    "女": "Female",
+    "年龄": "Age",
+    "例如 25": "e.g. 25",
+    "身高（cm）": "Height (cm)",
+    "例如 175": "e.g. 175",
+    "体重（kg）": "Weight (kg)",
+    "例如 70": "e.g. 70",
+    "日常活动量": "Daily activity",
+    "久坐，几乎不运动": "Sedentary, little exercise",
+    "轻度活动，每周运动 1 至 2 次": "Light activity, 1–2 workouts a week",
+    "中度活动，每周运动 3 至 4 次": "Moderate activity, 3–4 workouts a week",
+    "活跃，每周运动 5 至 6 次": "Active, 5–6 workouts a week",
+    "非常活跃，每天训练或体力工作": "Very active, daily training or physical work",
+    "目标体重（kg，可选）": "Goal weight (kg, optional)",
+    "例如 65": "e.g. 65",
+    "现在的饮食方向": "Current direction",
+    "去聊天里改": "Change in chat",
+    "还没设置": "Not set yet",
+    "在聊天里点「选健身目标」，可以选健身、普通或医疗健康；健身可多选目标。": "Tap “Choose fitness goals” in chat to pick Fitness, Normal or Medical health; fitness lets you select several goals.",
+    "保存档案并计算目标": "Save profile and calculate targets",
+    "计算结果": "Results",
+    "每天吃多少": "How much to eat daily",
+    "档案保存后，这里会算出你的 BMR、TDEE、每天的热量和蛋白质目标。": "After you save, your BMR, TDEE, daily calories and protein targets appear here.",
+    "kcal / 天": "kcal / day",
+    "基础代谢 BMR": "Basal metabolism BMR",
+    "每日消耗 TDEE": "Daily expenditure TDEE",
+    "蛋白质目标": "Protein target",
+    "FridgeChef · 先记下来，再慢慢调整": "FridgeChef · Write it down, then adjust slowly",
+    "菜谱详情 · FridgeChef": "Recipe · FridgeChef",
+    "菜谱页面导航": "Recipe navigation",
+    "正在加载菜谱…": "Loading recipe…",
+    "菜谱详情": "Recipe details",
+    "菜谱信息": "Recipe information",
+    "用料": "Ingredients",
+    "步骤": "Steps",
+    "听步骤": "Listen to steps",
+    "开始朗读": "Start reading",
+    "暂停": "Pause",
+    "下一步": "Next step",
+    "FridgeChef · 做菜的时候，让小胜念给你听": "FridgeChef · Let it read the steps while you cook",
+    "设置 · FridgeChef": "Settings · FridgeChef",
+    "设置页面导航": "Settings navigation",
+    "把习惯调成你的": "Make it yours",
+    "语言和语言播报会保存在这台设备上，下次打开还会记得。": "Language and voice settings are saved on this device and remembered next time.",
+    "语言": "Language",
+    "选择界面文字和语音播报使用的语言。": "Choose the language for the interface.",
+    "语言播报": "Voice playback",
+    "控制助手回复和菜谱步骤的语音播报。": "Control voice playback for assistant replies and recipe steps.",
+    "开启语音播报": "Turn on voice playback",
+    "默认开启。": "On by default.",
+    "播报音量": "Volume",
+    "当前模式": "Current mode",
+    "普通（默认）": "Normal (default)",
+    "默认是普通模式。要切换健身或医疗健康，去聊天里说「选健身目标」或「医疗健康」。": "Normal is the default. To switch to Fitness or Medical health, say “Choose fitness goals” or “Medical health” in chat.",
+    "去聊天里切换模式": "Change mode in chat",
+    "FridgeChef · 语言、播报和模式，都可以自己选": "FridgeChef · Language, voice and mode, your way",
+    "设置已保存。": "Settings saved.",
+    "普通": "Normal",
+    "健身": "Fitness",
+    "普通：按维持热量吃": "Normal: eat at maintenance calories",
+    "不设健身目标。要换成健身或改目标，去聊天里说「选健身目标」。": "No fitness goals. To switch to Fitness or change goals, say “Choose fitness goals” in chat.",
+    "不设健身目标，不诊断、不开药，不能替代医生。要改方向，去聊天里说「选健身目标」。": "No fitness goals. No diagnosis, prescriptions or replacement for a doctor. To change direction, say “Choose fitness goals” in chat.",
+    "医疗健康：按 TDEE 估算": "Medical health: estimated with TDEE",
+    "健身 / 普通 / 医疗健康": "Fitness / Normal / Medical health",
+    "默认是普通模式。要切换健身或医疗健康，去聊天里说「选择健身目标」或「医疗健康」。": "Normal is the default. To switch to Fitness or Medical health, say “Choose fitness goals” or “Medical health” in chat.",
+    "当前已选健身目标；要改目标，去聊天里说「选择健身目标」。": "Fitness goals are selected; to change them, say “Choose fitness goals” in chat.",
+    "只做健康信息参考，不诊断、不开药、不能替代医生。要改模式，去聊天里说「医疗健康」或「选择健身目标」。": "General health information only; no diagnosis, prescriptions or replacement for a doctor. To change mode, say “Medical health” or “Choose fitness goals” in chat.",
+  };
+  const ES = {
+    "FridgeChef 饮食健康管家": "FridgeChef Asistente de Dieta y Salud",
+    "FridgeChef · 让冰箱里的食材都有下一顿": "FridgeChef · Cada ingrediente tiene su próxima comida",
+    "饮食健康管家": "Asistente de Dieta y Salud",
+    "把冰箱里的剩菜，变成今晚的一桌饭。": "Convierte las sobras de la nevera en la cena de hoy.",
+    "健身档案": "Perfil de fitness",
+    "菜谱步骤朗读": "Leer pasos de la receta",
+    "设置": "Ajustes",
+    "退出登录": "Cerrar sesión",
+    "返回聊天": "Volver al chat",
+    "从这里开始": "Empieza aquí",
+    "登录你的冰箱": "Inicia sesión en tu nevera",
+    "登录后，冰箱食材、聊天记录和推荐都只属于你。": "Al iniciar sesión, tus ingredientes, conversaciones y recomendaciones serán solo tuyos.",
+    "登录或注册": "Iniciar sesión o registrarse",
+    "登录": "Iniciar sesión",
+    "注册新账号": "Crear una cuenta",
+    "注册并进入": "Registrarse y entrar",
+    "用户名": "Nombre de usuario",
+    "例如：小胜": "p. ej.: Xiaosheng",
+    "1~20 个字，可以取中文名。": "De 1 a 20 caracteres; los nombres en chino son válidos.",
+    "密码": "Contraseña",
+    "至少 8 位": "Al menos 8 caracteres",
+    "至少 8 位，最多 72 位。": "Entre 8 y 72 caracteres.",
+    "今天，冰箱里有什么？": "¿Qué hay hoy en la nevera?",
+    "自动朗读": "Leer en voz alta",
+    "停止朗读": "Detener lectura",
+    "新对话": "Nueva conversación",
+    "快捷问题": "Preguntas rápidas",
+    "看看冰箱": "Ver la nevera",
+    "今天吃什么": "¿Qué como hoy?",
+    "我想吃牛肉土豆": "Quiero ternera y patata",
+    "增肌练什么": "Entrenamiento para ganar músculo",
+    "今日健身建议": "Consejo de fitness de hoy",
+    "选健身目标": "Elegir objetivos de fitness",
+    "医疗健康": "Salud médica",
+    "聊天消息": "Mensajes del chat",
+    "还没开始聊": "Aún no hay mensajes",
+    "先问一句「今天吃什么」，或者直接说冰箱里有什么食材。": "Pregunta «¿Qué como hoy?» o dime qué hay en la nevera.",
+    "输入消息": "Escribe un mensaje",
+    "比如：今天吃什么？": "p. ej.: ¿Qué como hoy?",
+    "按住说话，松开结束": "Mantén pulsado para hablar; suelta para terminar",
+    "按住说话": "Mantén para hablar",
+    "发送": "Enviar",
+    "营养数字是估算，仅供参考，不构成医疗建议。食材请确保新鲜、彻底加热。": "Las cifras nutricionales son estimaciones solo como referencia, no son consejo médico. Mantén la comida fresca y cocínala bien.",
+    "健身档案 · FridgeChef": "Perfil de fitness · FridgeChef",
+    "健身档案页面导航": "Navegación del perfil de fitness",
+    "正在读取你的健身档案…": "Cargando tu perfil de fitness…",
+    "重新加载": "Recargar",
+    "把身体数据记成一张底账": "Lleva un registro de tus datos corporales",
+    "填一次年龄、身高、体重和活动量，FridgeChef 会按 Mifflin-St Jeor 估算你每天的热量和蛋白质目标。「健身 / 普通 / 医疗健康」的方向和目标在聊天里设置，这里帮你记身体数据和看结果。": "Introduce una vez edad, altura, peso y actividad. FridgeChef estima tus objetivos diarios de calorías y proteínas con Mifflin-St Jeor. Elige Fitness / Normal / Salud médica y tus objetivos en el chat; esta página guarda tus datos y muestra los resultados.",
+    "填写健身档案": "Completar perfil de fitness",
+    "身体数据": "Datos corporales",
+    "性别": "Sexo",
+    "请选择": "Elige",
+    "男": "Hombre",
+    "女": "Mujer",
+    "年龄": "Edad",
+    "例如 25": "p. ej. 25",
+    "身高（cm）": "Altura (cm)",
+    "例如 175": "p. ej. 175",
+    "体重（kg）": "Peso (kg)",
+    "例如 70": "p. ej. 70",
+    "日常活动量": "Actividad diaria",
+    "久坐，几乎不运动": "Sedentario, casi sin ejercicio",
+    "轻度活动，每周运动 1 至 2 次": "Actividad ligera, 1–2 entrenamientos por semana",
+    "中度活动，每周运动 3 至 4 次": "Actividad moderada, 3–4 entrenamientos por semana",
+    "活跃，每周运动 5 至 6 次": "Activo, 5–6 entrenamientos por semana",
+    "非常活跃，每天训练或体力工作": "Muy activo, entrenamiento o trabajo físico diario",
+    "目标体重（kg，可选）": "Peso objetivo (kg, opcional)",
+    "例如 65": "p. ej. 65",
+    "现在的饮食方向": "Dirección actual",
+    "去聊天里改": "Cambiar en el chat",
+    "还没设置": "Aún sin definir",
+    "在聊天里点「选健身目标」，可以选健身、普通或医疗健康；健身可多选目标。": "Pulsa «Elegir objetivos de fitness» en el chat para elegir Fitness, Normal o Salud médica; en Fitness puedes elegir varios objetivos.",
+    "保存档案并计算目标": "Guardar perfil y calcular objetivos",
+    "计算结果": "Resultados",
+    "每天吃多少": "¿Cuánto comer al día?",
+    "档案保存后，这里会算出你的 BMR、TDEE、每天的热量和蛋白质目标。": "Al guardar, aquí verás tu BMR, TDEE, calorías y objetivo de proteínas diarios.",
+    "kcal / 天": "kcal / día",
+    "基础代谢 BMR": "Metabolismo basal BMR",
+    "每日消耗 TDEE": "Gasto diario TDEE",
+    "蛋白质目标": "Objetivo de proteínas",
+    "FridgeChef · 先记下来，再慢慢调整": "FridgeChef · Anótalo y ajústalo poco a poco",
+    "菜谱详情 · FridgeChef": "Receta · FridgeChef",
+    "菜谱页面导航": "Navegación de la receta",
+    "正在加载菜谱…": "Cargando receta…",
+    "菜谱详情": "Detalles de la receta",
+    "菜谱信息": "Información de la receta",
+    "用料": "Ingredientes",
+    "步骤": "Pasos",
+    "听步骤": "Escuchar los pasos",
+    "开始朗读": "Iniciar lectura",
+    "暂停": "Pausar",
+    "下一步": "Siguiente paso",
+    "FridgeChef · 做菜的时候，让小胜念给你听": "FridgeChef · Deja que te lea los pasos mientras cocinas",
+    "设置 · FridgeChef": "Ajustes · FridgeChef",
+    "设置页面导航": "Navegación de ajustes",
+    "把习惯调成你的": "Hazlo a tu medida",
+    "语言和语言播报会保存在这台设备上，下次打开还会记得。": "El idioma y la narración se guardan en este dispositivo y se recuerdan la próxima vez.",
+    "语言": "Idioma",
+    "选择界面文字和语音播报使用的语言。": "Elige el idioma de la interfaz.",
+    "语言播报": "Narración de voz",
+    "控制助手回复和菜谱步骤的语音播报。": "Controla la narración de las respuestas del asistente y de los pasos de las recetas.",
+    "开启语音播报": "Activar narración de voz",
+    "默认开启。": "Activada por defecto.",
+    "播报音量": "Volumen",
+    "当前模式": "Modo actual",
+    "普通（默认）": "Normal (predeterminado)",
+    "默认是普通模式。要切换健身或医疗健康，去聊天里说「选健身目标」或「医疗健康」。": "El modo Normal es el predeterminado. Para cambiar a Fitness o Salud médica, di «Elegir objetivos de fitness» o «Salud médica» en el chat.",
+    "去聊天里切换模式": "Cambiar modo en el chat",
+    "FridgeChef · 语言、播报和模式，都可以自己选": "FridgeChef · Idioma, voz y modo, a tu manera",
+    "设置已保存。": "Ajustes guardados.",
+    "普通": "Normal",
+    "健身": "Fitness",
+    "普通：按维持热量吃": "Normal: come según tu mantenimiento",
+    "不设健身目标。要换成健身或改目标，去聊天里说「选健身目标」。": "Sin objetivos de fitness. Para cambiar a Fitness o modificar objetivos, di «Elegir objetivos de fitness» en el chat.",
+    "不设健身目标，不诊断、不开药，不能替代医生。要改方向，去聊天里说「选健身目标」。": "Sin objetivos de fitness. No diagnóstica, no receta medicación ni sustituye a un médico. Para cambiar de dirección, di «Elegir objetivos de fitness» en el chat.",
+    "医疗健康：按 TDEE 估算": "Salud médica: estimación con TDEE",
+    "健身 / 普通 / 医疗健康": "Fitness / Normal / Salud médica",
+    "默认是普通模式。要切换健身或医疗健康，去聊天里说「选择健身目标」或「医疗健康」。": "El modo Normal es el predeterminado. Para cambiar a Fitness o Salud médica, di «Elegir objetivos de fitness» o «Salud médica» en el chat.",
+    "当前已选健身目标；要改目标，去聊天里说「选择健身目标」。": "Ya tienes objetivos de fitness; para cambiarlos, di «Elegir objetivos de fitness» en el chat.",
+    "只做健康信息参考，不诊断、不开药，不能替代医生。要改模式，去聊天里说「医疗健康」或「选择健身目标」。": "Solo información general de salud; no diagnostica, no receta medicación ni sustituye a un médico. Para cambiar de modo, di «Salud médica» o «Elegir objetivos de fitness» en el chat.",
+  };
+  const dictionaries = { "zh-CN": {}, en: EN, es: ES };
+  const textState = new WeakMap();
+  const attrState = new WeakMap();
+
+  function language() {
+    const saved = localStorage.getItem(STORAGE_KEY) || "zh-CN";
+    return LANGS.includes(saved) ? saved : "zh-CN";
+  }
+
+  function translate(source, lang) {
+    if (lang === "zh-CN") return source;
+    const dict = dictionaries[lang] || {};
+    const trimmed = source.trim();
+    if (!trimmed) return source;
+    const hit = dict[trimmed];
+    if (!hit) return source;
+    return source.replace(trimmed, hit);
+  }
+
+  function translateTextNode(node, lang) {
+    const value = node.nodeValue;
+    let state = textState.get(node);
+    if (!state || value !== state.rendered) {
+      state = { source: value, rendered: value };
+      textState.set(node, state);
+    }
+    const next = translate(state.source, lang);
+    state.rendered = next;
+    if (value !== next) node.nodeValue = next;
+  }
+
+  function translateAttribute(element, name, lang) {
+    const value = element.getAttribute(name);
+    if (value === null) return;
+    let stateMap = attrState.get(element);
+    if (!stateMap) {
+      stateMap = {};
+      attrState.set(element, stateMap);
+    }
+    let state = stateMap[name];
+    if (!state || value !== state.rendered) {
+      state = { source: value, rendered: value };
+      stateMap[name] = state;
+    }
+    const next = translate(state.source, lang);
+    state.rendered = next;
+    if (value !== next) element.setAttribute(name, next);
+  }
+
+  function apply() {
+    const lang = language();
+    document.documentElement.lang = lang;
+    const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const parent = node.parentElement;
+        if (!parent || ["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(parent.tagName)) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) translateTextNode(node, lang);
+    document.querySelectorAll("[placeholder], [aria-label], [title]").forEach((el) => {
+      ["placeholder", "aria-label", "title"].forEach((name) => translateAttribute(el, name, lang));
+    });
+  }
+
+  function setLanguage(lang) {
+    const next = LANGS.includes(lang) ? lang : "zh-CN";
+    localStorage.setItem(STORAGE_KEY, next);
+    apply();
+    window.dispatchEvent(new CustomEvent("fridgechef:languagechanged", { detail: { language: next } }));
+  }
+
+  function t(source) {
+    return translate(source, language());
+  }
+
+  window.FridgeChefI18n = { apply, setLanguage, getLanguage: language, t };
+
+  function start() {
+    apply();
+    let scheduled = false;
+    const observer = new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = true;
+      window.requestAnimationFrame(() => {
+        scheduled = false;
+        apply();
+      });
+    });
+    observer.observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["placeholder", "aria-label", "title"],
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start, { once: true });
+  } else {
+    start();
+  }
+})();

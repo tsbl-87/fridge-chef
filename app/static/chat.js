@@ -219,6 +219,14 @@
     clearSpeechUi();
   }
 
+  function getTtsVolume() {
+    const raw = localStorage.getItem("fridgechef_tts_volume");
+    if (raw === null || raw === "") return 1;
+    const stored = Number(raw);
+    if (!Number.isFinite(stored)) return 1;
+    return Math.min(1, Math.max(0, stored / 100));
+  }
+
   function speakReply(text, bubble) {
     if (!autoSpeak || !text || !supportsSynthesis()) return;
     stopSpeaking();
@@ -226,6 +234,7 @@
     utterance.lang = "zh-CN";
     utterance.rate = 1.05;
     utterance.pitch = 1;
+    utterance.volume = getTtsVolume();
     try {
       const voices = window.speechSynthesis.getVoices
         ? window.speechSynthesis.getVoices()

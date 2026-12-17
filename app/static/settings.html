@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>设置 · FridgeChef</title>
+  <link rel="stylesheet" href="/static/chat.css">
+  <link rel="stylesheet" href="/static/settings.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">FC</span>
+        <p class="settings-brand-title">FridgeChef <span>饮食健康管家</span></p>
+      </div>
+      <nav class="settings-nav" aria-label="设置页面导航">
+        <a class="ghost-button settings-nav-link" href="/ui/profile">健身档案</a>
+        <a class="ghost-button settings-nav-link" href="/ui">返回聊天</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-shell settings-page">
+    <header class="settings-intro">
+      <p class="section-kicker">设置</p>
+      <h1>把习惯调成你的</h1>
+      <p class="settings-lede">语言和语言播报会保存在这台设备上，下次打开还会记得。</p>
+    </header>
+
+    <div class="paper-card settings-card">
+      <fieldset class="settings-section">
+        <legend>语言</legend>
+        <p class="settings-hint">选择界面文字和语音播报使用的语言。</p>
+        <div class="language-grid">
+          <label class="language-option">
+            <input type="radio" name="language" value="zh-CN" checked>
+            <span class="language-name">简体中文</span>
+          </label>
+          <label class="language-option">
+            <input type="radio" name="language" value="en">
+            <span class="language-name">English</span>
+          </label>
+          <label class="language-option">
+            <input type="radio" name="language" value="es">
+            <span class="language-name">Español</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <section class="settings-section" aria-labelledby="ttsHeading">
+        <h2 id="ttsHeading">语言播报</h2>
+        <p class="settings-hint">控制助手回复和菜谱步骤的语音播报。</p>
+
+        <label class="switch-row">
+          <span>
+            <span class="setting-label">开启语音播报</span>
+            <span class="setting-sub">默认开启。</span>
+          </span>
+          <span class="switch">
+            <input id="ttsEnabled" type="checkbox" checked>
+            <span class="switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <div class="volume-row">
+          <label for="ttsVolume">播报音量</label>
+          <input id="ttsVolume" type="range" min="0" max="100" step="5" value="100">
+          <output id="ttsVolumeValue" for="ttsVolume">100%</output>
+        </div>
+      </section>
+
+      <section class="settings-section" aria-labelledby="modeHeading">
+        <h2 id="modeHeading">当前模式</h2>
+        <p id="currentMode" class="settings-mode">普通（默认）</p>
+        <p id="modeDetail" class="settings-hint">默认是普通模式。要切换健身或医疗健康，去聊天里说「选健身目标」或「医疗健康」。</p>
+        <a class="ghost-button settings-mode-link" href="/ui?prompt=我要选择健身目标">去聊天里切换模式</a>
+      </section>
+
+      <p id="settingsStatus" class="settings-status" role="status" aria-live="polite"></p>
+    </div>
+  </main>
+
+  <footer class="site-footer">FridgeChef · 语言、播报和模式，都可以自己选</footer>
+  <script src="/static/i18n.js" defer></script>
+  <script src="/static/settings.js" defer></script>
+</body>
+</html>

@@ -382,7 +382,7 @@ def set_fitness_goals(
     fitness_goals: list[str],
     primary_goal: str | None = None,
 ) -> dict[str, Any]:
-    """设置健身方向和多选目标；fitness_goals=[] 表示健康饮食，主目标为 maintain。"""
+    """设置健身方向和多选目标；fitness_goals=[] 表示普通模式，主目标为 maintain。"""
     try:
         targets = fitness_service.apply_goal_choice(
             current_user, fitness_goals, primary_goal
@@ -405,7 +405,7 @@ def set_health_mode(
     session: Session,
     mode: str,
 ) -> dict[str, Any]:
-    """切换健康饮食 / 医疗健康模式。健身模式请用 set_fitness_goals 带上目标。"""
+    """切换普通 / 医疗健康模式。健身模式请用 set_fitness_goals 带上目标。"""
     if mode not in ("healthy", "medical"):
         raise ToolError("mode 只能是 healthy 或 medical；健身请用 set_fitness_goals 并选目标")
     try:
@@ -418,7 +418,7 @@ def set_health_mode(
     if mode == "medical":
         message = "已切换到医疗健康模式。这里只做饮食与健康信息参考，不诊断、不开药，不能替代医生。"
     else:
-        message = "已切换到健康饮食模式。"
+        message = "已切换到普通模式。"
     return {
         "profile": fitness_service.profile_dict(current_user),
         "targets": targets,
@@ -605,12 +605,12 @@ TOOLS = [
     ),
     _tool(
         "get_fitness_profile",
-        "读当前用户的档案：方向（健身 / 健康饮食 / 医疗健康）、多选健身目标、主目标以及 BMR / TDEE / 热量 / 蛋白质目标。用户问每天吃多少、目标或模式设置时先调用。",
+        "读当前用户的档案：方向（健身 / 普通 / 医疗健康）、多选健身目标、主目标以及 BMR / TDEE / 热量 / 蛋白质目标。用户问每天吃多少、目标或模式设置时先调用。",
         {},
     ),
     _tool(
         "set_fitness_goals",
-        "设置当前用户的健身方向：fitness_goals 传一个或多个健身子目标；传空数组表示健康饮食。primary_goal 必须是已选的子目标之一，健康饮食用 maintain。",
+        "设置当前用户的健身方向：fitness_goals 传一个或多个健身子目标；传空数组表示普通模式。primary_goal 必须是已选的子目标之一，普通模式用 maintain。",
         {
             "fitness_goals": {
                 "type": "array",
@@ -618,24 +618,24 @@ TOOLS = [
                     "type": "string",
                     "enum": ["gain_muscle", "gain_weight", "lose_fat", "lose_weight", "body_recomp"],
                 },
-                "description": "可多选：增肌 / 增重 / 减脂 / 减肥 / 塑形；健康饮食传 []",
+                "description": "可多选：增肌 / 增重 / 减脂 / 减肥 / 塑形；普通模式传 []",
             },
             "primary_goal": {
                 "type": "string",
                 "enum": ["gain_muscle", "gain_weight", "lose_fat", "lose_weight", "body_recomp", "maintain"],
-                "description": "用来算热量和蛋白质的主目标；必须是 fitness_goals 之一；健康饮食为 maintain",
+                "description": "用来算热量和蛋白质的主目标；必须是 fitness_goals 之一；普通模式为 maintain",
             },
         },
         ["fitness_goals"],
     ),
     _tool(
         "set_health_mode",
-        "切到健康饮食或医疗健康模式。医疗健康只做饮食和健康信息参考，不诊断、不开药、不替代医生；健身模式请用 set_fitness_goals 并带目标。",
+        "切到普通或医疗健康模式。医疗健康只做饮食和健康信息参考，不诊断、不开药、不替代医生；健身模式请用 set_fitness_goals 并带目标。",
         {
             "mode": {
                 "type": "string",
                 "enum": ["healthy", "medical"],
-                "description": "healthy=健康饮食，medical=医疗健康",
+                "description": "healthy=普通，medical=医疗健康",
             },
         },
         ["mode"],
