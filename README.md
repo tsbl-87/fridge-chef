@@ -59,7 +59,8 @@
 - ✅ T-15 内置菜谱 49 道 + `data/seed.py` 幂等导入（pytest 30 passed）
 - ✅ T-16 推荐引擎：匹配/缺料/目标/口味/评分/解馋预算（pytest 39 passed）
 - ✅ T-17 菜谱接口：list / detail / recommend（pytest 47 passed）
-- ⬜ 下一步：T-18 LLM 客户端 → T-19 Function Calling → T-20 聊天 SSE
+- ✅ T-18 LLM 客户端：OpenAI 兼容 `chat/completions` + SSE 流 + tool_calls 累积（pytest 51 passed）
+- ⬜ 下一步：T-19 Function Calling（tools + agent loop）→ T-20 聊天 SSE
 
 ## 本地运行（T-06 起）
 
