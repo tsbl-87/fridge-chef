@@ -57,7 +57,8 @@
 - ✅ T-09 鉴权：`register / login / me / PATCH me` + JWT + bcrypt（pytest 22 passed）
 - ✅ T-11 食材 CRUD API + bulk + 过期排序/筛选 + 用户隔离（pytest 28 passed）
 - ✅ T-15 内置菜谱 49 道 + `data/seed.py` 幂等导入（pytest 30 passed）
-- ⬜ 下一步：T-16 推荐引擎 → T-17 菜谱接口
+- ✅ T-16 推荐引擎：匹配/缺料/目标/口味/评分/解馋预算（pytest 39 passed）
+- ⬜ 下一步：T-17 菜谱接口（list / detail / recommend）
 
 ## 本地运行（T-06 起）
 
