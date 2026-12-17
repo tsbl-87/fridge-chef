@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.database import init_db
+from app.routers.auth import router as auth_router
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -30,6 +31,7 @@ app = FastAPI(
 )
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+app.include_router(auth_router)
 
 
 @app.get("/docs", include_in_schema=False)
