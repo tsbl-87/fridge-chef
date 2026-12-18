@@ -727,6 +727,26 @@ p {
   color: #4d6053;
   font-size: 13px;
   font-weight: 600;
+  margin-right: auto;
+}
+
+.image-button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  color: #4d6053;
+}
+
+.image-button:hover {
+  background: var(--surface-strong);
+}
+
+.image-button .icon {
+  width: 20px;
+  height: 20px;
 }
 
 .voice-button:hover:not(:disabled) {

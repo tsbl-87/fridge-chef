@@ -18,6 +18,7 @@
   const chatForm = $("chatForm");
   const messageInput = $("messageInput");
   const sendBtn = $("sendBtn");
+  const imageInput = $("imageInput");
   const voiceBtn = $("voiceBtn");
   const voiceStatus = $("voiceStatus");
   const autoSpeakToggle = $("autoSpeakToggle");
@@ -36,6 +37,7 @@
 
   let mode = "login";
   let busy = false;
+  let imageBusy = false;
   let token = localStorage.getItem(TOKEN_KEY) || "";
   let voiceTranscript = "";
   let voiceState = "idle";
@@ -673,6 +675,80 @@
     }
   }
 
+  function imageAnswerText(data) {
+    const lines = [data.message || "识别完成。"];
+    if (data.favorite_note) lines.push(data.favorite_note);
+    for (const [index, item] of (data.recommendations || []).entries()) {
+      const badge = item.badge ? "【" + item.badge + "】" : "";
+      let line = `${index + 1}. ${badge}${item.title}：${item.calories_kcal} kcal，蛋白质 ${item.protein_g} g`;
+      if (item.reason) line += "。" + item.reason;
+      lines.push(line);
+    }
+    if (data.disclaimer) lines.push(data.disclaimer);
+    return lines.join("\n");
+  }
+
+  function readImageAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("image read failed"));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleImageFile() {
+    const file = imageInput && imageInput.files ? imageInput.files[0] : null;
+    if (!file) return;
+    imageInput.value = "";
+    if (busy || imageBusy) return;
+    if (!["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file.type)) {
+      addMessage("assistant", "只支持 JPG、PNG 或 WebP 图片。");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      addMessage("assistant", "图片不能超过 8 MB。");
+      return;
+    }
+    if (!token) {
+      addMessage("assistant", "请先登录，再发送图片。");
+      return;
+    }
+    imageBusy = true;
+    addMessage("user", "发送了一张图片");
+    const bubble = addMessage("assistant", "正在看这张图片…");
+    setBusy(true);
+    chatStatus.textContent = "正在看这张图片，请稍等一下。";
+    try {
+      const dataUrl = await readImageAsDataUrl(file);
+      const response = await fetch("/api/recipes/recognize", {
+        method: "POST",
+        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify({ image_base64: dataUrl, mime_type: file.type, limit: 5 }),
+      });
+      if (response.status === 401) {
+        showAuth();
+        return;
+      }
+      const data = await readJson(response);
+      if (!response.ok) {
+        bubble.querySelector("p").textContent = errorText(data);
+        return;
+      }
+      const text = data.recognized
+        ? imageAnswerText(data)
+        : data.message || "没能准确识别出照片里的食材或菜品，你可以直接告诉我手边有什么食材，我来帮你推荐～";
+      bubble.querySelector("p").textContent = text;
+      scrollMessages();
+      speakReply(text, bubble);
+    } catch (_error) {
+      bubble.querySelector("p").textContent = "图片没有发出去，请稍后再试。";
+    } finally {
+      imageBusy = false;
+      setBusy(false);
+    }
+  }
+
   async function checkToken() {
     if (!token) return;
     try {
@@ -691,6 +767,7 @@
   loginTab.addEventListener("click", () => setMode("login"));
   registerTab.addEventListener("click", () => setMode("register"));
   authForm.addEventListener("submit", handleAuthSubmit);
+  if (imageInput) imageInput.addEventListener("change", () => void handleImageFile());
 
   function setSidebarOpen(open) {
     if (!sidebarToggleBtn || !sidebarBackdrop) return;

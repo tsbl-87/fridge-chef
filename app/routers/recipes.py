@@ -1,5 +1,7 @@
 """菜谱接口：list / detail / recommend（T-17）。"""
 
+import base64
+import binascii
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -15,6 +17,7 @@ from app.schemas import (
     FavoriteGroupCreate,
     FavoriteToggleRequest,
     FavoriteUpdate,
+    ImageRecognitionRequest,
     RecipeCustomUpdate,
     RecipeGenerateRequest,
     RecommendRequest,
@@ -36,6 +39,11 @@ from app.services.recipe_gen import (
     has_main_ingredient,
 )
 from app.services.recipe_research import search_recipe_references
+from app.services.vision import (
+    RECOGNITION_FAILURE_MESSAGE,
+    recognize_dish,
+    recommend_from_image,
+)
 
 router = APIRouter(prefix="/api/recipes", tags=["recipes"])
 
@@ -124,6 +132,39 @@ def recipe_filter_options(
             {"value": "medium", "label": "中等"},
         ],
     }
+
+
+@router.post("/recognize", summary="用户主动发图后识别菜品 / 食材，并给出收藏优先的推荐")
+async def recognize_recipe_image(
+    payload: ImageRecognitionRequest,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    mime_type = payload.mime_type.strip().lower()
+    if mime_type not in {"image/jpeg", "image/jpg", "image/png", "image/webp"}:
+        raise HTTPException(status_code=415, detail="只支持 JPG、PNG 或 WebP 图片。")
+    raw = payload.image_base64.strip()
+    if raw.startswith("data:"):
+        if "," not in raw:
+            raise HTTPException(status_code=400, detail="图片数据格式不对，请重新选择图片。")
+        raw = raw.split(",", 1)[1]
+    try:
+        image_bytes = base64.b64decode(raw, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="图片数据格式不对，请重新选择图片。") from exc
+    if not image_bytes or len(image_bytes) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="图片不能超过 8 MB。")
+
+    recognition = await recognize_dish(image_bytes, mime_type)
+    if recognition is None:
+        return {
+            "recognized": False,
+            "message": RECOGNITION_FAILURE_MESSAGE,
+            "recommendations": [],
+        }
+    return recommend_from_image(
+        session, current_user, recognition, limit=payload.limit
+    )
 
 
 @router.post("/recommend", summary="按食材 + 目标 + 口味推荐")
