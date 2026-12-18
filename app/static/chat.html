@@ -6,98 +6,194 @@
   <title>FridgeChef 健康饮食管家</title>
   <link rel="stylesheet" href="/static/chat.css">
 </head>
-<body>
-  <header class="site-header">
-    <div class="header-inner">
-      <div class="brand-block">
-        <span class="brand-mark" aria-hidden="true">FC</span>
-        <div>
-          <h1>FridgeChef <span>健康饮食管家</span></h1>
-          <p class="tagline">把今天吃明白，把身体照顾好。</p>
+<body class="chat-app">
+  <a class="skip-link" href="#mainContent">跳到主要内容</a>
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="icon-new" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="icon-overview" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 4-6"/></symbol>
+    <symbol id="icon-fridge" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 10h12M9 6v2M9 13v3"/></symbol>
+    <symbol id="icon-bowl" viewBox="0 0 24 24"><path d="M4 12h16a8 8 0 0 1-16 0ZM8 12c0-3 8-3 8-7M6 20h12"/></symbol>
+    <symbol id="icon-leaf" viewBox="0 0 24 24"><path d="M20 4C11 4 5 8 5 15c0 2 1 4 3 5 7 0 12-6 12-16ZM5 20l8-8"/></symbol>
+    <symbol id="icon-bookmark" viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4V4Z"/></symbol>
+    <symbol id="icon-tools" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1a7 7 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.5c.1-.3.1-.7.1-1Z"/></symbol>
+    <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="icon-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="icon-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
+  </svg>
+
+  <div class="app-shell">
+    <aside id="appSidebar" class="app-sidebar" aria-label="侧边导航">
+      <div class="sidebar-head">
+        <a class="brand-lockup" href="/ui" aria-label="FridgeChef 健康饮食管家 首页">
+          <span class="brand-mark" aria-hidden="true">FC</span>
+          <span class="brand-lockup-text">
+            <strong>FridgeChef</strong>
+            <span>健康饮食管家</span>
+          </span>
+        </a>
+        <button id="sidebarCloseBtn" class="icon-button sidebar-close" type="button" aria-label="关闭导航">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="主要导航">
+        <button id="newChatBtn" class="side-item" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#icon-new"></use></svg>
+          <span>新对话</span>
+        </button>
+        <a class="side-item" href="/ui/progress">
+          <svg class="icon" aria-hidden="true"><use href="#icon-overview"></use></svg>
+          <span>健康总览</span>
+        </a>
+        <button class="side-item" type="button" data-prompt="我的冰箱里现在有什么？">
+          <svg class="icon" aria-hidden="true"><use href="#icon-fridge"></use></svg>
+          <span>看看冰箱</span>
+        </button>
+        <button class="side-item" type="button" data-prompt="今天吃什么？推荐 3 道菜">
+          <svg class="icon" aria-hidden="true"><use href="#icon-bowl"></use></svg>
+          <span>今天吃什么</span>
+        </button>
+        <button class="side-item" type="button" data-prompt="帮我看看今天的营养情况">
+          <svg class="icon" aria-hidden="true"><use href="#icon-leaf"></use></svg>
+          <span>营养什么</span>
+        </button>
+        <a class="side-item" href="/ui/favorites">
+          <svg class="icon" aria-hidden="true"><use href="#icon-bookmark"></use></svg>
+          <span>我的收藏</span>
+        </a>
+      </nav>
+
+      <details class="sidebar-more">
+        <summary class="side-item">
+          <svg class="icon" aria-hidden="true"><use href="#icon-tools"></use></svg>
+          <span>更多工具</span>
+        </summary>
+        <nav class="sidebar-more-nav" aria-label="更多工具">
+          <a href="/ui/profile">健身档案</a>
+          <a href="/ui/recipes/new">制定菜谱</a>
+          <a href="/ui/my-recipes">我的菜谱</a>
+          <a href="/ui/recipe/1">菜谱步骤朗读</a>
+        </nav>
+      </details>
+
+      <div class="sidebar-foot">
+        <a class="side-item" href="/ui/settings">
+          <svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg>
+          <span>设置</span>
+        </a>
+        <p class="sidebar-signature">每一餐都算数</p>
+      </div>
+    </aside>
+    <div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
+
+    <div class="app-workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="sidebarToggleBtn" class="icon-button sidebar-toggle" type="button" aria-label="打开导航" aria-controls="appSidebar" aria-expanded="false">
+            <svg class="icon" aria-hidden="true"><use href="#icon-menu"></use></svg>
+          </button>
+          <a class="topbar-brand" href="/ui">
+            <span class="brand-mark brand-mark-small" aria-hidden="true">FC</span>
+            <span>FridgeChef</span>
+          </a>
         </div>
-      </div>
-      <div id="userBox" class="user-box" hidden>
-        <span id="userName"></span>
-        <a class="ghost-button header-link" href="/ui/profile">健身档案</a>
-        <a class="ghost-button header-link" href="/ui/progress">健康总览</a>
-        <a class="ghost-button header-link" href="/ui/recipes/new">制定菜谱</a>
-        <a class="ghost-button header-link" href="/ui/my-recipes">我的菜谱</a>
-        <a class="ghost-button header-link" href="/ui/favorites">我的收藏</a>
-        <a class="ghost-button header-link" href="/ui/recipe/1">菜谱步骤朗读</a>
-        <a class="ghost-button header-link" href="/ui/settings">设置</a>
-        <button id="logoutBtn" class="ghost-button" type="button">退出登录</button>
-      </div>
+        <div id="userBox" class="topbar-actions" hidden>
+          <span id="userName" class="sr-only"></span>
+          <button id="topbarNewChatBtn" class="topbar-link" type="button">新对话</button>
+          <a class="topbar-link" href="/ui/settings">设置</a>
+          <button id="logoutBtn" class="topbar-link" type="button">退出登录</button>
+        </div>
+      </header>
+
+      <main id="mainContent" class="app-main" tabindex="-1">
+        <section id="authPanel" class="auth-card" aria-labelledby="authHeading">
+          <p class="auth-kicker">FridgeChef 健康饮食管家</p>
+          <h1 id="authHeading">登录你的健康饮食档案</h1>
+          <p class="intro-copy">登录后，你的食材、饮食目标、聊天记录和收藏都只属于你。</p>
+
+          <div class="auth-tabs" role="group" aria-label="登录或注册">
+            <button id="loginTab" class="tab-button is-active" type="button" aria-pressed="true">登录</button>
+            <button id="registerTab" class="tab-button" type="button" aria-pressed="false">注册新账号</button>
+          </div>
+
+          <form id="authForm" class="auth-form" novalidate>
+            <label for="username">用户名</label>
+            <input id="username" name="username" autocomplete="username" required maxlength="20" placeholder="例如：小胜">
+            <p class="field-hint">1~20 个字，可以取中文名。</p>
+
+            <label for="password">密码</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72" placeholder="至少 8 位">
+            <p class="field-hint">至少 8 位，最多 72 位。</p>
+
+            <button id="authSubmit" class="primary-button" type="submit">登录</button>
+          </form>
+          <p id="authError" class="form-message is-error" role="alert"></p>
+        </section>
+
+        <section id="chatPanel" class="chat-home" aria-labelledby="chatHeading" hidden>
+          <div class="chat-intro">
+            <h1 id="chatHeading">今天，怎么吃更合适？</h1>
+            <div class="mode-switch" role="group" aria-label="对话方式">
+              <button class="mode-tab is-active" type="button" data-chat-mode="chat" aria-pressed="true">对话</button>
+              <button class="mode-tab" type="button" data-chat-mode="plan" aria-pressed="false">计划</button>
+            </div>
+          </div>
+
+          <div id="messages" class="messages" aria-live="polite" aria-label="聊天消息" hidden>
+            <div class="empty-note" id="emptyNote">
+              <p class="empty-title">还没开始聊</p>
+              <p>告诉我手边的食材、口味或健康目标，我来帮你把这顿饭安排明白。</p>
+            </div>
+          </div>
+
+          <form id="chatForm" class="composer">
+            <label class="sr-only" for="messageInput">输入消息</label>
+            <textarea id="messageInput" name="message" rows="3" maxlength="2000" placeholder="说说今天吃了什么，或现在想吃什么…" required></textarea>
+            <div class="composer-actions">
+              <button id="voiceBtn" class="voice-button" type="button" aria-label="按住说话，松开结束" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
+                <span id="voiceLabel">按住说话</span>
+              </button>
+              <button id="sendBtn" class="send-button" type="submit" aria-label="发送">
+                <svg class="icon" aria-hidden="true"><use href="#icon-arrow-up"></use></svg>
+              </button>
+            </div>
+          </form>
+
+          <div class="quick-prompts" aria-label="快捷问题">
+            <button type="button" class="prompt-chip" data-mode="chat" data-prompt="我的冰箱里现在有什么？">看看冰箱</button>
+            <button type="button" class="prompt-chip" data-mode="chat" data-prompt="今天吃什么？推荐 3 道菜">今天吃什么</button>
+            <button type="button" class="prompt-chip" data-mode="chat" data-prompt="帮我看看今天的营养情况">营养建议</button>
+            <button type="button" class="prompt-chip" data-mode="plan" data-prompt="帮我安排今天的健康饮食计划" hidden>安排今天的三餐</button>
+            <button type="button" class="prompt-chip" data-mode="plan" data-prompt="我在减脂，帮我配今天的餐" hidden>减脂怎么吃</button>
+            <button type="button" class="prompt-chip" data-mode="plan" data-prompt="帮我列出采购清单和搭配建议" hidden>列采购清单</button>
+          </div>
+
+          <details class="more-prompts">
+            <summary>更多问法</summary>
+            <div class="more-prompts-list">
+              <button type="button" class="prompt-chip" data-prompt="我想吃牛肉和土豆，有什么推荐？">我想吃牛肉土豆</button>
+              <button type="button" class="prompt-chip" data-prompt="我在增肌，今天练什么？">增肌练什么</button>
+              <button type="button" class="prompt-chip" data-prompt="我在增肌，给我今天的健身建议">今日健身建议</button>
+              <button type="button" class="prompt-chip" data-prompt="我要选择健身目标">选健身目标</button>
+              <button type="button" class="prompt-chip" data-prompt="我要切换到医疗健康模式">医疗健康</button>
+            </div>
+          </details>
+
+          <div class="chat-options" aria-label="朗读设置">
+            <label class="tts-toggle"><input id="autoSpeakToggle" type="checkbox" checked> 自动朗读</label>
+            <button id="stopSpeakBtn" class="text-button" type="button" hidden>停止朗读</button>
+          </div>
+          <p id="voiceStatus" class="voice-status" role="status" aria-live="polite"></p>
+          <p class="disclaimer">营养数字是估算，仅供参考，不构成医疗建议。食材请确保新鲜、彻底加热。</p>
+          <p id="chatStatus" class="sr-only" role="status"></p>
+        </section>
+      </main>
     </div>
-  </header>
+  </div>
 
-  <main class="page-shell">
-    <section id="authPanel" class="paper-card auth-card" aria-labelledby="authHeading">
-      <p class="section-kicker">从这里开始</p>
-      <h2 id="authHeading">登录你的健康饮食档案</h2>
-      <p class="intro-copy">登录后，冰箱食材、聊天记录和推荐都只属于你。</p>
-
-      <div class="auth-tabs" role="group" aria-label="登录或注册">
-        <button id="loginTab" class="tab-button is-active" type="button" aria-pressed="true">登录</button>
-        <button id="registerTab" class="tab-button" type="button" aria-pressed="false">注册新账号</button>
-      </div>
-
-      <form id="authForm" class="auth-form" novalidate>
-        <label for="username">用户名</label>
-        <input id="username" name="username" autocomplete="username" required maxlength="20" placeholder="例如：小胜">
-        <p class="field-hint">1~20 个字，可以取中文名。</p>
-
-        <label for="password">密码</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72" placeholder="至少 8 位">
-        <p class="field-hint">至少 8 位，最多 72 位。</p>
-
-        <button id="authSubmit" class="primary-button" type="submit">登录</button>
-      </form>
-      <p id="authError" class="form-message is-error" role="alert"></p>
-    </section>
-
-    <section id="chatPanel" class="paper-card chat-card" aria-labelledby="chatHeading" hidden>
-      <div class="chat-head">
-        <div>
-          <p class="section-kicker">FridgeChat</p>
-          <h2 id="chatHeading">今天，怎么吃更合适？</h2>
-        </div>
-        <div class="chat-head-actions">
-          <label class="tts-toggle"><input id="autoSpeakToggle" type="checkbox" checked> 自动朗读</label>
-          <button id="stopSpeakBtn" class="ghost-button" type="button" hidden>停止朗读</button>
-          <button id="newChatBtn" class="ghost-button" type="button">新对话</button>
-        </div>
-      </div>
-
-      <div class="quick-prompts" aria-label="快捷问题">
-        <button type="button" class="prompt-chip" data-prompt="我的冰箱里现在有什么？">看看冰箱</button>
-        <button type="button" class="prompt-chip" data-prompt="今天吃什么？推荐 3 道菜">今天吃什么</button>
-        <button type="button" class="prompt-chip" data-prompt="我想吃牛肉和土豆，有什么推荐？">我想吃牛肉土豆</button>
-        <button type="button" class="prompt-chip" data-prompt="我在增肌，今天练什么？">增肌练什么</button>
-        <button type="button" class="prompt-chip" data-prompt="我在增肌，给我今天的健身建议">今日健身建议</button>
-        <button type="button" class="prompt-chip" data-prompt="我要选择健身目标">选健身目标</button>
-        <button type="button" class="prompt-chip" data-prompt="我要切换到医疗健康模式">医疗健康</button>
-      </div>
-
-      <div id="messages" class="messages" aria-live="polite" aria-label="聊天消息">
-        <div class="empty-note" id="emptyNote">
-          <p class="empty-title">还没开始聊</p>
-          <p>告诉我手边的食材、口味或健康目标，我来帮你把这顿饭安排明白。</p>
-        </div>
-      </div>
-
-      <form id="chatForm" class="composer">
-        <label class="sr-only" for="messageInput">输入消息</label>
-        <textarea id="messageInput" name="message" rows="2" maxlength="2000" placeholder="比如：今天怎么吃更合适？" required></textarea>
-        <button id="voiceBtn" class="voice-button" type="button" aria-label="按住说话，松开结束" aria-pressed="false">按住说话</button>
-        <button id="sendBtn" class="primary-button send-button" type="submit">发送</button>
-      </form>
-      <p id="voiceStatus" class="voice-status" role="status" aria-live="polite"></p>
-      <p class="disclaimer">营养数字是估算，仅供参考，不构成医疗建议。食材请确保新鲜、彻底加热。</p>
-      <p id="chatStatus" class="sr-only" role="status"></p>
-    </section>
-  </main>
-
-  <footer class="site-footer">FridgeChef · 每一餐都算数</footer>
   <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
     <div class="offline-card">
       <p class="offline-kicker">当前离线</p>
