@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的菜谱 · FridgeChef</title>
+  <link rel="stylesheet" href="/static/chat.css">
+  <link rel="stylesheet" href="/static/recipes.css">
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">跳到主要内容</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">FC</span>
+        <p class="recipe-brand-title">FridgeChef <span>饮食健康管家</span></p>
+      </div>
+      <nav class="recipe-nav" aria-label="我的菜谱页面导航">
+        <a class="ghost-button recipe-nav-link" href="/ui">返回聊天</a>
+        <a class="ghost-button recipe-nav-link" href="/ui/recipes/new">制定菜谱</a>
+        <a class="ghost-button recipe-nav-link" href="/ui/progress">今日进度</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="mainContent" class="page-shell my-recipes-page">
+    <header class="recipe-intro my-recipes-intro">
+      <div>
+        <p class="section-kicker">我的菜谱</p>
+        <h1>你写下的菜，下次还认路</h1>
+        <p class="recipe-lede">这里只放你自己制定和保存的菜谱。别人看不见，随时可以改或删。</p>
+      </div>
+      <a class="primary-button my-recipes-create" href="/ui/recipes/new">制定新菜谱</a>
+    </header>
+
+    <p id="myLoading" class="paper-card recipe-state" role="status">正在读取你的菜谱…</p>
+
+    <div id="myError" class="paper-card recipe-state is-error" role="alert" hidden>
+      <p id="myErrorText"></p>
+      <div class="recipe-error-actions">
+        <button id="myRetryBtn" class="ghost-button" type="button">重新加载</button>
+        <a class="ghost-button recipe-nav-link" href="/ui">返回聊天</a>
+      </div>
+    </div>
+
+    <div id="myContent" hidden>
+      <p id="mySummary" class="my-summary"></p>
+      <p id="myStatus" class="form-status my-status" role="status" aria-live="polite"></p>
+
+      <section id="myEmpty" class="paper-card recipe-empty" aria-labelledby="myEmptyTitle" hidden>
+        <p class="section-kicker">还空着</p>
+        <h2 id="myEmptyTitle">这里会放你写下的菜</h2>
+        <p>先选几样食材，让 FridgeChef 帮你写第一份菜谱。保存后会出现在这里。</p>
+        <a class="primary-button recipe-empty-link" href="/ui/recipes/new">制定第一份菜谱</a>
+      </section>
+
+      <ul id="recipeList" class="my-recipe-list" aria-label="我的菜谱"></ul>
+      <p class="page-disclaimer">营养数据为估算，仅供参考，不构成医疗建议。</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">FridgeChef · 自己写下的味道，值得再做一次</footer>
+  <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
+    <div class="offline-card">
+      <p class="offline-kicker">当前离线</p>
+      <h2 id="offlineTitle">页面已打开，但暂时无法使用 FridgeChef</h2>
+      <p id="offlineDesc">FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。</p>
+      <button id="offlineRetryBtn" class="primary-button" type="button">重新检测</button>
+      <p id="offlineRetryStatus" class="offline-retry-status" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+  <script src="/static/locales.js" defer></script>
+  <script src="/static/i18n.js" defer></script>
+  <script src="/static/online-gate.js" defer></script>
+  <script src="/static/my-recipes.js" defer></script>
+</body>
+</html>

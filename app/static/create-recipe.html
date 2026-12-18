@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>制定菜谱 · FridgeChef</title>
+  <link rel="stylesheet" href="/static/chat.css">
+  <link rel="stylesheet" href="/static/recipes.css">
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">跳到主要内容</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">FC</span>
+        <p class="recipe-brand-title">FridgeChef <span>饮食健康管家</span></p>
+      </div>
+      <nav class="recipe-nav" aria-label="制定菜谱页面导航">
+        <a class="ghost-button recipe-nav-link" href="/ui">返回聊天</a>
+        <a class="ghost-button recipe-nav-link" href="/ui/my-recipes">我的菜谱</a>
+        <a class="ghost-button recipe-nav-link" href="/ui/progress">今日进度</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="mainContent" class="page-shell recipe-workbench">
+    <header class="recipe-intro">
+      <p class="section-kicker">制定菜谱</p>
+      <h1>把想吃的，写成一道菜</h1>
+      <p class="recipe-lede">勾上冰箱里有的，再写下想吃的。生成后可以先改用料、步骤和营养，满意了再收进「我的菜谱」。</p>
+    </header>
+
+    <p id="createLoading" class="paper-card recipe-state" role="status">正在读取冰箱食材…</p>
+
+    <div id="createError" class="paper-card recipe-state is-error" role="alert" hidden>
+      <p id="createErrorText"></p>
+      <div class="recipe-error-actions">
+        <button id="createRetryBtn" class="ghost-button" type="button">重新加载</button>
+        <a class="ghost-button recipe-nav-link" href="/ui">返回聊天</a>
+      </div>
+    </div>
+
+    <div id="createWorkspace" hidden>
+      <div class="create-layout">
+        <form id="ingredientForm" class="paper-card picker-card" novalidate>
+          <p class="section-kicker">第一步 选食材</p>
+          <h2 id="pickerTitle">今天想吃什么</h2>
+
+          <fieldset class="ingredient-pick-group">
+            <legend>冰箱里有的</legend>
+            <p class="picker-help">勾上现在有的，可以多选。</p>
+            <div id="pantryList" class="pantry-picks"></div>
+            <p id="pantryEmpty" class="inline-empty" hidden>冰箱里还没有食材。你还可以在下面写想吃的。</p>
+          </fieldset>
+
+          <div class="recipe-field">
+            <label for="extraIngredients">冰箱里没有的，也可以写</label>
+            <textarea id="extraIngredients" rows="2" maxlength="500" placeholder="比如：牛腩、番茄、土豆"></textarea>
+            <p class="picker-help">用逗号、顿号或换行分开。</p>
+          </div>
+
+          <div class="picker-options">
+            <div class="recipe-field">
+              <label for="goalSelect">目标</label>
+              <select id="goalSelect">
+                <option value="">跟随健身档案</option>
+                <option value="gain_muscle">增肌</option>
+                <option value="gain_weight">增重</option>
+                <option value="lose_fat">减脂</option>
+                <option value="lose_weight">减肥</option>
+                <option value="body_recomp">塑形</option>
+                <option value="maintain">保持</option>
+              </select>
+            </div>
+            <div class="recipe-field">
+              <label for="servingsInput">份数</label>
+              <input id="servingsInput" type="number" min="1" max="10" step="1" value="2" inputmode="numeric">
+            </div>
+          </div>
+
+          <div class="recipe-field">
+            <label for="cuisineInput">口味或菜系 <span class="optional">可不填</span></label>
+            <input id="cuisineInput" type="text" maxlength="30" placeholder="比如：家常、清淡">
+          </div>
+
+          <div class="recipe-form-action">
+            <button id="generateBtn" class="primary-button" type="submit">生成菜谱</button>
+            <p id="generateStatus" class="form-status" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+
+        <section id="previewEmpty" class="paper-card preview-empty" aria-labelledby="previewEmptyTitle">
+          <p class="section-kicker">第二步 预览</p>
+          <h2 id="previewEmptyTitle">生成后，菜谱会出现在这里</h2>
+          <p>菜名、用料、步骤和每份营养估算都能改，保存之前会先让你看一遍。</p>
+          <p class="preview-empty-note">点左边的「生成菜谱」开始。</p>
+        </section>
+
+        <section id="recipeEditor" class="paper-card editor-card" aria-labelledby="editorTitle" hidden>
+          <header class="editor-head">
+            <div>
+              <p class="section-kicker">第二步 预览并调整</p>
+              <h2 id="editorTitle">这份菜谱，还能再改</h2>
+            </div>
+            <p class="editor-hint">每份营养为估算。</p>
+          </header>
+
+          <form id="draftForm" class="draft-form" novalidate>
+            <div class="recipe-field">
+              <label for="draftTitle">菜名</label>
+              <input id="draftTitle" type="text" maxlength="40" required>
+            </div>
+            <div class="recipe-field">
+              <label for="draftDescription">一句简介 <span class="optional">可不填</span></label>
+              <textarea id="draftDescription" rows="2" maxlength="200"></textarea>
+            </div>
+
+            <div class="draft-meta-grid">
+              <div class="recipe-field">
+                <label for="draftTime">预计用时（分钟）</label>
+                <input id="draftTime" type="number" min="5" max="180" step="1" required inputmode="numeric">
+              </div>
+              <div class="recipe-field">
+                <label for="draftDifficulty">难度</label>
+                <select id="draftDifficulty" required>
+                  <option value="easy">简单</option>
+                  <option value="medium">中等</option>
+                </select>
+              </div>
+              <div class="recipe-field">
+                <label for="draftServings">份数</label>
+                <input id="draftServings" type="number" min="1" max="10" step="1" required inputmode="numeric">
+              </div>
+            </div>
+
+            <div class="nutrition-grid">
+              <div class="recipe-field">
+                <label for="draftCalories">每份热量（kcal）</label>
+                <input id="draftCalories" type="number" min="0" max="5000" step="1" required inputmode="numeric">
+              </div>
+              <div class="recipe-field">
+                <label for="draftProtein">蛋白质（g）</label>
+                <input id="draftProtein" type="number" min="0" max="500" step="0.1" required inputmode="decimal">
+              </div>
+              <div class="recipe-field">
+                <label for="draftCarbs">碳水（g） <span class="optional">可不填</span></label>
+                <input id="draftCarbs" type="number" min="0" max="1000" step="0.1" inputmode="decimal">
+              </div>
+              <div class="recipe-field">
+                <label for="draftFat">脂肪（g） <span class="optional">可不填</span></label>
+                <input id="draftFat" type="number" min="0" max="1000" step="0.1" inputmode="decimal">
+              </div>
+            </div>
+
+            <fieldset class="draft-section">
+              <legend>用料</legend>
+              <div class="ingredient-row-head" aria-hidden="true">
+                <span>食材</span><span>用量</span><span>单位</span><span></span>
+              </div>
+              <div id="ingredientRows" class="edit-rows"></div>
+              <button id="addIngredientBtn" class="ghost-button" type="button">加一样用料</button>
+            </fieldset>
+
+            <fieldset class="draft-section">
+              <legend>步骤</legend>
+              <div id="stepRows" class="step-edit-rows"></div>
+              <button id="addStepBtn" class="ghost-button" type="button">加一步</button>
+            </fieldset>
+
+            <p class="recipe-note">营养数据为估算，仅供参考，不构成医疗建议。食材请确保新鲜、彻底加热。</p>
+
+            <div class="recipe-form-action">
+              <button id="saveBtn" class="primary-button" type="submit">保存到我的菜谱</button>
+              <p id="saveStatus" class="form-status" role="status" aria-live="polite"></p>
+            </div>
+            <p id="savedActions" class="saved-actions" hidden>
+              <a id="savedViewLink" href="/ui/my-recipes">查看这道菜</a>
+              <span aria-hidden="true">·</span>
+              <a href="/ui/my-recipes">去「我的菜谱」看看</a>
+            </p>
+          </form>
+        </section>
+      </div>
+      <p class="page-disclaimer">营养数据为估算，仅供参考，不构成医疗建议。</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">FridgeChef · 把冰箱里的下一顿，先想好</footer>
+  <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
+    <div class="offline-card">
+      <p class="offline-kicker">当前离线</p>
+      <h2 id="offlineTitle">页面已打开，但暂时无法使用 FridgeChef</h2>
+      <p id="offlineDesc">FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。</p>
+      <button id="offlineRetryBtn" class="primary-button" type="button">重新检测</button>
+      <p id="offlineRetryStatus" class="offline-retry-status" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+  <script src="/static/locales.js" defer></script>
+  <script src="/static/i18n.js" defer></script>
+  <script src="/static/online-gate.js" defer></script>
+  <script src="/static/create-recipe.js" defer></script>
+</body>
+</html>
