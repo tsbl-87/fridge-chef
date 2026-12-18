@@ -17,6 +17,7 @@
       <nav class="recipe-nav" aria-label="菜谱页面导航">
         <a class="ghost-button recipe-nav-link" href="/ui">返回聊天</a>
         <a class="ghost-button recipe-nav-link" href="/ui/progress">今日进度</a>
+        <a class="ghost-button recipe-nav-link" href="/ui/favorites">我的收藏</a>
         <a class="ghost-button recipe-nav-link" href="/ui/settings">设置</a>
       </nav>
     </div>
@@ -33,6 +34,11 @@
       <p class="recipe-log-action"><a id="logMealLink" class="primary-button recipe-log-link" href="/ui/progress" hidden>记一餐，更新今日进度</a></p>
       <ul id="recipeMeta" class="recipe-meta" aria-label="菜谱信息"></ul>
       <p id="recipeNutritionNote" class="recipe-nutrition-note" hidden></p>
+      <div class="recipe-favorite-bar">
+        <button id="favoriteBtn" class="ghost-button" type="button" aria-pressed="false" hidden>收藏</button>
+        <a class="ghost-button recipe-favorite-link" href="/ui/favorites">我的收藏</a>
+        <p id="favoriteStatus" class="form-status" role="status" aria-live="polite"></p>
+      </div>
 
       <h2>用料</h2>
       <ul id="ingredientList" class="ingredient-list"></ul>

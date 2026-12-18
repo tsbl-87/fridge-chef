@@ -105,6 +105,12 @@ def my_recipes_ui() -> FileResponse:
     return FileResponse(STATIC_DIR / "my-recipes.html")
 
 
+@app.get("/ui/favorites", include_in_schema=False)
+def favorites_ui() -> FileResponse:
+    """我的收藏页（T-98）：收藏列表、分组、备注、取消与删除。"""
+    return FileResponse(STATIC_DIR / "favorites.html")
+
+
 @app.get("/ui/settings", include_in_schema=False)
 def settings_ui() -> FileResponse:
     """设置页：语言 / 语言播报 / 当前模式。"""

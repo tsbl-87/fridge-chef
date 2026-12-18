@@ -112,6 +112,7 @@ def test_chat_header_links_to_recipe_pages_and_assets_are_served() -> None:
     chat = client.get("/ui").text
     assert 'href="/ui/recipes/new"' in chat
     assert 'href="/ui/my-recipes"' in chat
+    assert 'href="/ui/favorites"' in chat
     for path in (
         "/static/recipes.css",
         "/static/create-recipe.js",
@@ -127,3 +128,41 @@ def test_profile_page_has_dietary_restrictions_and_medical_note_fields() -> None
     script = client.get("/static/profile.js").text
     for token in ("profile.allergens", "profile.dietary_restrictions", "profile.medical_notes"):
         assert token in script
+
+
+def test_favorites_page_groups_notes_and_detail_favorite_control() -> None:
+    page = client.get("/ui/favorites")
+    assert page.status_code == 200
+    for token in (
+        'id="favoritesLoading"',
+        'id="favoritesContent"',
+        'id="favoriteGroups"',
+        'id="groupForm"',
+        'id="groupName"',
+        'id="groupSubmit"',
+        'id="favoritesList"',
+        'id="favoritesEmpty"',
+        'id="favoritesStatus"',
+        "/static/favorites.js",
+    ):
+        assert token in page.text
+    script = client.get("/static/favorites.js").text
+    for token in (
+        'api("/api/recipes/favorites")',
+        'api("/api/recipes/favorites/groups")',
+        'method: "PATCH"',
+        'method: "DELETE"',
+        "data-unfavorite",
+        "data-delete-dish",
+        "改备注 / 分组",
+        "新建分组",
+    ):
+        assert token in script
+
+    recipe_page = client.get("/ui/recipe/1").text
+    assert 'id="favoriteBtn"' in recipe_page
+    assert 'id="favoriteStatus"' in recipe_page
+    assert 'href="/ui/favorites"' in recipe_page
+    recipe_script = client.get("/static/recipe.js").text
+    assert "/favorite" in recipe_script
+    assert "已收藏" in recipe_script and "取消收藏" in recipe_script

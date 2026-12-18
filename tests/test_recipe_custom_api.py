@@ -306,3 +306,38 @@ def test_sqlite_migration_adds_favorite_note_and_group(tmp_path) -> None:
     with engine.connect() as conn:
         columns = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(favorite)")]
         assert "note" in columns and "group_name" in columns
+
+
+def test_favorite_groups_create_list_filter_and_delete(ctx) -> None:
+    client, _engine = ctx
+    headers, _user_id = _register(client, "收藏分组用户")
+    created = client.post(
+        "/api/recipes/favorites/groups", headers=headers, json={"name": " 快手菜 "}
+    )
+    assert created.status_code == 201
+    assert "快手菜" in created.json()["groups"]
+    assert client.post(
+        "/api/recipes/favorites/groups", headers=headers, json={"name": "周末硬菜"}
+    ).status_code == 201
+    groups = client.get("/api/recipes/favorites/groups", headers=headers).json()
+    assert [row["name"] for row in groups] == ["快手菜", "周末硬菜"]
+    assert all(row["count"] == 0 for row in groups)
+
+    favorite = client.post(
+        "/api/recipes/1/favorite",
+        headers=headers,
+        json={"favorite": True, "group_name": "快手菜", "note": "工作日"},
+    ).json()["favorite"]
+    groups = client.get("/api/recipes/favorites/groups", headers=headers).json()
+    assert next(row for row in groups if row["name"] == "快手菜")["count"] == 1
+
+    assert client.delete(
+        "/api/recipes/favorites/groups/快手菜", headers=headers
+    ).status_code == 204
+    assert client.get("/api/recipes/favorites?group=快手菜", headers=headers).json() == []
+    assert "快手菜" not in [
+        row["name"] for row in client.get("/api/recipes/favorites/groups", headers=headers).json()
+    ]
+    saved = client.get("/api/recipes/favorites", headers=headers).json()
+    assert saved[0]["id"] == favorite["id"]
+    assert saved[0]["group_name"] is None

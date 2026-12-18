@@ -278,3 +278,7 @@ class FavoriteToggleRequest(BaseModel):
 class FavoriteUpdate(BaseModel):
     note: str | None = Field(default=None, max_length=300)
     group_name: str | None = Field(default=None, max_length=30)
+
+
+class FavoriteGroupCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=30)
