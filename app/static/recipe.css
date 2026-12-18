@@ -205,3 +205,160 @@
   flex: 1 1 180px;
   margin: 0;
 }
+
+
+.cooking-panel {
+  margin-top: 30px;
+  padding-top: 24px;
+  border-top: 1px solid #d8d0be;
+}
+
+.cooking-lede {
+  margin: 0 0 14px;
+  color: #5d6b61;
+  line-height: 1.7;
+}
+
+.cooking-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.cooking-form label {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.cooking-form > label,
+.cooking-form > select,
+.cooking-form > input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.cooking-form > label {
+  flex-basis: 100%;
+  margin-bottom: -7px;
+}
+
+.cooking-form select,
+.cooking-form input {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #7e8f82;
+  border-radius: 8px;
+  background: #fff;
+  color: #152219;
+  font: inherit;
+}
+
+.cooking-form .ghost-button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #2f6f49;
+  border-radius: 8px;
+  background: #fff;
+  color: #1d6b43;
+  font-weight: 700;
+}
+
+.cooking-form .ghost-button:hover:not(:disabled) {
+  background: #edf5ef;
+}
+
+.cooking-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.cooking-question-chip {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid #b8c8ba;
+  border-radius: 8px;
+  background: #f6f8f5;
+  color: #35463a;
+  font: inherit;
+  font-size: 0.86rem;
+}
+
+.cooking-question-chip:hover {
+  background: #e6f0e8;
+}
+
+.cooking-answer {
+  margin: 12px 0 0;
+  padding: 13px 15px;
+  border: 1px solid #b8cdbd;
+  border-radius: 10px;
+  background: #eff6f0;
+  line-height: 1.75;
+}
+
+.cooking-timer-status {
+  min-height: 1.5em;
+  margin: 10px 0 0;
+  color: #1d6b43;
+  font-size: 0.9rem;
+}
+
+.cooking-guide {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.cooking-guide-step {
+  padding: 12px 14px;
+  border: 1px solid #d8d0be;
+  border-radius: 10px;
+  background: #faf7ee;
+}
+
+.cooking-guide-head {
+  margin: 0 0 5px;
+  font-weight: 800;
+}
+
+.cooking-timer-button {
+  min-height: 44px;
+  margin: 2px 0 8px;
+  padding: 8px 14px;
+  border: 1px solid #1d6b43;
+  border-radius: 8px;
+  background: #1d6b43;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+}
+
+.cooking-timer-button:hover:not(:disabled) {
+  background: #175738;
+}
+
+.cooking-tip,
+.cooking-pitfall,
+.cooking-safety {
+  margin: 5px 0 0;
+  line-height: 1.65;
+  font-size: 0.88rem;
+}
+
+.cooking-tip { color: #35463a; }
+.cooking-pitfall { color: #7c352c; }
+.cooking-safety { color: #5d6b61; }
+
+@media (max-width: 600px) {
+  .cooking-form > label,
+  .cooking-form > select,
+  .cooking-form > input,
+  .cooking-form .ghost-button {
+    flex-basis: 100%;
+  }
+}
