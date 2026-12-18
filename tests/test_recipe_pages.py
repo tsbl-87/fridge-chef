@@ -162,7 +162,8 @@ def test_favorites_page_groups_notes_and_detail_favorite_control() -> None:
     recipe_page = client.get("/ui/recipe/1").text
     assert 'id="favoriteBtn"' in recipe_page
     assert 'id="favoriteStatus"' in recipe_page
-    assert 'href="/ui/favorites"' in recipe_page
+    assert 'href="/ui/favorites"' not in recipe_page
+    assert "我的收藏" not in recipe_page
     recipe_script = client.get("/static/recipe.js").text
     assert "/favorite" in recipe_script
     assert "已收藏" in recipe_script and "取消收藏" in recipe_script
