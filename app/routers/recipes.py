@@ -91,6 +91,7 @@ def recommend(
     )
     goal = payload.goal or current_user.goal
     tastes = payload.taste or current_user.taste_prefs or []
+    context = build_nutrition_context(current_user, goal_override=goal)
 
     remaining_kcal: float | None = None
     if payload.craving and current_user.daily_calorie_target is not None:
@@ -114,6 +115,7 @@ def recommend(
         craving=payload.craving,
         remaining_kcal=remaining_kcal,
         exclude_allergens=current_user.allergens or [],
+        exclude_ingredient_terms=context.avoid_terms,
     )
     result: dict = {"recommendations": rows, "engine": "rule"}
     if payload.craving:
