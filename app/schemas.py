@@ -123,6 +123,12 @@ class CookingQuestionRequest(BaseModel):
     step_index: int | None = Field(default=None, ge=1, le=100)
 
 
+class HealthDietRequest(BaseModel):
+    question: str | None = Field(default=None, max_length=500)
+    focus: str | None = Field(default=None, max_length=30)
+    limit: int = Field(default=5, ge=1, le=10)
+
+
 Sex = Literal["male", "female"]
 ActivityLevel = Literal["sedentary", "light", "moderate", "active", "very_active"]
 FitnessSubGoal = Literal["gain_muscle", "gain_weight", "lose_fat", "lose_weight", "body_recomp"]
