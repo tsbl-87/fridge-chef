@@ -26,6 +26,13 @@
   const newChatBtn = $("newChatBtn");
   const logoutBtn = $("logoutBtn");
   const chatStatus = $("chatStatus");
+  const voiceLabel = $("voiceLabel");
+  const topbarNewChatBtn = $("topbarNewChatBtn");
+  const sidebarToggleBtn = $("sidebarToggleBtn");
+  const sidebarCloseBtn = $("sidebarCloseBtn");
+  const sidebarBackdrop = $("sidebarBackdrop");
+  const appSidebar = $("appSidebar");
+  const modeTabs = Array.from(document.querySelectorAll(".mode-tab"));
 
   let mode = "login";
   let busy = false;
@@ -84,6 +91,8 @@
     userBox.hidden = true;
     authPanel.hidden = false;
     messageInput.value = "";
+    document.body.classList.remove("is-authenticated");
+    setSidebarOpen(false);
   }
 
   function scrollMessages() {
@@ -98,7 +107,7 @@
     const recording = voiceState === "recording";
     voiceBtn.classList.toggle("is-listening", recording);
     voiceBtn.setAttribute("aria-pressed", String(recording));
-    voiceBtn.textContent = recording ? "正在听，松开" : "按住说话";
+    if (voiceLabel) voiceLabel.textContent = recording ? "正在听，松开" : "按住说话";
     voiceBtn.disabled = busy || voiceState === "transcribing";
   }
 
@@ -431,10 +440,12 @@
     note.appendChild(titleLine);
     note.appendChild(textLine);
     messagesBox.appendChild(note);
+    messagesBox.hidden = true;
   }
 
   function addMessage(role, text) {
     removeEmptyNotes();
+    messagesBox.hidden = false;
     const row = document.createElement("div");
     row.className = "message-row " + (role === "user" ? "is-user" : "is-assistant");
 
@@ -461,6 +472,7 @@
     voiceBtn.disabled = value;
     messageInput.disabled = value;
     newChatBtn.disabled = value;
+    if (topbarNewChatBtn) topbarNewChatBtn.disabled = value;
     if (value) stopVoiceInput();
     chatStatus.textContent = value ? "冰箱助手正在想，请稍等。" : "回复完成。";
     updateVoiceUi();
@@ -505,6 +517,7 @@
     authPanel.hidden = true;
     chatPanel.hidden = false;
     userBox.hidden = false;
+    document.body.classList.add("is-authenticated");
     userName.textContent = username || "";
     setVoiceStatus("");
     updateVoiceUi();
@@ -679,6 +692,50 @@
   registerTab.addEventListener("click", () => setMode("register"));
   authForm.addEventListener("submit", handleAuthSubmit);
 
+  function setSidebarOpen(open) {
+    if (!sidebarToggleBtn || !sidebarBackdrop) return;
+    const isOpen = Boolean(open) && document.body.classList.contains("is-authenticated");
+    document.body.classList.toggle("sidebar-open", isOpen);
+    sidebarToggleBtn.setAttribute("aria-expanded", String(isOpen));
+    sidebarBackdrop.hidden = !isOpen;
+    if (isOpen && sidebarCloseBtn) sidebarCloseBtn.focus();
+    if (!isOpen && appSidebar && appSidebar.contains(document.activeElement)) sidebarToggleBtn.focus();
+  }
+
+  if (sidebarToggleBtn) {
+    sidebarToggleBtn.addEventListener("click", () => setSidebarOpen(true));
+  }
+  if (sidebarCloseBtn) {
+    sidebarCloseBtn.addEventListener("click", () => setSidebarOpen(false));
+  }
+  if (sidebarBackdrop) {
+    sidebarBackdrop.addEventListener("click", () => setSidebarOpen(false));
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && document.body.classList.contains("sidebar-open")) {
+      setSidebarOpen(false);
+    }
+  });
+
+  function setChatMode(nextMode) {
+    const isPlan = nextMode === "plan";
+    for (const tab of modeTabs) {
+      const active = tab.dataset.chatMode === nextMode;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-pressed", String(active));
+    }
+    for (const chip of document.querySelectorAll(".quick-prompts [data-mode]")) {
+      chip.hidden = chip.dataset.mode !== nextMode;
+    }
+    messageInput.placeholder = isPlan
+      ? "说说你的饮食目标、忌口和今天的安排…"
+      : "说说今天吃了什么，或现在想吃什么…";
+  }
+
+  for (const tab of modeTabs) {
+    tab.addEventListener("click", () => setChatMode(tab.dataset.chatMode || "chat"));
+  }
+
   chatForm.addEventListener("submit", (event) => {
     event.preventDefault();
     sendMessage(messageInput.value);
@@ -719,14 +776,15 @@
     }
   });
 
-  document.querySelectorAll(".prompt-chip").forEach((chip) => {
+  document.querySelectorAll("[data-prompt]").forEach((chip) => {
     chip.addEventListener("click", () => {
       messageInput.value = chip.dataset.prompt || "";
       messageInput.focus();
+      setSidebarOpen(false);
     });
   });
 
-  newChatBtn.addEventListener("click", async () => {
+  async function startNewChat() {
     if (busy) return;
     if (!window.confirm("清空聊天记录并开始新对话？")) return;
     stopSpeaking();
@@ -742,7 +800,10 @@
     } catch (_error) {
       chatStatus.textContent = "清空聊天记录失败，请稍后重试。";
     }
-  });
+  }
+
+  newChatBtn.addEventListener("click", startNewChat);
+  if (topbarNewChatBtn) topbarNewChatBtn.addEventListener("click", startNewChat);
 
   logoutBtn.addEventListener("click", () => {
     showAuth();
@@ -764,5 +825,6 @@
   }
 
   setMode("login");
+  setChatMode("chat");
   checkToken();
 })();
