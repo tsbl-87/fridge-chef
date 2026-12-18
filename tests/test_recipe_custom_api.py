@@ -341,3 +341,44 @@ def test_favorite_groups_create_list_filter_and_delete(ctx) -> None:
     saved = client.get("/api/recipes/favorites", headers=headers).json()
     assert saved[0]["id"] == favorite["id"]
     assert saved[0]["group_name"] is None
+
+
+def test_favorite_profile_and_favorite_first_recommendation(ctx) -> None:
+    client, _engine = ctx
+    headers, _user_id = _register(client, "收藏画像推荐用户")
+    empty = client.get("/api/recipes/favorites/profile", headers=headers).json()
+    assert empty["favorite_count"] == 0
+    assert empty["favorite_ids"] == []
+    assert "还没有收藏" in empty["summary"]
+    for name in ("鸡蛋", "番茄"):
+        assert client.post(
+            "/api/pantry/items", headers=headers, json={"name": name, "quantity": 1, "unit": "份"}
+        ).status_code in {200, 201}
+
+    before = client.post(
+        "/api/recipes/recommend", headers=headers, json={"limit": 5}
+    ).json()["recommendations"]
+    assert len(before) >= 2
+    chosen = before[-1]
+    chosen_id = chosen["recipe"]["id"]
+    assert client.post(
+        f"/api/recipes/{chosen_id}/favorite",
+        headers=headers,
+        json={"favorite": True, "note": "喜欢的口味"},
+    ).status_code == 200
+
+    profile = client.get("/api/recipes/favorites/profile", headers=headers).json()
+    assert profile["favorite_count"] == 1
+    assert profile["favorite_ids"] == [chosen_id]
+    assert profile["top_flavors"] == chosen["recipe"]["flavor_tags"]
+    assert profile["top_ingredients"]
+    assert profile["summary"]
+
+    after = client.post(
+        "/api/recipes/recommend", headers=headers, json={"limit": 5}
+    ).json()["recommendations"]
+    assert after[0]["recipe"]["id"] == chosen_id
+    assert after[0]["is_favorite"] is True
+    assert "你收藏过的菜" in after[0]["reason"]
+    assert len(after) == len(before)
+    assert all(row["is_favorite"] is False for row in after[1:])

@@ -6,6 +6,7 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 from app.models import Recipe
+from app.services.favorite_profile import favorite_profile_fit
 
 
 def _norm(name: str) -> str:
@@ -110,6 +111,9 @@ def recommend_recipes(
     remaining_kcal: float | None = None,
     exclude_allergens: Sequence[str] | None = None,
     exclude_ingredient_terms: Sequence[str] | None = None,
+    favorite_recipe_ids: Sequence[int] | None = None,
+    favorite_profile: dict[str, Any] | None = None,
+    diversify: bool = True,
 ) -> list[dict[str, Any]]:
     """返回排序后的推荐条目（每项含 recipe / 分数 / 匹配 / 缺料）。"""
     if limit <= 0:
@@ -121,6 +125,7 @@ def recommend_recipes(
     extra_set = _name_set(extra)
     banned = _name_set(exclude_allergens or [])
     avoid_terms = [str(term).strip() for term in (exclude_ingredient_terms or []) if str(term).strip()]
+    favorite_ids = {int(value) for value in (favorite_recipe_ids or [])}
     want_taste = bool(taste_prefs)
 
     rows: list[dict[str, Any]] = []
@@ -140,6 +145,8 @@ def recommend_recipes(
         rnorm = rating_norm(recipe)
         used = _name_set(_ingredient_names(recipe))
         wish = len(extra_set & used) / len(extra_set) if extra_set else 0.0
+        profile_fit = favorite_profile_fit(recipe, favorite_profile)
+        is_favorite = recipe.id in favorite_ids
 
         if want_taste:
             total = 0.40 * mscore + 0.25 * (gfit if goal else 0.5) + 0.25 * (tfit or 0.0) + 0.10 * rnorm
@@ -154,6 +161,10 @@ def recommend_recipes(
             reason = f"用上了 {len(matched)} 种现有食材，还差 {len(missing)} 种"
         else:
             reason = "现有食材还不够，可以先把它当作目标菜"
+        if is_favorite:
+            reason = "你收藏过的菜；" + reason
+        elif profile_fit is not None and profile_fit >= 0.3:
+            reason = "和你收藏的口味、主食材风格接近；" + reason
 
         rows.append({
             "recipe": recipe,
@@ -162,13 +173,27 @@ def recommend_recipes(
             "taste_fit": None if tfit is None else round(tfit, 3),
             "rating_norm": round(rnorm, 3),
             "wish_score": round(wish, 3),
+            "profile_fit": profile_fit,
+            "is_favorite": is_favorite,
             "matched_ingredients": matched,
             "missing_ingredients": missing,
             "reason": reason,
             "_total": total,
         })
 
-    if extra_set:
+    if favorite_ids or favorite_profile:
+        rows.sort(
+            key=lambda row: (
+                -int(row["is_favorite"]),
+                -row["wish_score"] if extra_set else 0,
+                -(row["profile_fit"] or 0),
+                -row["_total"],
+                len(row["missing_ingredients"]),
+                row["recipe"].time_minutes or 0,
+                row["recipe"].title,
+            )
+        )
+    elif extra_set:
         # 用户明确写了「还想吃」的食材：先保证这些菜排前面（AC-17a）。
         rows.sort(
             key=lambda row: (
@@ -190,4 +215,22 @@ def recommend_recipes(
         )
     for row in rows:
         row.pop("_total", None)
+    if diversify and limit > 1 and len(rows) > 1:
+        favorite_rows = [row for row in rows if row["is_favorite"]]
+        other_rows = [row for row in rows if not row["is_favorite"]]
+        chosen = favorite_rows[:limit]
+        remaining = other_rows[:]
+        while len(chosen) < limit and remaining:
+            used = {
+                (row["recipe"].flavor_tags or row["recipe"].tags or [row["recipe"].title])[0]
+                for row in chosen
+            }
+            pick = 0
+            for index, row in enumerate(remaining):
+                key = (row["recipe"].flavor_tags or row["recipe"].tags or [row["recipe"].title])[0]
+                if key not in used:
+                    pick = index
+                    break
+            chosen.append(remaining.pop(pick))
+        return chosen[:limit]
     return rows[:limit]
