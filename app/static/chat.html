@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FridgeChef 饮食健康管家</title>
+  <title>FridgeChef 健康饮食管家</title>
   <link rel="stylesheet" href="/static/chat.css">
 </head>
 <body>
@@ -12,14 +12,14 @@
       <div class="brand-block">
         <span class="brand-mark" aria-hidden="true">FC</span>
         <div>
-          <h1>FridgeChef <span>饮食健康管家</span></h1>
-          <p class="tagline">把冰箱里的剩菜，变成今晚的一桌饭。</p>
+          <h1>FridgeChef <span>健康饮食管家</span></h1>
+          <p class="tagline">把今天吃明白，把身体照顾好。</p>
         </div>
       </div>
       <div id="userBox" class="user-box" hidden>
         <span id="userName"></span>
         <a class="ghost-button header-link" href="/ui/profile">健身档案</a>
-        <a class="ghost-button header-link" href="/ui/progress">今日进度</a>
+        <a class="ghost-button header-link" href="/ui/progress">健康总览</a>
         <a class="ghost-button header-link" href="/ui/recipes/new">制定菜谱</a>
         <a class="ghost-button header-link" href="/ui/my-recipes">我的菜谱</a>
         <a class="ghost-button header-link" href="/ui/favorites">我的收藏</a>
@@ -33,7 +33,7 @@
   <main class="page-shell">
     <section id="authPanel" class="paper-card auth-card" aria-labelledby="authHeading">
       <p class="section-kicker">从这里开始</p>
-      <h2 id="authHeading">登录你的冰箱</h2>
+      <h2 id="authHeading">登录你的健康饮食档案</h2>
       <p class="intro-copy">登录后，冰箱食材、聊天记录和推荐都只属于你。</p>
 
       <div class="auth-tabs" role="group" aria-label="登录或注册">
@@ -59,7 +59,7 @@
       <div class="chat-head">
         <div>
           <p class="section-kicker">FridgeChat</p>
-          <h2 id="chatHeading">今天，冰箱里有什么？</h2>
+          <h2 id="chatHeading">今天，怎么吃更合适？</h2>
         </div>
         <div class="chat-head-actions">
           <label class="tts-toggle"><input id="autoSpeakToggle" type="checkbox" checked> 自动朗读</label>
@@ -81,13 +81,13 @@
       <div id="messages" class="messages" aria-live="polite" aria-label="聊天消息">
         <div class="empty-note" id="emptyNote">
           <p class="empty-title">还没开始聊</p>
-          <p>先问一句「今天吃什么」，或者直接说冰箱里有什么食材。</p>
+          <p>告诉我手边的食材、口味或健康目标，我来帮你把这顿饭安排明白。</p>
         </div>
       </div>
 
       <form id="chatForm" class="composer">
         <label class="sr-only" for="messageInput">输入消息</label>
-        <textarea id="messageInput" name="message" rows="2" maxlength="2000" placeholder="比如：今天吃什么？" required></textarea>
+        <textarea id="messageInput" name="message" rows="2" maxlength="2000" placeholder="比如：今天怎么吃更合适？" required></textarea>
         <button id="voiceBtn" class="voice-button" type="button" aria-label="按住说话，松开结束" aria-pressed="false">按住说话</button>
         <button id="sendBtn" class="primary-button send-button" type="submit">发送</button>
       </form>
@@ -97,7 +97,7 @@
     </section>
   </main>
 
-  <footer class="site-footer">FridgeChef · 让冰箱里的食材都有下一顿</footer>
+  <footer class="site-footer">FridgeChef · 每一餐都算数</footer>
   <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
     <div class="offline-card">
       <p class="offline-kicker">当前离线</p>

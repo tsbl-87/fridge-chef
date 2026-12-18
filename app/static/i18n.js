@@ -7,9 +7,9 @@
     "ru", "ar", "hi", "th", "vi", "id", "tr", "nl", "pl", "sv", "uk", "cs", "da",
   ];
   const EN = {
-    "FridgeChef 饮食健康管家": "FridgeChef Diet & Health Assistant",
+    "FridgeChef 健康饮食管家": "FridgeChef Diet & Health Assistant",
     "FridgeChef · 让冰箱里的食材都有下一顿": "FridgeChef · Every fridge ingredient deserves its next meal",
-    "饮食健康管家": "Diet & Health Assistant",
+    "健康饮食管家": "Diet & Health Assistant",
     "把冰箱里的剩菜，变成今晚的一桌饭。": "Turn fridge leftovers into tonight’s dinner.",
     "健身档案": "Fitness profile",
     "菜谱步骤朗读": "Read recipe steps",
@@ -143,9 +143,9 @@
     "只做健康信息参考，不诊断、不开药、不能替代医生。要改模式，去聊天里说「医疗健康」或「选择健身目标」。": "General health information only; no diagnosis, prescriptions or replacement for a doctor. To change mode, say “Medical health” or “Choose fitness goals” in chat.",
   };
   const ES = {
-    "FridgeChef 饮食健康管家": "FridgeChef Asistente de Dieta y Salud",
+    "FridgeChef 健康饮食管家": "FridgeChef Asistente de Dieta y Salud",
     "FridgeChef · 让冰箱里的食材都有下一顿": "FridgeChef · Cada ingrediente tiene su próxima comida",
-    "饮食健康管家": "Asistente de Dieta y Salud",
+    "健康饮食管家": "Asistente de Dieta y Salud",
     "把冰箱里的剩菜，变成今晚的一桌饭。": "Convierte las sobras de la nevera en la cena de hoy.",
     "健身档案": "Perfil de fitness",
     "菜谱步骤朗读": "Leer pasos de la receta",
@@ -279,6 +279,29 @@
     "只做健康信息参考，不诊断、不开药，不能替代医生。要改模式，去聊天里说「医疗健康」或「选择健身目标」。": "Solo información general de salud; no diagnostica, no receta medicación ni sustituye a un médico. Para cambiar de modo, di «Salud médica» o «Elegir objetivos de fitness» en el chat.",
   };
   const dictionaries = { "zh-CN": {}, en: EN, es: ES, ...(window.FridgeChefLocales || {}) };
+  Object.assign(EN, {
+    "把今天吃明白，把身体照顾好。": "Know what you eat today. Care for your body.",
+    "今天，怎么吃更合适？": "How should we eat better today?",
+    "告诉我手边的食材、口味或健康目标，我来帮你把这顿饭安排明白。": "Tell me what you have, what you like, or your health goal, and I’ll help sort out this meal.",
+    "比如：今天怎么吃更合适？": "e.g. What would be a better way to eat today?",
+    "FridgeChef · 每一餐都算数": "FridgeChef · Every meal counts",
+    "健康总览": "Health overview",
+    "登录你的健康饮食档案": "Sign in to your healthy eating profile",
+    "今天，吃得怎么样": "How did today’s eating go?",
+    "从吃了什么到身体变化，都放在这一页。记下一餐后，今天的进度会立刻更新。": "From what you ate to how your body changes, it is all on one page. Log a meal and today’s progress updates immediately.",
+  });
+  Object.assign(ES, {
+    "把今天吃明白，把身体照顾好。": "Entiende lo que comes hoy y cuida tu cuerpo.",
+    "今天，怎么吃更合适？": "¿Cómo podemos comer mejor hoy?",
+    "告诉我手边的食材、口味或健康目标，我来帮你把这顿饭安排明白。": "Dime qué tienes, qué te gusta o cuál es tu objetivo de salud, y te ayudo a organizar esta comida.",
+    "比如：今天怎么吃更合适？": "Ej.: ¿Cómo puedo comer mejor hoy?",
+    "FridgeChef · 每一餐都算数": "FridgeChef · Cada comida cuenta",
+    "健康总览": "Resumen de salud",
+    "登录你的健康饮食档案": "Inicia sesión en tu perfil de alimentación saludable",
+    "今天，吃得怎么样": "¿Cómo te fue comiendo hoy?",
+    "从吃了什么到身体变化，都放在这一页。记下一餐后，今天的进度会立刻更新。": "Lo que comiste y los cambios de tu cuerpo están en esta página. Registra una comida y el progreso de hoy se actualiza al instante.",
+  });
+
   const textState = new WeakMap();
   const attrState = new WeakMap();
 
