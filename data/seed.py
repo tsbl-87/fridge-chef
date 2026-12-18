@@ -24,18 +24,25 @@ def seed_recipes(session: Session, recipes: list[dict] | None = None) -> int:
     """导入内置菜谱；已存在（同标题的内置菜谱）就跳过。返回新增数量。"""
     rows = recipes if recipes is not None else load_recipes()
     existing = {
-        r.title
+        r.title: r
         for r in session.exec(
             select(Recipe).where(Recipe.owner_id.is_(None), Recipe.source == "builtin")
         ).all()
     }
     created = 0
     for item in rows:
-        if item["title"] in existing:
+        current = existing.get(item["title"])
+        if current is not None:
+            # 给旧库补上新加的分类字段；不改用户自建菜谱，也不重复插入。
+            if item.get("cuisine") and current.cuisine != item.get("cuisine"):
+                current.cuisine = item["cuisine"]
+            if item.get("meal_scenes") and current.meal_scenes != item.get("meal_scenes"):
+                current.meal_scenes = item["meal_scenes"]
+            session.add(current)
             continue
         recipe = Recipe(**item, source="builtin", is_custom=False, owner_id=None)
         session.add(recipe)
-        existing.add(item["title"])
+        existing[item["title"]] = recipe
         created += 1
     session.commit()
     return created

@@ -91,7 +91,8 @@
 - ✅ T-99/T-100 收藏画像 + 推荐 v4：从收藏提取口味 / 主食材 / 做法 / 营养标签；推荐收藏优先、带 `is_favorite` / `profile_fit` 与理由，结果内兼顾口味多样性；pytest 182 passed
 - ✅ 健康饮食管家整体定位改版：品牌、首页文案、健康总览入口、产品定位文档、系统提示词与 API 描述统一（main f7f3318）
 - ✅ 健康饮食管家首页 UI 改版：按参考图重构为白色 + 深绿侧栏界面（248px 侧栏、居中标题与输入框、三枚建议词、移动抽屉）；在受影响测试、Playwright 截图与响应式检查中通过（`docs/screenshots/health-home-redesigned.png`）
-- ⬜ 下一步：T-101 菜谱多维查询 + T-102 份量换算 / 缺料替代
+- ✅ T-101/T-102 菜谱多维查询 + 换算与替代：`GET /api/recipes?cuisine=&scene=&difficulty=`，`GET /api/recipes/filters`；`/api/recipes/{id}/scale?servings=` 等比例换算用料与营养；`/api/recipes/{id}/substitutions?have=` 给缺料替代；49 道内置菜谱补 `cuisine` 与 `meal_scenes`，旧库自动回填（全量非语音 186 passed）
+- ⬜ 下一步：T-103 烹饪陪伴 + T-104 健身餐单 / 采购清单 + T-105 健康饮食合规 + T-106 被动识图 + T-107 验收
 
 ## 本地运行（需联网使用）
 

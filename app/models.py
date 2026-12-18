@@ -70,6 +70,8 @@ class Recipe(SQLModel, table=True):
     time_minutes: int = 30
     difficulty: str = "easy"  # easy / medium
     tags: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    cuisine: str = ""
+    meal_scenes: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     servings: int = 2
 
     # 每份营养（估算）

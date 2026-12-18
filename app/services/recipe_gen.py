@@ -104,6 +104,8 @@ class RecipeDraft(BaseModel):
     carbs_g: float | None = Field(default=None, ge=0, le=1000)
     fat_g: float | None = Field(default=None, ge=0, le=1000)
     goal_tags: list[FitnessGoal] = Field(default_factory=list, max_length=10)
+    cuisine: str = Field(default="", max_length=30)
+    meal_scenes: list[str] = Field(default_factory=list, max_length=8)
     source: Literal["ai"] = "ai"
     nutrition_notes: str = Field(default="", max_length=200)
     personalization_note: str = Field(default="", max_length=400)

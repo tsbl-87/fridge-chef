@@ -23,6 +23,7 @@ from app.services.favorite_profile import build_favorite_profile
 from app.services.fitness import GOAL_LABELS
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes
+from app.services.recipe_helper import scale_recipe, substitution_advice
 from app.services.recipe_gen import (
     EMPTY_INGREDIENTS_ERROR,
     GENERATION_ERROR,
@@ -50,6 +51,8 @@ def _haystack(recipe: Recipe) -> str:
         recipe.description or "",
         " ".join(recipe.tags or []),
         " ".join(recipe.flavor_tags or []),
+        recipe.cuisine or "",
+        " ".join(recipe.meal_scenes or []),
         names,
     ]).lower()
 
@@ -58,6 +61,9 @@ def _haystack(recipe: Recipe) -> str:
 def list_recipes(
     query: str | None = Query(default=None, max_length=50),
     max_time: int | None = Query(default=None, ge=1, le=300),
+    cuisine: str | None = Query(default=None, max_length=30),
+    scene: str | None = Query(default=None, max_length=30),
+    difficulty: str | None = Query(default=None, max_length=20),
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> list[Recipe]:
@@ -72,7 +78,50 @@ def list_recipes(
     if query and query.strip():
         needle = query.strip().lower()
         recipes = [r for r in recipes if needle in _haystack(r)]
+    if cuisine and cuisine.strip():
+        wanted_cuisine = cuisine.strip()
+        recipes = [r for r in recipes if wanted_cuisine in (r.cuisine or "")]
+    if scene and scene.strip():
+        wanted_scene = scene.strip()
+        recipes = [
+            r for r in recipes
+            if wanted_scene in (r.meal_scenes or []) or wanted_scene in (r.tags or [])
+        ]
+    if difficulty and difficulty.strip():
+        normalized_difficulty = {
+            "简单": "easy", "较简单": "easy", "简单易做": "easy",
+            "中等": "medium", "适中": "medium",
+        }.get(difficulty.strip(), difficulty.strip().lower())
+        recipes = [r for r in recipes if (r.difficulty or "").lower() == normalized_difficulty]
     return recipes
+
+
+@router.get("/filters", summary="菜谱筛选可选值")
+def recipe_filter_options(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    recipes = list(
+        session.exec(
+            select(Recipe).where(
+                or_(Recipe.owner_id.is_(None), Recipe.owner_id == current_user.id)
+            )
+        ).all()
+    )
+    cuisines = sorted({r.cuisine for r in recipes if r.cuisine})
+    scenes: list[str] = []
+    for recipe in recipes:
+        for scene in recipe.meal_scenes or []:
+            if scene not in scenes:
+                scenes.append(scene)
+    return {
+        "cuisines": cuisines,
+        "meal_scenes": scenes,
+        "difficulties": [
+            {"value": "easy", "label": "简单"},
+            {"value": "medium", "label": "中等"},
+        ],
+    }
 
 
 @router.post("/recommend", summary="按食材 + 目标 + 口味推荐")
@@ -172,7 +221,10 @@ async def generate_recipe(
             if references
             else "这次没有检索到可用的网络参考，已按食材和你的个人情况生成。"
         )
-        return draft.model_copy(update={"research_note": research_note})
+        updates = {"research_note": research_note}
+        if payload.cuisine:
+            updates["cuisine"] = payload.cuisine.strip()[:30]
+        return draft.model_copy(update=updates)
     except RecipeGenerationError as exc:
         message = str(exc)
         if message in {EMPTY_INGREDIENTS_ERROR, UNREASONABLE_INGREDIENTS_ERROR}:
@@ -407,9 +459,48 @@ def delete_favorite(
     return Response(status_code=204)
 
 
+@router.get("/{recipe_id}/scale", summary="按人数换算用料和营养")
+def scale_recipe_endpoint(
+    recipe_id: int,
+    servings: float = Query(gt=0, le=50),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    recipe = session.get(Recipe, recipe_id)
+    if recipe is None or not _visible(recipe, current_user):
+        raise HTTPException(status_code=404, detail="菜谱不存在")
+    return scale_recipe(recipe, servings)
+
+
+@router.get("/{recipe_id}/substitutions", summary="缺料替代建议")
+def substitution_options(
+    recipe_id: int,
+    have: list[str] | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    recipe = session.get(Recipe, recipe_id)
+    if recipe is None or not _visible(recipe, current_user):
+        raise HTTPException(status_code=404, detail="菜谱不存在")
+    available: list[str] = []
+    for value in have or []:
+        for part in value.replace("，", ",").replace("、", ",").replace("\n", ",").split(","):
+            text = part.strip()
+            if text and text not in available:
+                available.append(text)
+    if not available:
+        available = list(
+            session.exec(
+                select(PantryItem.name).where(PantryItem.user_id == current_user.id)
+            ).all()
+        )
+    return substitution_advice(recipe, available)
+
+
 _DRAFT_FIELDS = (
     "title", "description", "ingredients", "steps", "time_minutes", "difficulty",
     "servings", "calories_kcal", "protein_g", "carbs_g", "fat_g", "goal_tags",
+    "cuisine", "meal_scenes",
 )
 
 

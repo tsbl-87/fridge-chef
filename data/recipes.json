@@ -48,6 +48,12 @@
     "tasty_score": 4.7,
     "allergens": [
       "egg"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "快手",
+      "一人食",
+      "时令"
     ]
   },
   {
@@ -93,6 +99,10 @@
     "tasty_score": 4.5,
     "allergens": [
       "egg"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "一人食"
     ]
   },
   {
@@ -137,6 +147,10 @@
     "tasty_score": 4.4,
     "allergens": [
       "egg"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "一人食"
     ]
   },
   {
@@ -182,6 +196,11 @@
     "tasty_score": 4.6,
     "allergens": [
       "egg"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "一人食",
+      "时令"
     ]
   },
   {
@@ -226,6 +245,11 @@
     "tasty_score": 4.4,
     "allergens": [
       "egg"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "一人食",
+      "时令"
     ]
   },
   {
@@ -268,6 +292,10 @@
     "tasty_score": 4.3,
     "allergens": [
       "egg"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "一人食"
     ]
   },
   {
@@ -315,7 +343,11 @@
       "酸甜"
     ],
     "tasty_score": 4.8,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "川菜",
+    "meal_scenes": [
+      "一人食"
+    ]
   },
   {
     "title": "清炒西兰花",
@@ -357,7 +389,13 @@
       "清淡"
     ],
     "tasty_score": 4.4,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "快手",
+      "一人食",
+      "时令"
+    ]
   },
   {
     "title": "蒜蓉菠菜",
@@ -398,7 +436,12 @@
       "清淡"
     ],
     "tasty_score": 4.2,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "一人食",
+      "时令"
+    ]
   },
   {
     "title": "蒜蓉生菜",
@@ -439,7 +482,13 @@
       "清淡"
     ],
     "tasty_score": 4.3,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "快手",
+      "一人食",
+      "时令"
+    ]
   },
   {
     "title": "手撕包菜",
@@ -485,7 +534,9 @@
       "香辣"
     ],
     "tasty_score": 4.5,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "家常菜",
+    "meal_scenes": []
   },
   {
     "title": "麻婆豆腐",
@@ -538,7 +589,9 @@
     "tasty_score": 4.8,
     "allergens": [
       "soy"
-    ]
+    ],
+    "cuisine": "川菜",
+    "meal_scenes": []
   },
   {
     "title": "家常豆腐",
@@ -586,7 +639,9 @@
     "tasty_score": 4.5,
     "allergens": [
       "soy"
-    ]
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": []
   },
   {
     "title": "红烧茄子",
@@ -628,6 +683,10 @@
     "tasty_score": 4.4,
     "allergens": [
       "soy"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "聚餐"
     ]
   },
   {
@@ -677,7 +736,9 @@
     "tasty_score": 4.6,
     "allergens": [
       "soy"
-    ]
+    ],
+    "cuisine": "川菜",
+    "meal_scenes": []
   },
   {
     "title": "宫保鸡丁",
@@ -731,6 +792,10 @@
     "allergens": [
       "peanut",
       "soy"
+    ],
+    "cuisine": "川菜",
+    "meal_scenes": [
+      "聚餐"
     ]
   },
   {
@@ -776,7 +841,11 @@
       "清淡"
     ],
     "tasty_score": 4.5,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "西式",
+    "meal_scenes": [
+      "一人食"
+    ]
   },
   {
     "title": "鸡胸肉沙拉",
@@ -829,7 +898,12 @@
       "清淡"
     ],
     "tasty_score": 4.5,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "西式",
+    "meal_scenes": [
+      "一人食",
+      "轻食"
+    ]
   },
   {
     "title": "西兰花炒鸡胸肉",
@@ -877,7 +951,9 @@
       "清淡"
     ],
     "tasty_score": 4.5,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "家常菜",
+    "meal_scenes": []
   },
   {
     "title": "番茄炖牛腩",
@@ -925,7 +1001,11 @@
       "酸甜"
     ],
     "tasty_score": 4.9,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "聚餐"
+    ]
   },
   {
     "title": "红烧牛肉",
@@ -974,6 +1054,10 @@
     "tasty_score": 4.7,
     "allergens": [
       "soy"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "聚餐"
     ]
   },
   {
@@ -1023,7 +1107,9 @@
     "tasty_score": 4.7,
     "allergens": [
       "soy"
-    ]
+    ],
+    "cuisine": "西式",
+    "meal_scenes": []
   },
   {
     "title": "青椒肉丝",
@@ -1067,7 +1153,9 @@
     "tasty_score": 4.6,
     "allergens": [
       "soy"
-    ]
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": []
   },
   {
     "title": "回锅肉",
@@ -1115,6 +1203,11 @@
     "tasty_score": 4.7,
     "allergens": [
       "soy"
+    ],
+    "cuisine": "川菜",
+    "meal_scenes": [
+      "聚餐",
+      "下饭"
     ]
   },
   {
@@ -1163,6 +1256,10 @@
     "tasty_score": 4.8,
     "allergens": [
       "soy"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "聚餐"
     ]
   },
   {
@@ -1211,6 +1308,10 @@
     "tasty_score": 4.7,
     "allergens": [
       "gluten"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "聚餐"
     ]
   },
   {
@@ -1255,6 +1356,10 @@
     "tasty_score": 4.6,
     "allergens": [
       "soy"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "聚餐"
     ]
   },
   {
@@ -1306,6 +1411,10 @@
     "allergens": [
       "seafood",
       "soy"
+    ],
+    "cuisine": "粤菜",
+    "meal_scenes": [
+      "聚餐"
     ]
   },
   {
@@ -1350,7 +1459,9 @@
     "tasty_score": 4.7,
     "allergens": [
       "seafood"
-    ]
+    ],
+    "cuisine": "西式",
+    "meal_scenes": []
   },
   {
     "title": "蒜蓉粉丝蒸虾",
@@ -1400,6 +1511,10 @@
     "allergens": [
       "seafood",
       "soy"
+    ],
+    "cuisine": "粤菜",
+    "meal_scenes": [
+      "聚餐"
     ]
   },
   {
@@ -1445,6 +1560,10 @@
     "allergens": [
       "seafood",
       "egg"
+    ],
+    "cuisine": "粤菜",
+    "meal_scenes": [
+      "一人食"
     ]
   },
   {
@@ -1492,7 +1611,11 @@
       "清淡"
     ],
     "tasty_score": 4.5,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "粤菜",
+    "meal_scenes": [
+      "时令"
+    ]
   },
   {
     "title": "玉米排骨汤",
@@ -1539,7 +1662,11 @@
       "清淡"
     ],
     "tasty_score": 4.5,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "时令"
+    ]
   },
   {
     "title": "香菇青菜",
@@ -1585,7 +1712,11 @@
       "清淡"
     ],
     "tasty_score": 4.3,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "时令"
+    ]
   },
   {
     "title": "凉拌黄瓜",
@@ -1634,6 +1765,11 @@
     "tasty_score": 4.5,
     "allergens": [
       "soy"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "一人食",
+      "时令"
     ]
   },
   {
@@ -1687,6 +1823,11 @@
     "tasty_score": 4.4,
     "allergens": [
       "soy"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "一人食",
+      "时令"
     ]
   },
   {
@@ -1740,6 +1881,10 @@
     "allergens": [
       "egg",
       "soy"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "一人食"
     ]
   },
   {
@@ -1783,6 +1928,10 @@
     "allergens": [
       "gluten",
       "soy"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "一人食"
     ]
   },
   {
@@ -1819,7 +1968,12 @@
       "清淡"
     ],
     "tasty_score": 4.5,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "早餐",
+      "一人食"
+    ]
   },
   {
     "title": "燕麦牛奶杯",
@@ -1869,6 +2023,12 @@
     "allergens": [
       "dairy",
       "gluten"
+    ],
+    "cuisine": "西式",
+    "meal_scenes": [
+      "早餐",
+      "快手",
+      "一人食"
     ]
   },
   {
@@ -1917,6 +2077,11 @@
     "tasty_score": 4.6,
     "allergens": [
       "dairy"
+    ],
+    "cuisine": "西式",
+    "meal_scenes": [
+      "早餐",
+      "一人食"
     ]
   },
   {
@@ -1966,6 +2131,11 @@
     "allergens": [
       "egg",
       "gluten"
+    ],
+    "cuisine": "西式",
+    "meal_scenes": [
+      "早餐",
+      "一人食"
     ]
   },
   {
@@ -2021,6 +2191,11 @@
     "tasty_score": 4.8,
     "allergens": [
       "soy"
+    ],
+    "cuisine": "川菜",
+    "meal_scenes": [
+      "聚餐",
+      "下饭"
     ]
   },
   {
@@ -2071,6 +2246,10 @@
     "tasty_score": 4.7,
     "allergens": [
       "soy"
+    ],
+    "cuisine": "西北菜",
+    "meal_scenes": [
+      "聚餐"
     ]
   },
   {
@@ -2119,7 +2298,9 @@
       "香辣"
     ],
     "tasty_score": 4.6,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "家常菜",
+    "meal_scenes": []
   },
   {
     "title": "空气炸锅鸡翅",
@@ -2165,7 +2346,9 @@
       "烧烤"
     ],
     "tasty_score": 4.6,
-    "allergens": []
+    "allergens": [],
+    "cuisine": "家常菜",
+    "meal_scenes": []
   },
   {
     "title": "香菇滑鸡",
@@ -2213,6 +2396,10 @@
     "tasty_score": 4.6,
     "allergens": [
       "soy"
+    ],
+    "cuisine": "粤菜",
+    "meal_scenes": [
+      "聚餐"
     ]
   },
   {
@@ -2262,6 +2449,10 @@
     "tasty_score": 4.3,
     "allergens": [
       "soy"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "时令"
     ]
   },
   {
@@ -2307,6 +2498,11 @@
     "tasty_score": 4.5,
     "allergens": [
       "soy"
+    ],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "一人食",
+      "时令"
     ]
   }
 ]
