@@ -52,3 +52,19 @@ def test_health_home_css_has_sidebar_states_and_safe_mobile_layout() -> None:
         "prefers-reduced-motion",
     ):
         assert token in css
+
+
+def test_non_chat_pages_keep_shared_base_stylesheet() -> None:
+    for url in (
+        "/ui/recipe/1",
+        "/ui/profile",
+        "/ui/progress",
+        "/ui/settings",
+        "/ui/favorites",
+        "/ui/recipes/new",
+        "/ui/my-recipes",
+    ):
+        html = client.get(url).text
+        assert "/static/shared.css" in html
+        assert "/static/chat.css" not in html
+    assert client.get("/static/shared.css").status_code == 200

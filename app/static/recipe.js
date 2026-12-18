@@ -21,6 +21,16 @@
   const pauseBtn = $("pauseBtn");
   const nextBtn = $("nextBtn");
   const ttsStatus = $("ttsStatus");
+  const cookingForm = $("cookingForm");
+  const cookingStep = $("cookingStep");
+  const cookingQuestion = $("cookingQuestion");
+  const cookingAsk = $("cookingAsk");
+  const cookingQuick = $("cookingQuick");
+  const cookingStatus = $("cookingStatus");
+  const cookingAnswer = $("cookingAnswer");
+  const cookingTimerStatus = $("cookingTimerStatus");
+  const cookingGuide = $("cookingGuide");
+  const cookingSafety = $("cookingSafety");
 
   let steps = [];
   let stepEls = [];
@@ -30,6 +40,8 @@
   let currentUtterance = null;
   let currentRecipeId = null;
   let isFavorite = false;
+  let cookingTimerId = null;
+  let cookingTimerButton = null;
 
   const synth = window.speechSynthesis;
   const SpeechUtterance = window.SpeechSynthesisUtterance;
@@ -149,6 +161,167 @@
     });
   }
 
+  function stopCookingTimer() {
+    if (cookingTimerId !== null) {
+      window.clearInterval(cookingTimerId);
+      cookingTimerId = null;
+    }
+    if (cookingTimerButton) {
+      cookingTimerButton.disabled = false;
+      cookingTimerButton.textContent = cookingTimerButton.dataset.timerLabel || "开始计时";
+      cookingTimerButton = null;
+    }
+  }
+
+  function startCookingTimer(button, timer, stepIndex) {
+    stopCookingTimer();
+    const seconds = Number(timer.seconds);
+    if (!Number.isFinite(seconds) || seconds <= 0) return;
+    cookingTimerButton = button;
+    button.disabled = true;
+    button.textContent = "计时中…";
+    const end = Date.now() + seconds * 1000;
+    const label = timer.label || (seconds + " 秒");
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      if (remaining <= 0) {
+        window.clearInterval(cookingTimerId);
+        cookingTimerId = null;
+        button.disabled = false;
+        button.textContent = button.dataset.timerLabel || "开始计时";
+        cookingTimerButton = null;
+        cookingTimerStatus.textContent =
+          "第 " + stepIndex + " 步计时结束（" + label + "）。" + (timer.note || "检查火候和熟度，再决定要不要继续。");
+        return;
+      }
+      button.textContent = "还剩 " + Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0");
+      cookingTimerStatus.textContent = "第 " + stepIndex + " 步正在计时：" + label + "，还剩 " + remaining + " 秒。";
+    };
+    cookingTimerId = window.setInterval(tick, 250);
+    tick();
+  }
+
+  function renderCookingGuide(guide) {
+    cookingStep.textContent = "";
+    for (const step of guide.steps || []) {
+      const option = document.createElement("option");
+      option.value = String(step.index);
+      const preview = step.text.length > 26 ? step.text.slice(0, 26) + "…" : step.text;
+      option.textContent = "第 " + step.index + " 步：" + preview;
+      cookingStep.appendChild(option);
+    }
+    cookingQuick.textContent = "";
+    for (const question of guide.quick_questions || []) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "cooking-question-chip";
+      chip.textContent = question;
+      chip.addEventListener("click", () => askCookingQuestion(question));
+      cookingQuick.appendChild(chip);
+    }
+    cookingGuide.textContent = "";
+    for (const step of guide.steps || []) {
+      const hasTimers = Array.isArray(step.timers) && step.timers.length > 0;
+      const hasTips = Array.isArray(step.tips) && step.tips.length > 0;
+      const hasPitfalls = Array.isArray(step.pitfalls) && step.pitfalls.length > 0;
+      if (!hasTimers && !hasTips && !hasPitfalls) continue;
+      const block = document.createElement("div");
+      block.className = "cooking-guide-step";
+      const head = document.createElement("p");
+      head.className = "cooking-guide-head";
+      head.textContent = "第 " + step.index + " 步";
+      block.appendChild(head);
+      if (hasTimers) {
+        for (const timer of step.timers) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "cooking-timer-button";
+          button.dataset.timerLabel = "开始计时 · " + timer.label;
+          button.textContent = button.dataset.timerLabel;
+          button.addEventListener("click", () => startCookingTimer(button, timer, step.index));
+          block.appendChild(button);
+        }
+      }
+      for (const tip of step.tips || []) {
+        const line = document.createElement("p");
+        line.className = "cooking-tip";
+        line.textContent = "提示：" + tip;
+        block.appendChild(line);
+      }
+      for (const pitfall of step.pitfalls || []) {
+        const line = document.createElement("p");
+        line.className = "cooking-pitfall";
+        line.textContent = "常见踩坑：" + pitfall;
+        block.appendChild(line);
+      }
+      cookingGuide.appendChild(block);
+    }
+    cookingSafety.textContent = guide.safety_note || "";
+  }
+
+  async function loadCookingGuide(recipeId) {
+    try {
+      const response = await fetch("/api/recipes/" + encodeURIComponent(recipeId) + "/cooking-guide", {
+        headers: { Authorization: "Bearer " + token },
+      });
+      if (!response.ok) throw new Error("cooking guide unavailable");
+      renderCookingGuide(await response.json());
+    } catch (_error) {
+      cookingStatus.textContent = "烹饪陪伴没加载出来，刷新后再试一次。";
+    }
+  }
+
+  async function askCookingQuestion(questionText) {
+    const question = String(questionText || "").trim();
+    if (!question) {
+      cookingStatus.textContent = "先写一句你遇到的问题，比如「第 2 步要多久？」";
+      cookingQuestion.focus();
+      return;
+    }
+    setCookingStatus("正在看这一步…");
+    cookingAsk.disabled = true;
+    try {
+      const response = await fetch(
+        "/api/recipes/" + encodeURIComponent(currentRecipeId) + "/cooking-ask",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            question,
+            step_index: Number(cookingStep.value) || null,
+          }),
+        },
+      );
+      if (response.status === 401) {
+        setCookingStatus("登录已过期，请返回聊天页重新登录。", "error");
+        return;
+      }
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setCookingStatus(readError(data, "这句没问到，请稍后再试。"), "error");
+        return;
+      }
+      cookingAnswer.textContent = data.answer || "我没听明白，换个说法再试试。";
+      cookingAnswer.hidden = false;
+      if (data.step_index && cookingStep.querySelector('option[value="' + data.step_index + '"]')) {
+        cookingStep.value = String(data.step_index);
+      }
+      setCookingStatus("");
+    } catch (_error) {
+      setCookingStatus("网络开小差了，这句没问到，请稍后再试。", "error");
+    } finally {
+      cookingAsk.disabled = false;
+    }
+  }
+
+  function setCookingStatus(message, kind) {
+    cookingStatus.textContent = message || "";
+    cookingStatus.classList.toggle("is-error", kind === "error");
+  }
+
   function setFavoriteStatus(message, kind) {
     favoriteStatus.textContent = message || "";
     favoriteStatus.classList.toggle("is-error", kind === "error");
@@ -206,6 +379,7 @@
       recipeLoading.hidden = true;
       recipeContent.hidden = false;
       void loadFavoriteState(recipeId);
+      void loadCookingGuide(recipeId);
       state = "idle";
       syncControls();
       if (!supportsTTS) {
@@ -343,6 +517,10 @@
   startBtn.addEventListener("click", startReading);
   pauseBtn.addEventListener("click", togglePause);
   nextBtn.addEventListener("click", nextStep);
+  cookingForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    askCookingQuestion(cookingQuestion.value);
+  });
   favoriteBtn.addEventListener("click", async () => {
     if (!currentRecipeId) return;
     setFavoriteStatus("", "");
@@ -380,6 +558,7 @@
     }
   });
   window.addEventListener("pagehide", () => {
+    stopCookingTimer();
     if (supportsTTS) {
       try {
         synth.cancel();

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>菜谱详情 · FridgeChef</title>
-  <link rel="stylesheet" href="/static/chat.css">
+  <link rel="stylesheet" href="/static/shared.css">
   <link rel="stylesheet" href="/static/recipe.css">
 </head>
 <body>
@@ -45,6 +45,24 @@
 
       <h2>步骤</h2>
       <ol id="stepsList" class="steps-list"></ol>
+
+      <section class="cooking-panel" aria-labelledby="cookingHeading">
+        <h2 id="cookingHeading">做菜时，卡住就问</h2>
+        <p class="cooking-lede">选当前步骤问一句，或者直接给步骤里的时间开计时。不会主动让你拍照。</p>
+        <form id="cookingForm" class="cooking-form">
+          <label for="cookingStep">当前步骤</label>
+          <select id="cookingStep" name="stepIndex"></select>
+          <label for="cookingQuestion">想问什么</label>
+          <input id="cookingQuestion" name="question" type="text" maxlength="500" autocomplete="off" placeholder="比如：这一步要煮多久？">
+          <button id="cookingAsk" class="ghost-button" type="submit">问一句</button>
+        </form>
+        <div id="cookingQuick" class="cooking-quick" aria-label="常见问题"></div>
+        <p id="cookingStatus" class="form-status" role="status" aria-live="polite"></p>
+        <p id="cookingAnswer" class="cooking-answer" hidden></p>
+        <p id="cookingTimerStatus" class="cooking-timer-status" role="status" aria-live="polite"></p>
+        <div id="cookingGuide" class="cooking-guide"></div>
+        <p id="cookingSafety" class="cooking-safety"></p>
+      </section>
 
       <section class="tts-panel" aria-labelledby="ttsHeading">
         <h2 id="ttsHeading">听步骤</h2>

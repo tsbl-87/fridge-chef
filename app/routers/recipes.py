@@ -18,7 +18,9 @@ from app.schemas import (
     RecipeCustomUpdate,
     RecipeGenerateRequest,
     RecommendRequest,
+    CookingQuestionRequest,
 )
+from app.services.cooking_companion import answer_cooking_question, build_cooking_guide
 from app.services.favorite_profile import build_favorite_profile
 from app.services.fitness import GOAL_LABELS
 from app.services.nutrition_context import build_nutrition_context
@@ -495,6 +497,31 @@ def substitution_options(
             ).all()
         )
     return substitution_advice(recipe, available)
+
+
+@router.get("/{recipe_id}/cooking-guide", summary="烹饪陪伴：每步计时点与踩坑提示")
+def cooking_guide_endpoint(
+    recipe_id: int,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    recipe = session.get(Recipe, recipe_id)
+    if recipe is None or not _visible(recipe, current_user):
+        raise HTTPException(status_code=404, detail="菜谱不存在")
+    return build_cooking_guide(recipe)
+
+
+@router.post("/{recipe_id}/cooking-ask", summary="烹饪陪伴：步骤答疑")
+def cooking_ask_endpoint(
+    recipe_id: int,
+    payload: CookingQuestionRequest,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    recipe = session.get(Recipe, recipe_id)
+    if recipe is None or not _visible(recipe, current_user):
+        raise HTTPException(status_code=404, detail="菜谱不存在")
+    return answer_cooking_question(recipe, payload.question, payload.step_index)
 
 
 _DRAFT_FIELDS = (

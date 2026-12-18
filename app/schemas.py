@@ -118,6 +118,11 @@ class ChatRequest(BaseModel):
         return value
 
 
+class CookingQuestionRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+    step_index: int | None = Field(default=None, ge=1, le=100)
+
+
 Sex = Literal["male", "female"]
 ActivityLevel = Literal["sedentary", "light", "moderate", "active", "very_active"]
 FitnessSubGoal = Literal["gain_muscle", "gain_weight", "lose_fat", "lose_weight", "body_recomp"]
