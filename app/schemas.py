@@ -129,6 +129,12 @@ class HealthDietRequest(BaseModel):
     limit: int = Field(default=5, ge=1, le=10)
 
 
+class ImageRecognitionRequest(BaseModel):
+    image_base64: str = Field(min_length=8, max_length=15_000_000)
+    mime_type: str = Field(default="image/jpeg", max_length=40)
+    limit: int = Field(default=5, ge=3, le=5)
+
+
 Sex = Literal["male", "female"]
 ActivityLevel = Literal["sedentary", "light", "moderate", "active", "very_active"]
 FitnessSubGoal = Literal["gain_muscle", "gain_weight", "lose_fat", "lose_weight", "body_recomp"]
