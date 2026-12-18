@@ -45,7 +45,7 @@ def test_settings_links_exist_and_default_mode_is_normal() -> None:
     for url in ("/ui", "/ui/profile", "/ui/recipe/1"):
         assert 'href="/ui/settings"' in client.get(url).text
     profile = client.get("/ui/profile").text
-    assert "健康饮食" not in profile
+    assert "健康饮食" not in profile.replace("健康饮食管家", "")
     assert "普通" in profile
 
 

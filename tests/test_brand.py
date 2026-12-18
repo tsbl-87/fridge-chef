@@ -1,4 +1,4 @@
-"""品牌中文名：饮食健康管家（替换旧的「冰箱清道夫」）。"""
+"""品牌中文名：健康饮食管家（替换旧的「冰箱清道夫」）。"""
 
 from pathlib import Path
 
@@ -9,7 +9,7 @@ from app.main import app
 client = TestClient(app)
 ROOT = Path(__file__).resolve().parents[1]
 OLD_NAME = "冰箱清道夫"
-NEW_NAME = "饮食健康管家"
+NEW_NAME = "健康饮食管家"
 
 
 def test_new_brand_in_ui_pages() -> None:
