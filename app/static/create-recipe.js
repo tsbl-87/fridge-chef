@@ -30,6 +30,11 @@
   const draftProtein = $("draftProtein");
   const draftCarbs = $("draftCarbs");
   const draftFat = $("draftFat");
+  const draftPersonalization = $("draftPersonalization");
+  const draftNutritionNotes = $("draftNutritionNotes");
+  const draftReferences = $("draftReferences");
+  const draftResearchNote = $("draftResearchNote");
+  const draftReferenceList = $("draftReferenceList");
   const ingredientRows = $("ingredientRows");
   const stepRows = $("stepRows");
   const addIngredientBtn = $("addIngredientBtn");
@@ -228,6 +233,12 @@
     draftProtein.value = draft.protein_g ?? "";
     draftCarbs.value = draft.carbs_g ?? "";
     draftFat.value = draft.fat_g ?? "";
+    draftPersonalization.textContent = draft.personalization_note || "";
+    draftPersonalization.hidden = !draft.personalization_note;
+    draftNutritionNotes.textContent = draft.nutrition_notes
+      ? "营养特点：" + draft.nutrition_notes
+      : "";
+    draftNutritionNotes.hidden = !draft.nutrition_notes;
 
     ingredientRows.textContent = "";
     for (const ingredient of draft.ingredients || []) {
@@ -240,6 +251,26 @@
       stepRows.appendChild(makeStepRow(step));
     }
     refreshStepLabels();
+
+    draftReferenceList.textContent = "";
+    const references = Array.isArray(draft.references) ? draft.references : [];
+    draftResearchNote.textContent = draft.research_note || "";
+    for (const reference of references) {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = reference.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = reference.title || reference.url;
+      item.appendChild(link);
+      if (reference.snippet) {
+        const snippet = document.createElement("p");
+        snippet.textContent = reference.snippet;
+        item.appendChild(snippet);
+      }
+      draftReferenceList.appendChild(item);
+    }
+    draftReferences.hidden = !(references.length || draftResearchNote.textContent);
 
     saveBtn.disabled = false;
     saveBtn.textContent = "保存到我的菜谱";

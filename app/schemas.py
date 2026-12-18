@@ -135,6 +135,8 @@ class ProfileUpdate(BaseModel):
     target_weight_kg: float | None = Field(default=None, ge=25, le=300)
     taste_prefs: list[str] | None = Field(default=None, max_length=20)
     allergens: list[str] | None = Field(default=None, max_length=20)
+    dietary_restrictions: list[str] | None = Field(default=None, max_length=20)
+    medical_notes: str | None = Field(default=None, max_length=500)
 
 
 class NutritionTargets(BaseModel):
@@ -155,6 +157,8 @@ class ProfileOut(ProfileUpdate):
     fitness_goals: list[FitnessSubGoal] = Field(default_factory=list)
     taste_prefs: list[str] = Field(default_factory=list)
     allergens: list[str] = Field(default_factory=list)
+    dietary_restrictions: list[str] = Field(default_factory=list)
+    medical_notes: str | None = None
     daily_calorie_target: int | None = None
     protein_target_g: int | None = None
     fitness_scene: Literal["home", "gym"] | None = None

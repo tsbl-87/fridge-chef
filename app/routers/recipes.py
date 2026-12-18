@@ -5,12 +5,15 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import ValidationError
 from sqlalchemy import or_
+from starlette.concurrency import run_in_threadpool
 from sqlmodel import Session, select
 
 from app.database import get_session
 from app.deps import get_current_user
 from app.models import MealLog, PantryItem, Recipe, User
 from app.schemas import RecipeCustomUpdate, RecipeGenerateRequest, RecommendRequest
+from app.services.fitness import GOAL_LABELS
+from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes
 from app.services.recipe_gen import (
     EMPTY_INGREDIENTS_ERROR,
@@ -21,6 +24,7 @@ from app.services.recipe_gen import (
     generate_recipe_draft,
     has_main_ingredient,
 )
+from app.services.recipe_research import search_recipe_references
 
 router = APIRouter(prefix="/api/recipes", tags=["recipes"])
 
@@ -131,14 +135,31 @@ async def generate_recipe(
         raise HTTPException(status_code=400, detail=EMPTY_INGREDIENTS_ERROR)
     if not has_main_ingredient(cleaned):
         raise HTTPException(status_code=400, detail=UNREASONABLE_INGREDIENTS_ERROR)
+    context = build_nutrition_context(current_user, goal_override=payload.goal)
+    chosen_goal = payload.goal or current_user.goal
+    goal_label = GOAL_LABELS.get(chosen_goal, chosen_goal) if chosen_goal else None
+    references = await run_in_threadpool(
+        search_recipe_references,
+        ingredients=payload.ingredients,
+        extra_ingredients=payload.extra_ingredients,
+        goal_label=goal_label,
+    )
     try:
-        return await generate_recipe_draft(
+        draft = await generate_recipe_draft(
             ingredients=payload.ingredients,
             extra_ingredients=payload.extra_ingredients,
-            goal=payload.goal or current_user.goal,
+            goal=chosen_goal,
             cuisine=payload.cuisine,
             servings=payload.servings,
+            context=context,
+            research_references=references,
         )
+        research_note = (
+            f"已参考网络检索的 {len(references)} 条结果，并结合你的个人情况生成。"
+            if references
+            else "这次没有检索到可用的网络参考，已按食材和你的个人情况生成。"
+        )
+        return draft.model_copy(update={"research_note": research_note})
     except RecipeGenerationError as exc:
         message = str(exc)
         if message in {EMPTY_INGREDIENTS_ERROR, UNREASONABLE_INGREDIENTS_ERROR}:
@@ -152,8 +173,9 @@ def create_custom_recipe(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> Recipe:
+    recipe_values = payload.model_dump(include=set(_DRAFT_FIELDS))
     recipe = Recipe(
-        **payload.model_dump(exclude={"source"}),
+        **recipe_values,
         source="ai",
         owner_id=current_user.id,
         is_custom=True,

@@ -104,6 +104,7 @@
             </div>
             <p class="editor-hint">每份营养为估算。</p>
           </header>
+          <p id="draftPersonalization" class="editor-context" hidden></p>
 
           <form id="draftForm" class="draft-form" novalidate>
             <div class="recipe-field">
@@ -151,6 +152,7 @@
                 <input id="draftFat" type="number" min="0" max="1000" step="0.1" inputmode="decimal">
               </div>
             </div>
+            <p id="draftNutritionNotes" class="nutrition-notes" hidden></p>
 
             <fieldset class="draft-section">
               <legend>用料</legend>
@@ -166,6 +168,12 @@
               <div id="stepRows" class="step-edit-rows"></div>
               <button id="addStepBtn" class="ghost-button" type="button">加一步</button>
             </fieldset>
+
+            <section id="draftReferences" class="draft-references" aria-labelledby="draftReferencesTitle" hidden>
+              <h3 id="draftReferencesTitle">网络检索参考</h3>
+              <p id="draftResearchNote" class="picker-help"></p>
+              <ol id="draftReferenceList" class="reference-list"></ol>
+            </section>
 
             <p class="recipe-note">营养数据为估算，仅供参考，不构成医疗建议。食材请确保新鲜、彻底加热。</p>
 

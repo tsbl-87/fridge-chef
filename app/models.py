@@ -37,6 +37,8 @@ class User(SQLModel, table=True):
     # v1.7 口味 / v2.0 过敏原、自适应 TDEE
     taste_prefs: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     allergens: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    dietary_restrictions: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    medical_notes: str | None = None
     adaptive_tdee_kcal: float | None = None
     tdee_updated_at: datetime | None = None
 

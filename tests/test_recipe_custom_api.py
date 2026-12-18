@@ -9,8 +9,9 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 from app.database import get_session
 from app.main import app
-from app.models import Recipe
+from app.models import Recipe, User
 from app.routers import recipes as recipes_router
+from app.services.fitness import apply_profile_direction
 from app.services.recipe_gen import RecipeDraft, RecipeGenerationError
 from data.seed import seed_recipes
 
@@ -75,6 +76,7 @@ def test_generate_is_draft_only_and_passes_user_context(ctx, monkeypatch) -> Non
         return RecipeDraft.model_validate(_draft())
 
     monkeypatch.setattr(recipes_router, "generate_recipe_draft", fake_generate)
+    monkeypatch.setattr(recipes_router, "search_recipe_references", lambda **_kwargs: [])
     response = client.post(
         "/api/recipes/generate",
         headers=headers,
@@ -91,13 +93,14 @@ def test_generate_is_draft_only_and_passes_user_context(ctx, monkeypatch) -> Non
     assert body["title"] == "番茄牛腩家常菜"
     assert body["source"] == "ai"
     assert "id" not in body and "owner_id" not in body
-    assert captured == {
-        "ingredients": ["鸡蛋"],
-        "extra_ingredients": ["牛腩", "番茄", "土豆"],
-        "goal": "gain_muscle",
-        "cuisine": "家常",
-        "servings": 2,
-    }
+    assert captured["ingredients"] == ["鸡蛋"]
+    assert captured["extra_ingredients"] == ["牛腩", "番茄", "土豆"]
+    assert captured["goal"] == "gain_muscle"
+    assert captured["cuisine"] == "家常"
+    assert captured["servings"] == 2
+    assert captured["context"].direction == "fitness"
+    assert "身体档案还不完整" in captured["context"].prompt
+    assert captured["research_references"] == []
     with Session(engine) as session:
         assert session.exec(select(Recipe).where(Recipe.owner_id == user_id)).all() == []
 
@@ -170,3 +173,58 @@ def test_custom_save_mine_visibility_and_patch_delete(ctx) -> None:
     assert deleted.status_code == 204
     assert client.get(f"/api/recipes/{rid}", headers=headers).status_code == 404
     assert client.get("/api/recipes/mine", headers=headers).json() == []
+
+
+def test_generate_passes_medical_limits_and_attaches_web_references(ctx, monkeypatch) -> None:
+    client, engine = ctx
+    headers, user_id = _register(client, "医疗忌口验收")
+    saved = client.put(
+        "/api/profile",
+        headers=headers,
+        json={
+            "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,
+            "activity_level": "moderate", "goal": "maintain", "fitness_goals": [],
+            "allergens": ["花生"], "dietary_restrictions": ["不吃牛肉"],
+            "medical_notes": "糖尿病：避免含糖饮料",
+        },
+    )
+    assert saved.status_code == 200
+    with Session(engine) as session:
+        user = session.get(User, user_id)
+        assert user is not None
+        apply_profile_direction(user, "medical")
+        session.add(user)
+        session.commit()
+
+    references = [{
+        "title": "番茄鸡蛋食谱",
+        "url": "https://example.test/recipe",
+        "snippet": "番茄鸡蛋的家常做法",
+    }]
+    captured = {}
+
+    async def fake_generate(**kwargs):
+        captured.update(kwargs)
+        return RecipeDraft.model_validate({
+            **_draft(),
+            "personalization_note": kwargs["context"].summary,
+            "nutrition_notes": "蛋白质来自鸡蛋，搭配番茄。",
+            "references": kwargs["research_references"],
+        })
+
+    monkeypatch.setattr(recipes_router, "search_recipe_references", lambda **_kwargs: references)
+    monkeypatch.setattr(recipes_router, "generate_recipe_draft", fake_generate)
+    response = client.post(
+        "/api/recipes/generate", headers=headers, json={"ingredients": ["鸡蛋", "番茄"]}
+    )
+    assert response.status_code == 200
+    context = captured["context"]
+    assert context.direction == "medical"
+    assert {"花生", "不吃牛肉"}.issubset(set(context.avoid_terms))
+    assert "糖尿病：避免含糖饮料" in context.prompt
+    assert captured["research_references"] == references
+    body = response.json()
+    assert body["personalization_note"].startswith("医疗健康模式")
+    assert body["nutrition_notes"] == "蛋白质来自鸡蛋，搭配番茄。"
+    assert body["references"][0]["url"] == "https://example.test/recipe"
+    assert "已参考网络检索的 1 条结果" in body["research_note"]

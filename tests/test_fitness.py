@@ -388,3 +388,42 @@ def test_medical_direction_survives_body_update(client_ctx) -> None:
     assert updated.json()["profile"]["direction"] == "medical"
     assert updated.json()["profile"]["fitness_goals"] == []
     assert updated.json()["targets"]["calorie_target_kcal"] == 2610
+
+
+def test_profile_api_saves_dietary_restrictions_and_medical_notes(client_ctx) -> None:
+    client, _engine = client_ctx
+    registered = client.post(
+        "/api/auth/register", json={"username": "饮食限制", "password": "secret123"}
+    )
+    headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+    payload = {
+        **PROFILE,
+        "goal": "maintain",
+        "fitness_goals": [],
+        "allergens": ["Peanut"],
+        "dietary_restrictions": [" 不吃牛肉 ", "低糖", "低糖"],
+        "medical_notes": " 医嘱：避免含酒精饮料 ",
+    }
+    saved = client.put("/api/profile", json=payload, headers=headers)
+    assert saved.status_code == 200
+    profile = saved.json()["profile"]
+    assert profile["allergens"] == ["peanut"]
+    assert profile["dietary_restrictions"] == ["不吃牛肉", "低糖"]
+    assert profile["medical_notes"] == "医嘱：避免含酒精饮料"
+
+    body_only = {
+        "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,
+        "activity_level": "moderate",
+    }
+    kept = client.put("/api/profile", json=body_only, headers=headers).json()["profile"]
+    assert kept["dietary_restrictions"] == ["不吃牛肉", "低糖"]
+    assert kept["medical_notes"] == "医嘱：避免含酒精饮料"
+
+    cleared = client.put(
+        "/api/profile",
+        json={**body_only, "allergens": [], "dietary_restrictions": [], "medical_notes": ""},
+        headers=headers,
+    ).json()["profile"]
+    assert cleared["allergens"] == []
+    assert cleared["dietary_restrictions"] == []
+    assert cleared["medical_notes"] is None

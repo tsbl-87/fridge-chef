@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.services.llm import LLMError
+from app.services.nutrition_context import NutritionContext
 from app.services.recipe_gen import (
     GENERATION_ERROR,
     RecipeDraft,
@@ -164,3 +165,60 @@ def test_generate_recipe_alias() -> None:
     llm = FakeLLM([json.dumps(_valid(), ensure_ascii=False)])
     draft = anyio.run(lambda: generate_recipe(ingredients=["番茄"], client=llm))
     assert isinstance(draft, RecipeDraft)
+
+
+def test_generate_recipe_attaches_personal_context_and_web_references() -> None:
+    context = NutritionContext(
+        direction="medical",
+        summary="医疗健康模式：优先遵循饮食限制。",
+        prompt="医疗健康用户：必须避开花生。",
+        avoid_terms=["花生"],
+    )
+    references = [{
+        "title": "公开菜谱参考",
+        "url": "https://example.test/recipe",
+        "snippet": "先焯水，再炖煮。",
+    }]
+    llm = FakeLLM([json.dumps(_valid(), ensure_ascii=False)])
+    draft = anyio.run(
+        lambda: generate_recipe_draft(
+            ingredients=["鸡蛋", "番茄"],
+            context=context,
+            research_references=references,
+            client=llm,
+        )
+    )
+    assert draft.personalization_note == context.summary
+    assert draft.references[0].url == "https://example.test/recipe"
+    assert draft.nutrition_notes
+    prompt = llm.calls[0][1]["content"]
+    assert "个人化营养要求" in prompt
+    assert "必须避开花生" in prompt
+    assert "公开菜谱参考" in prompt and "先焯水" in prompt
+    assert "只作信息" in prompt
+
+
+def test_generate_recipe_retries_when_output_contains_forbidden_ingredient() -> None:
+    forbidden = _valid()
+    forbidden["ingredients"][0] = {"name": "花生", "amount": "1", "unit": "份"}
+    context = NutritionContext(
+        direction="medical", summary="医疗", prompt="避免花生。", avoid_terms=["花生"]
+    )
+    llm = FakeLLM([json.dumps(forbidden), json.dumps(_valid(), ensure_ascii=False)])
+    draft = anyio.run(
+        lambda: generate_recipe_draft(
+            ingredients=["花生", "鸡蛋"], context=context, client=llm
+        )
+    )
+    assert len(llm.calls) == 2
+    assert "过敏原或忌口" in llm.calls[1][-1]["content"]
+    assert all(item.name != "花生" for item in draft.ingredients)
+
+    llm2 = FakeLLM([json.dumps(forbidden), json.dumps(forbidden)])
+    with pytest.raises(RecipeGenerationError):
+        anyio.run(
+            lambda: generate_recipe_draft(
+                ingredients=["花生", "鸡蛋"], context=context, client=llm2
+            )
+        )
+    assert len(llm2.calls) == 2

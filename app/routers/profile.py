@@ -86,6 +86,12 @@ def put_profile(
         current_user.allergens = list(dict.fromkeys(
             item.strip().lower() for item in payload.allergens if item and item.strip()
         ))
+    if payload.dietary_restrictions is not None:
+        current_user.dietary_restrictions = list(dict.fromkeys(
+            item.strip() for item in payload.dietary_restrictions if item and item.strip()
+        ))
+    if payload.medical_notes is not None:
+        current_user.medical_notes = payload.medical_notes.strip() or None
 
     session.add(current_user)
     session.commit()

@@ -33,6 +33,11 @@ def test_create_recipe_page_has_full_flow_controls() -> None:
         'id="draftProtein"',
         'id="draftCarbs"',
         'id="draftFat"',
+        'id="draftPersonalization"',
+        'id="draftNutritionNotes"',
+        'id="draftReferences"',
+        'id="draftResearchNote"',
+        'id="draftReferenceList"',
         'id="ingredientRows"',
         'id="stepRows"',
         'id="addIngredientBtn"',
@@ -63,6 +68,9 @@ def test_create_recipe_page_has_full_flow_controls() -> None:
         "addIngredientBtn",
         'savedViewLink.href = "/ui/recipe/"',
         "生成失败，请重试",
+        "personalization_note",
+        "nutrition_notes",
+        "draftReferenceList",
     ):
         assert token in script
 
@@ -110,3 +118,12 @@ def test_chat_header_links_to_recipe_pages_and_assets_are_served() -> None:
         "/static/my-recipes.js",
     ):
         assert client.get(path).status_code == 200
+
+
+def test_profile_page_has_dietary_restrictions_and_medical_note_fields() -> None:
+    page = client.get("/ui/profile").text
+    for token in ('id="allergens"', 'id="dietary_restrictions"', 'id="medical_notes"'):
+        assert token in page
+    script = client.get("/static/profile.js").text
+    for token in ("profile.allergens", "profile.dietary_restrictions", "profile.medical_notes"):
+        assert token in script

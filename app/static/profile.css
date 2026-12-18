@@ -119,7 +119,8 @@
 }
 
 .field input,
-.field select {
+.field select,
+.field textarea {
   width: 100%;
   min-height: 44px;
   padding: 8px 10px;
@@ -135,9 +136,31 @@
   opacity: 1;
 }
 
+.field textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 .field input:hover,
-.field select:hover {
+.field select:hover,
+.field textarea:hover {
   border-color: var(--green);
+}
+
+.field textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.field-hint {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.65;
+}
+
+.restriction-notes-field {
+  margin-top: 12px;
 }
 
 .field select {
