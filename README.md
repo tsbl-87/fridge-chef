@@ -93,7 +93,8 @@
 - ✅ 健康饮食管家首页 UI 改版：按参考图重构为白色 + 深绿侧栏界面（248px 侧栏、居中标题与输入框、三枚建议词、移动抽屉）；在受影响测试、Playwright 截图与响应式检查中通过（`docs/screenshots/health-home-redesigned.png`）
 - ✅ T-101/T-102 菜谱多维查询 + 换算与替代：`GET /api/recipes?cuisine=&scene=&difficulty=`，`GET /api/recipes/filters`；`/api/recipes/{id}/scale?servings=` 等比例换算用料与营养；`/api/recipes/{id}/substitutions?have=` 给缺料替代；49 道内置菜谱补 `cuisine` 与 `meal_scenes`，旧库自动回填（全量非语音 186 passed）
 - ✅ T-103 烹饪陪伴：菜谱详情「做菜时，卡住就问」面板，按步骤的原文时间计时与倒计时（含结束提示），文字回答时间 / 火候 / 调味 / 糊锅 / 熟度；不主动要求拍照（非语音全量 190 passed，Playwright 30 秒计时实测）
-- ⬜ 下一步：T-104 健身餐单 / 采购清单 + T-105 健康饮食合规 + T-106 被动识图 + T-107 验收
+- ✅ T-104 健身餐单 / 采购清单：`GET /api/fitness/meal-plan`（单日四餐或单餐：早餐/午餐/晚餐/加餐、练前/练后/日常正餐），按收藏达标 → 同口味达标 → 通用达标分级；每道菜有热量/蛋白/碳水/脂肪、理由与份量；采购清单可保存并跳过冰箱已有；新增 5 条测试（全量非语音 195 passed）
+- ⬜ 下一步：T-105 健康饮食合规 + T-106 被动识图 + T-107 验收
 
 ## 本地运行（需联网使用）
 
