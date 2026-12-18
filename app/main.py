@@ -93,6 +93,18 @@ def progress_ui() -> FileResponse:
     return FileResponse(STATIC_DIR / "progress.html")
 
 
+@app.get("/ui/recipes/new", include_in_schema=False)
+def create_recipe_ui() -> FileResponse:
+    """制定菜谱页（T-49）：选食材、生成草稿、编辑并保存。"""
+    return FileResponse(STATIC_DIR / "create-recipe.html")
+
+
+@app.get("/ui/my-recipes", include_in_schema=False)
+def my_recipes_ui() -> FileResponse:
+    """我的菜谱页（T-49）：自建菜谱列表、详情入口与删除。"""
+    return FileResponse(STATIC_DIR / "my-recipes.html")
+
+
 @app.get("/ui/settings", include_in_schema=False)
 def settings_ui() -> FileResponse:
     """设置页：语言 / 语言播报 / 当前模式。"""
