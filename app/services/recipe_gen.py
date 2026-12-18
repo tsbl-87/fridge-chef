@@ -14,6 +14,12 @@ from app.services.llm import LLMClient, LLMError
 
 GENERATION_ERROR = "生成失败，请重试"
 MAX_ATTEMPTS = 2
+EMPTY_INGREDIENTS_ERROR = "先选或说一个食材"
+UNREASONABLE_INGREDIENTS_ERROR = "没想出菜谱，请换个食材组合"
+_SEASONING_ONLY = {
+    "盐", "食盐", "水", "清水", "油", "食用油", "糖", "白糖", "冰糖", "酱油",
+    "生抽", "老抽", "醋", "料酒", "葱", "姜", "蒜",
+}
 
 SYSTEM_PROMPT = """你是 FridgeChef 的菜谱策划助手。根据用户给的食材生成一份可执行的家常菜谱。
 
@@ -109,11 +115,17 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", "", str(text)).lower()
 
 
+def has_main_ingredient(candidates: Sequence[str]) -> bool:
+    """只剩「盐、水」这类调味料时，不浪费一次模型调用。"""
+    return any(_norm(name) not in _SEASONING_ONLY for name in candidates)
+
+
 def build_recipe_messages(
     *,
     ingredients: Sequence[str],
     extra_ingredients: Sequence[str] | None = None,
     goal: str | None = None,
+    cuisine: str | None = None,
     servings: int | None = None,
 ) -> list[dict[str, str]]:
     """拼出生成菜谱所需的 system + user 消息（食材只是数据）。"""
@@ -121,6 +133,8 @@ def build_recipe_messages(
     user = "候选食材：" + "、".join(candidates)
     if goal:
         user += "\n健身目标：" + str(goal)
+    if cuisine:
+        user += "\n菜系/口味方向：" + str(cuisine)
     if servings is not None:
         user += "\n份数：" + str(servings)
     return [
@@ -169,19 +183,23 @@ async def generate_recipe_draft(
     ingredients: Sequence[str],
     extra_ingredients: Sequence[str] | None = None,
     goal: str | None = None,
+    cuisine: str | None = None,
     servings: int | None = None,
     client: LLMClient | None = None,
 ) -> RecipeDraft:
     """生成一份菜谱草稿（不写库）；失败时最多重试 1 次。"""
     candidates = _clean_names([*ingredients, *(extra_ingredients or [])])
     if not candidates:
-        raise RecipeGenerationError("先选或说一个食材")
+        raise RecipeGenerationError(EMPTY_INGREDIENTS_ERROR)
+    if not has_main_ingredient(candidates):
+        raise RecipeGenerationError(UNREASONABLE_INGREDIENTS_ERROR)
 
     llm = client or LLMClient()
     messages = build_recipe_messages(
         ingredients=ingredients,
         extra_ingredients=extra_ingredients,
         goal=goal,
+        cuisine=cuisine,
         servings=servings,
     )
     last_error = "字段或格式不符合要求"
