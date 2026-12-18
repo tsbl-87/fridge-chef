@@ -388,6 +388,8 @@
         setTtsStatus("这道菜还没有步骤可以朗读。");
       } else if (!ttsEnabled) {
         setTtsStatus("语音播报已在设置里关闭，可在设置里打开。");
+      } else {
+        autoStartReadingIfEnabled();
       }
     } catch (_error) {
       showError("网络开小差了，菜谱加载失败，请稍后重试。");
@@ -482,6 +484,12 @@
     speakStep(0);
   }
 
+  function autoStartReadingIfEnabled() {
+    if (!supportsTTS || !steps.length || !ttsEnabled || state !== "idle") return false;
+    startReading();
+    return true;
+  }
+
   function togglePause() {
     if (!supportsTTS) return;
     if (state === "reading") {
@@ -558,6 +566,7 @@
     }
   });
   function syncTtsSettingsFromStorage() {
+    const wasEnabled = ttsEnabled;
     ttsEnabled = localStorage.getItem(SPEAK_KEY) !== "0";
     ttsVolume = readVoiceVolume();
     if (!ttsEnabled && (state === "reading" || state === "paused")) {
@@ -575,13 +584,20 @@
       setTtsStatus("语音播报已在设置里关闭，可在设置里打开。");
     }
     syncControls();
+    if (!wasEnabled && ttsEnabled) autoStartReadingIfEnabled();
   }
   window.addEventListener("storage", (event) => {
     if (event.key === SPEAK_KEY || event.key === VOLUME_KEY) syncTtsSettingsFromStorage();
   });
-  window.addEventListener("pageshow", syncTtsSettingsFromStorage);
+  window.addEventListener("pageshow", () => {
+    syncTtsSettingsFromStorage();
+    autoStartReadingIfEnabled();
+  });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) syncTtsSettingsFromStorage();
+    if (!document.hidden) {
+      syncTtsSettingsFromStorage();
+      autoStartReadingIfEnabled();
+    }
   });
   window.addEventListener("pagehide", () => {
     stopCookingTimer();

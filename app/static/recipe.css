@@ -187,13 +187,6 @@
   margin: -10px 0 20px;
 }
 
-.recipe-favorite-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-}
-
 .recipe-favorite-bar .ghost-button[aria-pressed="true"] {
   border-color: var(--green);
   background: var(--green-soft);
