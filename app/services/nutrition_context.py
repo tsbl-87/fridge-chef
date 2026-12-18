@@ -51,7 +51,7 @@ GOAL_FOCUS = {
     "lose_fat": "减脂：优先高蛋白、蔬菜和低能量密度食材，控制精制碳水和油脂，不做极端节食。",
     "lose_weight": "减肥：优先高蛋白、蔬菜和低能量密度食材，控制精制碳水和油脂，不做极端节食。",
     "body_recomp": "塑形：均衡搭配并适度提高蛋白质，主食和蔬菜都要有。",
-    "maintain": "保持：以均衡、多样的日常家常菜为主。",
+    "maintain": "保持：以均衡、多样的可家庭制作菜式为主，不默认只推家常菜。",
 }
 
 
@@ -173,14 +173,14 @@ def build_nutrition_context(user: User, goal_override: str | None = None) -> Nut
         else:
             prompt = (
                 f"健身用户（已选目标：{goal_names}；主目标：{goal_label}）：以营养均衡为基础，按目标调整宏量比例。{focus}\n"
-                "身体档案还不完整，不能编造每日热量、蛋白质或宏量数字；先按均衡家常菜给出建议，并提醒完善档案。"
+                "身体档案还不完整，不能编造每日热量、蛋白质或宏量数字；先按均衡、可家庭制作的菜给出建议，不默认限定家常菜，并提醒完善档案。"
             )
             summary = f"健身目标：{goal_names}；完善身体档案后可得到每日热量与蛋白质目标。"
         if avoid:
             prompt += "\n必须完全避开这些过敏原和忌口食材：" + "、".join(avoid) + "。"
     else:
         prompt = (
-            "普通用户：以营养均衡为核心，搭配日常家常菜。"
+            "普通用户：以营养均衡为核心，搭配做法清晰、可家庭制作的多样菜式，不默认限定家常菜。"
             "一餐尽量包括主食、优质蛋白和蔬菜，食材多样，少油少盐。"
         )
         if macro:
@@ -191,7 +191,7 @@ def build_nutrition_context(user: User, goal_override: str | None = None) -> Nut
             )
             summary = f"普通饮食：以营养均衡为主；每日维持热量参考 {kcal} kcal。"
         else:
-            summary = "普通饮食：以营养均衡为主，搭配日常家常菜。"
+            summary = "普通饮食：以营养均衡为主，搭配多样、可家庭制作的菜式。"
         if avoid:
             prompt += "\n必须完全避开这些过敏原和忌口食材：" + "、".join(avoid) + "。"
 

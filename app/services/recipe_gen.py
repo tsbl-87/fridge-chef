@@ -22,7 +22,7 @@ _SEASONING_ONLY = {
     "生抽", "老抽", "醋", "料酒", "葱", "姜", "蒜",
 }
 
-SYSTEM_PROMPT = """你是 FridgeChef 的菜谱策划助手。根据用户给的食材生成一份可执行的家常菜谱。
+SYSTEM_PROMPT = """你是 FridgeChef 的菜谱策划助手。根据用户给的食材生成一份可执行、可家庭制作的菜谱，不默认限定家常菜。
 
 只输出一个 JSON 对象，不要 Markdown 代码块，不要解释。
 JSON 字段：
