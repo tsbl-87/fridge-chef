@@ -34,6 +34,22 @@ def _name_set(names: Iterable[str]) -> set[str]:
     return {_norm(n) for n in names if n and str(n).strip()}
 
 
+def _has_avoid_term(recipe: Recipe, avoid_terms: Sequence[str]) -> bool:
+    names = _ingredient_names(recipe)
+    title = _norm(recipe.title or "")
+    for term in avoid_terms:
+        needle = _norm(str(term))
+        if not needle:
+            continue
+        if needle in title:
+            return True
+        for name in names:
+            normalized = _norm(name)
+            if needle in normalized or normalized in needle:
+                return True
+    return False
+
+
 def match_recipe(recipe: Recipe, pantry_names: Iterable[str]) -> tuple[list[str], list[str], float]:
     """返回 (matched, missing, match_score)。"""
     names = _ingredient_names(recipe)
@@ -93,6 +109,7 @@ def recommend_recipes(
     craving: bool = False,
     remaining_kcal: float | None = None,
     exclude_allergens: Sequence[str] | None = None,
+    exclude_ingredient_terms: Sequence[str] | None = None,
 ) -> list[dict[str, Any]]:
     """返回排序后的推荐条目（每项含 recipe / 分数 / 匹配 / 缺料）。"""
     if limit <= 0:
@@ -103,6 +120,7 @@ def recommend_recipes(
     extra = list(extra_ingredients or [])
     extra_set = _name_set(extra)
     banned = _name_set(exclude_allergens or [])
+    avoid_terms = [str(term).strip() for term in (exclude_ingredient_terms or []) if str(term).strip()]
     want_taste = bool(taste_prefs)
 
     rows: list[dict[str, Any]] = []
@@ -112,6 +130,8 @@ def recommend_recipes(
         if craving and remaining_kcal is not None and (recipe.calories_kcal or 0) > remaining_kcal:
             continue
         if banned and (_name_set(recipe.allergens or []) & banned):
+            continue
+        if avoid_terms and _has_avoid_term(recipe, avoid_terms):
             continue
 
         matched, missing, mscore = match_recipe(recipe, pantry_names)

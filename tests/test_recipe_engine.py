@@ -113,3 +113,15 @@ def test_rating_and_allergen_filter() -> None:
 
 def test_empty_recipes() -> None:
     assert recommend_recipes([], ["鸡蛋"]) == []
+
+
+def test_avoid_ingredient_terms_filter_recipe_ingredients_and_name() -> None:
+    peanut = make_recipe("花生鸡丁", ["花生", "鸡肉"])
+    beef = make_recipe("番茄牛肉", ["番茄", "牛肉"])
+    safe = make_recipe("番茄鸡蛋", ["番茄", "鸡蛋"])
+    rows = recommend_recipes(
+        [peanut, beef, safe],
+        ["花生", "鸡肉", "番茄", "牛肉", "鸡蛋"],
+        exclude_ingredient_terms=["花生", "不吃牛肉"],
+    )
+    assert [row["recipe"].title for row in rows] == ["番茄鸡蛋"]
