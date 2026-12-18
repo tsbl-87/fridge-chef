@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FridgeChef 健康饮食管家 · 首页动态建议单文件演示</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8faf7;
+      --ink: #152219;
+      --muted: #5a685e;
+      --line: #e3eae4;
+      --control: #7e8f82;
+      --green: #1d6b43;
+      --green-hover: #175738;
+      --green-soft: #edf5ef;
+      --danger: #97352c;
+      --font: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { background: var(--bg); }
+    body { margin: 0; color: var(--ink); font: 16px/1.6 var(--font); }
+    button, textarea, input { font: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 3px solid #155f3a; outline-offset: 2px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 1160px; margin: 0 auto; padding: 22px 24px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; }
+    .brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--green); color: white; font-size: 14px; }
+    .topbar button { min-height: 42px; padding: 0 15px; border: 1px solid var(--line); border-radius: 9px; background: white; color: var(--ink); font-size: 14px; }
+    .home { width: min(100% - 40px, 780px); margin: clamp(58px, 15vh, 140px) auto 40px; text-align: center; }
+    h1 { margin: 0; font-size: clamp(2rem, 4vw, 3.3rem); font-weight: 600; line-height: 1.2; letter-spacing: -0.045em; }
+    .mode-switch { display: inline-flex; padding: 4px; margin-top: 24px; border-radius: 999px; background: #f0f3f0; }
+    .mode-tab { min-width: 84px; min-height: 40px; padding: 6px 18px; border: 0; border-radius: 999px; color: #59675d; background: transparent; font-size: 14px; font-weight: 600; }
+    .mode-tab.is-active { background: white; color: #17261b; box-shadow: 0 1px 3px rgba(19, 43, 26, 0.12); }
+    .rotator { margin-top: 12px; min-height: 24px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .rotator-copy { max-width: 620px; min-height: 22px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; text-wrap: balance; }
+    .rotator-copy.is-changing { animation: copy-in 240ms ease both; }
+    .rotator-dots { display: flex; align-items: center; justify-content: center; gap: 2px; }
+    .rotator-dot { position: relative; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: transparent; }
+    .rotator-dot::after { content: ""; position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; border-radius: 999px; background: #bfd0c5; transform: translate(-50%, -50%); transition: width 180ms ease; }
+    .rotator-dot[aria-pressed="true"]::after { width: 16px; background: var(--green); }
+    .composer { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 24px; padding: 18px 18px 12px; border: 1px solid var(--control); border-radius: 18px; background: white; box-shadow: 0 4px 18px rgba(22, 52, 31, 0.05); text-align: left; }
+    .composer:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px rgba(29, 107, 67, 0.14); }
+    .composer textarea { width: 100%; min-height: 80px; padding: 0; border: 0; outline: none; resize: vertical; background: transparent; color: var(--ink); line-height: 1.6; }
+    .composer-actions { display: flex; justify-content: space-between; align-items: center; }
+    .composer-hint { color: var(--muted); font-size: 13px; }
+    .send { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--green); color: white; font-size: 22px; line-height: 1; }
+    .send:hover { background: var(--green-hover); }
+    .quick-prompts { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; min-height: 42px; margin-top: 20px; }
+    .prompt-state { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 42px; margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
+    .quick-prompts[data-state="loading"] .prompt-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 1.2s ease-in-out infinite; }
+    .prompt-retry { min-height: 36px; padding: 0 12px; border: 1px solid var(--green); border-radius: 999px; background: var(--green-soft); color: var(--green); font-size: 13px; font-weight: 600; }
+    .prompt-chip { min-height: 42px; padding: 8px 15px; border: 1px solid #c1cfc4; border-radius: 10px; background: #f6f8f5; color: #35463a; font-size: 14px; }
+    .prompt-chip:hover { border-color: #8da795; background: #edf4ef; }
+    .more { margin-top: 8px; }
+    .more summary { display: inline-flex; min-height: 44px; align-items: center; padding: 0 12px; color: #4f6154; font-size: 13px; }
+    .more-list { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+    .more-list .prompt-chip { min-height: 40px; padding: 6px 12px; font-size: 13px; }
+    .chat-options { min-height: 44px; display: flex; justify-content: center; align-items: center; margin-top: 4px; }
+    .text-button { min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: var(--green); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+    .voice-status { min-height: 1.5em; margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .disclaimer { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+    .settings-view { position: fixed; z-index: 20; inset: 0; overflow-y: auto; padding: 28px 20px; background: white; }
+    .settings-inner { width: min(100%, 760px); margin: 0 auto; }
+    .settings-inner > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+    .settings-card { padding: 26px; border: 1px solid var(--line); border-radius: 18px; }
+    .settings-card h2 { margin: 0 0 8px; font-size: 20px; }
+    .settings-hint { margin: 0 0 22px; color: var(--muted); font-size: 14px; line-height: 1.7; }
+    .switch-row { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 18px 0; border-top: 1px solid var(--line); cursor: pointer; }
+    .setting-label { display: block; font-weight: 700; }
+    .setting-sub { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
+    .switch { position: relative; display: inline-block; width: 48px; height: 28px; flex: 0 0 auto; }
+    .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; }
+    .switch-track { position: absolute; inset: 0; border-radius: 999px; background: #bac8be; transition: background 160ms ease; }
+    .switch-track::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: white; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); transition: transform 160ms ease; }
+    .switch input:checked + .switch-track { background: var(--green); }
+    .switch input:checked + .switch-track::after { transform: translateX(20px); }
+    .switch input:focus-visible + .switch-track { outline: 3px solid #155f3a; outline-offset: 2px; }
+    .settings-status { min-height: 1.5em; margin: 18px 0 0; color: var(--muted); font-size: 13px; }
+    @keyframes copy-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pulse { 0%, 100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1); } }
+    @media (max-width: 560px) {
+      .topbar { padding: 14px 14px; }
+      .home { width: min(100% - 28px, 780px); margin-top: 44px; }
+      .mode-switch { margin-top: 20px; }
+      .composer { margin-top: 20px; padding: 14px 14px 10px; border-radius: 16px; }
+      .composer textarea { min-height: 70px; font-size: 16px; }
+      .quick-prompts { margin-top: 16px; gap: 8px; }
+      .prompt-chip { padding: 8px 12px; font-size: 13px; }
+      .settings-view { padding: 18px 14px; }
+      .settings-card { padding: 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand"><span class="brand-mark" aria-hidden="true">FC</span>FridgeChef 健康饮食管家</span>
+    <button id="settingsButton" type="button" aria-expanded="false" aria-controls="settingsView">设置</button>
+  </header>
+
+  <main class="home">
+    <h1>今天，怎么吃更合适？</h1>
+    <div class="mode-switch" role="group" aria-label="对话方式">
+      <button class="mode-tab is-active" type="button" data-mode="chat" aria-pressed="true">对话</button>
+      <button class="mode-tab" type="button" data-mode="plan" aria-pressed="false">计划</button>
+    </div>
+    <div id="rotator" class="rotator" hidden>
+      <p id="rotatorCopy" class="rotator-copy" aria-live="polite"></p>
+      <div id="rotatorDots" class="rotator-dots" role="group" aria-label="切换推荐文案"></div>
+    </div>
+    <form id="composer" class="composer">
+      <label class="sr-only" for="messageInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">输入消息</label>
+      <textarea id="messageInput" rows="3" placeholder="说说今天吃了什么，或现在想吃什么…"></textarea>
+      <div class="composer-actions">
+        <span class="composer-hint">单文件预览</span>
+        <button class="send" type="submit" aria-label="发送">↑</button>
+      </div>
+    </form>
+    <div id="quickPrompts" class="quick-prompts" aria-label="今日推荐问法" aria-busy="true" aria-live="polite">
+      <p class="prompt-state" role="status">正在准备今天的建议…</p>
+    </div>
+    <details class="more">
+      <summary>更多问法</summary>
+      <div class="more-list">
+        <button type="button" class="prompt-chip" data-prompt="我要选择健身目标">选健身目标</button>
+        <button type="button" class="prompt-chip" data-prompt="我要切换到医疗健康模式">医疗健康</button>
+      </div>
+    </details>
+    <div class="chat-options"><button id="stopSpeakBtn" class="text-button" type="button" hidden>停止朗读</button></div>
+    <p id="status" class="voice-status" role="status" aria-live="polite"></p>
+    <p class="disclaimer">营养数字是估算，仅供参考，不构成医疗建议。食材请确保新鲜、彻底加热。</p>
+  </main>
+
+  <section id="settingsView" class="settings-view" aria-label="设置" hidden>
+    <div class="settings-inner">
+      <header><strong>设置</strong><button id="closeSettings" type="button">返回聊天</button></header>
+      <div class="settings-card">
+        <h2>语音播报</h2>
+        <p class="settings-hint">控制助手回复的自动朗读、菜谱步骤朗读和播报音量。设置保存在这台设备上，所有页面实时生效。</p>
+        <label class="switch-row" for="autoSpeakToggle">
+          <span><span class="setting-label">自动朗读</span><span class="setting-sub">默认开启；菜谱步骤仍由你手动点开始。</span></span>
+          <span class="switch"><input id="autoSpeakToggle" type="checkbox" checked><span class="switch-track" aria-hidden="true"></span></span>
+        </label>
+      </div>
+      <p id="settingsStatus" class="settings-status" role="status"></p>
+    </div>
+  </section>
+
+  <script>
+    (() => {
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const SPEAK_KEY = "fridgechef_auto_speak";
+      const preferredState = new URLSearchParams(location.search).get("state") || "normal";
+      const demoData = {
+        suggestions: [
+          { id: "pantry", label: "看看冰箱", prompt: "我的冰箱里现在有什么？", icon: "fridge" },
+          { id: "today", label: "今天吃什么", prompt: "今天吃什么？推荐 3 道菜", icon: "bowl" },
+          { id: "nutrition", label: "营养建议", prompt: "帮我看看今天的营养情况", icon: "leaf" },
+        ],
+        plan_suggestions: [
+          { id: "plan-main", label: "安排今天的三餐", prompt: "帮我安排今天的健康饮食计划", icon: "bowl" },
+          { id: "plan-light", label: "减脂怎么吃", prompt: "我在减脂，帮我配今天的餐", icon: "leaf" },
+          { id: "plan-shopping", label: "列采购清单", prompt: "帮我列出采购清单和搭配建议", icon: "bookmark" },
+        ],
+        rotating_copy: [
+          "告诉我想吃什么、手边有什么，或者今天的目标，我来帮你收窄选择。",
+          "每一餐都算数，不用一次就想得很完美。",
+        ],
+      };
+      let suggestions = [];
+      let planSuggestions = [];
+      let currentMode = "chat";
+      let promptState = "loading";
+      let rotating = [];
+      let copyIndex = 0;
+      let copyTimer = null;
+
+      async function fetchSuggestions() {
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        if (preferredState === "loading") return new Promise(() => {});
+        if (preferredState === "error") throw new Error("demo error");
+        if (preferredState === "empty") return { suggestions: [], plan_suggestions: [], rotating_copy: [] };
+        return demoData;
+      }
+
+      function stateLine(text) {
+        const p = document.createElement("p");
+        p.className = "prompt-state";
+        p.setAttribute("role", "status");
+        p.textContent = text;
+        return p;
+      }
+
+      function renderPrompts() {
+        const root = $("quickPrompts");
+        root.textContent = "";
+        root.dataset.state = promptState;
+        root.setAttribute("aria-busy", String(promptState === "loading"));
+        if (promptState === "loading") { root.appendChild(stateLine("正在准备今天的建议…")); return; }
+        if (promptState === "error") {
+          const wrap = document.createElement("div");
+          wrap.className = "prompt-state";
+          const text = document.createElement("span");
+          text.textContent = "今天的建议没有加载出来。";
+          const retry = document.createElement("button");
+          retry.type = "button"; retry.className = "prompt-retry"; retry.textContent = "再试一次";
+          retry.addEventListener("click", loadSuggestions);
+          wrap.append(text, retry); root.appendChild(wrap); return;
+        }
+        const items = currentMode === "plan" ? planSuggestions : suggestions;
+        if (!items.length) { root.appendChild(stateLine("今天暂时没有推荐问法，直接说说你想吃什么也可以。")); return; }
+        for (const item of items) {
+          const button = document.createElement("button");
+          button.type = "button"; button.className = "prompt-chip";
+          button.dataset.prompt = item.prompt; button.textContent = item.label;
+          root.appendChild(button);
+        }
+      }
+
+      function renderCopy() {
+        const copy = $("rotatorCopy");
+        copy.textContent = rotating[copyIndex] || "";
+        copy.classList.remove("is-changing"); void copy.offsetWidth; copy.classList.add("is-changing");
+        $("rotatorDots").querySelectorAll("button").forEach((dot, index) => {
+          dot.setAttribute("aria-pressed", String(index === copyIndex));
+        });
+      }
+      function stopCopy() { if (copyTimer !== null) { clearInterval(copyTimer); copyTimer = null; } }
+      function startCopy() {
+        stopCopy();
+        if (rotating.length < 2 || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+        copyTimer = setInterval(() => { copyIndex = (copyIndex + 1) % rotating.length; renderCopy(); }, 6500);
+      }
+      function setCopy(lines) {
+        rotating = Array.isArray(lines) ? lines.filter(Boolean) : [];
+        copyIndex = 0; stopCopy();
+        $("rotator").hidden = rotating.length === 0;
+        const dots = $("rotatorDots"); dots.textContent = ""; dots.hidden = rotating.length < 2;
+        rotating.forEach((_line, index) => {
+          const dot = document.createElement("button");
+          dot.type = "button"; dot.className = "rotator-dot";
+          dot.setAttribute("aria-label", "显示第 " + (index + 1) + " 条推荐文案");
+          dot.setAttribute("aria-pressed", String(index === copyIndex));
+          dot.addEventListener("click", () => { copyIndex = index; renderCopy(); });
+          dots.appendChild(dot);
+        });
+        if (rotating.length) { renderCopy(); startCopy(); }
+      }
+      async function loadSuggestions() {
+        promptState = "loading"; suggestions = []; planSuggestions = []; stopCopy();
+        $("rotator").hidden = true; renderPrompts();
+        try {
+          const data = await fetchSuggestions();
+          suggestions = data.suggestions || []; planSuggestions = data.plan_suggestions || [];
+          promptState = "ready"; renderPrompts(); setCopy(data.rotating_copy);
+        } catch (_error) {
+          promptState = "error"; renderPrompts();
+        }
+      }
+
+      for (const tab of document.querySelectorAll(".mode-tab")) {
+        tab.addEventListener("click", () => {
+          currentMode = tab.dataset.mode || "chat";
+          for (const item of document.querySelectorAll(".mode-tab")) {
+            const active = item === tab;
+            item.classList.toggle("is-active", active); item.setAttribute("aria-pressed", String(active));
+          }
+          $("messageInput").placeholder = currentMode === "plan" ? "说说你的饮食目标、忌口和今天的安排…" : "说说今天吃了什么，或现在想吃什么…";
+          renderPrompts();
+        });
+      }
+      document.addEventListener("click", (event) => {
+        const chip = event.target.closest ? event.target.closest("[data-prompt]") : null;
+        if (!chip) return;
+        $("messageInput").value = chip.dataset.prompt || ""; $("messageInput").focus();
+      });
+      $("composer").addEventListener("submit", (event) => {
+        event.preventDefault();
+        $("status").textContent = "这是单文件预览，正式页面会把这句话发给 FridgeChef。";
+      });
+      $("rotator").addEventListener("pointerenter", stopCopy);
+      $("rotator").addEventListener("pointerleave", startCopy);
+      $("rotator").addEventListener("focusin", stopCopy);
+      $("rotator").addEventListener("focusout", startCopy);
+
+      const toggle = $("autoSpeakToggle");
+      const settings = $("settingsView");
+      const settingsButton = $("settingsButton");
+      function syncSpeak() { toggle.checked = localStorage.getItem(SPEAK_KEY) !== "0"; }
+      function showSettings(show) {
+        settings.hidden = !show; settingsButton.setAttribute("aria-expanded", String(show));
+        $("settingsStatus").textContent = "";
+        if (show) { syncSpeak(); toggle.focus(); } else { settingsButton.focus(); }
+      }
+      settingsButton.addEventListener("click", () => showSettings(true));
+      $("closeSettings").addEventListener("click", () => showSettings(false));
+      toggle.addEventListener("change", () => {
+        localStorage.setItem(SPEAK_KEY, toggle.checked ? "1" : "0");
+        $("settingsStatus").textContent = "设置已保存，所有页面会实时读取。";
+      });
+      window.addEventListener("storage", (event) => { if (event.key === SPEAK_KEY) syncSpeak(); });
+      window.addEventListener("pageshow", syncSpeak);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) syncSpeak(); });
+
+      syncSpeak();
+      renderPrompts();
+      loadSuggestions();
+    })();
+  </script>
+</body>
+</html>

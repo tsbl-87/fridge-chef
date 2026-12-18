@@ -26,7 +26,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-color: #8f8672;
+  border-color: #7e8f82;
   text-decoration: none;
   cursor: pointer;
 }
@@ -212,7 +212,7 @@
 }
 
 .recommend-card .ghost-button {
-  border-color: #8f8672;
+  border-color: #7e8f82;
 }
 
 .recommend-list {
@@ -226,7 +226,7 @@
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #faf7ee;
+  background: #f7faf7;
 }
 
 .recommend-item-head {
@@ -298,7 +298,7 @@
 }
 
 .progress-page .field label {
-  color: #35483a;
+  color: #35463a;
   font-size: 0.88rem;
   font-weight: 700;
 }
@@ -308,9 +308,9 @@
   width: 100%;
   min-height: 44px;
   padding: 8px 10px;
-  border: 1px solid #8f8672;
+  border: 1px solid #7e8f82;
   border-radius: 8px;
-  background: #fffefb;
+  background: #ffffff;
   color: var(--ink);
   font: inherit;
 }
@@ -332,7 +332,7 @@
 .progress-page .field input:disabled,
 .progress-page .field select:disabled {
   cursor: not-allowed;
-  background: #f2eee4;
+  background: #f5f8f5;
   color: var(--muted);
 }
 
@@ -436,7 +436,7 @@
 .meal-undo {
   flex: 0 0 auto;
   min-height: 44px;
-  border-color: #8f8672;
+  border-color: #7e8f82;
 }
 
 .weight-stats {
@@ -465,7 +465,7 @@
 .trend-label {
   margin: 4px 0 0;
   padding: 3px 9px;
-  border: 1px solid #b7c5b6;
+  border: 1px solid #b8c8ba;
   border-radius: 6px;
   background: var(--green-soft);
   color: var(--green);

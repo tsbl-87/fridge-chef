@@ -30,7 +30,7 @@
 
 .profile-nav .ghost-button,
 .profile-error-actions .ghost-button {
-  border-color: #8f8672;
+  border-color: #7e8f82;
 }
 
 .profile-state {
@@ -113,7 +113,7 @@
 }
 
 .field label {
-  color: #35483a;
+  color: #35463a;
   font-size: 0.88rem;
   font-weight: 700;
 }
@@ -124,9 +124,9 @@
   width: 100%;
   min-height: 44px;
   padding: 8px 10px;
-  border: 1px solid #8f8672;
+  border: 1px solid #7e8f82;
   border-radius: 8px;
-  background: #fffefb;
+  background: #ffffff;
   color: var(--ink);
   font: inherit;
 }
@@ -169,7 +169,7 @@
 
 .field select:disabled {
   cursor: not-allowed;
-  background: #f2eee4;
+  background: #f5f8f5;
   color: var(--muted);
 }
 
@@ -198,7 +198,7 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  border-color: #8f8672;
+  border-color: #7e8f82;
   font-size: 0.86rem;
   text-decoration: none;
 }
@@ -259,7 +259,7 @@
 }
 
 .targets-card {
-  border-color: #9b927e;
+  border-color: #7e8f82;
 }
 
 .target-mode {

@@ -48,18 +48,7 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-overview"></use></svg>
           <span>健康总览</span>
         </a>
-        <button class="side-item" type="button" data-prompt="我的冰箱里现在有什么？">
-          <svg class="icon" aria-hidden="true"><use href="#icon-fridge"></use></svg>
-          <span>看看冰箱</span>
-        </button>
-        <button class="side-item" type="button" data-prompt="今天吃什么？推荐 3 道菜">
-          <svg class="icon" aria-hidden="true"><use href="#icon-bowl"></use></svg>
-          <span>今天吃什么</span>
-        </button>
-        <button class="side-item" type="button" data-prompt="帮我看看今天的营养情况">
-          <svg class="icon" aria-hidden="true"><use href="#icon-leaf"></use></svg>
-          <span>营养什么</span>
-        </button>
+        <div id="sidebarPromptItems" class="sidebar-nav" role="group" aria-label="今日建议"></div>
         <a class="side-item" href="/ui/favorites">
           <svg class="icon" aria-hidden="true"><use href="#icon-bookmark"></use></svg>
           <span>我的收藏</span>
@@ -140,6 +129,10 @@
               <button class="mode-tab is-active" type="button" data-chat-mode="chat" aria-pressed="true">对话</button>
               <button class="mode-tab" type="button" data-chat-mode="plan" aria-pressed="false">计划</button>
             </div>
+            <div id="recommendationRotator" class="recommendation-rotator" aria-label="今日推荐文案" hidden>
+              <p id="recommendationCopy" class="recommendation-copy" aria-live="polite"></p>
+              <div id="recommendationDots" class="recommendation-dots" role="group" aria-label="切换推荐文案"></div>
+            </div>
           </div>
 
           <div id="messages" class="messages" aria-live="polite" aria-label="聊天消息" hidden>
@@ -168,13 +161,8 @@
             </div>
           </form>
 
-          <div class="quick-prompts" aria-label="快捷问题">
-            <button type="button" class="prompt-chip" data-mode="chat" data-prompt="我的冰箱里现在有什么？">看看冰箱</button>
-            <button type="button" class="prompt-chip" data-mode="chat" data-prompt="今天吃什么？推荐 3 道菜">今天吃什么</button>
-            <button type="button" class="prompt-chip" data-mode="chat" data-prompt="帮我看看今天的营养情况">营养建议</button>
-            <button type="button" class="prompt-chip" data-mode="plan" data-prompt="帮我安排今天的健康饮食计划" hidden>安排今天的三餐</button>
-            <button type="button" class="prompt-chip" data-mode="plan" data-prompt="我在减脂，帮我配今天的餐" hidden>减脂怎么吃</button>
-            <button type="button" class="prompt-chip" data-mode="plan" data-prompt="帮我列出采购清单和搭配建议" hidden>列采购清单</button>
+          <div id="quickPrompts" class="quick-prompts" aria-label="今日推荐问法" aria-busy="true">
+            <p class="prompt-state" role="status">正在准备今天的建议…</p>
           </div>
 
           <details class="more-prompts">
@@ -189,7 +177,6 @@
           </details>
 
           <div class="chat-options" aria-label="朗读设置">
-            <label class="tts-toggle"><input id="autoSpeakToggle" type="checkbox" checked> 自动朗读</label>
             <button id="stopSpeakBtn" class="text-button" type="button" hidden>停止朗读</button>
           </div>
           <p id="voiceStatus" class="voice-status" role="status" aria-live="polite"></p>

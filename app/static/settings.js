@@ -33,7 +33,7 @@
   ];
   const languages = LANGUAGE_OPTIONS.map((option) => option.code);
 
-  const ttsEnabled = $("ttsEnabled");
+  const autoSpeakToggle = $("autoSpeakToggle");
   const ttsVolume = $("ttsVolume");
   const ttsVolumeValue = $("ttsVolumeValue");
   const status = $("settingsStatus");
@@ -127,13 +127,13 @@
   }
 
   function syncVoiceControls() {
-    ttsEnabled.checked = localStorage.getItem(SPEAK_KEY) !== "0";
+    autoSpeakToggle.checked = localStorage.getItem(SPEAK_KEY) !== "0";
     const raw = localStorage.getItem(VOLUME_KEY);
     const stored = raw === null ? NaN : Number(raw);
     const percent = Number.isFinite(stored) && stored >= 0 && stored <= 100 ? stored : 100;
     ttsVolume.value = String(percent);
     ttsVolumeValue.textContent = percent + "%";
-    ttsVolume.disabled = !ttsEnabled.checked;
+    ttsVolume.disabled = !autoSpeakToggle.checked;
   }
 
   function applyAndStoreLanguage(value) {
@@ -147,10 +147,10 @@
   }
 
   function applyAndStoreVoice() {
-    localStorage.setItem(SPEAK_KEY, ttsEnabled.checked ? "1" : "0");
+    localStorage.setItem(SPEAK_KEY, autoSpeakToggle.checked ? "1" : "0");
     localStorage.setItem(VOLUME_KEY, String(ttsVolume.value));
     ttsVolumeValue.textContent = ttsVolume.value + "%";
-    ttsVolume.disabled = !ttsEnabled.checked;
+    ttsVolume.disabled = !autoSpeakToggle.checked;
     showStatus(labelFromDictionary("设置已保存。"));
   }
 
@@ -260,11 +260,19 @@
   document.addEventListener("click", (event) => {
     if (!languagePicker.contains(event.target)) closeLanguageMenu(false);
   });
-  ttsEnabled.addEventListener("change", onVoiceChange);
+  autoSpeakToggle.addEventListener("change", onVoiceChange);
   ttsVolume.addEventListener("input", () => {
     ttsVolumeValue.textContent = ttsVolume.value + "%";
   });
   ttsVolume.addEventListener("change", onVoiceChange);
+
+  window.addEventListener("storage", (event) => {
+    if (event.key === SPEAK_KEY || event.key === VOLUME_KEY) syncVoiceControls();
+  });
+  window.addEventListener("pageshow", syncVoiceControls);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) syncVoiceControls();
+  });
 
   syncLanguageControls();
   syncVoiceControls();
