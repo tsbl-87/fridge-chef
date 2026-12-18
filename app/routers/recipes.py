@@ -2,15 +2,25 @@
 
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import ValidationError
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from app.database import get_session
 from app.deps import get_current_user
 from app.models import MealLog, PantryItem, Recipe, User
-from app.schemas import RecommendRequest
+from app.schemas import RecipeCustomUpdate, RecipeGenerateRequest, RecommendRequest
 from app.services.recipe_engine import recommend_recipes
+from app.services.recipe_gen import (
+    EMPTY_INGREDIENTS_ERROR,
+    GENERATION_ERROR,
+    UNREASONABLE_INGREDIENTS_ERROR,
+    RecipeDraft,
+    RecipeGenerationError,
+    generate_recipe_draft,
+    has_main_ingredient,
+)
 
 router = APIRouter(prefix="/api/recipes", tags=["recipes"])
 
@@ -105,6 +115,122 @@ def recommend(
     if payload.craving:
         result["remaining_kcal"] = remaining_kcal
     return result
+
+
+@router.post("/generate", response_model=RecipeDraft, summary="制定菜谱（草稿，不写库）")
+async def generate_recipe(
+    payload: RecipeGenerateRequest,
+    current_user: User = Depends(get_current_user),
+) -> RecipeDraft:
+    cleaned = [
+        str(name).strip()
+        for name in [*payload.ingredients, *payload.extra_ingredients]
+        if str(name).strip()
+    ]
+    if not cleaned:
+        raise HTTPException(status_code=400, detail=EMPTY_INGREDIENTS_ERROR)
+    if not has_main_ingredient(cleaned):
+        raise HTTPException(status_code=400, detail=UNREASONABLE_INGREDIENTS_ERROR)
+    try:
+        return await generate_recipe_draft(
+            ingredients=payload.ingredients,
+            extra_ingredients=payload.extra_ingredients,
+            goal=payload.goal or current_user.goal,
+            cuisine=payload.cuisine,
+            servings=payload.servings,
+        )
+    except RecipeGenerationError as exc:
+        message = str(exc)
+        if message in {EMPTY_INGREDIENTS_ERROR, UNREASONABLE_INGREDIENTS_ERROR}:
+            raise HTTPException(status_code=400, detail=message) from exc
+        raise HTTPException(status_code=502, detail=GENERATION_ERROR) from exc
+
+
+@router.post("/custom", response_model=Recipe, status_code=201, summary="保存我的菜谱")
+def create_custom_recipe(
+    payload: RecipeDraft,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Recipe:
+    recipe = Recipe(
+        **payload.model_dump(exclude={"source"}),
+        source="ai",
+        owner_id=current_user.id,
+        is_custom=True,
+    )
+    session.add(recipe)
+    session.commit()
+    session.refresh(recipe)
+    return recipe
+
+
+@router.get("/mine", response_model=list[Recipe], summary="我的菜谱列表")
+def my_recipes(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> list[Recipe]:
+    return list(
+        session.exec(
+            select(Recipe)
+            .where(Recipe.owner_id == current_user.id)
+            .order_by(Recipe.id.desc())  # type: ignore[arg-type]
+        ).all()
+    )
+
+
+_DRAFT_FIELDS = (
+    "title", "description", "ingredients", "steps", "time_minutes", "difficulty",
+    "servings", "calories_kcal", "protein_g", "carbs_g", "fat_g", "goal_tags",
+)
+
+
+def _own_custom(recipe_id: int, current_user: User, session: Session) -> Recipe:
+    recipe = session.get(Recipe, recipe_id)
+    if recipe is None or recipe.owner_id != current_user.id:
+        raise HTTPException(status_code=404, detail="菜谱不存在或不属于你")
+    return recipe
+
+
+@router.patch("/{recipe_id}", response_model=Recipe, summary="改我的菜谱（仅本人）")
+def update_custom_recipe(
+    recipe_id: int,
+    payload: RecipeCustomUpdate,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Recipe:
+    recipe = _own_custom(recipe_id, current_user, session)
+    updates = payload.model_dump(exclude_unset=True)
+    if not updates:
+        return recipe
+    merged = {field: getattr(recipe, field) for field in _DRAFT_FIELDS}
+    merged.update(updates)
+    try:
+        draft = RecipeDraft.model_validate({**merged, "source": "ai"})
+    except ValidationError as exc:
+        detail = [
+            {"loc": list(err.get("loc", [])), "msg": str(err.get("msg", "")), "type": err.get("type", "value_error")}
+            for err in exc.errors()
+        ]
+        raise HTTPException(status_code=422, detail=detail) from exc
+    values = draft.model_dump(exclude={"source"})
+    for field in _DRAFT_FIELDS:
+        setattr(recipe, field, values[field])
+    session.add(recipe)
+    session.commit()
+    session.refresh(recipe)
+    return recipe
+
+
+@router.delete("/{recipe_id}", status_code=204, summary="删我的菜谱（仅本人）")
+def delete_custom_recipe(
+    recipe_id: int,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Response:
+    recipe = _own_custom(recipe_id, current_user, session)
+    session.delete(recipe)
+    session.commit()
+    return Response(status_code=204)
 
 
 @router.get("/{recipe_id}", response_model=Recipe, summary="菜谱详情")

@@ -238,3 +238,28 @@ class WeightHistoryOut(BaseModel):
     trend_direction: Literal["up", "down", "stable"] | None = None
     target_weight_kg: float | None = None
     distance_to_target_kg: float | None = None
+
+
+class RecipeGenerateRequest(BaseModel):
+    ingredients: list[str] = Field(default_factory=list, max_length=30)
+    extra_ingredients: list[str] = Field(default_factory=list, max_length=30)
+    goal: FitnessGoal | None = None
+    cuisine: str | None = Field(default=None, max_length=30)
+    servings: int | None = Field(default=None, ge=1, le=10)
+
+
+class RecipeCustomUpdate(BaseModel):
+    """PATCH 自定义菜谱：只传要改的字段，合并后按 RecipeDraft 再做完整校验。"""
+
+    title: str | None = None
+    description: str | None = None
+    ingredients: list[dict] | None = None
+    steps: list[str] | None = None
+    time_minutes: int | None = None
+    difficulty: str | None = None
+    servings: int | None = None
+    calories_kcal: int | None = None
+    protein_g: float | None = None
+    carbs_g: float | None = None
+    fat_g: float | None = None
+    goal_tags: list[FitnessGoal] | None = None
