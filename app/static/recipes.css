@@ -680,3 +680,142 @@ button:disabled {
     gap: 6px;
   }
 }
+
+.favorites-page {
+  max-width: 980px;
+}
+
+.favorites-toolbar {
+  margin-bottom: 16px;
+  padding: 22px;
+}
+
+.favorites-toolbar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.favorites-toolbar-head h2 {
+  margin: 0;
+}
+
+.group-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.group-form .recipe-field {
+  min-width: min(260px, 100%);
+}
+
+.group-form .primary-button {
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+.favorite-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.group-chip {
+  min-height: 44px;
+  padding: 7px 13px;
+  border: 1px solid #8f8672;
+  border-radius: 8px;
+  background: #fffdf7;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.group-chip:hover {
+  background: var(--green-soft);
+}
+
+.group-chip[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
+.favorite-note-text {
+  margin: 6px 0 0;
+  color: var(--ink);
+  line-height: 1.65;
+}
+
+.favorite-card .my-recipe-head {
+  align-items: baseline;
+}
+
+.favorite-edit {
+  flex: 1 1 100%;
+  width: 100%;
+}
+
+.favorite-edit summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--green);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.favorite-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+
+.favorite-edit-form label {
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.favorite-edit-form textarea,
+.favorite-edit-form select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #8f8672;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.favorite-edit-form textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.favorite-edit-form .primary-button {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+@media (max-width: 560px) {
+  .favorites-toolbar {
+    padding: 18px;
+  }
+
+  .group-form {
+    width: 100%;
+  }
+
+  .group-form .recipe-field {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
+}

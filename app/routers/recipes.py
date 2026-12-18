@@ -12,6 +12,7 @@ from app.database import get_session
 from app.deps import get_current_user
 from app.models import Favorite, MealLog, PantryItem, Recipe, User
 from app.schemas import (
+    FavoriteGroupCreate,
     FavoriteToggleRequest,
     FavoriteUpdate,
     RecipeCustomUpdate,
@@ -223,6 +224,15 @@ def _clean_optional_text(value: str | None) -> str | None:
     return text or None
 
 
+def _remember_group(user: User, name: str | None) -> None:
+    if not name:
+        return
+    groups = list(user.favorite_groups or [])
+    if name not in groups:
+        groups.append(name)
+        user.favorite_groups = groups
+
+
 @router.get("/favorites", summary="我的收藏（可过滤分组）")
 def list_favorites(
     group: str | None = Query(default=None, max_length=30),
@@ -246,6 +256,59 @@ def list_favorites(
             continue
         result.append({**_favorite_payload(favorite), "recipe": recipe})
     return result
+
+
+@router.get("/favorites/groups", summary="我的收藏分组")
+def favorite_groups(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> list[dict]:
+    favorites = list(
+        session.exec(select(Favorite).where(Favorite.user_id == current_user.id)).all()
+    )
+    counts: dict[str, int] = {}
+    for favorite in favorites:
+        if favorite.group_name:
+            counts[favorite.group_name] = counts.get(favorite.group_name, 0) + 1
+    names = list(dict.fromkeys([*(current_user.favorite_groups or []), *counts.keys()]))
+    return [{"name": name, "count": counts.get(name, 0)} for name in names]
+
+
+@router.post("/favorites/groups", status_code=201, summary="创建自定义收藏分组")
+def create_favorite_group(
+    payload: FavoriteGroupCreate,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="分组名不能为空")
+    _remember_group(current_user, name)
+    session.add(current_user)
+    session.commit()
+    return {"name": name, "groups": list(current_user.favorite_groups or [])}
+
+
+@router.delete("/favorites/groups/{name}", status_code=204, summary="删除收藏分组")
+def delete_favorite_group(
+    name: str,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Response:
+    current_user.favorite_groups = [
+        group for group in (current_user.favorite_groups or []) if group != name
+    ]
+    favorites = session.exec(
+        select(Favorite).where(
+            Favorite.user_id == current_user.id, Favorite.group_name == name
+        )
+    ).all()
+    for favorite in favorites:
+        favorite.group_name = None
+        session.add(favorite)
+    session.add(current_user)
+    session.commit()
+    return Response(status_code=204)
 
 
 @router.post("/{recipe_id}/favorite", summary="收藏 / 取消收藏（可带备注和分组）")
@@ -282,6 +345,9 @@ def toggle_favorite(
                 favorite.note = payload.note.strip()
             if payload.group_name is not None:
                 favorite.group_name = _clean_optional_text(payload.group_name)
+        if payload is not None:
+            _remember_group(current_user, _clean_optional_text(payload.group_name))
+            session.add(current_user)
         session.commit()
         session.refresh(favorite)
         return {"favorited": True, "favorite": _favorite_payload(favorite)}
@@ -307,6 +373,8 @@ def update_favorite(
         favorite.note = (updates["note"] or "").strip()
     if "group_name" in updates:
         favorite.group_name = _clean_optional_text(updates["group_name"])
+        _remember_group(current_user, favorite.group_name)
+        session.add(current_user)
     session.add(favorite)
     session.commit()
     session.refresh(favorite)

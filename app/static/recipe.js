@@ -13,6 +13,8 @@
   const logMealLink = $("logMealLink");
   const recipeMeta = $("recipeMeta");
   const recipeNutritionNote = $("recipeNutritionNote");
+  const favoriteBtn = $("favoriteBtn");
+  const favoriteStatus = $("favoriteStatus");
   const ingredientList = $("ingredientList");
   const stepsList = $("stepsList");
   const startBtn = $("startBtn");
@@ -26,6 +28,8 @@
   let state = "idle";
   let speechToken = 0;
   let currentUtterance = null;
+  let currentRecipeId = null;
+  let isFavorite = false;
 
   const synth = window.speechSynthesis;
   const SpeechUtterance = window.SpeechSynthesisUtterance;
@@ -41,6 +45,16 @@
     const stored = Number(raw);
     if (!Number.isFinite(stored)) return 1;
     return Math.min(1, Math.max(0, stored / 100));
+  }
+
+  function readError(data, fallback) {
+    if (!data) return fallback;
+    if (typeof data.detail === "string") return data.detail;
+    if (Array.isArray(data.detail)) {
+      return data.detail.map((item) => item.msg || String(item)).join("；");
+    }
+    if (typeof data.message === "string") return data.message;
+    return fallback;
   }
 
   function showError(message) {
@@ -135,6 +149,36 @@
     });
   }
 
+  function setFavoriteStatus(message, kind) {
+    favoriteStatus.textContent = message || "";
+    favoriteStatus.classList.toggle("is-error", kind === "error");
+    favoriteStatus.classList.toggle("is-success", kind === "success");
+  }
+
+  function setFavoriteState(value) {
+    isFavorite = value;
+    favoriteBtn.textContent = value ? "已收藏" : "收藏";
+    favoriteBtn.setAttribute("aria-pressed", value ? "true" : "false");
+  }
+
+  async function loadFavoriteState(recipeId) {
+    currentRecipeId = recipeId;
+    favoriteBtn.hidden = false;
+    favoriteBtn.disabled = true;
+    try {
+      const response = await fetch("/api/recipes/favorites", {
+        headers: { Authorization: "Bearer " + token },
+      });
+      if (!response.ok) return;
+      const favorites = await response.json();
+      setFavoriteState(Array.isArray(favorites) && favorites.some((item) => item.recipe_id === recipeId));
+    } catch (_error) {
+      // 收藏状态读不到时仍然允许用户点一次收藏重试。
+    } finally {
+      favoriteBtn.disabled = false;
+    }
+  }
+
   async function loadRecipe() {
     const recipeId = getRecipeId();
     if (!recipeId) {
@@ -161,6 +205,7 @@
       renderRecipe(recipe);
       recipeLoading.hidden = true;
       recipeContent.hidden = false;
+      void loadFavoriteState(recipeId);
       state = "idle";
       syncControls();
       if (!supportsTTS) {
@@ -298,6 +343,42 @@
   startBtn.addEventListener("click", startReading);
   pauseBtn.addEventListener("click", togglePause);
   nextBtn.addEventListener("click", nextStep);
+  favoriteBtn.addEventListener("click", async () => {
+    if (!currentRecipeId) return;
+    setFavoriteStatus("", "");
+    favoriteBtn.disabled = true;
+    try {
+      const response = await fetch(
+        "/api/recipes/" + encodeURIComponent(currentRecipeId) + "/favorite",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ favorite: !isFavorite }),
+        },
+      );
+      if (response.status === 401) {
+        setFavoriteStatus("登录已过期，请返回聊天页重新登录。", "error");
+        return;
+      }
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setFavoriteStatus(readError(data, "收藏没有成功，请稍后再试。"), "error");
+        return;
+      }
+      setFavoriteState(Boolean(data.favorited));
+      setFavoriteStatus(
+        data.favorited ? "已收藏。可以到「我的收藏」写备注和分组。" : "已取消收藏。",
+        "success",
+      );
+    } catch (_error) {
+      setFavoriteStatus("网络开小差了，收藏没有成功。", "error");
+    } finally {
+      favoriteBtn.disabled = false;
+    }
+  });
   window.addEventListener("pagehide", () => {
     if (supportsTTS) {
       try {

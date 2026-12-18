@@ -39,6 +39,7 @@ class User(SQLModel, table=True):
     allergens: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     dietary_restrictions: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     medical_notes: str | None = None
+    favorite_groups: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     adaptive_tdee_kcal: float | None = None
     tdee_updated_at: datetime | None = None
 
