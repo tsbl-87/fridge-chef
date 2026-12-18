@@ -21,6 +21,12 @@ from app.schemas import (
     WeightPoint,
 )
 from app.services.fitness import targets_for_user
+from app.services.fitness_plan import (
+    FitnessPlanError,
+    build_fitness_meal_plan,
+    list_shopping_items,
+    save_shopping_items,
+)
 
 router = APIRouter(prefix="/api/fitness", tags=["fitness"])
 
@@ -155,6 +161,47 @@ def daily_progress(
         meal_count=len(meals),
         meals=[MealLogOut.model_validate(log) for log in meals],
     )
+
+
+@router.get("/meal-plan", summary="健身餐单：单日或单餐搭配（收藏优先）")
+def fitness_meal_plan(
+    scope: str = Query(default="day"),
+    meal_type: str | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        return build_fitness_meal_plan(
+            session, current_user, scope=scope, meal_type=meal_type
+        )
+    except FitnessPlanError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/meal-plan/shopping-list", status_code=201, summary="把健身餐单采购清单存进购物清单")
+def save_fitness_plan_shopping_list(
+    scope: str = Query(default="day"),
+    meal_type: str | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        plan = build_fitness_meal_plan(
+            session, current_user, scope=scope, meal_type=meal_type
+        )
+    except FitnessPlanError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    items = save_shopping_items(session, current_user, plan)
+    return {"count": len(items), "items": items}
+
+
+@router.get("/shopping-list", summary="我的采购清单")
+def my_shopping_list(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    items = list_shopping_items(session, current_user)
+    return {"count": len(items), "items": items}
 
 
 @router.post("/weight", response_model=WeightLogOut, status_code=201, summary="记一次体重")
