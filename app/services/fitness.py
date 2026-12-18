@@ -235,4 +235,6 @@ def profile_dict(user: User) -> dict[str, Any] | None:
         "fitness_scene": user.fitness_scene if user.fitness_scene in ("home", "gym") else None,
         "taste_prefs": user.taste_prefs or [],
         "allergens": user.allergens or [],
+        "dietary_restrictions": user.dietary_restrictions or [],
+        "medical_notes": user.medical_notes or None,
     }

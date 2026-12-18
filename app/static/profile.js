@@ -35,6 +35,9 @@
     weight_kg: $("weight_kg"),
     activity_level: $("activity_level"),
     target_weight_kg: $("target_weight_kg"),
+    allergens: $("allergens"),
+    dietaryRestrictions: $("dietary_restrictions"),
+    medicalNotes: $("medical_notes"),
   };
 
   let currentDirection = "healthy";
@@ -126,6 +129,9 @@
     fields.weight_kg.value = profile.weight_kg ?? "";
     fields.activity_level.value = profile.activity_level || "";
     fields.target_weight_kg.value = profile.target_weight_kg ?? "";
+    fields.allergens.value = (profile.allergens || []).join("、");
+    fields.dietaryRestrictions.value = (profile.dietary_restrictions || []).join("、");
+    fields.medicalNotes.value = profile.medical_notes || "";
     currentDirection = profile.direction
       || ((profile.fitness_goals || []).length ? "fitness" : "healthy");
     renderGoalSummary(profile);
@@ -219,6 +225,9 @@
 
   function readPayload() {
     const targetWeightRaw = fields.target_weight_kg.value.trim();
+    const splitList = (value) => Array.from(new Set(
+      String(value || "").split(/[,，、;；\n]+/).map((item) => item.trim()).filter(Boolean)
+    ));
     return {
       sex: fields.sex.value,
       age: Number(fields.age.value),
@@ -226,6 +235,9 @@
       weight_kg: Number(fields.weight_kg.value),
       activity_level: fields.activity_level.value,
       target_weight_kg: targetWeightRaw ? Number(targetWeightRaw) : null,
+      allergens: splitList(fields.allergens.value),
+      dietary_restrictions: splitList(fields.dietaryRestrictions.value),
+      medical_notes: fields.medicalNotes.value.trim() || null,
     };
   }
 

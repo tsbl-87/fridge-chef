@@ -78,6 +78,14 @@
   font-size: 0.86rem;
 }
 
+.recipe-nutrition-note {
+  margin: -10px 0 22px;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.65;
+}
+
 .recipe-card h2 {
   margin-top: 24px;
   font-size: 1.15rem;

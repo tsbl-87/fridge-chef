@@ -72,19 +72,20 @@
 - ✅ T-22 菜谱步骤朗读：`/ui/recipe/{id}` 详情页，逐条朗读 + 高亮当前步骤 + 暂停 / 继续 / 下一步 + 读完显示「做完了」（pytest 96 passed）
 - ✅ T-23 助手回复 TTS：回复完成后自动朗读 + 「自动朗读」开关 + 「停止朗读」（pytest 98 passed）
 - ✅ T-36/T-37 健身档案 + 营养目标：`GET/PUT /api/profile`、`GET /api/profile/targets`；BMR / TDEE / 六模式热量调整 / 蛋白质 / 安全下限（pytest 105 passed）
-- ✅ T-38 健身档案页：`/ui/profile` 身体数据 + 只读显示当前方向（健身 / 普通 / 医疗健康）/ 目标 + BMR / TDEE / 每日热量 / 蛋白质目标卡 + 空 / 加载 / 错误状态。方向和健身目标只在聊天里改（pytest 164 passed）
+- ✅ T-38 健身档案页：`/ui/profile` 身体数据 + 只读显示当前方向（健身 / 普通 / 医疗健康）/ 目标 + BMR / TDEE / 每日热量 / 蛋白质目标卡 + 空 / 加载 / 错误状态。方向和健身目标只在聊天里改（pytest 175 passed）
 - ✅ T-85 设置页：`/ui/settings`；语言播报开关默认开启、音量 0–100% 默认 100%；默认普通模式
-- ✅ T-86/T-88 在线必需：页面仍可本地打开，但断网或连不上服务器时显示全屏门禁并锁定操作，恢复后自动解锁；恢复外部 LLM / 联网搜索；`run_local.py` / `start_local.bat` 本地启动（pytest 164 passed）
-- ✅ T-87 多语言：23 种语言字典 + 可搜索语言选择器（按中文名 / 英文名 / 本地名筛选，键盘可选，支持 RTL 与移动端）；pytest 164 passed
-- ✅ T-41 饮食记录与今日进度：`POST/GET/DELETE /api/fitness/meals`、`GET /api/fitness/progress`（按餐次和份数记一餐，热量/蛋白质目标与剩余，可撤销）；pytest 164 passed
-- ✅ T-42 体重记录与趋势：`POST/GET /api/fitness/weight`（历史、趋势点列、比上次变化、距目标）；pytest 164 passed
-- ✅ T-43 智能体加健身：`log_meal` / `get_daily_progress` / `log_weight` + `recommend_recipes(goal=...)`，带 system prompt 与无 Key 本地兜底；pytest 164 passed
-- ✅ T-44 今日进度 / 体重趋势页：`/ui/progress` 进度条、记一餐（菜谱/餐次/份数）与撤销、今日饮食记录、体重记录与 SVG 折线图、空/加载/错误态、375px；pytest 164 passed
-- ✅ T-90 运动场景记忆：`User.fitness_scene` + `set_fitness_scene`；未选时同时给居家 / 健身房两套，已选时只给对应场景；每次运动推荐末尾固定再问「请选择【居家健身】或【健身房健身】。」；pytest 164 passed
-- ✅ T-45 健身验收：AC-11~16 通过；补 `/ui/progress`「按目标推荐」面板（无档案门槛 + 3 张菜谱卡片）与营养免责声明；pytest 164 passed
-- ✅ T-46/T-47 制定菜谱服务：复核菜谱归属字段与隔离；新增 `recipe_gen.py`（prompt + `RecipeDraft` 校验 + 重试一次 + 候选用料校验），pytest 164 passed
-- ✅ T-48 制定菜谱 API：`POST /api/recipes/generate` 草稿不落库、`POST /api/recipes/custom` 保存、`GET /api/recipes/mine`、`PATCH/DELETE /api/recipes/{id}` 仅本人；pytest 164 passed
-- ✅ T-49 制定菜谱 / 我的菜谱前端：`/ui/recipes/new` 勾食材 → 生成 → 可编辑预览 → 保存；`/ui/my-recipes` 列表、详情入口与确认删除；pytest 164 passed
+- ✅ T-86/T-88 在线必需：页面仍可本地打开，但断网或连不上服务器时显示全屏门禁并锁定操作，恢复后自动解锁；恢复外部 LLM / 联网搜索；`run_local.py` / `start_local.bat` 本地启动（pytest 175 passed）
+- ✅ T-87 多语言：23 种语言字典 + 可搜索语言选择器（按中文名 / 英文名 / 本地名筛选，键盘可选，支持 RTL 与移动端）；pytest 175 passed
+- ✅ T-41 饮食记录与今日进度：`POST/GET/DELETE /api/fitness/meals`、`GET /api/fitness/progress`（按餐次和份数记一餐，热量/蛋白质目标与剩余，可撤销）；pytest 175 passed
+- ✅ T-42 体重记录与趋势：`POST/GET /api/fitness/weight`（历史、趋势点列、比上次变化、距目标）；pytest 175 passed
+- ✅ T-43 智能体加健身：`log_meal` / `get_daily_progress` / `log_weight` + `recommend_recipes(goal=...)`，带 system prompt 与无 Key 本地兜底；pytest 175 passed
+- ✅ T-44 今日进度 / 体重趋势页：`/ui/progress` 进度条、记一餐（菜谱/餐次/份数）与撤销、今日饮食记录、体重记录与 SVG 折线图、空/加载/错误态、375px；pytest 175 passed
+- ✅ T-90 运动场景记忆：`User.fitness_scene` + `set_fitness_scene`；未选时同时给居家 / 健身房两套，已选时只给对应场景；每次运动推荐末尾固定再问「请选择【居家健身】或【健身房健身】。」；pytest 175 passed
+- ✅ T-45 健身验收：AC-11~16 通过；补 `/ui/progress`「按目标推荐」面板（无档案门槛 + 3 张菜谱卡片）与营养免责声明；pytest 175 passed
+- ✅ T-46/T-47 制定菜谱服务：复核菜谱归属字段与隔离；新增 `recipe_gen.py`（prompt + `RecipeDraft` 校验 + 重试一次 + 候选用料校验），pytest 175 passed
+- ✅ T-48 制定菜谱 API：`POST /api/recipes/generate` 草稿不落库、`POST /api/recipes/custom` 保存、`GET /api/recipes/mine`、`PATCH/DELETE /api/recipes/{id}` 仅本人；pytest 175 passed
+- ✅ T-49 制定菜谱 / 我的菜谱前端：`/ui/recipes/new` 勾食材 → 生成 → 可编辑预览 → 保存；`/ui/my-recipes` 列表、详情入口与确认删除；pytest 175 passed
+- ✅ v3.2 联网优先 + 个性化营养：过敏原 / 忌口 / 医嘱字段；普通 / 健身 / 医疗三类营养上下文；健身按 TDEE 与目标热量 / 宏量；生成前联网检索参考并附来源；禁用食材硬校验 + 重试；营养特点；pytest 175 passed
 - ⬜ 下一步：T-50 推荐支持冰箱外食材（extra_ingredients wish 排序）
 
 ## 本地运行（需联网使用）

@@ -85,6 +85,26 @@
             </div>
           </fieldset>
 
+          <fieldset class="form-section">
+            <legend>饮食限制与医嘱</legend>
+            <p class="field-hint">填写后，制定菜谱和推荐会先避开这些食材。医疗健康模式优先遵循这里的说明；它不能替代医生或营养师。</p>
+            <div class="field-grid">
+              <div class="field">
+                <label for="allergens">过敏原</label>
+                <input id="allergens" name="allergens" type="text" maxlength="200" placeholder="比如：花生、虾、牛奶">
+              </div>
+              <div class="field">
+                <label for="dietary_restrictions">忌口 / 特殊饮食</label>
+                <input id="dietary_restrictions" name="dietary_restrictions" type="text" maxlength="300" placeholder="比如：不吃牛肉、素食、低糖">
+              </div>
+            </div>
+            <div class="field restriction-notes-field">
+              <label for="medical_notes">医嘱或疾病相关饮食说明（可选）</label>
+              <textarea id="medical_notes" name="medical_notes" rows="3" maxlength="500" placeholder="只填你确认过的饮食注意事项，比如：糖尿病，避免含糖饮料"></textarea>
+              <p class="field-hint">用逗号或顿号分隔多个项目。没有医嘱可以留空；急症或用药问题请直接咨询医生。</p>
+            </div>
+          </fieldset>
+
           <section class="goal-readonly" aria-labelledby="goalReadonlyTitle">
             <div class="goal-readonly-head">
               <h2 id="goalReadonlyTitle">现在的饮食方向</h2>

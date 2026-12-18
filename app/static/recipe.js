@@ -12,6 +12,7 @@
   const recipeDescription = $("recipeDescription");
   const logMealLink = $("logMealLink");
   const recipeMeta = $("recipeMeta");
+  const recipeNutritionNote = $("recipeNutritionNote");
   const ingredientList = $("ingredientList");
   const stepsList = $("stepsList");
   const startBtn = $("startBtn");
@@ -63,6 +64,22 @@
     return value || "";
   }
 
+  function nutritionNote(recipe) {
+    const calories = Number(recipe.calories_kcal) || 0;
+    if (!calories) return "";
+    const parts = [];
+    if (recipe.protein_g !== null && recipe.protein_g !== undefined) {
+      parts.push("蛋白质供能约 " + Math.round(Number(recipe.protein_g) * 4 / calories * 100) + "%");
+    }
+    if (recipe.carbs_g !== null && recipe.carbs_g !== undefined) {
+      parts.push("碳水约 " + Math.round(Number(recipe.carbs_g) * 4 / calories * 100) + "%");
+    }
+    if (recipe.fat_g !== null && recipe.fat_g !== undefined) {
+      parts.push("脂肪约 " + Math.round(Number(recipe.fat_g) * 9 / calories * 100) + "%");
+    }
+    return parts.length ? "营养特点（估算）：" + parts.join("，") + "。" : "";
+  }
+
   function renderRecipe(recipe) {
     document.title = (recipe.title || "菜谱") + " · FridgeChef";
     recipeTitle.textContent = recipe.title || "未命名菜谱";
@@ -83,6 +100,8 @@
       li.textContent = item;
       recipeMeta.appendChild(li);
     }
+    recipeNutritionNote.textContent = nutritionNote(recipe);
+    recipeNutritionNote.hidden = !recipeNutritionNote.textContent;
     if (recipe.servings) {
       const li = document.createElement("li");
       li.textContent = "约 " + recipe.servings + " 人份";
