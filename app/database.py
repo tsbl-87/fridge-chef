@@ -87,6 +87,13 @@ def _migrate_sqlite(target_engine: Engine) -> None:
             conn.exec_driver_sql("ALTER TABLE favorite ADD COLUMN note TEXT DEFAULT ''")
         if "group_name" not in favorite_columns:
             conn.exec_driver_sql("ALTER TABLE favorite ADD COLUMN group_name VARCHAR")
+        recipe_columns = {
+            row[1] for row in conn.exec_driver_sql("PRAGMA table_info(recipe)").fetchall()
+        }
+        if "cuisine" not in recipe_columns:
+            conn.exec_driver_sql("ALTER TABLE recipe ADD COLUMN cuisine VARCHAR DEFAULT ''")
+        if "meal_scenes" not in recipe_columns:
+            conn.exec_driver_sql("ALTER TABLE recipe ADD COLUMN meal_scenes JSON DEFAULT '[]'")
 
 
 def get_session() -> Generator[Session, None, None]:
