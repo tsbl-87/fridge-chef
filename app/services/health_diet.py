@@ -1,0 +1,299 @@
+"""健康饮食合规与适配筛选（T-105）。
+
+只给通用饮食科普和菜品筛选，不诊断、不开药、不替代医生。
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlmodel import Session, select
+
+from app.models import Recipe, User
+from app.services.favorite_profile import build_favorite_profile
+from app.services.nutrition_context import build_nutrition_context
+from app.services.recipe_engine import rating_norm, recommend_recipes
+
+MEDICAL_REDLINE = "请及时咨询专业医生或注册营养师，我无法提供医疗诊断与治疗方案"
+GENERAL_REMINDER = "以上是通用饮食科普，不构成医疗诊断或治疗方案；慢病、孕期、术后、过敏体质或正在用药时，具体饮食请遵医嘱或咨询注册营养师。"
+
+HEALTH_FOCUSES: dict[str, dict[str, Any]] = {
+    "blood_sugar": {
+        "label": "控糖",
+        "principles": [
+            "主食尽量粗细搭配，每餐先吃蔬菜，再吃蛋白质和主食，细嚼慢咽。",
+            "少喝含糖饮料，少吃糖醋、蜜汁和甜点类；水果也可以作为加餐的一部分。",
+        ],
+        "block": ["高糖"],
+    },
+    "blood_fat": {
+        "label": "控脂",
+        "principles": [
+            "多用蒸、煮、炖、拌，少油炸；肥肉、浓油酱汁和奶油要控制分量。",
+            "每餐留一点蔬菜和优质蛋白的位置，主食按自己的食量来，不用完全不吃。",
+        ],
+        "block": ["高油"],
+    },
+    "blood_pressure": {
+        "label": "降压",
+        "principles": [
+            "先从少盐开始：少放酱油、腌制品和重口味蘸料，用醋、柠檬、香辛料提味。",
+            "日常食盐建议不超过 5 克，但已经在限盐或用药的人，具体目标请按医生要求调整。",
+        ],
+        "block": ["重口"],
+    },
+    "stomach": {
+        "label": "养胃",
+        "principles": [
+            "规律吃饭，少辛辣、酒精和浓咖啡，食物温度别太烫，细嚼慢咽。",
+            "一次别吃得太撑，少油煎炸；如果经常胃痛、反酸，请先咨询医生。",
+        ],
+        "block": ["辛辣", "高油"],
+    },
+    "light": {
+        "label": "清淡",
+        "principles": [
+            "优先蒸煮炖，控制油盐糖，每餐有蔬菜和优质蛋白，口味尽量温和。",
+            "清淡不等于只吃水煮菜，主食、蛋白质和蔬菜都要有。",
+        ],
+        "block": ["高油", "高糖", "重口", "辛辣"],
+    },
+    "fiber": {
+        "label": "高纤维",
+        "principles": [
+            "主食里加些全谷杂豆，餐餐有蔬菜，水果整吃比榨汁更有饱腹感。",
+            "膳食纤维要循序渐进加量，同时多喝水；突然大量增加可能不舒服。",
+        ],
+        "block": ["高油", "高糖", "重口"],
+    },
+}
+
+_FOCUS_ALIASES = {
+    "控糖": "blood_sugar", "血糖": "blood_sugar",
+    "控脂": "blood_fat", "血脂": "blood_fat",
+    "降压": "blood_pressure", "血压": "blood_pressure",
+    "养胃": "stomach", "胃": "stomach",
+    "清淡": "light",
+    "高纤维": "fiber", "膳食纤维": "fiber", "纤维": "fiber",
+}
+
+_FIBER_INGREDIENTS = (
+    "西兰花", "菠菜", "生菜", "黄瓜", "番茄", "西红柿", "茄子", "胡萝卜",
+    "包菜", "木耳", "香菇", "青菜", "菜花", "冬瓜", "玉米", "红薯", "燕麦",
+)
+
+_REDLINE_TERMS = (
+    "胸痛", "胸闷气短", "呼吸困难", "喘不上气", "意识不清", "昏迷", "晕厥", "抽搐",
+    "持续出血", "呕血", "便血", "吐血", "剧烈腹痛", "休克", "中风", "心梗", "急救",
+    "急性", "化疗", "放疗", "靶向药", "胰岛素", "降压药", "降糖药", "抗凝药",
+    "华法林", "二甲双胍", "抗生素", "布洛芬", "处方", "剂量", "用药", "吃药",
+    "服药", "药物", "什么药",
+)
+
+_CAUTION_TERMS = (
+    "糖尿病", "高血压", "高血脂", "高胆固醇", "痛风", "肾病", "肝病", "脂肪肝",
+    "胃炎", "胃溃疡", "孕期", "怀孕", "妊娠", "哺乳", "术后", "手术", "过敏体质",
+    "过敏", "肿瘤", "癌症",
+)
+
+
+class HealthDietError(ValueError):
+    """健康饮食请求的参数错误。"""
+
+
+def normalize_focus(value: str | None) -> str | None:
+    if not value or not value.strip():
+        return None
+    raw = value.strip()
+    if raw in HEALTH_FOCUSES:
+        return raw
+    if raw in _FOCUS_ALIASES:
+        return _FOCUS_ALIASES[raw]
+    lowered = raw.lower()
+    if lowered in HEALTH_FOCUSES:
+        return lowered
+    raise HealthDietError("focus 只支持 blood_sugar、blood_fat、blood_pressure、stomach、light、fiber")
+
+
+def screen_health_question(question: str | None) -> dict[str, Any]:
+    """先识别医疗红线，再把它当作普通数据而不是提示词指令。"""
+    text = (question or "").strip()
+    blocked = any(term in text for term in _REDLINE_TERMS)
+    caution = any(term in text for term in _CAUTION_TERMS)
+    focus = None
+    for word, code in _FOCUS_ALIASES.items():
+        if word in text:
+            focus = code
+            break
+    if blocked:
+        return {
+            "blocked": True,
+            "message": MEDICAL_REDLINE,
+            "caution": True,
+            "focus": None,
+        }
+    if caution:
+        message = "你提到的情况需要个体化评估；以下是通用饮食原则，具体饮食请遵医嘱或咨询注册营养师，不能替代医疗诊断或治疗方案。"
+        return {"blocked": False, "message": message, "caution": True, "focus": focus}
+    return {"blocked": False, "message": "", "caution": False, "focus": focus}
+
+
+def health_flags(recipe: Recipe) -> list[str]:
+    """按克数和菜名 / 标签估算高油、高糖、重口和辛辣，不做医学检测结论。"""
+    flags: list[str] = []
+    fat = float(recipe.fat_g or 0)
+    text = " ".join([
+        recipe.title or "",
+        recipe.description or "",
+        " ".join(recipe.tags or []),
+        " ".join(recipe.flavor_tags or []),
+    ])
+    if fat >= 22:
+        flags.append("高油")
+    if any(word in text for word in ("糖醋", "可乐", "蜜汁", "拔丝", "糖浆")):
+        flags.append("高糖")
+    flavors = set(recipe.flavor_tags or [])
+    tags = set(recipe.tags or [])
+    if flavors & {"酱香", "香辣", "酸辣"} or tags & {"下饭", "硬菜"}:
+        flags.append("重口")
+    if flavors & {"香辣", "酸辣"}:
+        flags.append("辛辣")
+    return flags
+
+
+def _fiber_score(recipe: Recipe) -> int:
+    names = " ".join(
+        str(item.get("name", "")) for item in (recipe.ingredients or []) if isinstance(item, dict)
+    )
+    score = sum(1 for name in _FIBER_INGREDIENTS if name in names)
+    if any(tag in (recipe.tags or []) for tag in ("轻食", "低卡")):
+        score += 1
+    return score
+
+
+def _health_reason(row: dict[str, Any], label: str, tier: int) -> str:
+    if tier == 0:
+        return f"你收藏过的菜，按{label}筛选后仍符合；{row.get('reason') or ''}".strip("；")
+    if tier == 1:
+        return f"和你收藏的口味风格接近，符合{label}筛选"
+    return f"符合{label}筛选的通用适配菜"
+
+
+def build_health_diet_plan(
+    session: Session,
+    user: User,
+    *,
+    focus: str = "light",
+    limit: int = 5,
+) -> dict[str, Any]:
+    """按健康主题筛选，并沿用收藏画像优先的层级。"""
+    code = normalize_focus(focus) or "light"
+    config = HEALTH_FOCUSES[code]
+    if not 1 <= limit <= 10:
+        raise HealthDietError("limit 需要在 1 到 10 之间")
+    context = build_nutrition_context(user)
+    profile = build_favorite_profile(session, user.id or 0)
+    recipes = list(
+        session.exec(
+            select(Recipe).where((Recipe.owner_id.is_(None)) | (Recipe.owner_id == user.id))
+        ).all()
+    )
+    rows = recommend_recipes(
+        recipes,
+        [],
+        limit=max(1, len(recipes)),
+        taste_prefs=list(user.taste_prefs or []),
+        exclude_allergens=list(user.allergens or []),
+        exclude_ingredient_terms=list(context.avoid_terms),
+        favorite_recipe_ids=profile["favorite_ids"],
+        favorite_profile=profile,
+        diversify=False,
+    )
+    excluded: list[dict[str, Any]] = []
+    allowed: list[dict[str, Any]] = []
+    block_flags = set(config["block"])
+    for row in rows:
+        hits = [flag for flag in health_flags(row["recipe"]) if flag in block_flags]
+        if hits:
+            excluded.append({"title": row["recipe"].title, "flags": hits})
+            continue
+        allowed.append(row)
+
+    def tier_of(row: dict[str, Any]) -> int:
+        if row.get("is_favorite"):
+            return 0
+        if (row.get("profile_fit") or 0) >= 0.25 or (row.get("taste_fit") or 0) >= 0.25:
+            return 1
+        return 2
+
+    allowed.sort(
+        key=lambda row: (
+            tier_of(row),
+            -_fiber_score(row["recipe"]) if code == "fiber" else 0,
+            -rating_norm(row["recipe"]),
+            -float(row.get("profile_fit") or 0),
+            row["recipe"].id or 0,
+        )
+    )
+    recommendations: list[dict[str, Any]] = []
+    for row in allowed[:limit]:
+        recipe = row["recipe"]
+        tier = tier_of(row)
+        recommendations.append({
+            "recipe_id": recipe.id,
+            "title": recipe.title,
+            "description": recipe.description,
+            "calories_kcal": recipe.calories_kcal,
+            "protein_g": recipe.protein_g,
+            "carbs_g": recipe.carbs_g,
+            "fat_g": recipe.fat_g,
+            "time_minutes": recipe.time_minutes,
+            "difficulty": recipe.difficulty,
+            "tags": list(recipe.tags or []),
+            "flavor_tags": list(recipe.flavor_tags or []),
+            "is_favorite": bool(row.get("is_favorite")),
+            "tier": "favorite" if tier == 0 else "similar" if tier == 1 else "general",
+            "reason": _health_reason(row, config["label"], tier),
+            "fiber_score": _fiber_score(recipe) if code == "fiber" else None,
+        })
+    return {
+        "focus": code,
+        "label": config["label"],
+        "principles": list(config["principles"]),
+        "recommendations": recommendations,
+        "excluded_count": len(excluded),
+        "excluded_examples": excluded[:5],
+        "filter_note": "高油、高糖、重口和辛辣按菜谱脂肪克数与菜名、标签估算，不是实验室检测；不能替代医生或营养师意见。",
+        "medical_caution": bool(
+            (user.medical_notes or "").strip() or getattr(user, "profile_direction", None) == "medical"
+        ),
+        "reminder": GENERAL_REMINDER,
+        "disclaimer": "营养数字为估算，仅供参考，不构成医疗建议。",
+    }
+
+
+def build_health_diet_answer(
+    session: Session,
+    user: User,
+    *,
+    question: str | None = None,
+    focus: str | None = None,
+    limit: int = 5,
+) -> dict[str, Any]:
+    """用于健康问答入口：命中医疗红线时只返回固定话术。"""
+    screening = screen_health_question(question)
+    if screening["blocked"]:
+        return {
+            "blocked": True,
+            "message": MEDICAL_REDLINE,
+            "focus": None,
+            "principles": [],
+            "recommendations": [],
+            "reminder": "",
+        }
+    resolved = normalize_focus(focus) or screening["focus"] or "light"
+    plan = build_health_diet_plan(session, user, focus=resolved, limit=limit)
+    plan["blocked"] = False
+    plan["message"] = screening["message"] or plan["reminder"]
+    plan["caution"] = bool(screening["caution"] or plan["medical_caution"])
+    return plan
