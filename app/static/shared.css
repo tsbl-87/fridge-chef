@@ -1,15 +1,15 @@
 :root {
-  --paper: #f5f0e2;
-  --card: #fffdf7;
-  --ink: #1e382b;
-  --muted: #5d6b61;
-  --line: #d5ccb6;
-  --green: #1f5a3c;
-  --green-soft: #e5eede;
+  --paper: #ffffff;
+  --card: #ffffff;
+  --ink: #152219;
+  --muted: #5a685e;
+  --line: #d7e2d9;
+  --green: #1d6b43;
+  --green-soft: #edf5ef;
   --accent: #c94e2f;
-  --accent-soft: #f8e5df;
-  --danger: #9e2f24;
-  --radius: 14px;
+  --accent-soft: #fbeee9;
+  --danger: #97352c;
+  --radius: 18px;
 }
 
 * {
@@ -62,7 +62,7 @@ button:disabled {
   place-items: center;
   padding: 24px;
   overflow-y: auto;
-  background: rgba(245, 240, 226, 0.97);
+  background: rgba(255, 255, 255, 0.97);
 }
 
 .offline-card {
@@ -267,7 +267,7 @@ h2 {
   width: 100%;
   min-height: 46px;
   padding: 9px 12px;
-  border: 1px solid #aba38f;
+  border: 1px solid #7e8f82;
   border-radius: 8px;
   background: #fff;
   color: var(--ink);
@@ -293,19 +293,19 @@ h2 {
   min-height: 46px;
   margin-top: 12px;
   padding: 9px 20px;
-  border: 1px solid var(--accent);
-  border-radius: 9px;
-  background: var(--accent);
+  border: 1px solid var(--green);
+  border-radius: 10px;
+  background: var(--green);
   color: #fff;
   font-weight: 700;
 }
 
 .primary-button:hover:not(:disabled) {
-  background: #a83d24;
+  background: #175738;
 }
 
 .primary-button:active:not(:disabled) {
-  background: #8e321d;
+  background: #114b30;
 }
 
 .ghost-button {
@@ -376,7 +376,7 @@ h2 {
 .prompt-chip {
   min-height: 40px;
   padding: 6px 13px;
-  border: 1px solid #b9c7b2;
+  border: 1px solid #b7c8bb;
   border-radius: 8px;
   background: var(--green-soft);
   color: var(--ink);
@@ -384,7 +384,7 @@ h2 {
 }
 
 .prompt-chip:hover {
-  background: #d5e2cc;
+  background: #e1eae4;
 }
 
 .messages {
@@ -398,7 +398,7 @@ h2 {
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #faf7ee;
+  background: #f7faf7;
 }
 
 .empty-note {
@@ -469,10 +469,10 @@ h2 {
   max-width: 100%;
   margin: 3px 0 6px;
   padding: 3px 8px;
-  border: 1px solid #bbb29a;
+  border: 1px solid #c8d7cc;
   border-radius: 5px;
-  background: #f1ecdf;
-  color: #435245;
+  background: #f1f6f1;
+  color: #344a3b;
   font-size: 0.8rem;
 }
 
@@ -499,7 +499,7 @@ h2 {
   max-height: 160px;
   resize: vertical;
   padding: 10px 12px;
-  border: 1px solid #aba38f;
+  border: 1px solid #7e8f82;
   border-radius: 9px;
   background: #fff;
   color: var(--ink);
@@ -514,7 +514,7 @@ h2 {
   min-width: 96px;
   min-height: 46px;
   padding: 8px 12px;
-  border: 1px solid #b9c7b2;
+  border: 1px solid #b7c8bb;
   border-radius: 9px;
   background: var(--green-soft);
   color: var(--ink);
@@ -523,7 +523,7 @@ h2 {
 }
 
 .voice-button:hover:not(:disabled) {
-  background: #d5e2cc;
+  background: #e1eae4;
 }
 
 .voice-button.is-listening {

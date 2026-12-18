@@ -1,5 +1,7 @@
 """健康饮食管家首页：侧栏壳、模式切换、移动抽屉与健康文案的静态契约。"""
 
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -36,7 +38,10 @@ def test_health_home_script_handles_modes_and_mobile_sidebar() -> None:
         "sidebarBackdrop.hidden",
         "topbarNewChatBtn",
         "voiceLabel",
-        'querySelectorAll("[data-prompt]")',
+        'closest("[data-prompt]")',
+        "loadHomeSuggestions",
+        "renderQuickPrompts",
+        "prefers-reduced-motion",
     ):
         assert token in js
 
@@ -68,3 +73,16 @@ def test_non_chat_pages_keep_shared_base_stylesheet() -> None:
         assert "/static/shared.css" in html
         assert "/static/chat.css" not in html
     assert client.get("/static/shared.css").status_code == 200
+
+
+def test_non_chat_pages_follow_the_white_green_home_theme() -> None:
+    shared = client.get("/static/shared.css").text
+    assert "--paper: #ffffff;" in shared
+    assert "--green: #1d6b43;" in shared
+    assert "border: 1px solid var(--green);" in shared
+    for name in ("shared.css", "recipe.css", "progress.css", "profile.css", "settings.css", "recipes.css"):
+        css = (Path(__file__).resolve().parents[1] / "app" / "static" / name).read_text(encoding="utf-8")
+        for old_beige in ("#f5f0e2", "#fffdf7", "#faf7ee", "#d5ccb6"):
+            assert old_beige not in css, (name, old_beige)
+    recipe_css = client.get("/static/recipe.css").text
+    assert ".step-item.is-reading {\n  border-color: var(--green);\n  background: var(--green-soft);" in recipe_css

@@ -52,7 +52,7 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-color: #8f8672;
+  border-color: #7e8f82;
   text-decoration: none;
 }
 
@@ -61,7 +61,7 @@ button:disabled {
 }
 
 .recipe-nav-link:active {
-  background: #d8e7d0;
+  background: #e3efe6;
 }
 
 .recipe-workbench,
@@ -156,9 +156,9 @@ button:disabled {
   gap: 7px;
   min-height: 44px;
   padding: 6px 11px;
-  border: 1px solid #8f8672;
+  border: 1px solid #7e8f82;
   border-radius: 8px;
-  background: #fffdf7;
+  background: #ffffff;
 }
 
 .pantry-pick:has(input:checked) {
@@ -210,7 +210,7 @@ button:disabled {
   width: 100%;
   min-width: 0;
   padding: 9px 11px;
-  border: 1px solid #8f8672;
+  border: 1px solid #7e8f82;
   border-radius: 8px;
   background: #fff;
   color: var(--ink);
@@ -251,7 +251,7 @@ button:disabled {
 
 .preview-empty {
   min-height: 390px;
-  border: 1px dashed #8f8672;
+  border: 1px dashed #7e8f82;
   background: rgba(255, 253, 247, 0.62);
 }
 
@@ -480,12 +480,12 @@ button:disabled {
 
 .my-recipes-create:hover,
 .recipe-empty-link:hover {
-  background: #a83d24;
+  background: #175738;
 }
 
 .my-recipes-create:active,
 .recipe-empty-link:active {
-  background: #8e321d;
+  background: #114b30;
 }
 
 .my-summary {
@@ -728,9 +728,9 @@ button:disabled {
 .group-chip {
   min-height: 44px;
   padding: 7px 13px;
-  border: 1px solid #8f8672;
+  border: 1px solid #7e8f82;
   border-radius: 8px;
-  background: #fffdf7;
+  background: #ffffff;
   color: var(--ink);
   font-weight: 700;
 }
@@ -788,7 +788,7 @@ button:disabled {
 .favorite-edit-form select {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid #8f8672;
+  border: 1px solid #7e8f82;
   border-radius: 8px;
   background: #fff;
   color: var(--ink);

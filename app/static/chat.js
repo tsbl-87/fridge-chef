@@ -21,8 +21,12 @@
   const imageInput = $("imageInput");
   const voiceBtn = $("voiceBtn");
   const voiceStatus = $("voiceStatus");
-  const autoSpeakToggle = $("autoSpeakToggle");
   const stopSpeakBtn = $("stopSpeakBtn");
+  const quickPrompts = $("quickPrompts");
+  const sidebarPromptItems = $("sidebarPromptItems");
+  const recommendationRotator = $("recommendationRotator");
+  const recommendationCopy = $("recommendationCopy");
+  const recommendationDots = $("recommendationDots");
   const messagesBox = $("messages");
   const newChatBtn = $("newChatBtn");
   const logoutBtn = $("logoutBtn");
@@ -48,6 +52,20 @@
   let autoSpeak = localStorage.getItem("fridgechef_auto_speak") !== "0";
   let speakingUtterance = null;
   let speakingBubble = null;
+  let chatMode = "chat";
+  let suggestionState = "loading";
+  let suggestionSets = { chat: [], plan: [] };
+  let suggestionRequestId = 0;
+  let rotatingCopy = [];
+  let copyIndex = 0;
+  let copyTimer = null;
+  const COPY_INTERVAL_MS = 6500;
+  const PROMPT_ICONS = {
+    fridge: "#icon-fridge",
+    bowl: "#icon-bowl",
+    leaf: "#icon-leaf",
+    bookmark: "#icon-bookmark",
+  };
 
   function errorText(data) {
     if (!data) return "请求失败，请稍后再试。";
@@ -71,6 +89,220 @@
     return { Authorization: "Bearer " + token };
   }
 
+  function normalizePromptList(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((item) => item && typeof item.label === "string" && typeof item.prompt === "string")
+      .filter((item) => item.label.trim() && item.prompt.trim())
+      .slice(0, 5)
+      .map((item, index) => ({
+        id: String(item.id || index),
+        label: item.label.trim().slice(0, 30),
+        prompt: item.prompt.trim().slice(0, 200),
+        icon: PROMPT_ICONS[item.icon] ? item.icon : "leaf",
+      }));
+  }
+
+  function promptStateText(message) {
+    const paragraph = document.createElement("p");
+    paragraph.className = "prompt-state";
+    paragraph.setAttribute("role", "status");
+    paragraph.textContent = message;
+    return paragraph;
+  }
+
+  function renderQuickPrompts() {
+    if (!quickPrompts) return;
+    quickPrompts.textContent = "";
+    quickPrompts.setAttribute("aria-busy", String(suggestionState === "loading"));
+    quickPrompts.dataset.state = suggestionState;
+    const items = suggestionSets[chatMode] || [];
+    if (suggestionState === "loading") {
+      quickPrompts.appendChild(promptStateText("正在准备今天的建议…"));
+      return;
+    }
+    if (suggestionState === "error") {
+      const wrap = document.createElement("div");
+      wrap.className = "prompt-state is-error";
+      const message = document.createElement("span");
+      message.textContent = "今天的建议没有加载出来。";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "prompt-retry";
+      retry.textContent = "再试一次";
+      retry.addEventListener("click", () => void loadHomeSuggestions());
+      wrap.append(message, retry);
+      quickPrompts.appendChild(wrap);
+      return;
+    }
+    if (!items.length) {
+      quickPrompts.appendChild(promptStateText("今天暂时没有推荐问法，直接说说你想吃什么也可以。"));
+      return;
+    }
+    for (const item of items) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "prompt-chip";
+      button.dataset.prompt = item.prompt;
+      button.textContent = item.label;
+      quickPrompts.appendChild(button);
+    }
+  }
+
+  function renderSidebarPrompts() {
+    if (!sidebarPromptItems) return;
+    sidebarPromptItems.textContent = "";
+    sidebarPromptItems.setAttribute("aria-busy", String(suggestionState === "loading"));
+    if (suggestionState === "loading") {
+      const note = document.createElement("p");
+      note.className = "sidebar-prompt-state";
+      note.textContent = "正在准备今日建议…";
+      sidebarPromptItems.appendChild(note);
+      return;
+    }
+    const items = suggestionSets.chat || [];
+    if (!items.length) return;
+    for (const item of items) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "side-item";
+      button.dataset.prompt = item.prompt;
+      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      icon.setAttribute("class", "icon");
+      icon.setAttribute("aria-hidden", "true");
+      const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+      use.setAttribute("href", PROMPT_ICONS[item.icon]);
+      icon.appendChild(use);
+      const label = document.createElement("span");
+      label.textContent = item.label;
+      button.append(icon, label);
+      sidebarPromptItems.appendChild(button);
+    }
+  }
+
+  function renderRotatingCopy() {
+    if (!recommendationCopy || !rotatingCopy.length) return;
+    recommendationCopy.textContent = rotatingCopy[copyIndex] || "";
+    recommendationCopy.classList.remove("is-changing");
+    void recommendationCopy.offsetWidth;
+    recommendationCopy.classList.add("is-changing");
+    if (recommendationDots) {
+      recommendationDots.querySelectorAll("button").forEach((dot, index) => {
+        dot.setAttribute("aria-pressed", String(index === copyIndex));
+      });
+    }
+  }
+
+  function stopCopyRotation() {
+    if (copyTimer !== null) {
+      window.clearInterval(copyTimer);
+      copyTimer = null;
+    }
+  }
+
+  function scheduleCopyRotation() {
+    stopCopyRotation();
+    if (rotatingCopy.length < 2) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    copyTimer = window.setInterval(() => {
+      copyIndex = (copyIndex + 1) % rotatingCopy.length;
+      renderRotatingCopy();
+    }, COPY_INTERVAL_MS);
+  }
+
+  function setRotatingCopy(lines) {
+    rotatingCopy = Array.from(new Set(
+      (Array.isArray(lines) ? lines : [])
+        .filter((line) => typeof line === "string" && line.trim())
+        .map((line) => line.trim())
+    )).slice(0, 4);
+    copyIndex = 0;
+    stopCopyRotation();
+    if (!recommendationRotator || !recommendationCopy || !recommendationDots) return;
+    recommendationRotator.hidden = rotatingCopy.length === 0;
+    recommendationDots.textContent = "";
+    if (!rotatingCopy.length) {
+      recommendationCopy.textContent = "";
+      return;
+    }
+    recommendationDots.hidden = rotatingCopy.length < 2;
+    rotatingCopy.forEach((_line, index) => {
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "recommendation-dot";
+      dot.setAttribute("aria-label", "显示第 " + (index + 1) + " 条推荐文案");
+      dot.setAttribute("aria-pressed", String(index === copyIndex));
+      dot.addEventListener("click", () => {
+        copyIndex = index;
+        renderRotatingCopy();
+      });
+      recommendationDots.appendChild(dot);
+    });
+    renderRotatingCopy();
+    scheduleCopyRotation();
+  }
+
+  function resetHomeSuggestions() {
+    suggestionRequestId += 1;
+    suggestionState = "loading";
+    suggestionSets = { chat: [], plan: [] };
+    stopCopyRotation();
+    rotatingCopy = [];
+    copyIndex = 0;
+    if (recommendationRotator) recommendationRotator.hidden = true;
+    if (recommendationCopy) recommendationCopy.textContent = "";
+    if (recommendationDots) recommendationDots.textContent = "";
+    renderQuickPrompts();
+    renderSidebarPrompts();
+  }
+
+  async function loadHomeSuggestions() {
+    const requestId = ++suggestionRequestId;
+    suggestionState = "loading";
+    suggestionSets = { chat: [], plan: [] };
+    stopCopyRotation();
+    rotatingCopy = [];
+    if (recommendationRotator) recommendationRotator.hidden = true;
+    renderQuickPrompts();
+    renderSidebarPrompts();
+    if (!token) {
+      suggestionState = "empty";
+      renderQuickPrompts();
+      renderSidebarPrompts();
+      return;
+    }
+    try {
+      const response = await fetch("/api/chat/suggestions", {
+        headers: authHeaders(),
+        cache: "no-store",
+      });
+      if (requestId !== suggestionRequestId) return;
+      if (response.status === 401) {
+        showAuth();
+        return;
+      }
+      if (!response.ok) throw new Error("suggestions request failed");
+      const data = await response.json();
+      if (requestId !== suggestionRequestId) return;
+      suggestionSets = {
+        chat: normalizePromptList(data.suggestions),
+        plan: normalizePromptList(data.plan_suggestions),
+      };
+      suggestionState = "ready";
+      renderQuickPrompts();
+      renderSidebarPrompts();
+      setRotatingCopy(data.rotating_copy);
+    } catch (_error) {
+      if (requestId !== suggestionRequestId) return;
+      suggestionState = "error";
+      suggestionSets = { chat: [], plan: [] };
+      rotatingCopy = [];
+      if (recommendationRotator) recommendationRotator.hidden = true;
+      renderQuickPrompts();
+      renderSidebarPrompts();
+    }
+  }
+
   function setMode(nextMode) {
     mode = nextMode;
     const isLogin = mode === "login";
@@ -88,6 +320,7 @@
     localStorage.removeItem(TOKEN_KEY);
     abortVoiceInput();
     stopSpeaking();
+    resetHomeSuggestions();
     setVoiceStatus("");
     chatPanel.hidden = true;
     userBox.hidden = true;
@@ -525,6 +758,7 @@
     updateVoiceUi();
     clearMessages();
     showEmptyNote("还没开始聊", "先问一句「今天吃什么」吧。");
+    void loadHomeSuggestions();
     await loadHistory();
     if (!messageInput.value.trim()) applyPromptFromUrl();
     messageInput.focus();
@@ -795,15 +1029,14 @@
   });
 
   function setChatMode(nextMode) {
+    chatMode = nextMode;
     const isPlan = nextMode === "plan";
     for (const tab of modeTabs) {
       const active = tab.dataset.chatMode === nextMode;
       tab.classList.toggle("is-active", active);
       tab.setAttribute("aria-pressed", String(active));
     }
-    for (const chip of document.querySelectorAll(".quick-prompts [data-mode]")) {
-      chip.hidden = chip.dataset.mode !== nextMode;
-    }
+    renderQuickPrompts();
     messageInput.placeholder = isPlan
       ? "说说你的饮食目标、忌口和今天的安排…"
       : "说说今天吃了什么，或现在想吃什么…";
@@ -853,12 +1086,12 @@
     }
   });
 
-  document.querySelectorAll("[data-prompt]").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      messageInput.value = chip.dataset.prompt || "";
-      messageInput.focus();
-      setSidebarOpen(false);
-    });
+  document.addEventListener("click", (event) => {
+    const chip = event.target instanceof Element ? event.target.closest("[data-prompt]") : null;
+    if (!chip) return;
+    messageInput.value = chip.dataset.prompt || "";
+    messageInput.focus();
+    setSidebarOpen(false);
   });
 
   async function startNewChat() {
@@ -887,18 +1120,24 @@
     setMode("login");
   });
 
-  autoSpeakToggle.addEventListener("change", () => {
-    autoSpeak = autoSpeakToggle.checked;
-    localStorage.setItem("fridgechef_auto_speak", autoSpeak ? "1" : "0");
-    if (!autoSpeak) stopSpeaking();
-  });
   stopSpeakBtn.addEventListener("click", stopSpeaking);
-  if (!supportsSynthesis()) {
-    autoSpeak = false;
-    autoSpeakToggle.checked = false;
-    autoSpeakToggle.disabled = true;
-  } else {
-    autoSpeakToggle.checked = autoSpeak;
+  if (!supportsSynthesis()) autoSpeak = false;
+  function syncAutoSpeakSetting() {
+    autoSpeak = localStorage.getItem("fridgechef_auto_speak") !== "0";
+    if (!autoSpeak) stopSpeaking();
+  }
+  window.addEventListener("storage", (event) => {
+    if (event.key === "fridgechef_auto_speak") syncAutoSpeakSetting();
+  });
+  window.addEventListener("pageshow", syncAutoSpeakSetting);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) syncAutoSpeakSetting();
+  });
+  if (recommendationRotator) {
+    recommendationRotator.addEventListener("pointerenter", stopCopyRotation);
+    recommendationRotator.addEventListener("pointerleave", scheduleCopyRotation);
+    recommendationRotator.addEventListener("focusin", stopCopyRotation);
+    recommendationRotator.addEventListener("focusout", scheduleCopyRotation);
   }
 
   setMode("login");

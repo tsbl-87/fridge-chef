@@ -557,6 +557,32 @@
       favoriteBtn.disabled = false;
     }
   });
+  function syncTtsSettingsFromStorage() {
+    ttsEnabled = localStorage.getItem(SPEAK_KEY) !== "0";
+    ttsVolume = readVoiceVolume();
+    if (!ttsEnabled && (state === "reading" || state === "paused")) {
+      speechToken += 1;
+      if (supportsTTS) {
+        try {
+          synth.cancel();
+        } catch (_error) {
+          // 页面里的朗读已经结束，忽略浏览器的 cancel 异常。
+        }
+      }
+      state = "idle";
+      currentUtterance = null;
+      highlightStep(-1);
+      setTtsStatus("语音播报已在设置里关闭，可在设置里打开。");
+    }
+    syncControls();
+  }
+  window.addEventListener("storage", (event) => {
+    if (event.key === SPEAK_KEY || event.key === VOLUME_KEY) syncTtsSettingsFromStorage();
+  });
+  window.addEventListener("pageshow", syncTtsSettingsFromStorage);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) syncTtsSettingsFromStorage();
+  });
   window.addEventListener("pagehide", () => {
     stopCookingTimer();
     if (supportsTTS) {

@@ -31,7 +31,7 @@
 
 .settings-nav .ghost-button {
   min-height: 44px;
-  border-color: #8f8672;
+  border-color: #7e8f82;
 }
 
 .settings-intro {
@@ -116,9 +116,9 @@
   min-width: 150px;
   min-height: 44px;
   padding: 6px 12px;
-  border: 1px solid #8f8672;
+  border: 1px solid #7e8f82;
   border-radius: 9px;
-  background: #fffefb;
+  background: #ffffff;
   color: var(--ink);
   font: inherit;
   font-weight: 600;
@@ -149,9 +149,9 @@
   right: 0;
   width: min(320px, calc(100vw - 48px));
   padding: 10px;
-  border: 1px solid #8f8672;
+  border: 1px solid #7e8f82;
   border-radius: 14px;
-  background: #fffefb;
+  background: #ffffff;
   box-shadow: 0 12px 28px rgba(30, 56, 43, 0.15);
 }
 
@@ -164,9 +164,9 @@
   min-height: 42px;
   margin-bottom: 6px;
   padding: 8px 10px;
-  border: 1px solid #8f8672;
+  border: 1px solid #7e8f82;
   border-radius: 8px;
-  background: #fffefb;
+  background: #ffffff;
   color: var(--ink);
   font: inherit;
 }
@@ -198,7 +198,7 @@
 
 .lang-option:hover,
 .lang-option:focus {
-  background: #f1f5eb;
+  background: #f1f5ef;
   outline: none;
 }
 
@@ -281,9 +281,9 @@
   display: block;
   width: 48px;
   height: 28px;
-  border: 1px solid #8f8672;
+  border: 1px solid #7e8f82;
   border-radius: 999px;
-  background: #e9e3d6;
+  background: #edf3ed;
   transition: background 0.15s ease;
 }
 
@@ -353,7 +353,7 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  border-color: #8f8672;
+  border-color: #7e8f82;
   text-decoration: none;
 }
 

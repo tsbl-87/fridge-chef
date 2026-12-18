@@ -73,7 +73,7 @@
   padding: 4px 10px;
   border: 1px solid var(--line);
   border-radius: 7px;
-  background: #faf7ee;
+  background: #f7faf7;
   color: #425344;
   font-size: 0.86rem;
 }
@@ -113,7 +113,7 @@
   padding: 11px 13px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: #faf7ee;
+  background: #f7faf7;
   line-height: 1.65;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
@@ -126,8 +126,8 @@
 }
 
 .step-item.is-reading {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--green);
+  background: var(--green-soft);
   color: var(--ink);
   font-weight: 700;
 }
@@ -210,12 +210,12 @@
 .cooking-panel {
   margin-top: 30px;
   padding-top: 24px;
-  border-top: 1px solid #d8d0be;
+  border-top: 1px solid #d7e2da;
 }
 
 .cooking-lede {
   margin: 0 0 14px;
-  color: #5d6b61;
+  color: #5a685e;
   line-height: 1.7;
 }
 
@@ -316,9 +316,9 @@
 
 .cooking-guide-step {
   padding: 12px 14px;
-  border: 1px solid #d8d0be;
+  border: 1px solid #d7e2da;
   border-radius: 10px;
-  background: #faf7ee;
+  background: #f7faf7;
 }
 
 .cooking-guide-head {
@@ -352,7 +352,7 @@
 
 .cooking-tip { color: #35463a; }
 .cooking-pitfall { color: #7c352c; }
-.cooking-safety { color: #5d6b61; }
+.cooking-safety { color: #5a685e; }
 
 @media (max-width: 600px) {
   .cooking-form > label,
