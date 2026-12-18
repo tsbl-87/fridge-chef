@@ -19,6 +19,7 @@ from app.schemas import (
     RecipeGenerateRequest,
     RecommendRequest,
 )
+from app.services.favorite_profile import build_favorite_profile
 from app.services.fitness import GOAL_LABELS
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes
@@ -99,6 +100,7 @@ def recommend(
     goal = payload.goal or current_user.goal
     tastes = payload.taste or current_user.taste_prefs or []
     context = build_nutrition_context(current_user, goal_override=goal)
+    favorite_profile = build_favorite_profile(session, current_user.id or 0)
 
     remaining_kcal: float | None = None
     if payload.craving and current_user.daily_calorie_target is not None:
@@ -123,6 +125,8 @@ def recommend(
         remaining_kcal=remaining_kcal,
         exclude_allergens=current_user.allergens or [],
         exclude_ingredient_terms=context.avoid_terms,
+        favorite_recipe_ids=favorite_profile["favorite_ids"],
+        favorite_profile=favorite_profile,
     )
     result: dict = {"recommendations": rows, "engine": "rule"}
     if payload.craving:
@@ -272,6 +276,14 @@ def favorite_groups(
             counts[favorite.group_name] = counts.get(favorite.group_name, 0) + 1
     names = list(dict.fromkeys([*(current_user.favorite_groups or []), *counts.keys()]))
     return [{"name": name, "count": counts.get(name, 0)} for name in names]
+
+
+@router.get("/favorites/profile", summary="从收藏提取的口味与饮食画像")
+def favorite_profile_view(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    return build_favorite_profile(session, current_user.id or 0)
 
 
 @router.post("/favorites/groups", status_code=201, summary="创建自定义收藏分组")

@@ -125,3 +125,11 @@ def test_avoid_ingredient_terms_filter_recipe_ingredients_and_name() -> None:
         exclude_ingredient_terms=["花生", "不吃牛肉"],
     )
     assert [row["recipe"].title for row in rows] == ["番茄鸡蛋"]
+
+
+def test_result_diversity_prefers_a_different_flavor_group_after_first_pick() -> None:
+    spicy_a = make_recipe("A 香辣蛋", ["鸡蛋"], flavors=["香辣"])
+    spicy_b = make_recipe("B 香辣蛋", ["鸡蛋"], flavors=["香辣"])
+    light = make_recipe("C 清淡蛋", ["鸡蛋"], flavors=["清淡"])
+    rows = recommend_recipes([spicy_a, spicy_b, light], ["鸡蛋"], limit=2)
+    assert [row["recipe"].title for row in rows] == ["A 香辣蛋", "C 清淡蛋"]

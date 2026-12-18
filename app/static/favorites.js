@@ -14,6 +14,7 @@
   const favoritesEmptyTitle = $("favoritesEmptyTitle");
   const favoritesEmptyText = $("favoritesEmptyText");
   const favoritesSummary = $("favoritesSummary");
+  const favoriteProfileSummary = $("favoriteProfileSummary");
   const favoritesStatus = $("favoritesStatus");
   const favoriteGroups = $("favoriteGroups");
   const groupForm = $("groupForm");
@@ -22,7 +23,7 @@
   const groupStatus = $("groupStatus");
   const retryBtn = $("favoritesRetryBtn");
 
-  const state = { favorites: [], groups: [], activeGroup: "" };
+  const state = { favorites: [], groups: [], activeGroup: "", profile: null };
 
   function readError(data, fallback) {
     if (!data) return fallback;
@@ -243,12 +244,18 @@
   }
 
   async function refreshData() {
-    const [favorites, groups] = await Promise.all([
+    const [favorites, groups, profile] = await Promise.all([
       api("/api/recipes/favorites"),
       api("/api/recipes/favorites/groups"),
+      api("/api/recipes/favorites/profile"),
     ]);
     state.favorites = Array.isArray(favorites) ? favorites : [];
     state.groups = Array.isArray(groups) ? groups : [];
+    state.profile = profile || null;
+    favoriteProfileSummary.textContent = state.profile && state.profile.summary
+      ? "收藏画像：" + state.profile.summary
+      : "";
+    favoriteProfileSummary.hidden = !favoriteProfileSummary.textContent;
     if (state.activeGroup && !state.groups.some((group) => group.name === state.activeGroup)) {
       state.activeGroup = "";
     }
