@@ -267,3 +267,14 @@ class RecipeCustomUpdate(BaseModel):
     carbs_g: float | None = None
     fat_g: float | None = None
     goal_tags: list[FitnessGoal] | None = None
+
+
+class FavoriteToggleRequest(BaseModel):
+    favorite: bool | None = None
+    note: str | None = Field(default=None, max_length=300)
+    group_name: str | None = Field(default=None, max_length=30)
+
+
+class FavoriteUpdate(BaseModel):
+    note: str | None = Field(default=None, max_length=300)
+    group_name: str | None = Field(default=None, max_length=30)

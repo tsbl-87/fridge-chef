@@ -76,6 +76,13 @@ def _migrate_sqlite(target_engine: Engine) -> None:
             "WHERE (profile_direction IS NULL OR profile_direction = 'healthy') "
             "AND fitness_goals IS NOT NULL AND fitness_goals != '[]'"
         )
+        favorite_columns = {
+            row[1] for row in conn.exec_driver_sql("PRAGMA table_info(favorite)").fetchall()
+        }
+        if "note" not in favorite_columns:
+            conn.exec_driver_sql("ALTER TABLE favorite ADD COLUMN note TEXT DEFAULT ''")
+        if "group_name" not in favorite_columns:
+            conn.exec_driver_sql("ALTER TABLE favorite ADD COLUMN group_name VARCHAR")
 
 
 def get_session() -> Generator[Session, None, None]:

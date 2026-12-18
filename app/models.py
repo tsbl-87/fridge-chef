@@ -99,6 +99,8 @@ class Favorite(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id", index=True)
     recipe_id: int = Field(foreign_key="recipe.id", index=True)
+    note: str = ""
+    group_name: str | None = None
     created_at: datetime = Field(default_factory=utcnow)
 
 
