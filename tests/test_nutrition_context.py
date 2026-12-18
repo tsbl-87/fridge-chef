@@ -33,7 +33,7 @@ def test_general_user_gets_balanced_home_cooking_guidance() -> None:
     context = build_nutrition_context(_user(goal="maintain", fitness_goals=[]))
     assert context.direction == "healthy"
     assert "营养均衡" in context.prompt
-    assert "日常家常菜" in context.prompt
+    assert "不默认限定家常菜" in context.prompt
     assert "2844" not in context.prompt
 
 

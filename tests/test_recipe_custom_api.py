@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from app.database import get_session
+from app.database import get_session, init_db
 from app.main import app
 from app.models import Recipe, User
 from app.routers import recipes as recipes_router
@@ -228,3 +228,81 @@ def test_generate_passes_medical_limits_and_attaches_web_references(ctx, monkeyp
     assert body["nutrition_notes"] == "蛋白质来自鸡蛋，搭配番茄。"
     assert body["references"][0]["url"] == "https://example.test/recipe"
     assert "已参考网络检索的 1 条结果" in body["research_note"]
+
+
+def test_favorite_toggle_note_group_list_patch_and_owner(ctx) -> None:
+    client, _engine = ctx
+    headers, _user_id = _register(client, "收藏夹用户")
+    other_headers, _ = _register(client, "收藏别人")
+    assert client.get("/api/recipes/favorites", headers=headers).json() == []
+
+    added = client.post(
+        "/api/recipes/1/favorite",
+        headers=headers,
+        json={"favorite": True, "note": "周末做", "group_name": "周末硬菜"},
+    )
+    assert added.status_code == 200
+    body = added.json()
+    assert body["favorited"] is True
+    favorite = body["favorite"]
+    assert favorite["note"] == "周末做"
+    assert favorite["group_name"] == "周末硬菜"
+    favorite_id = favorite["id"]
+
+    # 重复给 favorite=true 不产生第二条。
+    duplicated = client.post(
+        "/api/recipes/1/favorite",
+        headers=headers,
+        json={"favorite": True, "note": "还是这条"},
+    )
+    assert duplicated.json()["favorite"]["id"] == favorite_id
+    assert duplicated.json()["favorite"]["note"] == "还是这条"
+    favorites = client.get("/api/recipes/favorites", headers=headers).json()
+    assert len(favorites) == 1
+    assert favorites[0]["recipe"]["title"]
+    assert favorites[0]["group_name"] == "周末硬菜"
+    assert client.get("/api/recipes/favorites?group=周末硬菜", headers=headers).json()[0]["id"] == favorite_id
+    assert client.get("/api/recipes/favorites?group=快手菜", headers=headers).json() == []
+
+    patched = client.patch(
+        f"/api/recipes/favorites/{favorite_id}",
+        headers=headers,
+        json={"note": "改备注", "group_name": "快手菜"},
+    )
+    assert patched.status_code == 200
+    assert patched.json()["favorite"]["note"] == "改备注"
+    assert patched.json()["favorite"]["group_name"] == "快手菜"
+
+    assert client.get("/api/recipes/favorites", headers=other_headers).json() == []
+    assert client.patch(
+        f"/api/recipes/favorites/{favorite_id}", headers=other_headers, json={"note": "偷改"}
+    ).status_code == 404
+    assert client.delete(f"/api/recipes/favorites/{favorite_id}", headers=other_headers).status_code == 404
+
+    toggled = client.post("/api/recipes/1/favorite", headers=headers)
+    assert toggled.status_code == 200
+    assert toggled.json() == {"favorited": False, "favorite": None}
+    assert client.get("/api/recipes/favorites", headers=headers).json() == []
+
+    assert client.post(
+        "/api/recipes/1/favorite", headers=headers, json={"favorite": False}
+    ).json() == {"favorited": False, "favorite": None}
+    assert client.post("/api/recipes/1/favorite", headers=headers, json={"favorite": True}).json()["favorited"] is True
+    current = client.get("/api/recipes/favorites", headers=headers).json()[0]
+    assert client.delete(f"/api/recipes/favorites/{current['id']}", headers=headers).status_code == 204
+    assert client.get("/api/recipes/favorites", headers=headers).json() == []
+
+    assert client.post("/api/recipes/999999/favorite", headers=headers).status_code == 404
+
+
+def test_sqlite_migration_adds_favorite_note_and_group(tmp_path) -> None:
+    engine = create_engine(f"sqlite:///{tmp_path / 'old-favorite.db'}")
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TABLE favorite (id INTEGER PRIMARY KEY, user_id INTEGER, "
+            "recipe_id INTEGER, created_at DATETIME)"
+        )
+    init_db(engine)
+    with engine.connect() as conn:
+        columns = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(favorite)")]
+        assert "note" in columns and "group_name" in columns

@@ -10,8 +10,14 @@ from sqlmodel import Session, select
 
 from app.database import get_session
 from app.deps import get_current_user
-from app.models import MealLog, PantryItem, Recipe, User
-from app.schemas import RecipeCustomUpdate, RecipeGenerateRequest, RecommendRequest
+from app.models import Favorite, MealLog, PantryItem, Recipe, User
+from app.schemas import (
+    FavoriteToggleRequest,
+    FavoriteUpdate,
+    RecipeCustomUpdate,
+    RecipeGenerateRequest,
+    RecommendRequest,
+)
 from app.services.fitness import GOAL_LABELS
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes
@@ -202,6 +208,125 @@ def my_recipes(
     )
 
 
+def _favorite_payload(favorite: Favorite) -> dict:
+    return {
+        "id": favorite.id,
+        "recipe_id": favorite.recipe_id,
+        "note": favorite.note or "",
+        "group_name": favorite.group_name,
+        "created_at": favorite.created_at,
+    }
+
+
+def _clean_optional_text(value: str | None) -> str | None:
+    text = (value or "").strip()
+    return text or None
+
+
+@router.get("/favorites", summary="我的收藏（可过滤分组）")
+def list_favorites(
+    group: str | None = Query(default=None, max_length=30),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> list[dict]:
+    favorites = list(
+        session.exec(
+            select(Favorite)
+            .where(Favorite.user_id == current_user.id)
+            .order_by(Favorite.created_at.desc(), Favorite.id.desc())  # type: ignore[arg-type]
+        ).all()
+    )
+    wanted_group = _clean_optional_text(group)
+    result: list[dict] = []
+    for favorite in favorites:
+        if wanted_group is not None and favorite.group_name != wanted_group:
+            continue
+        recipe = session.get(Recipe, favorite.recipe_id)
+        if recipe is None or not _visible(recipe, current_user):
+            continue
+        result.append({**_favorite_payload(favorite), "recipe": recipe})
+    return result
+
+
+@router.post("/{recipe_id}/favorite", summary="收藏 / 取消收藏（可带备注和分组）")
+def toggle_favorite(
+    recipe_id: int,
+    payload: FavoriteToggleRequest | None = None,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    recipe = session.get(Recipe, recipe_id)
+    if recipe is None or not _visible(recipe, current_user):
+        raise HTTPException(status_code=404, detail="菜谱不存在")
+    favorite = session.exec(
+        select(Favorite).where(
+            Favorite.user_id == current_user.id,
+            Favorite.recipe_id == recipe_id,
+        )
+    ).first()
+    desired = favorite is None
+    if payload is not None and payload.favorite is not None:
+        desired = payload.favorite
+
+    if desired:
+        if favorite is None:
+            favorite = Favorite(
+                user_id=current_user.id,
+                recipe_id=recipe_id,
+                note=(payload.note or "").strip() if payload is not None else "",
+                group_name=_clean_optional_text(payload.group_name) if payload is not None else None,
+            )
+            session.add(favorite)
+        elif payload is not None:
+            if payload.note is not None:
+                favorite.note = payload.note.strip()
+            if payload.group_name is not None:
+                favorite.group_name = _clean_optional_text(payload.group_name)
+        session.commit()
+        session.refresh(favorite)
+        return {"favorited": True, "favorite": _favorite_payload(favorite)}
+
+    if favorite is not None:
+        session.delete(favorite)
+        session.commit()
+    return {"favorited": False, "favorite": None}
+
+
+@router.patch("/favorites/{favorite_id}", summary="改收藏备注或分组")
+def update_favorite(
+    favorite_id: int,
+    payload: FavoriteUpdate,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    favorite = session.get(Favorite, favorite_id)
+    if favorite is None or favorite.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="收藏不存在")
+    updates = payload.model_dump(exclude_unset=True)
+    if "note" in updates:
+        favorite.note = (updates["note"] or "").strip()
+    if "group_name" in updates:
+        favorite.group_name = _clean_optional_text(updates["group_name"])
+    session.add(favorite)
+    session.commit()
+    session.refresh(favorite)
+    return {"favorited": True, "favorite": _favorite_payload(favorite)}
+
+
+@router.delete("/favorites/{favorite_id}", status_code=204, summary="取消收藏")
+def delete_favorite(
+    favorite_id: int,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Response:
+    favorite = session.get(Favorite, favorite_id)
+    if favorite is None or favorite.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="收藏不存在")
+    session.delete(favorite)
+    session.commit()
+    return Response(status_code=204)
+
+
 _DRAFT_FIELDS = (
     "title", "description", "ingredients", "steps", "time_minutes", "difficulty",
     "servings", "calories_kcal", "protein_g", "carbs_g", "fat_g", "goal_tags",
@@ -252,6 +377,8 @@ def delete_custom_recipe(
     session: Session = Depends(get_session),
 ) -> Response:
     recipe = _own_custom(recipe_id, current_user, session)
+    for favorite in session.exec(select(Favorite).where(Favorite.recipe_id == recipe.id)).all():
+        session.delete(favorite)
     session.delete(recipe)
     session.commit()
     return Response(status_code=204)
