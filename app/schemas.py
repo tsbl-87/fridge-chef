@@ -168,6 +168,9 @@ class ProfileUpdate(BaseModel):
 class NutritionTargets(BaseModel):
     bmr: float
     tdee: float
+    formula_tdee: float | None = None
+    tdee_source: str = "formula"
+    confidence: str = "low"
     calorie_target_kcal: int
     protein_target_g: int
     mode: FitnessGoal

@@ -29,6 +29,7 @@ from app.routers.recipes import router as recipes_router
 from app.routers.voice import router as voice_router
 from app.routers.web import router as web_router
 from app.services import tracing
+from app.services.adaptive_tdee import calibrate_due_users
 from app.services.connectivity import is_online
 from app.services.llm import create_shared_http_client, set_shared_http_client
 from app.services.logging_setup import configure_logging
@@ -44,14 +45,23 @@ def _cleanup_tokens_once() -> dict[str, int]:
         return cleanup_expired_tokens(session)
 
 
+def _calibrate_adaptive_tdee_once() -> dict[str, int]:
+    with Session(engine) as session:
+        return calibrate_due_users(session)
+
+
 async def _token_cleanup_loop(interval_seconds: float) -> None:
-    """后台清理过期撤销记录 / 刷新令牌；单次失败只记日志，不退出循环。"""
+    """后台清理过期令牌 + 每周自适应 TDEE 校准；单次失败只记日志，不退出循环。"""
     while True:
         await asyncio.sleep(interval_seconds)
         try:
             await anyio.to_thread.run_sync(_cleanup_tokens_once)
         except Exception:  # noqa: BLE001
             logger.exception("后台清理过期令牌失败")
+        try:
+            await anyio.to_thread.run_sync(_calibrate_adaptive_tdee_once)
+        except Exception:  # noqa: BLE001
+            logger.exception("后台自适应 TDEE 校准失败")
 
 
 @asynccontextmanager
@@ -64,6 +74,10 @@ async def lifespan(_: FastAPI):
         _cleanup_tokens_once()
     except Exception:  # noqa: BLE001
         logger.exception("启动时清理过期令牌失败")
+    try:
+        _calibrate_adaptive_tdee_once()
+    except Exception:  # noqa: BLE001
+        logger.exception("启动时自适应 TDEE 校准失败")
     # 进程级共享 HTTP 连接池：LLM / 视觉调用复用 keep-alive，不再每次 new AsyncClient。
     shared_http = create_shared_http_client()
     set_shared_http_client(shared_http)

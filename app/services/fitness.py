@@ -85,20 +85,35 @@ def calculate_targets(
     weight_kg: float,
     activity_level: str,
     goal: str | None = None,
+    *,
+    adaptive_tdee: float | None = None,
+    tdee_confidence: str = "low",
 ) -> dict[str, Any]:
-    """返回 BMR / TDEE / 热量目标 / 蛋白质目标 + 来路与提示。"""
+    """返回 BMR / TDEE / 热量目标 / 蛋白质目标 + 来路与提示。
+
+    adaptive_tdee 存在时（T-146 自适应 TDEE）优先用它，并夹在公式 TDEE 的 ±20% 内。
+    """
     mode = goal or "maintain"
     if mode not in GOAL_LABELS:
         raise ValueError(f"未知目标：{mode}")
     bmr = calculate_bmr(sex, age, height_cm, weight_kg)
-    tdee = calculate_tdee(bmr, activity_level)
+    formula_tdee = calculate_tdee(bmr, activity_level)
+    tdee = formula_tdee
+    tdee_source = "formula"
+    notes = [DISCLAIMER]
+    if adaptive_tdee is not None:
+        low, high = formula_tdee * 0.8, formula_tdee * 1.2
+        clamped = min(max(float(adaptive_tdee), low), high)
+        if abs(clamped - float(adaptive_tdee)) > 0.05 or abs(clamped - low) <= 0.05 or abs(clamped - high) <= 0.05:
+            notes.append("数据波动大，已按 ±20% 收敛。")
+        tdee = clamped
+        tdee_source = "adaptive"
     adjust = GOAL_ADJUST[mode]
     raw_target = round(tdee + adjust)
     floor = SAFETY_FLOOR[sex]
     adjusted = raw_target < floor
     target = max(raw_target, floor)
     protein = round(weight_kg * PROTEIN_G_PER_KG[mode])
-    notes = [DISCLAIMER]
     if adjusted:
         notes.append("已按安全下限调整，建议咨询专业人士。")
     if age < 18:
@@ -106,6 +121,9 @@ def calculate_targets(
     return {
         "bmr": round(bmr, 2),
         "tdee": round(tdee, 2),
+        "formula_tdee": round(formula_tdee, 2),
+        "tdee_source": tdee_source,
+        "confidence": tdee_confidence if tdee_source == "adaptive" else "low",
         "calorie_target_kcal": int(target),
         "protein_target_g": int(protein),
         "mode": mode,
@@ -129,6 +147,8 @@ def targets_for_user(user: User) -> dict[str, Any] | None:
             float(user.weight_kg),
             user.activity_level,
             user.goal or "maintain",
+            adaptive_tdee=user.adaptive_tdee_kcal,
+            tdee_confidence=getattr(user, "tdee_confidence", None) or "low",
         )
     except (ValueError, TypeError):
         return None

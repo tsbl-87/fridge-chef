@@ -13,9 +13,10 @@ from sqlmodel import Session, SQLModel
 
 from app.config import settings
 
-# 与 migrations/versions/0001_baseline.py / 0002_audit_event.py 的 revision 对应。
+# 与 migrations/versions/ 下的 revision 对应。
 ALEMBIC_BASELINE_REVISION = "0001_baseline"
-ALEMBIC_HEAD_REVISION = "0002_audit_event"
+ALEMBIC_HEAD_REVISION = "0003_adaptive_tdee"
+ALEMBIC_PRIOR_REVISIONS = {ALEMBIC_BASELINE_REVISION, "0002_audit_event"}
 
 
 def normalize_database_url(url: str) -> str:
@@ -160,7 +161,7 @@ def ensure_alembic_version(target_engine: Engine) -> None:
                 text("INSERT INTO alembic_version (version_num) VALUES (:rev)"),
                 {"rev": ALEMBIC_HEAD_REVISION},
             )
-        elif row[0] == ALEMBIC_BASELINE_REVISION:
+        elif row[0] in ALEMBIC_PRIOR_REVISIONS:
             conn.execute(
                 text("UPDATE alembic_version SET version_num=:rev"),
                 {"rev": ALEMBIC_HEAD_REVISION},

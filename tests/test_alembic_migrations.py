@@ -40,7 +40,7 @@ def _schema(engine) -> dict:
     return {
         table: [
             (column["name"], str(column["type"]), column["nullable"])
-            for column in inspector.get_columns(table)
+            for column in sorted(inspector.get_columns(table), key=lambda c: c["name"])
         ]
         for table in sorted(inspector.get_table_names())
     }
@@ -52,7 +52,8 @@ def test_single_head_and_baseline_chain() -> None:
     baseline = script.get_revision(ALEMBIC_BASELINE_REVISION)
     head = script.get_revision(ALEMBIC_HEAD_REVISION)
     assert baseline.down_revision is None
-    assert head.down_revision == ALEMBIC_BASELINE_REVISION
+    assert script.get_revision("0002_audit_event").down_revision == ALEMBIC_BASELINE_REVISION
+    assert head.down_revision == "0002_audit_event"
     revisions = [revision.revision for revision in script.walk_revisions("base", "heads")]
     assert revisions[-1] == ALEMBIC_BASELINE_REVISION
     assert ALEMBIC_HEAD_REVISION in revisions

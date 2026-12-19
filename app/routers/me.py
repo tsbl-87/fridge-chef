@@ -75,6 +75,7 @@ def export_my_data(
         "medical_notes",
         "favorite_groups",
         "adaptive_tdee_kcal",
+        "tdee_confidence",
         "tdee_updated_at",
     )
     custom_recipes = list(

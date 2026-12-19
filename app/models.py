@@ -41,6 +41,7 @@ class User(SQLModel, table=True):
     medical_notes: str | None = None
     favorite_groups: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     adaptive_tdee_kcal: float | None = None
+    tdee_confidence: str | None = None
     tdee_updated_at: datetime | None = None
     # access token 版本：登出全部设备时 +1，旧 access token 的 ver 不匹配即失效
     token_version: int = 0
