@@ -121,6 +121,44 @@
           </form>
         </section>
 
+        <section class="paper-card photo-meal-card" aria-labelledby="photoMealTitle">
+          <p class="section-kicker">拍照记餐</p>
+          <h2 id="photoMealTitle">拍一张餐盘照，先估算再记</h2>
+          <p class="photo-meal-note">上传餐盘照片，AI 估算热量和蛋白质。草稿不会直接入账，确认后才写入。</p>
+          <div class="field">
+            <label for="photoInput">餐盘照片（JPG / PNG / WebP，≤10MB）</label>
+            <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="photoMealType">餐别</label>
+              <select id="photoMealType">
+                <option value="breakfast">早餐</option>
+                <option value="lunch" selected>午餐</option>
+                <option value="dinner">晚餐</option>
+                <option value="snack">加餐</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="photoServings">要吃几份</label>
+              <input id="photoServings" type="number" min="0.1" max="20" step="0.1" value="1" inputmode="decimal">
+            </div>
+          </div>
+          <div class="inline-actions">
+            <button id="photoEstimateBtn" class="ghost-button" type="button">估算这一盘</button>
+            <p id="photoStatus" class="form-status" role="status" aria-live="polite"></p>
+          </div>
+          <div id="photoDraft" class="photo-draft" hidden>
+            <p><strong id="photoDishName"></strong> <span id="photoPortion"></span></p>
+            <p id="photoNumbers"></p>
+            <p id="photoConfidence" class="photo-note"></p>
+            <div class="inline-actions">
+              <button id="photoConfirmBtn" class="primary-button" type="button">记下这餐</button>
+              <p id="photoConfirmStatus" class="form-status" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </section>
+
         <section class="paper-card weight-entry-card" aria-labelledby="weightFormTitle">
           <p class="section-kicker">体重</p>
           <h2 id="weightFormTitle">记下今天的体重</h2>
@@ -211,5 +249,6 @@
   <script src="/static/online-gate.js" defer></script>
   <script src="/static/auth-session.js" defer></script>
   <script src="/static/progress.js" defer></script>
+  <script src="/static/photo-meal.js" defer></script>
 </body>
 </html>

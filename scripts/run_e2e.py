@@ -36,6 +36,7 @@ TESTS = [
     "single_file_smoke.py",
     "theme_consistency_smoke.py",
     "weekly_report_smoke.py",
+    "photo_meal_smoke.py",
 ]
 
 

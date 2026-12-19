@@ -55,6 +55,7 @@
 
 - ✅ **2026-12-19 真实模型验收通过**：使用本地 `.env` 中的 DeepSeek 官方 Key 与 `deepseek-flash`（同一 Key 同时支持文本、工具调用和图片输入），`scripts/live_ai_acceptance.py` 三项全 PASS：聊天真实用了 `get_pantry` + `recommend_recipes`；菜谱生成通过 `RecipeDraft`；识图把测试图识别为「番茄炒蛋」并给出 3 条推荐。结果见 `evaluation/results/live-ai.json`；`.env` 已 gitignore，Key 不入库。
 - ✅ 2026-12-19 安全/性能加固：JWT 密钥缺省/示例值拒绝启动 + 可撤销 token + 登录登出；登录/注册/聊天/生成/识图/联网/语音滑动窗口限流；CSP 与安全响应头、X-Request-ID 访问日志；SQLite `foreign_keys=ON` + WAL + busy_timeout；AI 工具线程池执行避免阻塞事件循环；菜谱列表 `limit/offset` 分页；数据导出/删号与设置页入口；依赖锁定、ruff、coverage 综合 85% 与语句/分支双门槛（语句≥85%、分支≥75%）。
+- ✅ 2026-12-19（拍照记餐前端 / T-157）：progress 页加拍照记餐入口与估算草稿卡（`photo-meal.js`）→ 上传/估算/置信度/免责声明/餐别与份数/确认入账/非食物固定提示；E2E `photo_meal_smoke` route mock 覆盖 0.5 份→260 kcal/11g `source=photo` → **E2E 16/16**；pytest 434 passed；语句 93.42% / 分支 84.35% / 综合 91.31%。
 - ✅ 2026-12-19（周报前端页 / T-156）：新增 `/ui/report`（report.html + report.js）：最近 7 天指标卡（记录天数/日均热量/日均蛋白/体重变化）、每日摄入表、最常吃、建议、记录<3 天提示、加载/错误/重试；progress 导航加入口。E2E 新增 `weekly_report_smoke`，无障碍审计扩到 9 页 → **E2E 15/15**；pytest 434 passed；语句 93.42% / 分支 84.35% / 综合 91.31%。
 - ✅ 2026-12-19（合规自评 + 秘密扫描 / T-155）：`docs/18` 安全合规与密钥管理自评（数据分类、PIPL 口径、密钥 Runbook、缺口）；`scripts/secrets_check.py` 扫描 263 文件 0 finding（脱敏输出、有命中 exit 1）；tests 3 → **434 passed**；语句 93.44% / 分支 84.35% / 综合 91.33%。
 - ✅ 2026-12-19（分支覆盖 / T-154）：+83 条测试（7 个新分支测试文件 + fitness/fitness_advice 补充），**431 passed**；语句 93.44% / 分支 84.35% / 综合 91.33%；CI 分支门槛抬到 80。
