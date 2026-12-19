@@ -74,6 +74,10 @@ def _migrate_sqlite(target_engine: Engine) -> None:
             )
         if "medical_notes" not in columns:
             conn.exec_driver_sql("ALTER TABLE user ADD COLUMN medical_notes TEXT")
+        if "token_version" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE user ADD COLUMN token_version INTEGER DEFAULT 0"
+            )
         if "favorite_groups" not in columns:
             conn.exec_driver_sql(
                 "ALTER TABLE user ADD COLUMN favorite_groups JSON DEFAULT '[]'"

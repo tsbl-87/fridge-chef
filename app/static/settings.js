@@ -284,6 +284,7 @@
         throw new Error(errorDetail(data, "删除失败，请稍后再试。"));
       }
       localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem("fridgechef_refresh_token");
       setPrivacyStatus("账号已删除。即将返回登录页。", false);
       window.setTimeout(() => window.location.assign("/ui"), 800);
     } catch (error) {

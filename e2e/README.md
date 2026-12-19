@@ -12,10 +12,11 @@ python -m playwright install chromium
 python scripts/run_e2e.py
 ```
 
-## 当前收集的 12 条
+## 当前收集的 13 条
 
 | 文件 | 覆盖 |
 |---|---|
+| `auth_refresh_smoke.py` | access 过期自动刷新重试、旧 refresh 复用被拒、聊天页登录/重载刷新/登出撤销刷新链 |
 | `cooking_smoke.py` | 菜谱烹饪引导、30 秒倒计时、文字答疑、375px |
 | `favorites_smoke.py` | 收藏分组、备注、取消收藏 |
 | `fitness_acceptance_smoke.py` | 健身目标、热量/蛋白卡、推荐与免责声明 |
@@ -36,7 +37,7 @@ python scripts/run_e2e.py
 workspace 里还有 13 个旧的、只属于当时迭代的检查脚本，已经不对应当前界面：
 旧的 Web Speech 语音输入、档案页仍有目标/方向控件的版本、完全离线版本、旧设置 id、
 旧英文文案、单独的 8765 端口 demo 等。它们不是本轮能工作的测试，没有复制进来；
-当前能力以 `tests/` 的单测和上面 12 条为准。`tests/test_local_speech.py` 依赖本机
+当前能力以 `tests/` 的单测和上面 13 条为准。`tests/test_local_speech.py` 依赖本机
 Windows PowerShell 语音识别，保留为本地专项测试，不进入 CI 默认门禁。
 
 ## CI

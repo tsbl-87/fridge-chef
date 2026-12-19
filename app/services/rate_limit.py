@@ -141,6 +141,11 @@ def _resolve_rate_limit_engine() -> Engine:
 _database_limiter = DatabaseFixedWindowLimiter(_resolve_rate_limit_engine)
 
 
+def set_rate_limit_clock(clock: Callable[[], float] | None = None) -> None:
+    """测试用：固定共享固定窗口的时钟；None 恢复 time.time（避免跨窗口边界抖动）。"""
+    _database_limiter._clock = clock or time.time
+
+
 class _LimiterFacade:
     """按配置选择后端；reset() 清空两个后端，测试无需关心当前后端。"""
 

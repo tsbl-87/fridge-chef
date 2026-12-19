@@ -42,6 +42,8 @@ class User(SQLModel, table=True):
     favorite_groups: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     adaptive_tdee_kcal: float | None = None
     tdee_updated_at: datetime | None = None
+    # access token 版本：登出全部设备时 +1，旧 access token 的 ver 不匹配即失效
+    token_version: int = 0
 
 
 class PantryItem(SQLModel, table=True):
@@ -194,6 +196,22 @@ class RevokedToken(SQLModel, table=True):
     revoked_at: datetime = Field(default_factory=utcnow)
 
 
+class RefreshToken(SQLModel, table=True):
+    """不透明刷新令牌（只存 SHA-256 哈希）；同一 family_id 轮换，复用即撤销整族。"""
+
+    __tablename__ = "refresh_token"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    family_id: str = Field(index=True, max_length=64)
+    token_hash: str = Field(index=True, unique=True, max_length=64)
+    created_at: datetime = Field(default_factory=utcnow)
+    expires_at: datetime
+    used_at: datetime | None = None
+    revoked_at: datetime | None = None
+    replaced_by_hash: str | None = Field(default=None, max_length=64)
+
+
 class RateLimitBucket(SQLModel, table=True):
     """共享限流固定窗口计数：key = 作用域:身份:窗口号（SQLite 原子 UPSERT）。"""
 
@@ -233,6 +251,7 @@ ALL_TABLES = [
     "weight_log",
     "recipe_rating",
     "revoked_token",
+    "refresh_token",
     "rate_limit_bucket",
     "ai_usage_record",
 ]

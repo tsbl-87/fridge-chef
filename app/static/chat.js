@@ -318,6 +318,7 @@
   function showAuth() {
     token = "";
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem("fridgechef_refresh_token");
     abortVoiceInput();
     stopSpeaking();
     resetHomeSuggestions();
@@ -802,6 +803,7 @@
       }
       token = data.access_token;
       localStorage.setItem(TOKEN_KEY, token);
+      if (data.refresh_token) localStorage.setItem("fridgechef_refresh_token", data.refresh_token);
       usernameInput.value = "";
       passwordInput.value = "";
       await showChat((data.user && data.user.username) || username);
@@ -1116,14 +1118,19 @@
   if (topbarNewChatBtn) topbarNewChatBtn.addEventListener("click", startNewChat);
 
   logoutBtn.addEventListener("click", async () => {
-    const previousToken = token;
+    const previousToken = localStorage.getItem(TOKEN_KEY) || token;
+    const previousRefresh = localStorage.getItem("fridgechef_refresh_token") || "";
     showAuth();
     setMode("login");
     if (previousToken) {
       try {
         await fetch("/api/auth/logout", {
           method: "POST",
-          headers: { Authorization: "Bearer " + previousToken },
+          headers: {
+            Authorization: "Bearer " + previousToken,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(previousRefresh ? { refresh_token: previousRefresh } : {}),
         });
       } catch (_error) {
         // The local session is already cleared; retrying logout later is harmless.

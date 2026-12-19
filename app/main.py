@@ -1,14 +1,20 @@
 """FridgeChef API 入口（T-06）。"""
 
+import asyncio
+import contextlib
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import anyio
 from fastapi import FastAPI
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from sqlmodel import Session
 
-from app.database import init_db
+from app.config import settings
+from app.database import engine, init_db
 from app.middleware import security_and_request_log_middleware
 from app.routers.auth import router as auth_router
 from app.routers.chat import router as chat_router
@@ -23,15 +29,46 @@ from app.routers.recipes import router as recipes_router
 from app.routers.voice import router as voice_router
 from app.routers.web import router as web_router
 from app.services.connectivity import is_online
+from app.services.tokens import cleanup_expired_tokens
 
+logger = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+def _cleanup_tokens_once() -> dict[str, int]:
+    with Session(engine) as session:
+        return cleanup_expired_tokens(session)
+
+
+async def _token_cleanup_loop(interval_seconds: float) -> None:
+    """后台清理过期撤销记录 / 刷新令牌；单次失败只记日志，不退出循环。"""
+    while True:
+        await asyncio.sleep(interval_seconds)
+        try:
+            await anyio.to_thread.run_sync(_cleanup_tokens_once)
+        except Exception:  # noqa: BLE001
+            logger.exception("后台清理过期令牌失败")
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """应用启动时建表（首次运行直接可用）。"""
+    """应用启动时建表（首次运行直接可用），并清理过期令牌。"""
     init_db()
-    yield
+    try:
+        _cleanup_tokens_once()
+    except Exception:  # noqa: BLE001
+        logger.exception("启动时清理过期令牌失败")
+    interval = settings.token_cleanup_interval_seconds
+    cleanup_task = (
+        asyncio.create_task(_token_cleanup_loop(interval)) if interval > 0 else None
+    )
+    try:
+        yield
+    finally:
+        if cleanup_task is not None:
+            cleanup_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await cleanup_task
 
 
 app = FastAPI(

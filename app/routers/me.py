@@ -21,6 +21,7 @@ from app.models import (
     PantryItem,
     Recipe,
     RecipeRating,
+    RefreshToken,
     Reminder,
     ShoppingItem,
     User,
@@ -134,6 +135,7 @@ def delete_my_account(
         WeightLog,
         RecipeRating,
         AIUsageRecord,
+        RefreshToken,
     ):
         session.exec(delete(model).where(model.user_id == user_id))
     if custom_ids:

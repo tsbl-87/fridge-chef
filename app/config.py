@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 24 * 60
+    refresh_token_expire_days: int = 30
+    # 过期 token 清理间隔（秒）；0 = 只做启动时清理、不起后台循环
+    token_cleanup_interval_seconds: int = 3600
 
     rate_limit_enabled: bool = True
     # database = SQLite 共享固定窗口（多 worker 可见、重启不清零）；memory = 进程内滑动窗口

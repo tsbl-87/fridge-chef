@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 E2E_DIR = ROOT / "e2e"
 ARTIFACTS = ROOT / "e2e-artifacts"
 TESTS = [
+    "auth_refresh_smoke.py",
     "cooking_smoke.py",
     "favorites_smoke.py",
     "fitness_acceptance_smoke.py",

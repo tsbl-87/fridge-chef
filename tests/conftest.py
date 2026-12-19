@@ -2,6 +2,8 @@
 
 import os
 
+import pytest
+
 # 测试专用 JWT 秘钥，只在当前测试进程内使用；不进入生产配置。
 os.environ.setdefault(
     "JWT_SECRET",
@@ -9,3 +11,13 @@ os.environ.setdefault(
 )
 # 默认关闭限流，避免大量注册/登录用例互相污染；限流单测会自行打开。
 os.environ.setdefault("RATE_LIMIT_ENABLED", "0")
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _freeze_shared_rate_limit_clock():
+    """共享固定窗口限流按秒对齐；测试固定时钟，避免恰好在窗口边界上抖动。"""
+    from app.services.rate_limit import set_rate_limit_clock
+
+    set_rate_limit_clock(lambda: 1_700_000_000.0)
+    yield
+    set_rate_limit_clock(None)

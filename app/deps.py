@@ -37,4 +37,7 @@ def get_current_user(
     user = session.get(User, user_id)
     if user is None:
         raise _unauthorized()
+    if int(payload.get("ver", 0) or 0) != int(user.token_version or 0):
+        # 登出全部设备后 token_version 递增，旧 access token 立即失效。
+        raise _unauthorized()
     return user
