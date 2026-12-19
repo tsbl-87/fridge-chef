@@ -132,5 +132,9 @@
   "正在检测网络…": "Controllo della rete…",
   "仍然无法连接网络，请检查网络设置后再试。": "Non è ancora possibile connettersi a Internet. Controlla le impostazioni di rete e riprova.",
   "需要联网": "Richiede Internet",
-  "页面可以离线打开，但需要连接网络后才能使用。断网时所有功能会暂时不可用，恢复网络后自动恢复。": "La pagina può aprirsi offline, ma FridgeChef richiede una connessione a Internet per funzionare. Senza connessione, tutte le funzioni sono temporaneamente non disponibili e si riattivano automaticamente quando la rete torna disponibile."
+  "页面可以离线打开，但需要连接网络后才能使用。断网时所有功能会暂时不可用，恢复网络后自动恢复。": "La pagina può aprirsi offline, ma FridgeChef richiede una connessione a Internet per funzionare. Senza connessione, tutte le funzioni sono temporaneamente non disponibili e si riattivano automaticamente quando la rete torna disponibile.",
+  "我的数据": "I miei dati",
+  "导出你的档案、记录与聊天，或永久删除账号及其个人数据。删除后无法恢复。": "Esporta profilo, registrazioni e chat oppure elimina definitivamente l'account e i dati personali. L'eliminazione non è reversibile.",
+  "导出我的数据": "Esporta i miei dati",
+  "删除账号": "Elimina account"
 }

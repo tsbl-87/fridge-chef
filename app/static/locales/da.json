@@ -132,5 +132,9 @@
   "正在检测网络…": "Tjekker netværket…",
   "仍然无法连接网络，请检查网络设置后再试。": "Der er stadig ingen forbindelse til internettet. Tjek dine netværksindstillinger, og prøv igen.",
   "需要联网": "Kræver internet",
-  "页面可以离线打开，但需要连接网络后才能使用。断网时所有功能会暂时不可用，恢复网络后自动恢复。": "Siden kan åbnes offline, men FridgeChef kræver en internetforbindelse for at virke. Uden forbindelse er alle funktioner midlertidigt utilgængelige, og de virker automatisk igen, når forbindelsen vender tilbage."
+  "页面可以离线打开，但需要连接网络后才能使用。断网时所有功能会暂时不可用，恢复网络后自动恢复。": "Siden kan åbnes offline, men FridgeChef kræver en internetforbindelse for at virke. Uden forbindelse er alle funktioner midlertidigt utilgængelige, og de virker automatisk igen, når forbindelsen vender tilbage.",
+  "我的数据": "Mine data",
+  "导出你的档案、记录与聊天，或永久删除账号及其个人数据。删除后无法恢复。": "Eksportér din profil, dine registreringer og samtaler, eller slet din konto og dine personoplysninger permanent. Sletning kan ikke fortrydes.",
+  "导出我的数据": "Eksportér mine data",
+  "删除账号": "Slet konto"
 }

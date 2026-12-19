@@ -132,5 +132,9 @@
   "正在检测网络…": "Đang kiểm tra mạng…",
   "仍然无法连接网络，请检查网络设置后再试。": "Vẫn không thể kết nối internet. Vui lòng kiểm tra cài đặt mạng rồi thử lại.",
   "需要联网": "Cần kết nối internet",
-  "页面可以离线打开，但需要连接网络后才能使用。断网时所有功能会暂时不可用，恢复网络后自动恢复。": "Trang có thể mở khi ngoại tuyến, nhưng cần kết nối internet để sử dụng. Khi mất mạng, mọi tính năng tạm thời không khả dụng và sẽ tự động hoạt động trở lại khi có mạng."
+  "页面可以离线打开，但需要连接网络后才能使用。断网时所有功能会暂时不可用，恢复网络后自动恢复。": "Trang có thể mở khi ngoại tuyến, nhưng cần kết nối internet để sử dụng. Khi mất mạng, mọi tính năng tạm thời không khả dụng và sẽ tự động hoạt động trở lại khi có mạng.",
+  "我的数据": "Dữ liệu của tôi",
+  "导出你的档案、记录与聊天，或永久删除账号及其个人数据。删除后无法恢复。": "Xuất hồ sơ, nhật ký và cuộc trò chuyện của bạn, hoặc xóa vĩnh viễn tài khoản và dữ liệu cá nhân. Không thể hoàn tác.",
+  "导出我的数据": "Xuất dữ liệu của tôi",
+  "删除账号": "Xóa tài khoản"
 }

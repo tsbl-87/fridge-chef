@@ -6,7 +6,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import ValidationError
-from sqlalchemy import or_
+from sqlalchemy import String, cast, func, or_, text
 from starlette.concurrency import run_in_threadpool
 from sqlmodel import Session, select
 
@@ -68,24 +68,47 @@ def _haystack(recipe: Recipe) -> str:
     ]).lower()
 
 
-@router.get("", response_model=list[Recipe], summary="菜谱列表（内置 + 我的）")
-def list_recipes(
-    query: str | None = Query(default=None, max_length=50),
-    max_time: int | None = Query(default=None, ge=1, le=300),
-    cuisine: str | None = Query(default=None, max_length=30),
-    scene: str | None = Query(default=None, max_length=30),
-    difficulty: str | None = Query(default=None, max_length=20),
-    limit: int = Query(default=100, ge=1, le=200),
-    offset: int = Query(default=0, ge=0),
-    current_user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+# SQLite 的 JSON 列以 \uXXXX 转义文本存储，不能直接 CAST 后搜中文；
+# 用 json_each 逐元素比较，才能把搜索从前端请求下推到数据库。
+_JSON_SEARCH_SQL = text(
+    """(
+    EXISTS (SELECT 1 FROM json_each(recipe.tags) AS je
+            WHERE lower(CAST(je.value AS TEXT)) LIKE :q ESCAPE '\\')
+    OR EXISTS (SELECT 1 FROM json_each(recipe.flavor_tags) AS je
+               WHERE lower(CAST(je.value AS TEXT)) LIKE :q ESCAPE '\\')
+    OR EXISTS (SELECT 1 FROM json_each(recipe.meal_scenes) AS je
+               WHERE lower(CAST(je.value AS TEXT)) LIKE :q ESCAPE '\\')
+    OR EXISTS (SELECT 1 FROM json_each(recipe.ingredients) AS je
+               WHERE lower(CAST(json_extract(je.value, '$.name') AS TEXT)) LIKE :q ESCAPE '\\')
+    )"""
+)
+
+_SCENE_FILTER_SQL = text(
+    """(
+    EXISTS (SELECT 1 FROM json_each(recipe.meal_scenes) AS je
+            WHERE CAST(je.value AS TEXT) = :scene)
+    OR EXISTS (SELECT 1 FROM json_each(recipe.tags) AS je
+               WHERE CAST(je.value AS TEXT) = :scene)
+    )"""
+)
+
+
+def _filter_recipes_in_python(
+    recipes: list[Recipe],
+    *,
+    query: str | None,
+    max_time: int | None,
+    cuisine: str | None,
+    scene: str | None,
+    difficulty: str | None,
+    limit: int,
+    offset: int,
 ) -> list[Recipe]:
-    statement = (
-        select(Recipe)
-        .where(or_(Recipe.owner_id.is_(None), Recipe.owner_id == current_user.id))
-        .order_by(Recipe.id)  # type: ignore[arg-type]
-    )
-    recipes = list(session.exec(statement).all())
+    """非 SQLite 方言的兼容路径；SQLite 主路径在 SQL 中完成过滤与分页。"""
     if max_time is not None:
         recipes = [r for r in recipes if r.time_minutes <= max_time]
     if query and query.strip():
@@ -107,6 +130,64 @@ def list_recipes(
         }.get(difficulty.strip(), difficulty.strip().lower())
         recipes = [r for r in recipes if (r.difficulty or "").lower() == normalized_difficulty]
     return recipes[offset : offset + limit]
+
+
+@router.get("", response_model=list[Recipe], summary="菜谱列表（内置 + 我的）")
+def list_recipes(
+    query: str | None = Query(default=None, max_length=50),
+    max_time: int | None = Query(default=None, ge=1, le=300),
+    cuisine: str | None = Query(default=None, max_length=30),
+    scene: str | None = Query(default=None, max_length=30),
+    difficulty: str | None = Query(default=None, max_length=20),
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> list[Recipe]:
+    statement = (
+        select(Recipe)
+        .where(or_(Recipe.owner_id.is_(None), Recipe.owner_id == current_user.id))
+        .order_by(Recipe.id)  # type: ignore[arg-type]
+    )
+    if session.get_bind().dialect.name != "sqlite":
+        return _filter_recipes_in_python(
+            list(session.exec(statement).all()),
+            query=query,
+            max_time=max_time,
+            cuisine=cuisine,
+            scene=scene,
+            difficulty=difficulty,
+            limit=limit,
+            offset=offset,
+        )
+
+    if max_time is not None:
+        statement = statement.where(Recipe.time_minutes <= max_time)
+    if query and query.strip():
+        pattern = f"%{_escape_like(query.strip().lower())}%"
+        statement = statement.where(
+            or_(
+                func.lower(Recipe.title).like(pattern, escape="\\"),
+                func.lower(Recipe.description).like(pattern, escape="\\"),
+                func.lower(Recipe.cuisine).like(pattern, escape="\\"),
+                _JSON_SEARCH_SQL.bindparams(q=pattern),
+            )
+        )
+    if cuisine and cuisine.strip():
+        cuisine_pattern = f"%{_escape_like(cuisine.strip())}%"
+        statement = statement.where(Recipe.cuisine.like(cuisine_pattern, escape="\\"))
+    if scene and scene.strip():
+        statement = statement.where(_SCENE_FILTER_SQL.bindparams(scene=scene.strip()))
+    if difficulty and difficulty.strip():
+        normalized_difficulty = {
+            "简单": "easy", "较简单": "easy", "简单易做": "easy",
+            "中等": "medium", "适中": "medium",
+        }.get(difficulty.strip(), difficulty.strip().lower())
+        statement = statement.where(
+            func.lower(Recipe.difficulty) == normalized_difficulty
+        )
+    statement = statement.offset(offset).limit(limit)
+    return list(session.exec(statement).all())
 
 
 @router.get("/filters", summary="菜谱筛选可选值")

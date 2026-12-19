@@ -4,12 +4,14 @@ from collections.abc import Generator
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
 from app.database import get_session
 from app.main import app
 from app.models import Recipe
+from app.routers.recipes import _filter_recipes_in_python
 from data.seed import seed_recipes
 
 
@@ -77,6 +79,96 @@ def test_list_and_detail(ctx) -> None:
 
     fast = client.get("/api/recipes?max_time=10", headers=headers)
     assert all(r["time_minutes"] <= 10 for r in fast.json())
+
+
+def test_list_filters_match_python_semantics_and_paginate_in_sql(ctx) -> None:
+    client, engine = ctx
+    headers = _register(client, username="过滤测试")
+    all_rows = client.get("/api/recipes", headers=headers).json()
+
+    def haystack(row: dict) -> str:
+        names = " ".join(
+            str(item.get("name", "")) for item in row.get("ingredients", [])
+            if isinstance(item, dict)
+        )
+        return " ".join([
+            row.get("title") or "",
+            row.get("description") or "",
+            " ".join(row.get("tags") or []),
+            " ".join(row.get("flavor_tags") or []),
+            row.get("cuisine") or "",
+            " ".join(row.get("meal_scenes") or []),
+            names,
+        ]).lower()
+
+    for query in ("番茄", "鸡蛋", "鸡"):
+        expected = [row["id"] for row in all_rows if query.lower() in haystack(row)]
+        actual = client.get("/api/recipes", headers=headers, params={"query": query})
+        assert actual.status_code == 200
+        assert [row["id"] for row in actual.json()] == expected
+
+    for params in (
+        {"max_time": 10},
+        {"cuisine": "家常菜"},
+        {"scene": "早餐"},
+        {"difficulty": "简单"},
+        {"difficulty": "easy"},
+    ):
+        response = client.get("/api/recipes", headers=headers, params=params)
+        assert response.status_code == 200
+        expected = all_rows
+        if "max_time" in params:
+            expected = [row for row in expected if row["time_minutes"] <= params["max_time"]]
+        if "cuisine" in params:
+            expected = [row for row in expected if params["cuisine"] in (row.get("cuisine") or "")]
+        if "scene" in params:
+            expected = [
+                row for row in expected
+                if params["scene"] in (row.get("meal_scenes") or [])
+                or params["scene"] in (row.get("tags") or [])
+            ]
+        if "difficulty" in params:
+            normalized = {"简单": "easy", "中等": "medium"}.get(
+                params["difficulty"], params["difficulty"].lower()
+            )
+            expected = [row for row in expected if row.get("difficulty", "").lower() == normalized]
+        assert [row["id"] for row in response.json()] == [row["id"] for row in expected], params
+
+    # 分页必须在 SQL 中完成，而不是取回全部行后仅切片响应。
+    seen: list[str] = []
+
+    def capture(_conn, _cursor, statement, _parameters, _context, _executemany):
+        seen.append(statement.upper())
+
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        page = client.get(
+            "/api/recipes", headers=headers, params={"limit": 2, "offset": 1}
+        )
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+    assert page.status_code == 200
+    assert [row["id"] for row in page.json()] == [row["id"] for row in all_rows[1:3]]
+    assert any("FROM RECIPE" in sql and "LIMIT" in sql and "OFFSET" in sql for sql in seen)
+
+
+def test_python_filter_fallback_remains_behaviorally_identical(ctx) -> None:
+    client, _ = ctx
+    headers = _register(client, username="回退测试")
+    all_rows = client.get("/api/recipes", headers=headers).json()
+    rows = [Recipe.model_validate(row) for row in all_rows]
+    params = {
+        "query": "蛋",
+        "max_time": 30,
+        "cuisine": "家常菜",
+        "scene": "早餐",
+        "difficulty": "简单",
+        "limit": 1,
+        "offset": 0,
+    }
+    sql_path = client.get("/api/recipes", headers=headers, params=params).json()
+    fallback = _filter_recipes_in_python(rows, **params)
+    assert [row.id for row in fallback] == [row["id"] for row in sql_path]
 
 
 def test_recommend_empty_pantry_400(ctx) -> None:

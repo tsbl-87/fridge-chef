@@ -607,6 +607,29 @@ def _tool_call_payload(call: Any) -> dict[str, Any]:
     }
 
 
+def _execute_tool_isolated(
+    engine: Any, user_id: int, name: str, arguments: Any
+) -> Any:
+    """在 worker 线程内新建 Session，避免把请求线程的 Session 跨线程使用。"""
+    with Session(engine) as worker_session:
+        worker_user = worker_session.get(User, user_id)
+        if worker_user is None:
+            return {"error": "用户不存在"}
+        return execute_tool(
+            name, arguments, current_user=worker_user, session=worker_session
+        )
+
+
+def _fallback_chat_isolated(engine: Any, user_id: int, message: str) -> dict[str, Any]:
+    with Session(engine) as worker_session:
+        worker_user = worker_session.get(User, user_id)
+        if worker_user is None:
+            return {"text": "账号不存在。", "engine": "rule", "recommendations": []}
+        return fallback_chat(
+            message, current_user=worker_user, session=worker_session
+        )
+
+
 async def run_agent(
     message: str,
     *,
@@ -623,6 +646,8 @@ async def run_agent(
     """
     owns_client = client is None
     llm = client or LLMClient()
+    engine = session.get_bind()
+    user_id = current_user.id or 0
     exercise_recommended = False
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system_prompt()},
@@ -641,10 +666,10 @@ async def run_agent(
             except (LLMNotConfigured, LLMError) as exc:
                 fallback = await anyio.to_thread.run_sync(
                     partial(
-                        fallback_chat,
+                        _fallback_chat_isolated,
+                        engine,
+                        user_id,
                         message,
-                        current_user=current_user,
-                        session=session,
                     )
                 )
                 yield {"type": "text", "text": fallback["text"]}
@@ -675,11 +700,11 @@ async def run_agent(
                     if result is None:
                         result = await anyio.to_thread.run_sync(
                             partial(
-                                execute_tool,
+                                _execute_tool_isolated,
+                                engine,
+                                user_id,
                                 call.name,
                                 arguments,
-                                current_user=current_user,
-                                session=session,
                             )
                         )
                     if (
