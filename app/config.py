@@ -46,6 +46,15 @@ class Settings(BaseSettings):
     # 生产 HTTPS 部署必须设为 1（本地 http 调试保持 0）
     auth_cookie_secure: bool = False
 
+    # 进程内共享 HTTP 连接池（每个 worker 一份；滚动扩缩容按 worker 数 × 上限估算）
+    http_pool_max_connections: int = 32
+    http_pool_max_keepalive: int = 16
+    http_pool_timeout_seconds: float = 60.0
+    web_timeout_seconds: float = 15.0
+
+    # 可观测性 v2：LOG_JSON=1 时访问日志输出单行 JSON（含 request_id / user_id / client_ip）
+    log_json: bool = False
+
     rate_limit_enabled: bool = True
     # database = SQLite 共享固定窗口（多 worker 可见、重启不清零）；memory = 进程内滑动窗口
     rate_limit_backend: Literal["database", "memory"] = "database"

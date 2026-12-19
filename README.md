@@ -55,6 +55,7 @@
 
 - ✅ **2026-12-19 真实模型验收通过**：使用本地 `.env` 中的 DeepSeek 官方 Key 与 `deepseek-flash`（同一 Key 同时支持文本、工具调用和图片输入），`scripts/live_ai_acceptance.py` 三项全 PASS：聊天真实用了 `get_pantry` + `recommend_recipes`；菜谱生成通过 `RecipeDraft`；识图把测试图识别为「番茄炒蛋」并给出 3 条推荐。结果见 `evaluation/results/live-ai.json`；`.env` 已 gitignore，Key 不入库。
 - ✅ 2026-12-19 安全/性能加固：JWT 密钥缺省/示例值拒绝启动 + 可撤销 token + 登录登出；登录/注册/聊天/生成/识图/联网/语音滑动窗口限流；CSP 与安全响应头、X-Request-ID 访问日志；SQLite `foreign_keys=ON` + WAL + busy_timeout；AI 工具线程池执行避免阻塞事件循环；菜谱列表 `limit/offset` 分页；数据导出/删号与设置页入口；依赖锁定、ruff、coverage 综合 85% 与语句/分支双门槛（语句≥85%、分支≥75%）。
+- ✅ 2026-12-19（边界清单收尾 / T-122~T-124）：**Alembic 基线 + PostgreSQL、web 共享连接 + 容量压测、可观测性 v2** — 新增 `alembic.ini` + `migrations/`（`0001_baseline`，15 表），`init_db` 自动 stamp 基线；`postgresql://` 用 psycopg3，限流 UPSERT 与菜谱 JSON 搜索/分页按方言适配（真实 PostgreSQL 16.16 上 upgrade/查询/限流验收通过，可选测试设 `FRIDGECHEF_TEST_POSTGRES_URL`）；`web.py` 同步 client 也由 lifespan 共享；修 LLMStream `[DONE]` 提前 break 导致连接不回池，容量脚本 4 场景 7 checks 全过（`evaluation/results/pool-capacity.json`）；`LOG_JSON=1` 单行 JSON 访问日志，`GET /api/metrics/prometheus`，metrics 增 LLM 错误/工具调用耗时与错误/429/5xx。全量非语音 **295 passed**（coverage 综合 87.73%；语句 91.21%、分支 76.65%）；E2E 13/13；真实 DeepSeek 3/3。
 - ✅ 2026-12-19（交接 P1-5 / T-121）：**共享 LLM / 视觉 HTTP 连接池** — lifespan 建/关进程级 `httpx.AsyncClient`（32 连接、16 keep-alive、60s）；`LLMClient` 默认复用共享池、`aclose()` 不关它、`Authorization` 逐请求带（不同实例的 key 不会串）；显式 `transport=` / `http_client=` 测试注入优先；`vision.recognize_dish` 也用共享池。全量非语音 **277 passed**（coverage 综合 87.50%；语句 91.06%、分支 76.21%）；E2E **13/13**；真实 DeepSeek 复跑 **3/3**。
 - ✅ 2026-12-19（交接 P1-2 第二阶段 / T-120）：**HttpOnly Cookie + CSRF** — 登录/注册/刷新写 `fridgechef_access`、`fridgechef_refresh`（HttpOnly）和 `fridgechef_csrf`（可读，double-submit）；`SameSite=Lax`，`AUTH_COOKIE_SECURE=1` 时加 `Secure`（生产 HTTPS 必须开）。Cookie 鉴权的写请求必须带 `X-CSRF-Token`（否则 403）；Bearer 仍供 API 客户端。8 个页面脚本移除 localStorage token 与 `Authorization` 头，`auth-session.js` 统一带 CSRF 并处理 401 自动刷新重试；旧 localStorage 会话兼容迁移。全量非语音 **271 passed**（coverage 综合 86.95%；语句 90.46%、分支 75.80%）；E2E **13/13**（重写 `auth_refresh_smoke.py` 覆盖 Cookie/CSRF/复用/登出）。
 - ✅ 2026-12-19（交接 P1-2 第一阶段）：**refresh 轮换 + 复用检测 + 登出全部设备 + 自动刷新** — 登录/注册额外返回 `refresh_token`（随机串，服务端只存 SHA-256，默认 30 天 `REFRESH_TOKEN_EXPIRE_DAYS`）；`POST /api/auth/refresh` 每次轮换，旧的已轮换令牌再出现就撤销整个 family 并令该用户全部 access token 立即失效（`token_version`）；`POST /api/auth/logout` 撤销当前 access 及刷新链，新增 `POST /api/auth/logout-all`；过期 `revoked_token` / `refresh_token` 启动时清理 + 后台定时清理；新增 `app/static/auth-session.js` 在 8 个页面统一做 401 → 刷新 → 重试。**仍存 localStorage，未迁 HttpOnly Cookie。** 全量非语音 **260 passed**（coverage 综合 86.87%；语句 90.43%、分支 75.57%）；E2E **13/13**（新增 `auth_refresh_smoke.py`）；真实 DeepSeek 复跑 3/3（结果写临时文件，仓库 `evaluation/results/live-ai.json` 仍为上一份）。
@@ -147,7 +148,7 @@
 ```powershell
 # 全量非语音（本机 PowerShell 语音识别环境卡死，2 项专项测试单独跑）
 .\.venv\Scripts\python.exe -m pytest -q --ignore=tests/test_local_speech.py
-# → 277 passed
+# → 295 passed
 
 # 质量门禁（需 requirements-e2e.txt）
 python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py
@@ -165,6 +166,14 @@ python scripts/run_e2e.py
 .\.venv\Scripts\python.exe scripts\live_ai_acceptance.py --out evaluation/results/live-ai.json
 ```
 
+### 数据库迁移与可选 PostgreSQL
+
+- 本地默认 SQLite。`init_db` 建表后自动把 `alembic_version` stamp 为基线 `0001_baseline`；之后 `python -m alembic upgrade head` 是安全 no-op。查看：`python -m alembic current`；回退：`python -m alembic downgrade base`（再 upgrade 可重建）。数据库地址取 `ALEMBIC_DATABASE_URL`，否则用 `DATABASE_URL` / `.env`。
+- 可选 PostgreSQL：`DATABASE_URL=postgresql+psycopg://user:pass@host:5432/dbname`（自动用 psycopg3；PG 引擎 `pool_pre_ping=True`）。新库先 `python -m alembic upgrade head`，不要只改 URL 就依赖 `create_all`。SQLite 旧库的自动补列 `_migrate_sqlite` 只对 SQLite 生效。
+- PostgreSQL 可选集成测试（默认跳过）：设置 `FRIDGECHEF_TEST_POSTGRES_URL=postgresql+psycopg://...` 指向**专用测试库**后运行 `pytest -q tests/test_postgres_optional.py`（会清空该库的表）。本轮用 Docker `postgres:16-alpine` 实测通过。
+- 连接池：`HTTP_POOL_MAX_CONNECTIONS`（默认 32）、`HTTP_POOL_MAX_KEEPALIVE`（16）、`HTTP_POOL_TIMEOUT_SECONDS`（60）、`WEB_TIMEOUT_SECONDS`（15）；每个 worker 一个进程内池。容量压测：`.\.venv\Scripts\python.exe scripts\pool_capacity_check.py` → `evaluation/results/pool-capacity.json`（本机延迟 SSE，不联网不计费）。
+- 可观测性：`LOG_JSON=1` 时访问日志输出单行 JSON（`request_id/method/path/status/duration_ms/user_id/auth_source/client_ip`，不记 query/body/token）；`GET /api/metrics`（JSON）与 `GET /api/metrics/prometheus`（Prometheus text 0.0.4）都需登录，后者可直接给 Prometheus 抓取（多 worker 要在抓取侧聚合）。
+
 当前证据边界：真实 LLM/Vision 调用已通过一次 DeepSeek `deepseek-flash` 验收，但这不等于所有模型/所有输入质量都已认证；营养数据只核对了热量与宏量标注的自洽，未逐项对照权威食物成分库；真实用户调研未做。详见 [docs/12-真实模型验收.md](docs/12-真实模型验收.md) 与 [docs/13-用户验证方案.md](docs/13-用户验证方案.md)。
 
 ## 安全与隐私
@@ -173,10 +182,10 @@ python scripts/run_e2e.py
 - 会话：登录/注册/刷新返回 access + refresh_token（refresh 只存 SHA-256，默认 30 天），并写入浏览器 Cookie：`fridgechef_access`、`fridgechef_refresh` 为 HttpOnly，`fridgechef_csrf` 可读（double-submit）；`SameSite=Lax`，`AUTH_COOKIE_SECURE=1` 时加 `Secure`（生产 HTTPS 必须开，本地 http 调试为 0）。`get_current_user` 先看 `Authorization: Bearer`，没有则读 access Cookie；Cookie 鉴权的写请求必须带与 `fridgechef_csrf` 相等的 `X-CSRF-Token`，否则 403（Bearer 不受 CSRF 限制）。`POST /api/auth/refresh` 轮换并检测复用（旧 refresh 再用 → 撤销整条 family + 该用户全部 access 立即失效；无 body 时读 HttpOnly refresh Cookie 并要求 CSRF）；`POST /api/auth/logout` 撤销当前 access 及刷新链并清 Cookie（access 过期也能凭 refresh Cookie + CSRF 登出）；`POST /api/auth/logout-all` 登出全部设备并清 Cookie；过期撤销记录与 refresh 令牌启动 + 后台定时清理。前端 `auth-session.js` 自动带 CSRF，401 时刷新并重试一次；页面脚本不再把 token 存 localStorage（旧 localStorage 会话自动兼容迁移）。
 - 登录、注册、AI 聊天/生成/识图、联网搜索、语音转写均有限流（`RATE_LIMIT_ENABLED`、`*_PER_MINUTE`、`AI_DAILY_REQUEST_LIMIT` 可配）。默认 `RATE_LIMIT_BACKEND=database`：SQLite 固定窗口桶 `rate_limit_bucket` 原子计数，多 worker / 重启共享；`memory` 为进程内滑动窗口；DB 异常时退回进程内限流。异步路由里的计数放进工作线程，不阻塞事件循环。固定窗口在边界最多允许 2× 短暂突发。
 - 每用户 AI token 预算：`AI_DAILY_TOKEN_LIMIT`（默认 500000）/ `AI_MONTHLY_TOKEN_LIMIT`（默认 5000000），按 UTC 自然日 / 月汇总 prompt + completion；0 表示不限。用量入 `ai_usage_record` 账本；80% 在 `GET /api/me/ai-usage` 与 `GET /api/metrics` 的 `ai_budget` 返回 warning 并写日志；100% 时 chat / 生成 / 识图返回 429 + `Retry-After`。预算是 token 数而非金额，未做计价。
-- 所有响应带 CSP、`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`；请求带 `X-Request-ID`，访问日志只记方法/路径/状态/耗时，不记 query 或请求体。
+- 所有响应带 CSP、`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`；请求带 `X-Request-ID`，访问日志不记 query 或请求体（`LOG_JSON=1` 时还记 user_id/auth_source/client_ip）。
 - 设置页提供「导出我的数据」JSON 和「删除账号」（需当前密码）；导出不包含密码哈希。健康数据属敏感信息，部署前请配置 HTTPS、备份和访问控制。
 - 依赖锁定见 `requirements.lock`；许可证为 [MIT](LICENSE)。详细的数据来源、估算误差与医疗边界见 [docs/14-数据来源与估算边界.md](docs/14-数据来源与估算边界.md)。
-- 可观测性：`GET /api/metrics`（需登录）返回当前进程的请求总数/状态码分布/延迟 p50·p95·max，以及 LLM 调用次数、模型分布、prompt/completion/cached token 用量；LLM 流会请求 `stream_options.include_usage` 并捕获 `usage`。当前请求/延迟指标仍是进程内聚合，多 worker 需外部 Prometheus/日志聚合；`ai_budget` 来自持久账本（`/api/me/ai-usage` 同源）。尚未做 token 计价。
+- 可观测性 v2：`GET /api/metrics`（需登录）返回当前进程的请求总数/状态码分布/延迟 p50·p95·max、429/5xx 计数、LLM 调用次数/模型分布/prompt·completion·cached token/LLM 失败分类、工具调用次数/错误/耗时；`GET /api/metrics/prometheus` 为同源 Prometheus text 导出；`LOG_JSON=1` 时访问日志为单行 JSON（含 request_id、user_id、auth_source、client_ip）。LLM 流会请求 `stream_options.include_usage` 并捕获 `usage`。请求/延迟/工具指标仍为进程内聚合（多 worker 用 Prometheus 抓取聚合），`ai_budget` 来自持久账本（`/api/me/ai-usage` 同源）；尚未做 token 计价、Trace/OpenTelemetry 或 Alertmanager。
 
 ## 目录
 
@@ -186,8 +195,10 @@ FridgeChef/
 ├─ data/                # 菜谱、动作库、逐菜谱烹饪提示
 ├─ evaluation/          # 推荐金标、营养核验、验收图（脚本与结果）
 ├─ e2e/                 # 13 条可复跑 Playwright 冒烟
-├─ scripts/             # run_e2e.py、live_ai_acceptance.py
+├─ migrations/          # Alembic 迁移（0001_baseline 起）
+├─ scripts/             # run_e2e.py、live_ai_acceptance.py、pool_capacity_check.py
 ├─ tests/               # pytest 单元/契约测试
 ├─ docs/                # SDD 文档、验收记录、截图
+├─ alembic.ini          # Alembic 配置
 └─ README.md
 ```

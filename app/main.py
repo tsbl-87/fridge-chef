@@ -30,7 +30,9 @@ from app.routers.voice import router as voice_router
 from app.routers.web import router as web_router
 from app.services.connectivity import is_online
 from app.services.llm import create_shared_http_client, set_shared_http_client
+from app.services.logging_setup import configure_logging
 from app.services.tokens import cleanup_expired_tokens
+from app.services.web import create_shared_web_client, set_shared_web_client
 
 logger = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -54,6 +56,7 @@ async def _token_cleanup_loop(interval_seconds: float) -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     """应用启动时建表（首次运行直接可用），并清理过期令牌。"""
+    configure_logging(settings.log_json)
     init_db()
     try:
         _cleanup_tokens_once()
@@ -62,6 +65,8 @@ async def lifespan(_: FastAPI):
     # 进程级共享 HTTP 连接池：LLM / 视觉调用复用 keep-alive，不再每次 new AsyncClient。
     shared_http = create_shared_http_client()
     set_shared_http_client(shared_http)
+    shared_web = create_shared_web_client()
+    set_shared_web_client(shared_web)
     interval = settings.token_cleanup_interval_seconds
     cleanup_task = (
         asyncio.create_task(_token_cleanup_loop(interval)) if interval > 0 else None
@@ -75,6 +80,8 @@ async def lifespan(_: FastAPI):
                 await cleanup_task
         set_shared_http_client(None)
         await shared_http.aclose()
+        set_shared_web_client(None)
+        shared_web.close()
 
 
 app = FastAPI(

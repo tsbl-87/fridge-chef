@@ -10,6 +10,7 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import Request, Response
 
+from app.services.logging_setup import access_event_fields
 from app.services.metrics import metrics
 
 access_log = logging.getLogger("fridgechef.access")
@@ -70,6 +71,17 @@ async def security_and_request_log_middleware(
             request.method,
             request.url.path,
             request_id,
+            extra={
+                "event": "request_failed",
+                "request_id": request_id,
+                "method": request.method,
+                "path": request.url.path,
+                **(
+                    {"user_id": getattr(request.state, "user_id")}
+                    if getattr(request.state, "user_id", None) is not None
+                    else {}
+                ),
+            },
         )
         raise
 
@@ -90,6 +102,18 @@ async def security_and_request_log_middleware(
         response.headers.setdefault(
             "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
         )
+    client_ip = request.client.host if request.client is not None else None
+    fields = access_event_fields(
+        event="request",
+        request_id=request_id,
+        method=request.method,
+        path=request.url.path,
+        status=response.status_code,
+        duration_ms=duration_ms,
+        user_id=getattr(request.state, "user_id", None),
+        auth_source=getattr(request.state, "auth_source", None),
+        client_ip=client_ip,
+    )
     access_log.info(
         "request method=%s path=%s status=%s duration_ms=%.1f request_id=%s",
         request.method,
@@ -97,6 +121,7 @@ async def security_and_request_log_middleware(
         response.status_code,
         duration_ms,
         request_id,
+        extra=fields,
     )
     metrics.record_request(status=response.status_code, duration_ms=duration_ms)
     return response

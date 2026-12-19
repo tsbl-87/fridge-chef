@@ -60,4 +60,7 @@ def get_current_user(
     if int(payload.get("ver", 0) or 0) != int(user.token_version or 0):
         # 登出全部设备后 token_version 递增，旧 access token 立即失效。
         raise _unauthorized()
+    # 给访问日志的 JSON 字段用（不记录用户输入内容）。
+    request.state.user_id = user_id
+    request.state.auth_source = "cookie" if from_cookie else "bearer"
     return user

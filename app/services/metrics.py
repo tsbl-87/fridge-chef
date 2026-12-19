@@ -1,4 +1,4 @@
-"""轻量进程内运行指标：请求延迟/状态、LLM 用量。多 worker 聚合需外层 Prometheus。"""
+"""轻量进程内运行指标：请求延迟/状态、LLM 用量与错误、工具调用；多 worker 用 Prometheus 聚合。"""
 
 from __future__ import annotations
 
@@ -41,6 +41,11 @@ class Metrics:
         self._completion_tokens = 0
         self._cached_prompt_tokens = 0
         self._llm_models: Counter[str] = Counter()
+        self._llm_errors: Counter[str] = Counter()
+        self._tool_calls = 0
+        self._tool_errors = 0
+        self._tool_duration_ms = 0.0
+        self._tool_by_name: Counter[str] = Counter()
 
     def record_request(self, status: int, duration_ms: float) -> None:
         with self._lock:
@@ -60,6 +65,19 @@ class Metrics:
             self._completion_tokens += completion
             self._cached_prompt_tokens += cached
 
+    def record_llm_error(self, kind: str) -> None:
+        """LLM 调用失败（LLMNotConfigured / LLMError 等）的分类计数。"""
+        with self._lock:
+            self._llm_errors[kind or "unknown"] += 1
+
+    def record_tool_call(self, name: str, duration_ms: float, *, ok: bool = True) -> None:
+        with self._lock:
+            self._tool_calls += 1
+            self._tool_by_name[name or "unknown"] += 1
+            self._tool_duration_ms += max(0.0, float(duration_ms))
+            if not ok:
+                self._tool_errors += 1
+
     @staticmethod
     def _percentile(values: list[float], percentile: float) -> float | None:
         if not values:
@@ -71,11 +89,17 @@ class Metrics:
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             durations = list(self._duration_samples)
+            by_status = dict(self._status_counts)
+            tool_calls = self._tool_calls
             return {
                 "uptime_seconds": round(time.monotonic() - self._started, 3),
                 "requests": {
                     "total": self._requests_total,
-                    "by_status": dict(self._status_counts),
+                    "by_status": by_status,
+                    "rate_limited": int(self._status_counts.get("429", 0)),
+                    "server_errors": sum(
+                        count for key, count in by_status.items() if key.startswith("5")
+                    ),
                     "latency_ms": {
                         "samples": len(durations),
                         "p50": self._percentile(durations, 0.50),
@@ -89,6 +113,17 @@ class Metrics:
                     "prompt_tokens": self._prompt_tokens,
                     "completion_tokens": self._completion_tokens,
                     "cached_prompt_tokens": self._cached_prompt_tokens,
+                    "errors": dict(self._llm_errors),
+                    "errors_total": sum(self._llm_errors.values()),
+                },
+                "tools": {
+                    "calls": tool_calls,
+                    "errors": self._tool_errors,
+                    "by_name": dict(self._tool_by_name),
+                    "duration_ms_total": round(self._tool_duration_ms, 1),
+                    "avg_ms": (
+                        round(self._tool_duration_ms / tool_calls, 1) if tool_calls else None
+                    ),
                 },
                 "scope": "process-local",
             }
@@ -104,6 +139,144 @@ class Metrics:
             self._completion_tokens = 0
             self._cached_prompt_tokens = 0
             self._llm_models.clear()
+            self._llm_errors.clear()
+            self._tool_calls = 0
+            self._tool_errors = 0
+            self._tool_duration_ms = 0.0
+            self._tool_by_name.clear()
+
+
+def _label(value: Any) -> str:
+    return str(value).replace("\\", "\\\\").replace("\n", "\\n").replace('"', '\\"')
+
+
+def prometheus_text(snapshot: dict[str, Any]) -> str:
+    """把 metrics.snapshot()（可带 ai_budget）渲染成 Prometheus text 0.0.4。"""
+    lines: list[str] = []
+
+    def family(name: str, help_text: str, kind: str, samples: list[tuple[str, Any]]) -> None:
+        lines.append(f"# HELP {name} {help_text}")
+        lines.append(f"# TYPE {name} {kind}")
+        for labels, value in samples:
+            if value is None:
+                continue
+            lines.append(f"{name}{labels} {value}")
+
+    requests = snapshot.get("requests") or {}
+    family(
+        "fridgechef_requests_total",
+        "Total HTTP requests handled by this process, by status code.",
+        "counter",
+        [
+            (f'{{status="{_label(status)}"}}', count)
+            for status, count in sorted((requests.get("by_status") or {}).items())
+        ],
+    )
+    latency = requests.get("latency_ms") or {}
+    family(
+        "fridgechef_request_duration_ms",
+        "HTTP request latency quantiles (process-local samples) in milliseconds.",
+        "gauge",
+        [
+            ('{quantile="0.5"}', latency.get("p50")),
+            ('{quantile="0.95"}', latency.get("p95")),
+            ('{quantile="max"}', latency.get("max")),
+        ],
+    )
+    family(
+        "fridgechef_rate_limited_total",
+        "Requests rejected with HTTP 429 in this process.",
+        "counter",
+        [("", requests.get("rate_limited", 0))],
+    )
+    family(
+        "fridgechef_server_errors_total",
+        "HTTP 5xx responses in this process.",
+        "counter",
+        [("", requests.get("server_errors", 0))],
+    )
+    llm = snapshot.get("llm") or {}
+    family(
+        "fridgechef_llm_calls_total",
+        "LLM calls by model.",
+        "counter",
+        [
+            (f'{{model="{_label(model)}"}}', count)
+            for model, count in sorted((llm.get("by_model") or {}).items())
+        ],
+    )
+    family(
+        "fridgechef_llm_tokens_total",
+        "LLM tokens consumed in this process.",
+        "counter",
+        [
+            ('{kind="prompt"}', llm.get("prompt_tokens", 0)),
+            ('{kind="completion"}', llm.get("completion_tokens", 0)),
+            ('{kind="cached_prompt"}', llm.get("cached_prompt_tokens", 0)),
+        ],
+    )
+    family(
+        "fridgechef_llm_errors_total",
+        "LLM failures by exception type.",
+        "counter",
+        [
+            (f'{{kind="{_label(kind)}"}}', count)
+            for kind, count in sorted((llm.get("errors") or {}).items())
+        ],
+    )
+    tools = snapshot.get("tools") or {}
+    family(
+        "fridgechef_tool_calls_total",
+        "Agent tool executions by tool name.",
+        "counter",
+        [
+            (f'{{tool="{_label(name)}"}}', count)
+            for name, count in sorted((tools.get("by_name") or {}).items())
+        ],
+    )
+    family(
+        "fridgechef_tool_errors_total",
+        "Agent tool executions that returned an error.",
+        "counter",
+        [("", tools.get("errors", 0))],
+    )
+    family(
+        "fridgechef_uptime_seconds",
+        "Process uptime in seconds.",
+        "gauge",
+        [("", snapshot.get("uptime_seconds", 0))],
+    )
+    budget = snapshot.get("ai_budget") or {}
+    for window in ("daily", "monthly"):
+        status = budget.get(window) or {}
+        if not status:
+            continue
+        family(
+            f"fridgechef_ai_tokens_used_{window}",
+            f"Current user's AI tokens used in the {window} window (persistent ledger).",
+            "gauge",
+            [("", status.get("used_tokens", 0))],
+        )
+        family(
+            f"fridgechef_ai_tokens_limit_{window}",
+            f"Current user's AI token limit for the {window} window (0 = unlimited).",
+            "gauge",
+            [("", status.get("limit_tokens", 0))],
+        )
+        family(
+            f"fridgechef_ai_tokens_percent_used_{window}",
+            f"Current user's AI token budget usage (0-100) for the {window} window.",
+            "gauge",
+            [("", status.get("percent_used", 0) or 0)],
+        )
+        family(
+            f"fridgechef_ai_budget_warning_{window}",
+            f"1 when the user's {window} token budget is >= 80% (or exhausted).",
+            "gauge",
+            [("", 1 if status.get("warning") else 0)],
+        )
+    lines.append("")
+    return "\n".join(lines)
 
 
 metrics = Metrics()

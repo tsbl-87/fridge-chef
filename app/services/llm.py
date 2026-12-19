@@ -17,8 +17,11 @@ _shared_http_client: httpx.AsyncClient | None = None
 def create_shared_http_client() -> httpx.AsyncClient:
     """应用级共享 AsyncClient：LLM / 视觉请求复用连接池（keep-alive）。"""
     return httpx.AsyncClient(
-        timeout=httpx.Timeout(60.0, connect=10.0),
-        limits=httpx.Limits(max_connections=32, max_keepalive_connections=16),
+        timeout=httpx.Timeout(settings.http_pool_timeout_seconds, connect=10.0),
+        limits=httpx.Limits(
+            max_connections=max(1, settings.http_pool_max_connections),
+            max_keepalive_connections=max(0, settings.http_pool_max_keepalive),
+        ),
     )
 
 
@@ -85,7 +88,8 @@ class LLMStream:
                     continue
                 raw = line[5:].strip()
                 if raw == "[DONE]":
-                    break
+                    # 不 break：让 aiter_lines 自然读到 EOF，httpx 才会把连接放回共享池复用。
+                    continue
                 try:
                     chunk = json.loads(raw)
                 except json.JSONDecodeError:
@@ -114,6 +118,10 @@ class LLMStream:
                         part["arguments"] += fn["arguments"]
                 if choice.get("finish_reason"):
                     self.finish_reason = choice["finish_reason"]
+
+            # 看到 [DONE] 会提前 break；把剩余字节读完，httpx 才会把连接放回共享池复用。
+            if not response.is_stream_consumed:
+                await response.aread()
 
         self.tool_calls = [
             ToolCall(id=p["id"], name=p["name"], arguments=p["arguments"])

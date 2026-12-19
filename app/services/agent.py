@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections.abc import AsyncIterator
 from datetime import date, timedelta
 from functools import partial
@@ -676,6 +677,7 @@ async def run_agent(
                     usage=usage,
                 )
             except (LLMNotConfigured, LLMError) as exc:
+                metrics.record_llm_error(type(exc).__name__)
                 fallback = await anyio.to_thread.run_sync(
                     partial(
                         _fallback_chat_isolated,
@@ -700,6 +702,7 @@ async def run_agent(
                     "tool_calls": [_tool_call_payload(c) for c in stream.tool_calls],
                 })
                 for call in stream.tool_calls:
+                    tool_started = time.perf_counter()
                     arguments: Any = {}
                     error: dict[str, str] | None = None
                     try:
@@ -719,6 +722,11 @@ async def run_agent(
                                 arguments,
                             )
                         )
+                    metrics.record_tool_call(
+                        call.name,
+                        (time.perf_counter() - tool_started) * 1000,
+                        ok=not (isinstance(result, dict) and result.get("error")),
+                    )
                     if (
                         call.name in {"recommend_exercises", "get_daily_fitness_advice"}
                         and not (isinstance(result, dict) and result.get("error"))

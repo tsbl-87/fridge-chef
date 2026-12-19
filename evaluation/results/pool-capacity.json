@@ -1,0 +1,97 @@
+{
+  "generated_at": "2026-12-19T07:04:10+00:00",
+  "python": "3.12.15",
+  "server_delay_seconds": 0.05,
+  "scenarios": [
+    {
+      "name": "pool_limit_8__32_concurrent",
+      "concurrency": 32,
+      "max_connections": 8,
+      "total_requests": 32,
+      "cold_clients": false,
+      "ok": 32,
+      "failures": 0,
+      "elapsed_s": 0.5,
+      "throughput_rps": 64.1,
+      "latency_ms": {
+        "p50": 301.6,
+        "p95": 444.0,
+        "p99": 452.1,
+        "max": 452.1
+      },
+      "server_peak_active": 8,
+      "server_requests": 32,
+      "server_connections": 8
+    },
+    {
+      "name": "pool_limit_32__64_concurrent",
+      "concurrency": 64,
+      "max_connections": 32,
+      "total_requests": 64,
+      "cold_clients": false,
+      "ok": 64,
+      "failures": 0,
+      "elapsed_s": 0.871,
+      "throughput_rps": 73.5,
+      "latency_ms": {
+        "p50": 333.4,
+        "p95": 713.4,
+        "p99": 775.2,
+        "max": 775.2
+      },
+      "server_peak_active": 32,
+      "server_requests": 64,
+      "server_connections": 32
+    },
+    {
+      "name": "sequential_64__keepalive_reuse",
+      "concurrency": 1,
+      "max_connections": 8,
+      "total_requests": 64,
+      "cold_clients": false,
+      "ok": 64,
+      "failures": 0,
+      "elapsed_s": 3.647,
+      "throughput_rps": 17.5,
+      "latency_ms": {
+        "p50": 56.7,
+        "p95": 58.3,
+        "p99": 63.7,
+        "max": 63.7
+      },
+      "server_peak_active": 1,
+      "server_requests": 64,
+      "server_connections": 1
+    },
+    {
+      "name": "cold_clients__32_concurrent",
+      "concurrency": 32,
+      "max_connections": 32,
+      "total_requests": 32,
+      "cold_clients": true,
+      "ok": 32,
+      "failures": 0,
+      "elapsed_s": 0.961,
+      "throughput_rps": 33.3,
+      "latency_ms": {
+        "p50": 593.3,
+        "p95": 833.0,
+        "p99": 861.0,
+        "max": 861.0
+      },
+      "server_peak_active": 32,
+      "server_requests": 32,
+      "server_connections": 32
+    }
+  ],
+  "checks": {
+    "pool_8_respects_limit": true,
+    "pool_8_all_ok": true,
+    "pool_32_respects_limit": true,
+    "pool_32_all_ok": true,
+    "sequence_reuses_connection": true,
+    "sequence_all_ok": true,
+    "cold_clients_open_many_connections": true
+  },
+  "passed": true
+}

@@ -13,8 +13,34 @@ from urllib.parse import urljoin, urlparse
 
 import httpx
 
+from app.config import settings
+
 SEARCH_URL = "https://cn.bing.com/search"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36"
+
+_shared_web_client: httpx.Client | None = None
+
+
+def create_shared_web_client() -> httpx.Client:
+    """进程级共享同步 client：Bing 搜索 / 网页抓取复用 keep-alive 连接。"""
+    return httpx.Client(
+        timeout=httpx.Timeout(settings.web_timeout_seconds, connect=5.0),
+        follow_redirects=False,
+        limits=httpx.Limits(
+            max_connections=max(1, settings.http_pool_max_connections),
+            max_keepalive_connections=max(0, settings.http_pool_max_keepalive),
+        ),
+        headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.5"},
+    )
+
+
+def set_shared_web_client(client: httpx.Client | None) -> None:
+    global _shared_web_client
+    _shared_web_client = client
+
+
+def get_shared_web_client() -> httpx.Client | None:
+    return _shared_web_client
 
 
 class WebError(Exception):
@@ -124,14 +150,22 @@ def search_web(
     if len(q) > 200:
         raise WebError("搜索词太长（最多 200 字）")
     n = max(1, min(int(max_results or 5), 10))
-    close_client = client is None
-    cli = client or httpx.Client(
-        timeout=timeout,
-        follow_redirects=True,
-        headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.5"},
-    )
+    cli = client if client is not None else get_shared_web_client()
+    close_client = False
+    if cli is None:
+        cli = httpx.Client(
+            timeout=timeout,
+            follow_redirects=True,
+            headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.5"},
+        )
+        close_client = True
     try:
-        response = cli.get(SEARCH_URL, params={"q": q, "setlang": "zh-cn"})
+        response = cli.get(
+            SEARCH_URL,
+            params={"q": q, "setlang": "zh-cn"},
+            timeout=timeout,
+            follow_redirects=True,
+        )
         response.raise_for_status()
     except httpx.HTTPError as exc:
         raise WebError(f"联网搜索失败：{exc}") from exc
@@ -230,19 +264,22 @@ def fetch_webpage(
     max_chars: int = 6000,
 ) -> dict[str, Any]:
     """读取公开网页正文（限制 2.5MB、最多 4 次重定向、默认截断到 6000 字）。"""
-    close_client = client is None
-    cli = client or httpx.Client(
-        timeout=timeout,
-        follow_redirects=False,
-        headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.5"},
-    )
+    cli = client if client is not None else get_shared_web_client()
+    close_client = False
+    if cli is None:
+        cli = httpx.Client(
+            timeout=timeout,
+            follow_redirects=False,
+            headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.5"},
+        )
+        close_client = True
     current = (url or "").strip()
     try:
         response: httpx.Response | None = None
         for _ in range(4):
             current = _validate_url(current)
             try:
-                response = cli.get(current)
+                response = cli.get(current, timeout=timeout, follow_redirects=False)
             except httpx.HTTPError as exc:
                 raise WebError(f"网页抓取失败：{exc}") from exc
             location = response.headers.get("location")
