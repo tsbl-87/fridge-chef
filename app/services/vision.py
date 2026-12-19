@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import base64
-from typing import Literal
+from collections.abc import Callable
+from typing import Any, Literal
 
 import httpx
 from pydantic import BaseModel, Field, field_validator
@@ -12,6 +13,7 @@ from sqlmodel import Session, select
 from app.config import settings
 from app.models import Recipe, User
 from app.services.favorite_profile import build_favorite_profile
+from app.services.metrics import metrics
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes
 from app.services.recipe_gen import _extract_json
@@ -44,7 +46,12 @@ class DishRecognition(BaseModel):
         return cleaned
 
 
-async def recognize_dish(image_bytes: bytes, mime_type: str) -> DishRecognition | None:
+async def recognize_dish(
+    image_bytes: bytes,
+    mime_type: str,
+    *,
+    on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
+) -> DishRecognition | None:
     """调用视觉模型识别。没有 Key、网络失败或无法解析时返回 None，页面使用固定话术。"""
     if not settings.vision_api_key:
         return None
@@ -70,7 +77,14 @@ async def recognize_dish(image_bytes: bytes, mime_type: str) -> DishRecognition 
             response = await client.post(url, json=payload, headers=headers)
         if response.status_code >= 400:
             return None
-        content = response.json()["choices"][0]["message"]["content"]
+        data = response.json()
+        if isinstance(data, dict):
+            usage = data.get("usage")
+            usage_dict = usage if isinstance(usage, dict) else None
+            metrics.record_llm_usage(settings.vision_model, usage_dict)
+            if on_usage is not None:
+                on_usage(settings.vision_model, usage_dict)
+        content = data["choices"][0]["message"]["content"]
         if isinstance(content, list):
             content = " ".join(str(part.get("text", "")) for part in content if isinstance(part, dict))
         return DishRecognition.model_validate(_extract_json(content))

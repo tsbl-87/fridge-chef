@@ -11,7 +11,7 @@ from app.database import get_session
 from app.main import app
 from app.models import User
 from app.security import create_access_token
-from app.services.rate_limit import limiter
+from app.services.rate_limit import configure_rate_limit_engine, limiter
 
 
 @pytest.fixture()
@@ -28,9 +28,16 @@ def client():
             yield session
 
     app.dependency_overrides[get_session] = override_get_session
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
+    configure_rate_limit_engine(engine)
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        try:
+            limiter.reset()
+        finally:
+            configure_rate_limit_engine(None)
+            app.dependency_overrides.clear()
 
 
 def _register(client: TestClient, username: str = "龙", password: str = "secret123"):

@@ -14,7 +14,7 @@ from app.config import Settings, settings
 from app.database import get_session
 from app.main import app
 from app.models import PantryItem, User
-from app.services.rate_limit import limiter
+from app.services.rate_limit import configure_rate_limit_engine, limiter
 from data.seed import seed_recipes
 
 
@@ -34,9 +34,16 @@ def api():
             yield session
 
     app.dependency_overrides[get_session] = override_get_session
-    with TestClient(app) as client:
-        yield client, engine
-    app.dependency_overrides.clear()
+    configure_rate_limit_engine(engine)
+    try:
+        with TestClient(app) as client:
+            yield client, engine
+    finally:
+        try:
+            limiter.reset()
+        finally:
+            configure_rate_limit_engine(None)
+            app.dependency_overrides.clear()
 
 
 def _register(client: TestClient) -> dict[str, str]:

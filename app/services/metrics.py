@@ -15,6 +15,19 @@ def _number(value: Any) -> int:
         return 0
 
 
+def extract_usage_tokens(usage: dict[str, Any] | None) -> dict[str, int]:
+    """把 OpenAI 兼容 usage 归一成 prompt / completion / cached 三项计数。"""
+    data = usage or {}
+    details = data.get("prompt_tokens_details") or {}
+    return {
+        "prompt_tokens": _number(data.get("prompt_tokens")),
+        "completion_tokens": _number(data.get("completion_tokens")),
+        "cached_prompt_tokens": _number(
+            data.get("prompt_cache_hit_tokens") or details.get("cached_tokens")
+        ),
+    }
+
+
 class Metrics:
     def __init__(self, max_samples: int = 2000) -> None:
         self._lock = threading.Lock()
@@ -36,13 +49,10 @@ class Metrics:
             self._duration_samples.append(round(float(duration_ms), 3))
 
     def record_llm_usage(self, model: str, usage: dict[str, Any] | None) -> None:
-        prompt = _number((usage or {}).get("prompt_tokens"))
-        completion = _number((usage or {}).get("completion_tokens"))
-        details = (usage or {}).get("prompt_tokens_details") or {}
-        cached = _number(
-            (usage or {}).get("prompt_cache_hit_tokens")
-            or details.get("cached_tokens")
-        )
+        tokens = extract_usage_tokens(usage)
+        prompt = tokens["prompt_tokens"]
+        completion = tokens["completion_tokens"]
+        cached = tokens["cached_prompt_tokens"]
         with self._lock:
             self._llm_calls += 1
             self._llm_models[model or "unknown"] += 1

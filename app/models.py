@@ -194,6 +194,32 @@ class RevokedToken(SQLModel, table=True):
     revoked_at: datetime = Field(default_factory=utcnow)
 
 
+class RateLimitBucket(SQLModel, table=True):
+    """共享限流固定窗口计数：key = 作用域:身份:窗口号（SQLite 原子 UPSERT）。"""
+
+    __tablename__ = "rate_limit_bucket"
+
+    key: str = Field(primary_key=True, max_length=255)
+    count: int = 0
+    expires_at: float = Field(default=0.0, index=True)
+
+
+class AIUsageRecord(SQLModel, table=True):
+    """每次 LLM 调用后的 token 用量账本（按用户持久化，用于日/月预算）。"""
+
+    __tablename__ = "ai_usage_record"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    operation: str = Field(default="chat", max_length=32, index=True)
+    model: str = Field(default="unknown", max_length=128)
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    cached_prompt_tokens: int = 0
+    total_tokens: int = 0
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
 ALL_TABLES = [
     "user",
     "pantry_item",
@@ -207,4 +233,6 @@ ALL_TABLES = [
     "weight_log",
     "recipe_rating",
     "revoked_token",
+    "rate_limit_bucket",
+    "ai_usage_record",
 ]

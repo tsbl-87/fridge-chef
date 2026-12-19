@@ -75,7 +75,7 @@ def test_recognize_failure_returns_exact_message_and_no_followup(ctx, monkeypatc
     client, _ = ctx
     headers = _register(client)
 
-    async def fake_none(image_bytes: bytes, mime_type: str):
+    async def fake_none(image_bytes: bytes, mime_type: str, **kwargs):
         return None
 
     monkeypatch.setattr(recipes_router, "recognize_dish", fake_none)
@@ -88,7 +88,7 @@ def test_recognize_failure_returns_exact_message_and_no_followup(ctx, monkeypatc
     assert data["message"] == RECOGNITION_FAILURE_MESSAGE
     assert data["recommendations"] == []
 
-    async def fake_not_food(image_bytes: bytes, mime_type: str):
+    async def fake_not_food(image_bytes: bytes, mime_type: str, **kwargs):
         return DishRecognition(is_food=False)
 
     monkeypatch.setattr(recipes_router, "recognize_dish", fake_not_food)
@@ -107,7 +107,7 @@ def test_recognize_recommends_favorite_first_with_badge(ctx, monkeypatch) -> Non
         f"/api/recipes/{favorite_id}/favorite", headers=headers, json={"favorite": True}
     ).status_code == 200
 
-    async def fake_recognition(image_bytes: bytes, mime_type: str):
+    async def fake_recognition(image_bytes: bytes, mime_type: str, **kwargs):
         return DishRecognition(
             is_food=True, kind="dish", dish_name="番茄炒蛋", main_ingredients=["番茄", "鸡蛋"]
         )
@@ -142,7 +142,7 @@ def test_recognized_dish_uses_allergen_restrictions_and_profile(ctx, monkeypatch
         },
     )
 
-    async def fake_recognition(image_bytes: bytes, mime_type: str):
+    async def fake_recognition(image_bytes: bytes, mime_type: str, **kwargs):
         return DishRecognition(is_food=True, dish_name="番茄炒蛋", main_ingredients=["番茄", "鸡蛋"])
 
     monkeypatch.setattr(recipes_router, "recognize_dish", fake_recognition)

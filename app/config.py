@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -39,10 +40,15 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 24 * 60
 
     rate_limit_enabled: bool = True
+    # database = SQLite 共享固定窗口（多 worker 可见、重启不清零）；memory = 进程内滑动窗口
+    rate_limit_backend: Literal["database", "memory"] = "database"
     auth_rate_limit_per_minute: int = 30
     login_rate_limit_per_minute: int = 10
     ai_rate_limit_per_minute: int = 20
     ai_daily_request_limit: int = 200
+    # 每用户 AI token 预算（prompt + completion，按 UTC 自然日/月）；0 表示不限
+    ai_daily_token_limit: int = 500_000
+    ai_monthly_token_limit: int = 5_000_000
 
     database_url: str = "sqlite:///data/fridgechef.db"
 

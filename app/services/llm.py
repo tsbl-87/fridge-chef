@@ -114,6 +114,7 @@ class LLMClient:
         self.api_key = api_key if api_key is not None else settings.llm_api_key
         self.model = model or settings.llm_model
         self.endpoint = f"{self.base_url}/chat/completions"
+        self.last_usage: dict[str, Any] | None = None
         self._client = httpx.AsyncClient(
             timeout=timeout,
             transport=transport,
@@ -162,5 +163,6 @@ class LLMClient:
         """非流式调用便捷入口：把流式增量拼成完整文本。"""
         stream = self.stream_chat(messages, tools=tools, **options)
         text = "".join([delta async for delta in stream])
+        self.last_usage = stream.usage
         metrics.record_llm_usage(self.model, stream.usage)
         return text

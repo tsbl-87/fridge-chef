@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from app.config import settings
 from app.deps import get_current_user
 from app.models import User
-from app.services.rate_limit import enforce_rate_limit
+from app.services.rate_limit import enforce_rate_limit_async
 from app.services import local_speech
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])
@@ -24,7 +24,7 @@ async def transcribe(
     request: Request,
     current_user: User = Depends(get_current_user),
 ) -> dict[str, str]:
-    enforce_rate_limit(
+    await enforce_rate_limit_async(
         "voice-transcribe",
         current_user.id or 0,
         limit=settings.ai_rate_limit_per_minute,

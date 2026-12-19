@@ -29,7 +29,7 @@ from app.services.fitness import GOAL_LABELS
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes
 from app.services.recipe_helper import scale_recipe, substitution_advice
-from app.services.rate_limit import enforce_ai_limits
+from app.services.ai_usage import enforce_ai_quota, record_ai_usage_async
 from app.services.recipe_gen import (
     EMPTY_INGREDIENTS_ERROR,
     GENERATION_ERROR,
@@ -224,7 +224,8 @@ async def recognize_recipe_image(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict:
-    enforce_ai_limits(current_user.id or 0)
+    user_id = current_user.id or 0
+    await enforce_ai_quota(session.get_bind(), user_id)
     mime_type = payload.mime_type.strip().lower()
     if mime_type not in {"image/jpeg", "image/jpg", "image/png", "image/webp"}:
         raise HTTPException(status_code=415, detail="只支持 JPG、PNG 或 WebP 图片。")
@@ -240,7 +241,22 @@ async def recognize_recipe_image(
     if not image_bytes or len(image_bytes) > 8 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="图片不能超过 8 MB。")
 
-    recognition = await recognize_dish(image_bytes, mime_type)
+    usages: list[tuple[str, dict | None]] = []
+
+    def _collect_usage(model: str, usage: dict | None) -> None:
+        usages.append((model, usage))
+
+    try:
+        recognition = await recognize_dish(image_bytes, mime_type, on_usage=_collect_usage)
+    finally:
+        for model, usage in usages:
+            await record_ai_usage_async(
+                session.get_bind(),
+                user_id=user_id,
+                operation="vision",
+                model=model,
+                usage=usage,
+            )
     if recognition is None:
         return {
             "recognized": False,
@@ -315,8 +331,10 @@ def recommend(
 async def generate_recipe(
     payload: RecipeGenerateRequest,
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> RecipeDraft:
-    enforce_ai_limits(current_user.id or 0)
+    user_id = current_user.id or 0
+    await enforce_ai_quota(session.get_bind(), user_id)
     cleaned = [
         str(name).strip()
         for name in [*payload.ingredients, *payload.extra_ingredients]
@@ -335,6 +353,11 @@ async def generate_recipe(
         extra_ingredients=payload.extra_ingredients,
         goal_label=goal_label,
     )
+    usages: list[tuple[str, dict | None]] = []
+
+    def _collect_usage(model: str, usage: dict | None) -> None:
+        usages.append((model, usage))
+
     try:
         draft = await generate_recipe_draft(
             ingredients=payload.ingredients,
@@ -344,6 +367,7 @@ async def generate_recipe(
             servings=payload.servings,
             context=context,
             research_references=references,
+            on_usage=_collect_usage,
         )
         research_note = (
             f"已参考网络检索的 {len(references)} 条结果，并结合你的个人情况生成。"
@@ -359,6 +383,16 @@ async def generate_recipe(
         if message in {EMPTY_INGREDIENTS_ERROR, UNREASONABLE_INGREDIENTS_ERROR}:
             raise HTTPException(status_code=400, detail=message) from exc
         raise HTTPException(status_code=502, detail=GENERATION_ERROR) from exc
+    finally:
+        # 校验失败的重试也可能已消耗 token，同样记账。
+        for model, usage in usages:
+            await record_ai_usage_async(
+                session.get_bind(),
+                user_id=user_id,
+                operation="recipe_generate",
+                model=model,
+                usage=usage,
+            )
 
 
 @router.post("/custom", response_model=Recipe, status_code=201, summary="保存我的菜谱")

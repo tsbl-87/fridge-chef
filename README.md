@@ -55,13 +55,14 @@
 
 - ✅ **2026-12-19 真实模型验收通过**：使用本地 `.env` 中的 DeepSeek 官方 Key 与 `deepseek-flash`（同一 Key 同时支持文本、工具调用和图片输入），`scripts/live_ai_acceptance.py` 三项全 PASS：聊天真实用了 `get_pantry` + `recommend_recipes`；菜谱生成通过 `RecipeDraft`；识图把测试图识别为「番茄炒蛋」并给出 3 条推荐。结果见 `evaluation/results/live-ai.json`；`.env` 已 gitignore，Key 不入库。
 - ✅ 2026-12-19 安全/性能加固：JWT 密钥缺省/示例值拒绝启动 + 可撤销 token + 登录登出；登录/注册/聊天/生成/识图/联网/语音滑动窗口限流；CSP 与安全响应头、X-Request-ID 访问日志；SQLite `foreign_keys=ON` + WAL + busy_timeout；AI 工具线程池执行避免阻塞事件循环；菜谱列表 `limit/offset` 分页；数据导出/删号与设置页入口；依赖锁定、ruff、coverage 综合 85% 与语句/分支双门槛（语句≥85%、分支≥75%）。
+- ✅ 2026-12-19（交接 P1-1）：**共享限流 + AI token 预算** — 默认 SQLite 固定窗口限流（`RATE_LIMIT_BACKEND=database`，多 worker / 重启共享计数；`memory` 可回退），新增 `GET /api/me/ai-usage`，`GET /api/metrics` 增加当前用户 `ai_budget`；chat / 菜谱生成 / 识图 usage 持久写入 `ai_usage_record`；每用户日 / 月 token 预算（默认 50 万 / 500 万，`AI_DAILY_TOKEN_LIMIT` / `AI_MONTHLY_TOKEN_LIMIT` 可配，0 不限），到 80% 告警、到 100% 返回 429 + `Retry-After`。全量非语音 **246 passed**（coverage 综合 86.73%；语句 90.33%、分支 75.44%）；E2E 12/12；详细边界见 `docs/15-行业标准加固记录.md`。
 - ✅ 2026-12-19：18 个 Function Calling 工具；全量非语音 **230 passed**（coverage 综合 86.56%；语句 90.21%、分支 75.37%）；18 条推荐金标全通过、top1 16/16、安全词 0 命中；49/49 菜谱标注热量与 4/4/9 宏量折算偏差在 ±15% 内（最大 10.0%，仅内部一致性）；12 条隔离 E2E 全通过。
 - ⚠️ 真实用户访谈/留存尚未执行（方案见 `docs/13-用户验证方案.md`）；营养“内部自洽”不等于食物成分数据库级的绝对准确。
 - ✅ SDD 三件套已定稿 + 04 标杆 + 05 无短板自评（v2.1：无短板补齐 + 质量门禁）
 - ✅ T-01 Git 仓库、Gitee 远程、SDD 基线 tag `sdd-v2.1`
 - ✅ T-06 FastAPI 骨架 + `GET /api/health`（pytest 3 passed）
 - ✅ T-07 配置：`app/config.py` 读 `.env` + `.env.example`（pytest 5 passed）
-- ✅ T-08 数据库：`app/models.py`（SQLModel 12 张表，含 token 撤销表）+ `app/database.py`（启动时 `init_db()` 建表，pytest 8 passed）
+- ✅ T-08 数据库：`app/models.py`（SQLModel 12 张业务表，后增 2 张：限流桶 `rate_limit_bucket` 与 AI 用量账本 `ai_usage_record`，共 14 张）+ `app/database.py`（启动时 `init_db()` 建表，pytest 8 passed）
 - ✅ T-09 鉴权：`register / login / me / PATCH me` + JWT + bcrypt（pytest 22 passed）
 - ✅ T-11 食材 CRUD API + bulk + 过期排序/筛选 + 用户隔离（pytest 28 passed）
 - ✅ T-15 内置菜谱 49 道 + `data/seed.py` 幂等导入（pytest 30 passed）
@@ -143,7 +144,7 @@
 ```powershell
 # 全量非语音（本机 PowerShell 语音识别环境卡死，2 项专项测试单独跑）
 .\.venv\Scripts\python.exe -m pytest -q --ignore=tests/test_local_speech.py
-# → 230 passed
+# → 246 passed
 
 # 质量门禁（需 requirements-e2e.txt）
 python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py
@@ -166,11 +167,12 @@ python scripts/run_e2e.py
 ## 安全与隐私
 
 - 启动强制要求 `JWT_SECRET` 至少 32 字节随机值；缺省、示例占位符会直接启动失败。`.env` 不入库，Token 有效期默认 24 小时并支持 `POST /api/auth/logout` 撤销。
-- 登录、注册、AI 聊天/生成/识图、联网搜索、语音转写均有进程内滑动窗口限流（`RATE_LIMIT_ENABLED`、`*_PER_MINUTE`、`AI_DAILY_REQUEST_LIMIT` 可配）。多 worker 部署需把限流器换成 Redis/数据库共享实现。
+- 登录、注册、AI 聊天/生成/识图、联网搜索、语音转写均有限流（`RATE_LIMIT_ENABLED`、`*_PER_MINUTE`、`AI_DAILY_REQUEST_LIMIT` 可配）。默认 `RATE_LIMIT_BACKEND=database`：SQLite 固定窗口桶 `rate_limit_bucket` 原子计数，多 worker / 重启共享；`memory` 为进程内滑动窗口；DB 异常时退回进程内限流。异步路由里的计数放进工作线程，不阻塞事件循环。固定窗口在边界最多允许 2× 短暂突发。
+- 每用户 AI token 预算：`AI_DAILY_TOKEN_LIMIT`（默认 500000）/ `AI_MONTHLY_TOKEN_LIMIT`（默认 5000000），按 UTC 自然日 / 月汇总 prompt + completion；0 表示不限。用量入 `ai_usage_record` 账本；80% 在 `GET /api/me/ai-usage` 与 `GET /api/metrics` 的 `ai_budget` 返回 warning 并写日志；100% 时 chat / 生成 / 识图返回 429 + `Retry-After`。预算是 token 数而非金额，未做计价。
 - 所有响应带 CSP、`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`；请求带 `X-Request-ID`，访问日志只记方法/路径/状态/耗时，不记 query 或请求体。
 - 设置页提供「导出我的数据」JSON 和「删除账号」（需当前密码）；导出不包含密码哈希。健康数据属敏感信息，部署前请配置 HTTPS、备份和访问控制。
 - 依赖锁定见 `requirements.lock`；许可证为 [MIT](LICENSE)。详细的数据来源、估算误差与医疗边界见 [docs/14-数据来源与估算边界.md](docs/14-数据来源与估算边界.md)。
-- 可观测性：`GET /api/metrics`（需登录）返回当前进程的请求总数/状态码分布/延迟 p50·p95·max，以及 LLM 调用次数、模型分布、prompt/completion/cached token 用量；LLM 流会请求 `stream_options.include_usage` 并捕获 `usage`。当前指标是进程内聚合，多 worker 需外部 Prometheus/日志聚合；没有 token 计价/告警/持久账本。
+- 可观测性：`GET /api/metrics`（需登录）返回当前进程的请求总数/状态码分布/延迟 p50·p95·max，以及 LLM 调用次数、模型分布、prompt/completion/cached token 用量；LLM 流会请求 `stream_options.include_usage` 并捕获 `usage`。当前请求/延迟指标仍是进程内聚合，多 worker 需外部 Prometheus/日志聚合；`ai_budget` 来自持久账本（`/api/me/ai-usage` 同源）。尚未做 token 计价。
 
 ## 目录
 

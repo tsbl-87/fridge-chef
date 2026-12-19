@@ -13,6 +13,7 @@ from sqlmodel import Session, select
 from app.deps import get_current_user
 from app.database import get_session
 from app.models import (
+    AIUsageRecord,
     ChatMessage,
     CookHistory,
     Favorite,
@@ -26,6 +27,7 @@ from app.models import (
     WeightLog,
 )
 from app.security import verify_password
+from app.services.ai_usage import usage_summary
 
 router = APIRouter(prefix="/api/me", tags=["me"])
 
@@ -93,7 +95,16 @@ def export_my_data(
         "cook_history": _mine(session, CookHistory, user_id),
         "chat_messages": _mine(session, ChatMessage, user_id),
         "recipe_ratings": _mine(session, RecipeRating, user_id),
+        "ai_usage": _mine(session, AIUsageRecord, user_id),
     }
+
+
+@router.get("/ai-usage", summary="我的 AI token 日/月用量与预算")
+def my_ai_usage(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    return usage_summary(session, current_user.id or 0)
 
 
 @router.delete("", status_code=204, summary="删除我的账号及个人数据（需要当前密码）")
@@ -122,6 +133,7 @@ def delete_my_account(
         MealLog,
         WeightLog,
         RecipeRating,
+        AIUsageRecord,
     ):
         session.exec(delete(model).where(model.user_id == user_id))
     if custom_ids:

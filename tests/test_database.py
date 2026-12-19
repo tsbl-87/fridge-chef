@@ -32,7 +32,7 @@ def test_all_tables_exist() -> None:
     init_db(engine)
     names = set(inspect(engine).get_table_names())
     assert set(ALL_TABLES) <= names
-    assert len(ALL_TABLES) == 12
+    assert len(ALL_TABLES) == 14
 
 
 def test_sqlite_engine_enables_fk_wal_and_busy_timeout(tmp_path) -> None:

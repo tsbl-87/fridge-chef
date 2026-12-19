@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -269,6 +269,7 @@ async def generate_recipe_draft(
     context: NutritionContext | None = None,
     research_references: Sequence[dict[str, str]] | None = None,
     client: LLMClient | None = None,
+    on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
 ) -> RecipeDraft:
     """生成一份菜谱草稿（不写库）；失败时最多重试 1 次。"""
     candidates = _clean_names([*ingredients, *(extra_ingredients or [])])
@@ -293,6 +294,11 @@ async def generate_recipe_draft(
         for attempt in range(MAX_ATTEMPTS):
             try:
                 raw = await llm.complete(messages, temperature=0.4)
+                if on_usage is not None:
+                    on_usage(
+                        str(getattr(llm, "model", "unknown")),
+                        getattr(llm, "last_usage", None),
+                    )
                 draft = parse_recipe_draft(raw, candidates, avoid_terms=avoid_terms)
                 if not draft.nutrition_notes:
                     draft = draft.model_copy(

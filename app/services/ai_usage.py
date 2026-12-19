@@ -1,0 +1,236 @@
+"""AI token 用量账本与每用户日 / 月预算（持久化，跨进程共享）。
+
+- 账本表 ai_usage_record：每次 LLM 调用后写一行（用户、场景、模型、token）。
+- 预算按 UTC 自然日 / 自然月汇总 prompt + completion tokens；0 表示不限。
+- 用量达到 80% 给出 warning（接口返回 + 日志），达到 100% 拒绝新的 AI 请求。
+- 请求次数的分钟 / 日限流在 rate_limit.py；这里只负责 token 预算。
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+from datetime import datetime, timedelta, timezone
+from functools import partial
+from typing import Any
+
+import anyio
+from fastapi import HTTPException
+from sqlalchemy import func
+from sqlmodel import Session, select
+
+from app.config import settings
+from app.models import AIUsageRecord, utcnow
+from app.services.metrics import extract_usage_tokens
+
+logger = logging.getLogger(__name__)
+
+BUDGET_WARNING_RATIO = 0.8
+
+
+def _total_tokens(usage: dict[str, Any] | None) -> int:
+    tokens = extract_usage_tokens(usage)
+    return tokens["prompt_tokens"] + tokens["completion_tokens"]
+
+
+def record_ai_usage(
+    session: Session,
+    *,
+    user_id: int,
+    operation: str,
+    model: str = "unknown",
+    usage: dict[str, Any] | None = None,
+) -> AIUsageRecord | None:
+    """把一次 LLM 调用的 usage 记入账本；没有 token 数据时什么也不做。"""
+    tokens = extract_usage_tokens(usage)
+    total = tokens["prompt_tokens"] + tokens["completion_tokens"]
+    if total <= 0:
+        return None
+    record = AIUsageRecord(
+        user_id=user_id,
+        operation=operation,
+        model=(model or "unknown")[:128],
+        total_tokens=total,
+        **tokens,
+    )
+    session.add(record)
+    session.commit()
+    return record
+
+
+def record_ai_usage_isolated(
+    engine: Any,
+    *,
+    user_id: int,
+    operation: str,
+    model: str = "unknown",
+    usage: dict[str, Any] | None = None,
+) -> AIUsageRecord | None:
+    """在工作线程里用独立 Session 写账本（不把请求 Session 带过线程）。"""
+    with Session(engine) as session:
+        return record_ai_usage(
+            session,
+            user_id=user_id,
+            operation=operation,
+            model=model,
+            usage=usage,
+        )
+
+
+async def record_ai_usage_async(
+    engine: Any,
+    *,
+    user_id: int,
+    operation: str,
+    model: str = "unknown",
+    usage: dict[str, Any] | None = None,
+) -> None:
+    """异步路由 / agent 循环里使用；记账失败只记日志，不打断主流程。"""
+    if _total_tokens(usage) <= 0:
+        return
+    try:
+        await anyio.to_thread.run_sync(
+            partial(
+                record_ai_usage_isolated,
+                engine,
+                user_id=user_id,
+                operation=operation,
+                model=model,
+                usage=usage,
+            )
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("记录 AI token 用量失败（user=%s operation=%s）", user_id, operation)
+
+
+def _as_utc(now: datetime | None) -> datetime:
+    current = now or utcnow()
+    if current.tzinfo is None:
+        return current.replace(tzinfo=timezone.utc)
+    return current.astimezone(timezone.utc)
+
+
+def _next_day(day_start: datetime) -> datetime:
+    return day_start + timedelta(days=1)
+
+
+def _next_month(month_start: datetime) -> datetime:
+    return (month_start.replace(day=28) + timedelta(days=4)).replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0
+    )
+
+
+def _sum_tokens(session: Session, user_id: int, since: datetime) -> int:
+    value = session.exec(
+        select(func.coalesce(func.sum(AIUsageRecord.total_tokens), 0)).where(
+            AIUsageRecord.user_id == user_id,
+            AIUsageRecord.created_at >= since,
+        )
+    ).one()
+    return int(value or 0)
+
+
+def _period_status(
+    used: int, limit: int, reset_at: datetime
+) -> dict[str, Any]:
+    limited = limit > 0
+    exceeded = limited and used >= limit
+    warning = limited and used >= limit * BUDGET_WARNING_RATIO
+    return {
+        "used_tokens": used,
+        "limit_tokens": limit,
+        "remaining_tokens": max(0, limit - used) if limited else None,
+        "percent_used": round(used / limit * 100, 2) if limited else None,
+        "warning": warning,
+        "exceeded": exceeded,
+        "resets_at": reset_at.isoformat(),
+    }
+
+
+def usage_summary(
+    session: Session, user_id: int, *, now: datetime | None = None
+) -> dict[str, Any]:
+    """当前用户的日 / 月 token 用量、阈值与重置时间（UTC）。"""
+    current = _as_utc(now)
+    day_start = current.replace(hour=0, minute=0, second=0, microsecond=0)
+    month_start = day_start.replace(day=1)
+    daily = _period_status(
+        _sum_tokens(session, user_id, day_start),
+        settings.ai_daily_token_limit,
+        _next_day(day_start),
+    )
+    monthly = _period_status(
+        _sum_tokens(session, user_id, month_start),
+        settings.ai_monthly_token_limit,
+        _next_month(month_start),
+    )
+    warnings: list[str] = []
+    for label, status in (("今日", daily), ("本月", monthly)):
+        if status["exceeded"]:
+            warnings.append(f"{label} AI token 用量已达上限。")
+        elif status["warning"]:
+            warnings.append(f"{label} AI token 用量已超过 80%，请留意剩余额度。")
+    return {
+        "scope": "persistent",
+        "generated_at": current.isoformat(),
+        "daily": daily,
+        "monthly": monthly,
+        "warning": bool(warnings),
+        "warnings": warnings,
+    }
+
+
+def enforce_ai_token_budget(
+    session: Session, user_id: int, *, now: datetime | None = None
+) -> dict[str, Any]:
+    """预算耗尽抛 429（带 Retry-After 到下一个 UTC 自然日 / 月）；未耗尽返回摘要。"""
+    current = _as_utc(now)
+    summary = usage_summary(session, user_id, now=current)
+    daily = summary["daily"]
+    monthly = summary["monthly"]
+    if daily["exceeded"]:
+        reset_at = datetime.fromisoformat(daily["resets_at"])
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                f"今日 AI token 用量已达上限（{daily['used_tokens']}/{daily['limit_tokens']}），"
+                "请明日再试或调整预算配置。"
+            ),
+            headers={
+                "Retry-After": str(
+                    max(1, math.ceil((reset_at - current).total_seconds()))
+                )
+            },
+        )
+    if monthly["exceeded"]:
+        reset_at = datetime.fromisoformat(monthly["resets_at"])
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                f"本月 AI token 用量已达上限（{monthly['used_tokens']}/{monthly['limit_tokens']}），"
+                "请下月再试或调整预算配置。"
+            ),
+            headers={
+                "Retry-After": str(
+                    max(1, math.ceil((reset_at - current).total_seconds()))
+                )
+            },
+        )
+    if summary["warning"]:
+        logger.warning(
+            "AI token 预算告警 user=%s: %s", user_id, "；".join(summary["warnings"])
+        )
+    return summary
+
+
+async def enforce_ai_quota(engine: Any, user_id: int) -> dict[str, Any]:
+    """异步路由入口：请求次数限流（共享后端）+ token 预算检查，都在工作线程完成。"""
+    from app.services.rate_limit import enforce_ai_limits_async
+
+    await enforce_ai_limits_async(user_id)
+
+    def _check() -> dict[str, Any]:
+        with Session(engine) as session:
+            return enforce_ai_token_budget(session, user_id)
+
+    return await anyio.to_thread.run_sync(_check)
