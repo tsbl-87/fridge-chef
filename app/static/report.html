@@ -62,6 +62,17 @@
           <div class="report-stat"><span>体重变化</span><strong id="reportWeightChange">—</strong></div>
         </div>
         <p id="reportTopDish"></p>
+        <div id="reportWeightChartWrap" hidden>
+          <h3>体重趋势</h3>
+          <svg id="reportWeightChart" viewBox="0 0 600 190" role="img" aria-labelledby="reportWeightChartTitle reportWeightChartDesc" preserveAspectRatio="xMidYMid meet">
+            <title id="reportWeightChartTitle">最近七天体重趋势折线图</title>
+            <desc id="reportWeightChartDesc"></desc>
+            <g id="reportWeightGrid" aria-hidden="true"></g>
+            <polyline id="reportWeightLine" fill="none" stroke="#2e7d5b" stroke-width="2.5" points=""></polyline>
+            <g id="reportWeightPoints" aria-hidden="true"></g>
+            <g id="reportWeightLabels" aria-hidden="true"></g>
+          </svg>
+        </div>
       </section>
 
       <section class="paper-card" aria-labelledby="reportDailyHeading">

@@ -47,6 +47,14 @@ def main() -> None:
             token,
         )
 
+    for days, weight in ((3, 70.0), (0, 69.4)):
+        api(
+            "POST",
+            "/api/fitness/weight",
+            {"weight_kg": weight, "recorded_at": (now - timedelta(days=days)).isoformat()},
+            token,
+        )
+
     empty_token = register("rpt0")
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -65,6 +73,12 @@ def main() -> None:
         assert page.locator("#reportDailyRows tr").count() == 7
         assert page.locator("#reportSuggestions li").count() >= 1
         assert page.locator("#reportInsufficient").is_hidden()
+        assert "↓ 0.6 kg" in page.locator("#reportWeightChange").inner_text()
+        assert page.locator("#reportWeightChartWrap").is_visible()
+        assert page.locator("#reportWeightLine").get_attribute("points").strip() != ""
+        assert page.locator("#reportWeightPoints circle").count() == 2
+        desc = page.locator("#reportWeightChartDesc").text_content() or ""
+        assert "70.0" in desc and "69.4" in desc, desc
         assert not page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
         assert not errors, errors
         print("PASS weekly report data page")

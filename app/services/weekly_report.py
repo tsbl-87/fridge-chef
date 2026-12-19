@@ -136,6 +136,13 @@ def build_weekly_report(
             "start_kg": weights[0] if weights else None,
             "end_kg": weights[-1] if weights else None,
             "change_kg": weight_change,
+            "series": [
+                {
+                    "date": _local_date(row.recorded_at).isoformat(),
+                    "weight_kg": round(float(row.weight_kg), 1),
+                }
+                for row in weight_rows
+            ],
         },
         "top_dish": top_dish,
         "targets": {
