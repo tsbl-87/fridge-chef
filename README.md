@@ -55,6 +55,7 @@
 
 - ✅ **2026-12-19 真实模型验收通过**：使用本地 `.env` 中的 DeepSeek 官方 Key 与 `deepseek-flash`（同一 Key 同时支持文本、工具调用和图片输入），`scripts/live_ai_acceptance.py` 三项全 PASS：聊天真实用了 `get_pantry` + `recommend_recipes`；菜谱生成通过 `RecipeDraft`；识图把测试图识别为「番茄炒蛋」并给出 3 条推荐。结果见 `evaluation/results/live-ai.json`；`.env` 已 gitignore，Key 不入库。
 - ✅ 2026-12-19 安全/性能加固：JWT 密钥缺省/示例值拒绝启动 + 可撤销 token + 登录登出；登录/注册/聊天/生成/识图/联网/语音滑动窗口限流；CSP 与安全响应头、X-Request-ID 访问日志；SQLite `foreign_keys=ON` + WAL + busy_timeout；AI 工具线程池执行避免阻塞事件循环；菜谱列表 `limit/offset` 分页；数据导出/删号与设置页入口；依赖锁定、ruff、coverage 综合 85% 与语句/分支双门槛（语句≥85%、分支≥75%）。
+- ✅ 2026-12-19（分支覆盖 / T-154）：+83 条测试（7 个新分支测试文件 + fitness/fitness_advice 补充），**431 passed**；语句 93.44% / 分支 84.35% / 综合 91.33%；CI 分支门槛抬到 80。
 - ✅ 2026-12-19（JS 单测 / T-153）：`tests/js/auth-session.test.mjs` 用 Node 内置 `node --test` + vm 桩覆盖 auth-session.js 的 CSRF 头、旧 Bearer、401 单飞刷新重试、auth 端点跳过、readCookie → **5 pass**；CI 加 `node --test tests/js/*.test.mjs`；其余 11 个 JS 文件仍仅 node --check。
 - ✅ 2026-12-19（无障碍/375px 自动审计 / T-152）：新增 Playwright `e2e/accessibility_smoke.py`，检查 8 个页面 lang/title/main/h1/控件可访问名/表单 label/img alt/pageerror + 375×812 无横向溢出 → `evaluation/results/accessibility-audit.json` 全过；E2E **14/14**。未查对比度/200% 缩放/全键盘/屏幕阅读器（T-75 仍为 ◐）。
 - ✅ 2026-12-19（Agent 菜谱工具 / T-151）：`generate_recipe`（草稿不写库）/ `save_custom_recipe` / `list_my_recipes` 接入工具层；system prompt 升到 `system.v2.md` 并写清「生成→展示确认→保存→我的菜谱」流程；prompt hash 重跑 → **348 passed**；语句 91.14% / 分支 76.75% / 综合 87.80%。

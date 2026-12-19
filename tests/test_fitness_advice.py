@@ -2,8 +2,13 @@
 
 from datetime import date
 
+import pytest
+
 from app.models import User
+from app.services import fitness_advice
 from app.services.fitness_advice import (
+    _allowed_level,
+    _workout_for_scene,
     build_daily_advice,
     load_tips,
 )
@@ -71,3 +76,63 @@ def test_daily_advice_tool() -> None:
         current_user=user, session=None,
     )
     assert "error" in bad
+
+
+def test_allowed_level_maps_to_difficulty_sets_and_rejects_unknown() -> None:
+    assert _allowed_level(None) is None
+    assert _allowed_level("beginner") == {"入门"}
+    assert _allowed_level("intermediate") == {"入门", "进阶"}
+    with pytest.raises(ValueError, match="未知水平"):
+        _allowed_level("expert")
+
+
+def test_daily_advice_rejects_unknown_goal() -> None:
+    with pytest.raises(ValueError, match="未知目标"):
+        build_daily_advice("bulk_forever", on=date(2026, 12, 17))
+
+
+def test_explicit_scene_returns_only_that_scene_plan() -> None:
+    plan = build_daily_advice("maintain", on=date(2026, 12, 17), scene="gym")
+    assert plan["scene"] == "gym" and plan["scene_label"] == "健身房健身"
+    assert plan["scene_choice_required"] is False
+    assert [item["scene"] for item in plan["plans"]] == ["gym"]
+    assert plan["workout"] == plan["plans"][0]["workout"]
+    assert plan["workout"]
+
+
+def test_workout_for_scene_handles_empty_pools(monkeypatch) -> None:
+    monkeypatch.setattr(
+        fitness_advice, "recommend_exercises", lambda *args, **kwargs: {"exercises": []}
+    )
+    workout, total, focus = _workout_for_scene(
+        "gain_muscle",
+        date(2026, 12, 17),
+        training_day=True,
+        level=None,
+        max_time_minutes=None,
+        scene="home",
+    )
+    assert (workout, total, focus) == ([], 0, "训练日")
+
+    monkeypatch.setattr(fitness_advice, "load_exercises", lambda: [])
+    workout, total, focus = _workout_for_scene(
+        "gain_muscle",
+        date(2026, 12, 20),
+        training_day=False,
+        level=None,
+        max_time_minutes=None,
+        scene="home",
+    )
+    assert (workout, total, focus) == ([], 0, "恢复日")
+
+
+def test_rest_day_stretches_respect_level_and_rotation() -> None:
+    begin = build_daily_advice("gain_muscle", on=date(2026, 12, 20), level="beginner")
+    assert begin["is_rest_day"] is True
+    assert begin["workout"] and all(item["difficulty"] == "入门" for item in begin["workout"])
+    assert all(item["reason"].startswith("恢复日") for item in begin["workout"])
+    # 同一天结果可直接复用；换一天拉伸顺序/建议轮换。
+    assert begin == build_daily_advice("gain_muscle", on=date(2026, 12, 20), level="beginner")
+    next_week = build_daily_advice("gain_muscle", on=date(2026, 12, 27), level="beginner")
+    assert next_week["is_rest_day"] is True
+    assert next_week["workout"] and next_week["advice"]["recovery"]

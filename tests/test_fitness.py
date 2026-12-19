@@ -14,9 +14,13 @@ from app.models import User
 from app.services.fitness import (
     ACTIVITY_FACTORS,
     GOAL_ADJUST,
+    apply_goal_choice,
     apply_profile_direction,
     calculate_bmr,
     calculate_targets,
+    normalize_goal_choice,
+    profile_direction,
+    targets_for_user,
 )
 from app.services.tools import execute_tool
 
@@ -426,3 +430,83 @@ def test_profile_api_saves_dietary_restrictions_and_medical_notes(client_ctx) ->
     assert cleared["allergens"] == []
     assert cleared["dietary_restrictions"] == []
     assert cleared["medical_notes"] is None
+
+
+def test_targets_for_user_returns_none_when_profile_missing_or_invalid() -> None:
+    assert targets_for_user(User(username="资料空", password_hash="x")) is None
+    invalid_sex = User(
+        username="性别无效",
+        password_hash="x",
+        sex="other",
+        age=25,
+        height_cm=175,
+        weight_kg=70,
+        activity_level="moderate",
+    )
+    assert targets_for_user(invalid_sex) is None
+
+
+def test_normalize_goal_choice_dedupes_and_validates() -> None:
+    assert normalize_goal_choice(["gain_muscle", "gain_muscle", "lose_fat"]) == (
+        ["gain_muscle", "lose_fat"],
+        "gain_muscle",
+    )
+    assert normalize_goal_choice(None) == ([], "maintain")
+    assert normalize_goal_choice(None, "maintain") == ([], "maintain")
+    assert normalize_goal_choice(["body_recomp"], None) == (["body_recomp"], "body_recomp")
+    with pytest.raises(ValueError, match="只能从"):
+        normalize_goal_choice(["eat_more"])
+    with pytest.raises(ValueError, match="健康饮食"):
+        normalize_goal_choice(None, "gain_muscle")
+    with pytest.raises(ValueError, match="主目标"):
+        normalize_goal_choice(["gain_muscle"], "lose_fat")
+
+
+def test_apply_profile_direction_rejects_invalid_combinations() -> None:
+    user = User(
+        username="方向校验",
+        password_hash="x",
+        sex="male",
+        age=25,
+        height_cm=175,
+        weight_kg=70,
+        activity_level="moderate",
+    )
+    with pytest.raises(ValueError, match="方向只能选"):
+        apply_profile_direction(user, "cheat_day")
+    with pytest.raises(ValueError, match="不设健身目标"):
+        apply_profile_direction(user, "medical", fitness_goals=["gain_muscle"])
+    with pytest.raises(ValueError, match="只能是 maintain"):
+        apply_profile_direction(user, "medical", primary_goal="gain_muscle")
+    with pytest.raises(ValueError, match="至少要选一个"):
+        apply_profile_direction(user, "fitness")
+    assert profile_direction(user) == "healthy"
+
+
+def test_apply_goal_choice_updates_direction_and_goal_but_not_unknown_fields() -> None:
+    user = User(
+        username="切换方向",
+        password_hash="x",
+        sex="female",
+        age=30,
+        height_cm=165,
+        weight_kg=60,
+        activity_level="light",
+    )
+    targets = apply_goal_choice(user, ["lose_fat", "body_recomp"], primary_goal="body_recomp")
+    assert targets is not None and targets["mode"] == "body_recomp"
+    assert user.fitness_goals == ["lose_fat", "body_recomp"]
+    assert user.goal == "body_recomp"
+    assert user.profile_direction == "fitness"
+    assert user.daily_calorie_target == targets["calorie_target_kcal"]
+
+    # 没有身体档案时仍可记录选择，但不伪造热量目标。
+    thin = User(username="缺档案", password_hash="x")
+    assert apply_goal_choice(thin, ["gain_muscle"]) is None
+    assert thin.goal == "gain_muscle" and thin.daily_calorie_target is None
+    assert profile_direction(thin) == "fitness"
+
+    healthy = User(username="回普通", password_hash="x")
+    assert apply_profile_direction(healthy, "healthy") is None
+    assert healthy.fitness_goals == [] and healthy.goal == "maintain"
+    assert profile_direction(healthy) == "healthy"
