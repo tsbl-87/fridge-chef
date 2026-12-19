@@ -47,6 +47,15 @@
           <h2 id="pickerTitle">今天想吃什么</h2>
 
           <fieldset class="ingredient-pick-group">
+            <legend>拍一张菜图（可选）</legend>
+            <p class="picker-help">上传菜图，识别结果会填到下面「冰箱里没有的，也可以写」里，你可以改；不会改动你的冰箱。</p>
+            <label for="dishPhotoInput">菜图（JPG / PNG / WebP，≤8MB）</label>
+            <input id="dishPhotoInput" type="file" accept="image/jpeg,image/png,image/webp">
+            <button id="recognizeDishBtn" class="ghost-button" type="button">识别菜图并填入食材</button>
+            <p id="dishPhotoStatus" class="form-status" role="status" aria-live="polite"></p>
+          </fieldset>
+
+          <fieldset class="ingredient-pick-group">
             <legend>冰箱里有的</legend>
             <p class="picker-help">勾上现在有的，可以多选。</p>
             <div id="pantryList" class="pantry-picks"></div>
@@ -208,5 +217,6 @@
   <script src="/static/online-gate.js" defer></script>
   <script src="/static/auth-session.js" defer></script>
   <script src="/static/create-recipe.js" defer></script>
+  <script src="/static/create-recipe-image.js" defer></script>
 </body>
 </html>
