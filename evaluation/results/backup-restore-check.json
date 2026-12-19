@@ -1,0 +1,61 @@
+{
+  "generated_at": "2026-12-19T09:24:27+00:00",
+  "source_counts": {
+    "ai_usage_record": 0,
+    "alembic_version": 1,
+    "audit_event": 0,
+    "chat_message": 0,
+    "cook_history": 0,
+    "favorite": 0,
+    "meal_log": 0,
+    "pantry_item": 0,
+    "rate_limit_bucket": 0,
+    "recipe": 49,
+    "recipe_rating": 0,
+    "refresh_token": 0,
+    "reminder": 0,
+    "revoked_token": 0,
+    "shopping_item": 0,
+    "user": 1,
+    "weight_log": 0
+  },
+  "backup": {
+    "source": "C:\\Users\\yhy25\\AppData\\Local\\Temp\\fridgechef-backup-oocv26lm\\live.db",
+    "destination": "C:\\Users\\yhy25\\AppData\\Local\\Temp\\fridgechef-backup-oocv26lm\\backup.db",
+    "bytes": 245760,
+    "integrity": "ok"
+  },
+  "restored_counts": {
+    "ai_usage_record": 0,
+    "alembic_version": 1,
+    "audit_event": 0,
+    "chat_message": 0,
+    "cook_history": 0,
+    "favorite": 0,
+    "meal_log": 0,
+    "pantry_item": 0,
+    "rate_limit_bucket": 0,
+    "recipe": 49,
+    "recipe_rating": 0,
+    "refresh_token": 0,
+    "reminder": 0,
+    "revoked_token": 0,
+    "shopping_item": 0,
+    "user": 1,
+    "weight_log": 0
+  },
+  "alembic_version": "0002_audit_event",
+  "login_status": 200,
+  "me_status": 200,
+  "checks": {
+    "backup_integrity_ok": true,
+    "backup_counts_equal_source": true,
+    "restored_counts_equal_source": true,
+    "restored_integrity_ok": true,
+    "restored_alembic_head": true,
+    "login_after_restore": true,
+    "me_username_matches": true
+  },
+  "passed": true,
+  "notes": "source DB deleted before restore (simulated loss); login against restored DB via TestClient + dependency override"
+}
