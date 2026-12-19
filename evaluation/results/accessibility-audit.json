@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T14:33:16+00:00",
+  "generated_at": "2026-12-19T14:41:10+00:00",
   "routes_checked": 11,
   "checks": [
     "html[lang]",
@@ -14,7 +14,10 @@
     "200% 文字缩放不横向溢出",
     "可见文本对比度 WCAG AA（纯色背景自动）",
     "Tab 可达全部可见控件（details 展开后）",
-    "Tab 焦点有可见描边（outline/box-shadow）"
+    "Tab 焦点有可见描边（outline/box-shadow）",
+    "标题层级不跳级",
+    "id 唯一",
+    "aria-labelledby/describedby 引用存在"
   ],
   "issues": [],
   "page_errors": [],
@@ -31,6 +34,11 @@
         "focusable": 39,
         "reached": 39,
         "missing_focus_ring": []
+      },
+      "structure": {
+        "skips": [],
+        "duplicates": [],
+        "badAriaRefs": []
       }
     },
     {
@@ -45,6 +53,11 @@
         "focusable": 20,
         "reached": 20,
         "missing_focus_ring": []
+      },
+      "structure": {
+        "skips": [],
+        "duplicates": [],
+        "badAriaRefs": []
       }
     },
     {
@@ -59,6 +72,11 @@
         "focusable": 21,
         "reached": 21,
         "missing_focus_ring": []
+      },
+      "structure": {
+        "skips": [],
+        "duplicates": [],
+        "badAriaRefs": []
       }
     },
     {
@@ -73,6 +91,11 @@
         "focusable": 17,
         "reached": 17,
         "missing_focus_ring": []
+      },
+      "structure": {
+        "skips": [],
+        "duplicates": [],
+        "badAriaRefs": []
       }
     },
     {
@@ -87,6 +110,11 @@
         "focusable": 4,
         "reached": 4,
         "missing_focus_ring": []
+      },
+      "structure": {
+        "skips": [],
+        "duplicates": [],
+        "badAriaRefs": []
       }
     },
     {
@@ -101,6 +129,11 @@
         "focusable": 13,
         "reached": 13,
         "missing_focus_ring": []
+      },
+      "structure": {
+        "skips": [],
+        "duplicates": [],
+        "badAriaRefs": []
       }
     },
     {
@@ -115,6 +148,11 @@
         "focusable": 8,
         "reached": 8,
         "missing_focus_ring": []
+      },
+      "structure": {
+        "skips": [],
+        "duplicates": [],
+        "badAriaRefs": []
       }
     },
     {
@@ -129,6 +167,11 @@
         "focusable": 12,
         "reached": 12,
         "missing_focus_ring": []
+      },
+      "structure": {
+        "skips": [],
+        "duplicates": [],
+        "badAriaRefs": []
       }
     },
     {
@@ -143,6 +186,11 @@
         "focusable": 6,
         "reached": 6,
         "missing_focus_ring": []
+      },
+      "structure": {
+        "skips": [],
+        "duplicates": [],
+        "badAriaRefs": []
       }
     },
     {
@@ -157,6 +205,11 @@
         "focusable": 8,
         "reached": 8,
         "missing_focus_ring": []
+      },
+      "structure": {
+        "skips": [],
+        "duplicates": [],
+        "badAriaRefs": []
       }
     },
     {
@@ -171,6 +224,11 @@
         "focusable": 9,
         "reached": 9,
         "missing_focus_ring": []
+      },
+      "structure": {
+        "skips": [],
+        "duplicates": [],
+        "badAriaRefs": []
       }
     }
   ],

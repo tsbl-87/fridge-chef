@@ -170,6 +170,41 @@ KEYBOARD_ACTIVE_JS = r'''
 }
 '''
 
+STRUCTURE_JS = r'''
+() => {
+  const shown = (el) => {
+    if (!el.getClientRects().length) return false;
+    const s = getComputedStyle(el);
+    if (s.display === "none" || s.visibility === "hidden") return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const headings = Array.from(document.querySelectorAll("h1,h2,h3,h4,h5,h6")).filter(shown)
+    .map((e) => ({level: Number(e.tagName[1]), text: (e.innerText || "").replace(/\s+/g, " ").trim().slice(0, 40)}));
+  const skips = [];
+  for (let i = 1; i < headings.length; i += 1) {
+    if (headings[i].level > headings[i - 1].level + 1) {
+      skips.push(headings[i - 1].level + "→" + headings[i].level + ": " + headings[i].text);
+    }
+  }
+  const ids = Array.from(document.querySelectorAll("[id]")).map((e) => e.id);
+  const seen = new Set();
+  const duplicates = new Set();
+  for (const id of ids) { if (seen.has(id)) duplicates.add(id); seen.add(id); }
+  const badAriaRefs = [];
+  for (const el of document.querySelectorAll("[aria-labelledby], [aria-describedby]")) {
+    for (const attr of ["aria-labelledby", "aria-describedby"]) {
+      const value = el.getAttribute(attr);
+      if (!value) continue;
+      for (const id of value.split(/\s+/)) {
+        if (!document.getElementById(id)) badAriaRefs.push(attr + "=" + id);
+      }
+    }
+  }
+  return {skips, duplicates: Array.from(duplicates), badAriaRefs};
+}
+'''
+
 
 def audit_keyboard(page) -> tuple[dict, list[str]]:
     """Tab 一遍本页可见控件（details 先展开）：确认全部可达且焦点有可见描边。"""
@@ -232,6 +267,7 @@ def main() -> None:
             page.wait_for_timeout(200)
             report = page.evaluate(AUDIT_JS)
             contrast_issues = page.evaluate(CONTRAST_JS)
+            structure = page.evaluate(STRUCTURE_JS)
             page.set_viewport_size({"width": 375, "height": 812})
             page.wait_for_timeout(150)
             overflow = page.evaluate(
@@ -253,6 +289,9 @@ def main() -> None:
             keyboard_audit, keyboard_issues = audit_keyboard(page)
             route_issues = list(report["issues"])
             route_issues.extend(keyboard_issues)
+            route_issues.extend("标题层级跳跃: " + item for item in structure["skips"])
+            route_issues.extend("重复 id: " + item for item in structure["duplicates"])
+            route_issues.extend("aria 引用不存在: " + item for item in structure["badAriaRefs"])
             route_issues.extend(
                 f"对比度 {item['ratio']} < {item['need']}: {item['text']} ({item['fg']} on {item['bg']}, {item['fs']}px/{item['fw']})"
                 for item in contrast_issues
@@ -273,6 +312,7 @@ def main() -> None:
                     "mobile_320_overflow": overflow_320,
                     "contrast_issues": contrast_issues,
                     "keyboard": keyboard_audit,
+                    "structure": structure,
                 }
             )
             issues_total.extend(f"{route}: {issue}" for issue in route_issues)
@@ -286,6 +326,7 @@ def main() -> None:
             "可见文本对比度 WCAG AA（纯色背景自动）",
             "Tab 可达全部可见控件（details 展开后）",
             "Tab 焦点有可见描边（outline/box-shadow）",
+            "标题层级不跳级", "id 唯一", "aria-labelledby/describedby 引用存在",
         ],
         "issues": issues_total,
         "page_errors": page_errors,

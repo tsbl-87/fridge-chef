@@ -47,7 +47,8 @@ def main() -> None:
         assert page.locator("[data-chat-mode]").count() == 0
         print("PASS three direction tabs replace 对话/计划; healthy active")
 
-        page.click(".mode-tab[data-direction='fitness']")
+        page.locator(".mode-tab[data-direction='fitness']").focus()
+        page.keyboard.press("Enter")
         wait_for_function(page, "document.getElementById('chatStatus').textContent === '回复完成。'")
         assert page.locator(".message-row.is-assistant").count() >= 1
         assert api("GET", "/api/profile", token=token)["profile"]["direction"] == "healthy"
@@ -60,7 +61,8 @@ def main() -> None:
         wait_for_function(page, "document.querySelector('.mode-tab[data-direction=fitness]').getAttribute('aria-pressed') === 'true'")
         assert api("GET", "/api/profile", token=token)["profile"]["direction"] == "fitness"
 
-        page.click(".mode-tab[data-direction='healthy']")
+        page.locator(".mode-tab[data-direction='healthy']").focus()
+        page.keyboard.press("Space")
         wait_for_function(page, "document.querySelector('.mode-tab[data-direction=healthy]').getAttribute('aria-pressed') === 'true'")
         assert api("GET", "/api/profile", token=token)["profile"]["direction"] == "healthy"
 
@@ -70,7 +72,7 @@ def main() -> None:
         assert api("GET", "/api/profile", token=token)["profile"]["direction"] == "medical"
         assert "医疗健康" in page.locator("#messages").inner_text()
         assert not errors, errors
-        print("PASS healthy / medical switches via chat rule and active tab sync")
+        print("PASS healthy/medical switches via chat rule; fitness Enter + healthy Space keyboard activation")
         browser.close()
 
 
