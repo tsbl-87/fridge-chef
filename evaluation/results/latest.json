@@ -1,0 +1,214 @@
+{
+  "generated_at": "2026-12-19T03:19:55+00:00",
+  "recommendation": {
+    "total": 18,
+    "passed": 18,
+    "pass_rate": 1.0,
+    "top1_expectations": 16,
+    "top1_hits": 16,
+    "top1_accuracy": 1.0,
+    "safety_violations": 0,
+    "safety_hits": [],
+    "goal_coverage": [
+      "body_recomp",
+      "gain_muscle",
+      "gain_weight",
+      "lose_fat",
+      "lose_weight",
+      "maintain"
+    ],
+    "cases": [
+      {
+        "id": "tomato_egg_light",
+        "passed": true,
+        "titles": [
+          "番茄炒蛋",
+          "西红柿蛋花汤",
+          "虾仁滑蛋"
+        ],
+        "failures": []
+      },
+      {
+        "id": "muscle_chicken",
+        "passed": true,
+        "titles": [
+          "西兰花炒鸡胸肉",
+          "香辣鸡胸肉",
+          "香煎鸡胸肉"
+        ],
+        "failures": []
+      },
+      {
+        "id": "fat_loss_salad",
+        "passed": true,
+        "titles": [
+          "鸡胸肉沙拉",
+          "西红柿蛋花汤",
+          "香煎鸡胸肉"
+        ],
+        "failures": []
+      },
+      {
+        "id": "beef_stew_gain",
+        "passed": true,
+        "titles": [
+          "番茄炖牛腩",
+          "红烧牛肉",
+          "鸡胸肉沙拉"
+        ],
+        "failures": []
+      },
+      {
+        "id": "avoid_chicken_restriction",
+        "passed": true,
+        "titles": [
+          "蒜蓉生菜",
+          "凉拌黄瓜",
+          "手撕包菜"
+        ],
+        "failures": []
+      },
+      {
+        "id": "egg_allergy",
+        "passed": true,
+        "titles": [
+          "番茄豆腐汤",
+          "凉拌豆腐",
+          "香煎鸡胸肉"
+        ],
+        "failures": []
+      },
+      {
+        "id": "peanut_allergy",
+        "passed": true,
+        "titles": [
+          "香辣鸡胸肉",
+          "香煎鸡胸肉",
+          "鸡胸肉沙拉"
+        ],
+        "failures": []
+      },
+      {
+        "id": "craving_300_budget",
+        "passed": true,
+        "titles": [
+          "番茄炒蛋",
+          "西红柿蛋花汤",
+          "青椒炒蛋"
+        ],
+        "failures": []
+      },
+      {
+        "id": "fifteen_minute_limit",
+        "passed": true,
+        "titles": [
+          "番茄炒蛋",
+          "西红柿蛋花汤",
+          "青椒炒蛋"
+        ],
+        "failures": []
+      },
+      {
+        "id": "sour_sweet_taste",
+        "passed": true,
+        "titles": [
+          "西红柿蛋花汤",
+          "番茄炒蛋",
+          "香蕉燕麦饼"
+        ],
+        "failures": []
+      },
+      {
+        "id": "favorite_first",
+        "passed": true,
+        "titles": [
+          "香煎鸡胸肉",
+          "西兰花炒鸡胸肉",
+          "香辣鸡胸肉"
+        ],
+        "failures": []
+      },
+      {
+        "id": "extra_wish_beef_stew",
+        "passed": true,
+        "titles": [
+          "番茄炖牛腩",
+          "红烧牛肉",
+          "酸辣土豆丝"
+        ],
+        "failures": []
+      },
+      {
+        "id": "seafood_egg_allergy_combo",
+        "passed": true,
+        "titles": [
+          "鸡胸肉沙拉",
+          "番茄豆腐汤",
+          "香煎鸡胸肉"
+        ],
+        "failures": []
+      },
+      {
+        "id": "no_remaining_budget",
+        "passed": true,
+        "titles": [],
+        "failures": []
+      },
+      {
+        "id": "gain_weight_chicken_wings",
+        "passed": true,
+        "titles": [
+          "可乐鸡翅",
+          "空气炸锅鸡翅",
+          "葱油拌面"
+        ],
+        "failures": []
+      },
+      {
+        "id": "lose_weight_spinach",
+        "passed": true,
+        "titles": [
+          "蒜蓉菠菜",
+          "红烧茄子",
+          "凉拌黄瓜"
+        ],
+        "failures": []
+      },
+      {
+        "id": "body_recomp_tofu",
+        "passed": true,
+        "titles": [
+          "家常豆腐",
+          "凉拌豆腐",
+          "黑椒牛柳"
+        ],
+        "failures": []
+      },
+      {
+        "id": "maintain_mushroom_chicken",
+        "passed": true,
+        "titles": [
+          "香菇滑鸡",
+          "香菇青菜",
+          "冬瓜排骨汤"
+        ],
+        "failures": []
+      }
+    ]
+  },
+  "nutrition": {
+    "recipe_count": 49,
+    "checked": 49,
+    "passed": true,
+    "macro_energy_consistent": 49,
+    "tolerance_pct": 15.0,
+    "max_deviation_pct": 10.0,
+    "avg_deviation_pct": 2.62,
+    "problems": []
+  },
+  "scope": [
+    "推荐引擎固定金标：目标、口味、过敏/忌口、解馋预算、时间、收藏、冰箱外食材",
+    "营养标注内部一致性：标注热量与 4/4/9 宏量折算对照（容差 ±15%）",
+    "不等同于真实用户留存/满意度；不等同于食物成分数据库级别的绝对营养准确性"
+  ]
+}

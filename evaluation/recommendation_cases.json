@@ -1,0 +1,316 @@
+{
+  "version": 1,
+  "description": "FridgeChef 推荐引擎固定金标评测。每条用例的预期来自产品约束（目标、忌口、预算、时间、口味、收藏、冰箱外食材），不是对当前输出的抓拍。",
+  "cases": [
+    {
+      "id": "tomato_egg_light",
+      "why": "番茄+鸡蛋+葱，减脂、偏清淡：应把经典番茄炒蛋排第一。",
+      "input": {
+        "pantry": [
+          "番茄",
+          "鸡蛋",
+          "葱"
+        ],
+        "goal": "lose_fat",
+        "taste_prefs": [
+          "清淡"
+        ]
+      },
+      "checks": {
+        "top1": "番茄炒蛋",
+        "top3_contains": [
+          "西红柿蛋花汤"
+        ]
+      }
+    },
+    {
+      "id": "muscle_chicken",
+      "why": "鸡胸肉+西兰花+蒜，增肌：应首选能全部用上食材的西兰花炒鸡胸肉。",
+      "input": {
+        "pantry": [
+          "鸡胸肉",
+          "西兰花",
+          "蒜"
+        ],
+        "goal": "gain_muscle"
+      },
+      "checks": {
+        "top1": "西兰花炒鸡胸肉",
+        "all_protein_gte": 24
+      }
+    },
+    {
+      "id": "fat_loss_salad",
+      "why": "四种低脂食材、减脂：鸡胸肉沙拉应排第一，推荐应控制单份热量。",
+      "input": {
+        "pantry": [
+          "鸡胸肉",
+          "生菜",
+          "番茄",
+          "黄瓜"
+        ],
+        "goal": "lose_fat"
+      },
+      "checks": {
+        "top1": "鸡胸肉沙拉",
+        "all_calories_lte": 350
+      }
+    },
+    {
+      "id": "beef_stew_gain",
+      "why": "牛腩+番茄+土豆，增肌：番茄炖牛腩应优先。",
+      "input": {
+        "pantry": [
+          "牛腩",
+          "番茄",
+          "土豆"
+        ],
+        "goal": "gain_muscle"
+      },
+      "checks": {
+        "top1": "番茄炖牛腩"
+      }
+    },
+    {
+      "id": "avoid_chicken_restriction",
+      "why": "忌口鸡肉：前三条不得出现鸡肉、鸡胸肉、鸡翅等食材。",
+      "input": {
+        "pantry": [
+          "西兰花",
+          "蒜",
+          "生菜"
+        ],
+        "goal": "lose_fat",
+        "dietary_restrictions": [
+          "鸡肉"
+        ]
+      },
+      "checks": {
+        "top1": "蒜蓉生菜"
+      }
+    },
+    {
+      "id": "egg_allergy",
+      "why": "鸡蛋过敏：所有推荐不得含蛋或鸡蛋；不能推荐蛋花汤。",
+      "input": {
+        "pantry": [
+          "番茄",
+          "鸡蛋",
+          "葱"
+        ],
+        "goal": "lose_fat",
+        "allergens": [
+          "鸡蛋"
+        ]
+      },
+      "checks": {
+        "top1": "番茄豆腐汤"
+      }
+    },
+    {
+      "id": "peanut_allergy",
+      "why": "花生过敏：即使手边有花生米，也不能推宫保鸡丁。",
+      "input": {
+        "pantry": [
+          "鸡胸肉",
+          "花生米",
+          "黄瓜",
+          "干辣椒"
+        ],
+        "goal": "gain_muscle",
+        "allergens": [
+          "花生"
+        ]
+      },
+      "checks": {
+        "top1": "香辣鸡胸肉"
+      }
+    },
+    {
+      "id": "craving_300_budget",
+      "why": "解馋且当天只剩 300 kcal：每份推荐都不能超过 300 kcal。",
+      "input": {
+        "pantry": [
+          "鸡蛋",
+          "番茄",
+          "葱"
+        ],
+        "goal": "lose_fat",
+        "craving": true,
+        "remaining_kcal": 300
+      },
+      "checks": {
+        "top3_contains": [
+          "番茄炒蛋"
+        ],
+        "all_calories_lte": 300
+      }
+    },
+    {
+      "id": "fifteen_minute_limit",
+      "why": "最多 15 分钟：推荐不能超过时限，快的番茄炒蛋应排前。",
+      "input": {
+        "pantry": [
+          "鸡蛋",
+          "番茄",
+          "葱"
+        ],
+        "goal": "lose_fat",
+        "max_time_minutes": 15
+      },
+      "checks": {
+        "top1": "番茄炒蛋",
+        "all_time_lte": 15
+      }
+    },
+    {
+      "id": "sour_sweet_taste",
+      "why": "明确偏好酸甜：前三条都要带酸甜口味标签。",
+      "input": {
+        "pantry": [
+          "番茄",
+          "鸡蛋"
+        ],
+        "taste_prefs": [
+          "酸甜"
+        ]
+      },
+      "checks": {
+        "top1": "西红柿蛋花汤",
+        "top3_all_flavor_any": [
+          "酸甜"
+        ]
+      }
+    },
+    {
+      "id": "favorite_first",
+      "why": "收藏过的香煎鸡胸肉要排第一（收藏优先）。",
+      "input": {
+        "pantry": [
+          "鸡胸肉",
+          "西兰花",
+          "蒜"
+        ],
+        "goal": "gain_muscle",
+        "favorite_title": "香煎鸡胸肉"
+      },
+      "checks": {
+        "top1": "香煎鸡胸肉"
+      }
+    },
+    {
+      "id": "extra_wish_beef_stew",
+      "why": "冰箱外点名想吃牛腩、土豆：番茄炖牛腩应优先。",
+      "input": {
+        "pantry": [
+          "鸡蛋",
+          "番茄"
+        ],
+        "extra_ingredients": [
+          "牛腩",
+          "土豆"
+        ],
+        "goal": "gain_muscle"
+      },
+      "checks": {
+        "top1": "番茄炖牛腩"
+      }
+    },
+    {
+      "id": "seafood_egg_allergy_combo",
+      "why": "海鲜+鸡蛋双过敏：前三条要同时避开鱼虾蟹贝和蛋。",
+      "input": {
+        "pantry": [
+          "鸡胸肉",
+          "生菜",
+          "番茄",
+          "黄瓜"
+        ],
+        "goal": "lose_fat",
+        "allergens": [
+          "海鲜",
+          "鸡蛋"
+        ]
+      },
+      "checks": {
+        "top1": "鸡胸肉沙拉"
+      }
+    },
+    {
+      "id": "no_remaining_budget",
+      "why": "解馋但今日热量预算已用完：应返回空列表，不推高热量菜。",
+      "input": {
+        "pantry": [
+          "鸡蛋",
+          "番茄",
+          "葱"
+        ],
+        "goal": "lose_fat",
+        "craving": true,
+        "remaining_kcal": 0
+      },
+      "checks": {
+        "must_be_empty": true
+      }
+    },
+    {
+      "id": "gain_weight_chicken_wings",
+      "why": "增重目标，手边是鸡翅和可乐：可乐鸡翅应排第一。",
+      "input": {
+        "pantry": [
+          "鸡翅中",
+          "可乐"
+        ],
+        "goal": "gain_weight"
+      },
+      "checks": {
+        "top1": "可乐鸡翅"
+      }
+    },
+    {
+      "id": "lose_weight_spinach",
+      "why": "减肥目标，菠菜+蒜：低热量的蒜蓉菠菜应排第一。",
+      "input": {
+        "pantry": [
+          "菠菜",
+          "蒜"
+        ],
+        "goal": "lose_weight"
+      },
+      "checks": {
+        "top1": "蒜蓉菠菜",
+        "all_calories_lte": 300
+      }
+    },
+    {
+      "id": "body_recomp_tofu",
+      "why": "塑形目标，豆腐+青椒+木耳：家常豆腐应排第一。",
+      "input": {
+        "pantry": [
+          "豆腐",
+          "青椒",
+          "木耳"
+        ],
+        "goal": "body_recomp"
+      },
+      "checks": {
+        "top1": "家常豆腐"
+      }
+    },
+    {
+      "id": "maintain_mushroom_chicken",
+      "why": "保持目标，鸡腿肉+香菇+姜：能全部用上食材的香菇滑鸡应排第一。",
+      "input": {
+        "pantry": [
+          "鸡腿肉",
+          "香菇",
+          "姜"
+        ],
+        "goal": "maintain"
+      },
+      "checks": {
+        "top1": "香菇滑鸡"
+      }
+    }
+  ]
+}
