@@ -25,6 +25,7 @@ jobs:
           python -m ruff check app tests evaluation scripts
           python -m mypy
           for file in app/static/*.js; do node --check "$file"; done
+          node --test tests/js/*.test.mjs
       - name: Unit, contract and golden evaluation tests with branch coverage
         run: |
           python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py
