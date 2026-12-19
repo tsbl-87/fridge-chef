@@ -130,6 +130,10 @@
     fields.allergens.value = (profile.allergens || []).join("、");
     fields.dietaryRestrictions.value = (profile.dietary_restrictions || []).join("、");
     fields.medicalNotes.value = profile.medical_notes || "";
+    const tastes = new Set(profile.taste_prefs || []);
+    for (const box of document.querySelectorAll('input[name="taste_prefs"]')) {
+      box.checked = tastes.has(box.value);
+    }
     currentDirection = profile.direction
       || ((profile.fitness_goals || []).length ? "fitness" : "healthy");
     renderGoalSummary(profile);
@@ -231,6 +235,8 @@
       allergens: splitList(fields.allergens.value),
       dietary_restrictions: splitList(fields.dietaryRestrictions.value),
       medical_notes: fields.medicalNotes.value.trim() || null,
+      taste_prefs: Array.from(document.querySelectorAll('input[name="taste_prefs"]:checked'))
+        .map((box) => box.value),
     };
   }
 

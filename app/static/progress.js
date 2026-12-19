@@ -12,6 +12,7 @@
   const progressSummary = $("progressSummary");
   const targetMissing = $("targetMissing");
   const recommendBtn = $("recommendBtn");
+  const cravingToggle = $("cravingToggle");
   const recommendHint = $("recommendHint");
   const recommendStatus = $("recommendStatus");
   const recommendEmpty = $("recommendEmpty");
@@ -273,6 +274,16 @@
       fit.textContent = "目标匹配 " + Math.round((Number(row.goal_fit) || 0) * 100) + "%";
       head.append(title, fit);
 
+      const rating = Number(recipe.rating_avg) || 0;
+      const stars = rating > 0
+        ? "★".repeat(Math.max(0, Math.min(5, Math.round(rating)))) + "☆".repeat(5 - Math.max(0, Math.min(5, Math.round(rating)))) + " 好吃"
+        : "还没有评分";
+      const flavors = (recipe.flavor_tags || []).join(" · ");
+      const tasty = document.createElement("p");
+      tasty.className = "recommend-tasty";
+      tasty.textContent = [stars, flavors, formatNumber(recipe.calories_kcal) + " kcal"]
+        .filter(Boolean).join(" · ");
+
       const nutrition = document.createElement("p");
       nutrition.className = "recommend-nutrition";
       nutrition.textContent =
@@ -290,7 +301,7 @@
       const reason = document.createElement("p");
       reason.className = "recommend-reason";
       reason.textContent = row.reason || "";
-      article.append(head, nutrition, detail);
+      article.append(head, tasty, nutrition, detail);
       if (row.reason) article.appendChild(reason);
       recommendList.appendChild(article);
     }
@@ -667,14 +678,18 @@
     recommendBtn.textContent = "正在挑选…";
     recommendEmpty.hidden = true;
     try {
+      const craving = Boolean(cravingToggle && cravingToggle.checked);
       const data = await api("/api/recipes/recommend", {
         method: "POST",
-        body: JSON.stringify({ limit: 3 }),
+        body: JSON.stringify(craving ? { limit: 3, craving: true } : { limit: 3 }),
       });
       const rows = Array.isArray(data.recommendations) ? data.recommendations : [];
       renderRecommendations(rows);
       if (rows.length) {
-        setStatus(recommendStatus, "已按你的目标排出 " + rows.length + " 道菜。", "success");
+        const suffix = craving && data.remaining_kcal !== undefined
+          ? " · 今天还剩 " + formatNumber(data.remaining_kcal) + " kcal"
+          : "";
+        setStatus(recommendStatus, "已按你的" + (craving ? "解馋" : "目标") + "排出 " + rows.length + " 道菜" + suffix + "。", "success");
       } else {
         setStatus(recommendStatus, "按现在的食材和条件，暂时没挑到合适的菜。", "error");
       }

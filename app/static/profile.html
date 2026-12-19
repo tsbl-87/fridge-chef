@@ -94,7 +94,21 @@
                 <input id="allergens" name="allergens" type="text" maxlength="200" placeholder="比如：花生、虾、牛奶">
               </div>
               <div class="field">
-                <label for="dietary_restrictions">忌口 / 特殊饮食</label>
+                <fieldset class="taste-fieldset">
+          <legend>口味偏好（可多选）</legend>
+          <div class="taste-options">
+            <label><input type="checkbox" name="taste_prefs" value="清淡">清淡</label>
+            <label><input type="checkbox" name="taste_prefs" value="酸甜">酸甜</label>
+            <label><input type="checkbox" name="taste_prefs" value="香辣">香辣</label>
+            <label><input type="checkbox" name="taste_prefs" value="酸辣">酸辣</label>
+            <label><input type="checkbox" name="taste_prefs" value="酱香">酱香</label>
+            <label><input type="checkbox" name="taste_prefs" value="烧烤">烧烤</label>
+            <label><input type="checkbox" name="taste_prefs" value="汤羹">汤羹</label>
+          </div>
+          <p class="field-hint">推荐时会更偏向你选的口味；可选，之后随时改。</p>
+        </fieldset>
+
+        <label for="dietary_restrictions">忌口 / 特殊饮食</label>
                 <input id="dietary_restrictions" name="dietary_restrictions" type="text" maxlength="300" placeholder="比如：不吃牛肉、素食、低糖">
               </div>
             </div>
