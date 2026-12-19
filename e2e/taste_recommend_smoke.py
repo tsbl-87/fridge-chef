@@ -46,6 +46,8 @@ def main() -> None:
 
         page.goto(BASE + "/ui/profile", wait_until="networkidle")
         page.wait_for_selector("#profileFormTitle")
+        taste_boxes = [page.locator(".taste-options label").nth(i).bounding_box() for i in range(7)]
+        assert all(box and box["height"] <= 48 and box["width"] < 160 for box in taste_boxes), taste_boxes
         assert page.locator('input[name="taste_prefs"][value="香辣"]').is_checked()
         assert not page.locator('input[name="taste_prefs"][value="清淡"]').is_checked()
         page.check('input[name="taste_prefs"][value="清淡"]')

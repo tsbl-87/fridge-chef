@@ -159,6 +159,58 @@
   line-height: 1.65;
 }
 
+.taste-fieldset {
+  min-width: 0;
+}
+
+.taste-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 4px;
+}
+
+.taste-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 1px solid #7e8f82;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #35463a;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.taste-options label:hover {
+  border-color: var(--green);
+}
+
+.taste-options label:has(input:checked) {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--ink);
+}
+
+.taste-options label:has(input:focus-visible) {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+
+.taste-options input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--green);
+}
+
 .restriction-notes-field {
   margin-top: 12px;
 }

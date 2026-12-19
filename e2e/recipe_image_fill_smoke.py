@@ -59,11 +59,14 @@ def main() -> None:
         page.wait_for_selector("#createWorkspace:not([hidden])")
         assert page.locator("#dishPhotoInput").count() == 1
         assert page.locator("#extraIngredients").input_value() == ""
+        assert page.locator(".file-picker-button").inner_text() == "选择菜图"
+        assert page.locator("#dishPhotoFileName").inner_text() == "尚未选择菜图"
 
         page.set_input_files(
             "#dishPhotoInput",
             files=[{"name": "dish.jpg", "mimeType": "image/jpeg", "buffer": b"fake jpeg bytes"}],
         )
+        assert page.locator("#dishPhotoFileName").inner_text() == "dish.jpg"
         with page.expect_response(lambda r: r.url.endswith("/api/recipes/recognize") and r.request.method == "POST") as info:
             page.click("#recognizeDishBtn")
         assert info.value.status == 200

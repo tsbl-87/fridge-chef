@@ -8,6 +8,7 @@
   const draftBox = $("photoDraft");
   const confirmBtn = $("photoConfirmBtn");
   const confirmStatus = $("photoConfirmStatus");
+  const fileName = $("photoFileName");
   if (!input || !estimateBtn || !draftBox || !confirmBtn) return;
 
   const CONFIDENCE = { low: "低", medium: "中", high: "高" };
@@ -28,6 +29,12 @@
     draftBox.hidden = true;
     confirmStatus.textContent = "";
     if (typeof text === "string") statusBox.textContent = text;
+  }
+
+  function syncFileName() {
+    if (!fileName) return;
+    const file = input.files && input.files[0];
+    fileName.textContent = file ? file.name : "尚未选择照片";
   }
 
   async function estimate() {
@@ -120,7 +127,10 @@
     }
   }
 
-  input.addEventListener("change", () => resetDraft(""));
+  input.addEventListener("change", () => {
+    resetDraft("");
+    syncFileName();
+  });
   estimateBtn.addEventListener("click", estimate);
   confirmBtn.addEventListener("click", confirm);
 })();

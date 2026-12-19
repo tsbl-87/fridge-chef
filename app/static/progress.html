@@ -124,11 +124,15 @@
 
         <section class="paper-card photo-meal-card" aria-labelledby="photoMealTitle">
           <p class="section-kicker">拍照记餐</p>
-          <h2 id="photoMealTitle">拍一张餐盘照，先估算再记</h2>
+          <h2 id="photoMealTitle">拍一张餐盘照</h2>
           <p class="photo-meal-note">上传餐盘照片，AI 估算热量和蛋白质。草稿不会直接入账，确认后才写入。</p>
-          <div class="field">
-            <label for="photoInput">餐盘照片（JPG / PNG / WebP，≤10MB）</label>
-            <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp">
+          <div class="file-field">
+            <span id="photoFileHint" class="file-field-label">餐盘照片（JPG / PNG / WebP，≤10MB）</span>
+            <div class="file-picker-row">
+              <input id="photoInput" class="sr-only file-picker-input" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photoFileHint">
+              <label class="file-picker-button" for="photoInput">选择照片</label>
+              <span id="photoFileName" class="file-picker-name">尚未选择照片</span>
+            </div>
           </div>
           <div class="field-row">
             <div class="field">

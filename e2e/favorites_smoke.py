@@ -46,6 +46,12 @@ def main():
         page.goto(BASE + "/ui/recipe/1", wait_until="networkidle")
         page.wait_for_selector("#recipeContent:not([hidden])")
         page.wait_for_selector("#favoriteBtn:not([hidden])")
+        action_tops = [
+            round(page.locator(selector).bounding_box()["y"])
+            for selector in ("#favoriteBtn", "#cookedBtn", "#shoppingMissingBtn", ".recipe-action-buttons a")
+        ]
+        assert max(action_tops) - min(action_tops) <= 2, action_tops
+        assert page.locator(".recipe-action-buttons > *:visible").count() == 4
         page.locator("#favoriteBtn").click()
         wait_for_function(page, "document.getElementById('favoriteBtn').textContent.includes('已收藏')")
         assert page.locator("#favoriteBtn").get_attribute("aria-pressed") == "true"

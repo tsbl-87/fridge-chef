@@ -49,8 +49,14 @@
           <fieldset class="ingredient-pick-group">
             <legend>拍一张菜图（可选）</legend>
             <p class="picker-help">上传菜图，识别结果会填到下面「冰箱里没有的，也可以写」里，你可以改；不会改动你的冰箱。</p>
-            <label for="dishPhotoInput">菜图（JPG / PNG / WebP，≤8MB）</label>
-            <input id="dishPhotoInput" type="file" accept="image/jpeg,image/png,image/webp">
+            <div class="file-field">
+              <span id="dishPhotoFileHint" class="file-field-label">菜图（JPG / PNG / WebP，≤8MB）</span>
+              <div class="file-picker-row">
+                <input id="dishPhotoInput" class="sr-only file-picker-input" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="dishPhotoFileHint">
+                <label class="file-picker-button" for="dishPhotoInput">选择菜图</label>
+                <span id="dishPhotoFileName" class="file-picker-name">尚未选择菜图</span>
+              </div>
+            </div>
             <button id="recognizeDishBtn" class="ghost-button" type="button">识别菜图并填入食材</button>
             <p id="dishPhotoStatus" class="form-status" role="status" aria-live="polite"></p>
           </fieldset>

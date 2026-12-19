@@ -179,24 +179,31 @@
   }
 }
 
-.recipe-favorite-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
+.recipe-action-bar {
   margin: -10px 0 20px;
 }
 
-.recipe-favorite-bar .ghost-button[aria-pressed="true"] {
+.recipe-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.recipe-action-buttons .ghost-button[aria-pressed="true"] {
   border-color: var(--green);
   background: var(--green-soft);
   color: var(--green);
   font-weight: 700;
 }
 
-.recipe-favorite-bar .form-status {
-  flex: 1 1 180px;
-  margin: 0;
+.recipe-action-bar .form-status {
+  margin: 4px 0 0;
+  min-height: 0;
+}
+
+.recipe-action-bar .form-status:empty {
+  margin-top: 0;
 }
 
 

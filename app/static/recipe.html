@@ -33,18 +33,16 @@
       <p class="recipe-log-action"><a id="logMealLink" class="primary-button recipe-log-link" href="/ui/progress" hidden>记一餐，更新今日进度</a></p>
       <ul id="recipeMeta" class="recipe-meta" aria-label="菜谱信息"></ul>
       <p id="recipeNutritionNote" class="recipe-nutrition-note" hidden></p>
-      <div class="recipe-favorite-bar">
-        <button id="favoriteBtn" class="ghost-button" type="button" aria-pressed="false" hidden>收藏</button>
+      <div class="recipe-action-bar">
+        <div class="recipe-action-buttons">
+          <button id="favoriteBtn" class="ghost-button" type="button" aria-pressed="false" hidden>收藏</button>
+          <button id="cookedBtn" class="ghost-button" type="button">我做过这道菜</button>
+          <button id="shoppingMissingBtn" class="ghost-button" type="button">缺的食材加入购物清单</button>
+          <a class="ghost-button" href="/ui/shopping">去购物清单</a>
+        </div>
         <p id="favoriteStatus" class="form-status" role="status" aria-live="polite"></p>
-      </div>
-      <div class="recipe-favorite-bar">
-        <button id="shoppingMissingBtn" class="ghost-button" type="button">缺的食材加入购物清单</button>
-        <p id="shoppingMissingStatus" class="form-status" role="status" aria-live="polite"></p>
-        <a class="ghost-button" href="/ui/shopping">去购物清单</a>
-      </div>
-      <div class="recipe-favorite-bar">
-        <button id="cookedBtn" class="ghost-button" type="button">我做过这道菜</button>
         <p id="cookedStatus" class="form-status" role="status" aria-live="polite"></p>
+        <p id="shoppingMissingStatus" class="form-status" role="status" aria-live="polite"></p>
       </div>
 
       <h2>用料</h2>

@@ -60,11 +60,15 @@ def main() -> None:
         page.goto(BASE + "/ui/progress", wait_until="networkidle")
         page.wait_for_selector("#progressPage:not([hidden])")
         assert page.locator("#photoInput").count() == 1
+        assert page.locator("#photoMealTitle").inner_text() == "拍一张餐盘照"
+        assert page.locator(".photo-meal-card .file-picker-button").inner_text() == "选择照片"
+        assert page.locator("#photoFileName").inner_text() == "尚未选择照片"
 
         page.set_input_files(
             "#photoInput",
             files=[{"name": "plate.jpg", "mimeType": "image/jpeg", "buffer": b"fake plate photo"}],
         )
+        assert page.locator("#photoFileName").inner_text() == "plate.jpg"
         page.click("#photoEstimateBtn")
         page.wait_for_selector("#photoDraft:not([hidden])")
         assert "番茄炒蛋配米饭" in page.locator("#photoDishName").inner_text()

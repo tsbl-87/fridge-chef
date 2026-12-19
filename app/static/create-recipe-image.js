@@ -6,7 +6,14 @@
   const button = $("recognizeDishBtn");
   const status = $("dishPhotoStatus");
   const target = $("extraIngredients");
+  const fileName = $("dishPhotoFileName");
   if (!input || !button || !status || !target) return;
+
+  function syncFileName() {
+    if (!fileName) return;
+    const file = input.files && input.files[0];
+    fileName.textContent = file ? file.name : "尚未选择菜图";
+  }
 
   function readAsDataUrl(file) {
     return new Promise((resolve, reject) => {
@@ -71,6 +78,9 @@
     }
   }
 
-  input.addEventListener("change", () => { status.textContent = ""; });
+  input.addEventListener("change", () => {
+    status.textContent = "";
+    syncFileName();
+  });
   button.addEventListener("click", recognize);
 })();
