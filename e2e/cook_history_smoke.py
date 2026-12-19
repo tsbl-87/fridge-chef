@@ -61,6 +61,7 @@ def main() -> None:
         assert title in page.locator("#cookHistoryList").inner_text()
         link = page.locator("#cookHistoryList a").first.get_attribute("href")
         assert link == "/ui/recipe/1"
+        assert page.locator("#cookHistoryList a").first.evaluate("el => getComputedStyle(el).color") == "rgb(29, 107, 67)"
         assert not page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
         assert not errors, errors
         print("PASS cook history log twice -> favorites recent list")

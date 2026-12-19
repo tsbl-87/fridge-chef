@@ -681,6 +681,20 @@ button:disabled {
   }
 }
 
+#cookHistoryList .my-recipe-item {
+  padding: 4px 0;
+}
+
+#cookHistoryList .my-recipe-item a {
+  color: var(--green);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+#cookHistoryList .my-recipe-item a:hover {
+  color: var(--ink);
+}
+
 .favorites-page {
   max-width: 980px;
 }
