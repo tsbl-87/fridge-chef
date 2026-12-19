@@ -1,0 +1,74 @@
+{
+  "generated_at": "2026-12-19T10:05:47+00:00",
+  "routes_checked": 8,
+  "checks": [
+    "html[lang]",
+    "title",
+    "main 唯一",
+    "h1 唯一",
+    "可见控件可访问名",
+    "表单控件有 label/aria",
+    "img alt",
+    "375px 不横向溢出"
+  ],
+  "issues": [],
+  "page_errors": [],
+  "results": [
+    {
+      "route": "/ui",
+      "title": "FridgeChef 健康饮食管家",
+      "issues": [],
+      "mobile_overflow": false
+    },
+    {
+      "route": "/ui/recipe/1",
+      "title": "番茄炒蛋 · FridgeChef",
+      "issues": [],
+      "mobile_overflow": false
+    },
+    {
+      "route": "/ui/profile",
+      "title": "健身档案 · FridgeChef",
+      "issues": [],
+      "mobile_overflow": false
+    },
+    {
+      "route": "/ui/progress",
+      "title": "健康总览 · FridgeChef",
+      "issues": [],
+      "mobile_overflow": false
+    },
+    {
+      "route": "/ui/recipes/new",
+      "title": "制定菜谱 · FridgeChef",
+      "issues": [],
+      "mobile_overflow": false
+    },
+    {
+      "route": "/ui/my-recipes",
+      "title": "我的菜谱 · FridgeChef",
+      "issues": [],
+      "mobile_overflow": false
+    },
+    {
+      "route": "/ui/favorites",
+      "title": "我的收藏 · FridgeChef",
+      "issues": [],
+      "mobile_overflow": false
+    },
+    {
+      "route": "/ui/settings",
+      "title": "设置 · FridgeChef",
+      "issues": [],
+      "mobile_overflow": false
+    }
+  ],
+  "passed": true,
+  "not_checked": [
+    "颜色对比度",
+    "200% 缩放",
+    "屏幕阅读器实测",
+    "全键盘流程",
+    "真实移动键盘遮挡"
+  ]
+}
