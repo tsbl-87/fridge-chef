@@ -10,6 +10,8 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import Request, Response
 
+from app.services.metrics import metrics
+
 access_log = logging.getLogger("fridgechef.access")
 if not access_log.handlers:
     _handler = logging.StreamHandler()
@@ -96,4 +98,5 @@ async def security_and_request_log_middleware(
         duration_ms,
         request_id,
     )
+    metrics.record_request(status=response.status_code, duration_ms=duration_ms)
     return response

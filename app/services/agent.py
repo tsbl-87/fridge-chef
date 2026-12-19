@@ -20,6 +20,7 @@ from app.services import fitness_advice
 from app.services import fitness as fitness_service
 from app.services import web as web_service
 from app.services.llm import LLMClient, LLMError, LLMNotConfigured
+from app.services.metrics import metrics
 from app.services.recipe_engine import recommend_recipes
 from app.services.tools import TOOLS, execute_tool, tool_result_to_json
 
@@ -663,6 +664,9 @@ async def run_agent(
                 async for delta in stream:
                     text_parts.append(delta)
                     yield {"type": "text", "text": delta}
+                metrics.record_llm_usage(
+                    getattr(llm, "model", "unknown"), getattr(stream, "usage", None)
+                )
             except (LLMNotConfigured, LLMError) as exc:
                 fallback = await anyio.to_thread.run_sync(
                     partial(

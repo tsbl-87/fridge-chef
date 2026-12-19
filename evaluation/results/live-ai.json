@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T05:05:57+00:00",
+  "generated_at": "2026-12-19T05:10:55+00:00",
   "llm_model": "deepseek-flash",
   "llm_base_url": "https://api.deepseek.com/v1",
   "vision_model": "deepseek-flash",
@@ -13,17 +13,17 @@
         "recommend_recipes"
       ],
       "tool_call_events": 2,
-      "content_preview": "我先看看冰箱。**冰箱里的食材（3 样）**\n1. 鸡蛋 1 份\n2. 番茄 1 份\n3. 葱 1 份\n\n**推荐：番茄炒蛋**（菜谱 id 1）\n- 用时约 10 分钟，难度：简单，2 人份\n- 每份约 260 kcal，蛋白质 18 g（估算值，仅供参考）\n- 用得上你冰箱里全部 3 样食材：番茄、鸡蛋、葱，**不缺任何主料**\n- 口味酸甜清淡，评分 4.7，在清淡和减脂方向都是很合适的一道",
+      "content_preview": "我先看一下你的冰箱，再按现有食材挑菜。**你冰箱里现在有（3 样）**\n1. 鸡蛋 ×1 份\n2. 番茄 ×1 份\n3. 葱 ×1 份\n\n**我给出的推荐：番茄炒蛋（菜谱 id 1）**\n- 用料基本齐全：番茄、鸡蛋、葱都有，不用另外买\n- 用时约 10 分钟，难度简单，2 人份\n- 每份营养估算：热量约 260 kcal，蛋白质 18 g，碳水 14 g，脂肪 16 g\n- 口味酸甜清淡，在收藏",
       "reasons": []
     },
     "recipe_generation": {
       "passed": true,
       "http_status": 200,
-      "title": "番茄滑蛋",
+      "title": "少油版番茄炒蛋",
       "ingredient_count": 5,
       "step_count": 4,
-      "calories_kcal": 190,
-      "protein_g": 10.0,
+      "calories_kcal": 180,
+      "protein_g": 11.0,
       "research_note": "这次没有检索到可用的网络参考，已按食材和你的个人情况生成。",
       "reasons": []
     },
@@ -31,9 +31,9 @@
       "passed": true,
       "http_status": 200,
       "recognized": true,
-      "dish_name": "西红柿炒鸡蛋",
+      "dish_name": "番茄炒蛋",
       "main_ingredients": [
-        "西红柿",
+        "番茄",
         "鸡蛋",
         "葱"
       ],

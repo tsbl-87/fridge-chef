@@ -9,6 +9,7 @@ from typing import Any, AsyncIterator
 import httpx
 
 from app.config import settings
+from app.services.metrics import metrics
 
 
 class LLMError(RuntimeError):
@@ -40,6 +41,7 @@ class LLMStream:
     payload: dict[str, Any]
     finish_reason: str | None = None
     tool_calls: list[ToolCall] = field(default_factory=list)
+    usage: dict[str, Any] | None = None
     _partial_tools: dict[int, dict[str, str]] = field(default_factory=dict, repr=False)
 
     async def __aiter__(self) -> AsyncIterator[str]:
@@ -65,6 +67,8 @@ class LLMStream:
                     continue
                 if chunk.get("error"):
                     raise LLMAPIError(str(chunk["error"]))
+                if isinstance(chunk.get("usage"), dict):
+                    self.usage = chunk["usage"]
                 choices = chunk.get("choices") or []
                 if not choices:
                     continue
@@ -141,6 +145,8 @@ class LLMClient:
             "stream": True,
             **options,
         }
+        if "stream_options" not in payload:
+            payload["stream_options"] = {"include_usage": True}
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice or "auto"
@@ -155,4 +161,6 @@ class LLMClient:
     ) -> str:
         """非流式调用便捷入口：把流式增量拼成完整文本。"""
         stream = self.stream_chat(messages, tools=tools, **options)
-        return "".join([delta async for delta in stream])
+        text = "".join([delta async for delta in stream])
+        metrics.record_llm_usage(self.model, stream.usage)
+        return text

@@ -146,3 +146,37 @@ def test_http_error_status_has_status_code() -> None:
 
     with pytest.raises(httpx.ConnectError):
         anyio.run(go)
+
+
+def test_stream_captures_usage_and_requests_stream_options() -> None:
+    seen: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(
+            200,
+            content=_sse(
+                _text_chunk("好"),
+                {"choices": [], "usage": {
+                    "prompt_tokens": 12,
+                    "completion_tokens": 4,
+                    "total_tokens": 16,
+                }},
+            ),
+        )
+
+    client = LLMClient(
+        base_url="https://example.test", api_key="k", model="m",
+        transport=httpx.MockTransport(handler),
+    )
+    import anyio
+
+    async def go():
+        chunks, stream = await _collect(client, [{"role": "user", "content": "x"}])
+        await client.aclose()
+        return chunks, stream
+
+    chunks, stream = anyio.run(go)
+    assert chunks == ["好"]
+    assert stream.usage == {"prompt_tokens": 12, "completion_tokens": 4, "total_tokens": 16}
+    assert seen["body"]["stream_options"] == {"include_usage": True}
