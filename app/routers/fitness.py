@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlmodel import Session, select
 
 from app.database import get_session
@@ -20,12 +20,18 @@ from app.schemas import (
     WeightLogOut,
     WeightPoint,
 )
+from app.services.ai_usage import enforce_ai_quota, record_ai_usage_async
 from app.services.fitness import targets_for_user
 from app.services.fitness_plan import (
     FitnessPlanError,
     build_fitness_meal_plan,
     list_shopping_items,
     save_shopping_items,
+)
+from app.services.vision import (
+    MEAL_ESTIMATE_DISCLAIMER,
+    MEAL_ESTIMATE_NOTICE,
+    estimate_meal_from_image,
 )
 from app.services.weekly_report import build_weekly_report
 
@@ -67,6 +73,9 @@ def log_meal(
     session: Session = Depends(get_session),
 ) -> MealLog:
     recipe: Recipe | None = None
+    source = "manual"
+    if payload.recipe_id is not None and payload.estimated is not None:
+        raise HTTPException(status_code=400, detail="菜谱和拍照估算不能同时提交")
     if payload.recipe_id is not None:
         recipe = session.get(Recipe, payload.recipe_id)
         if recipe is None or (recipe.owner_id is not None and recipe.owner_id != current_user.id):
@@ -82,6 +91,15 @@ def log_meal(
             else round(recipe.protein_g * payload.servings, 1)
         )
         dish_name = (payload.dish_name or "").strip() or recipe.title
+        source = "recipe"
+    elif payload.estimated is not None:
+        dish_name = payload.estimated.dish_name.strip()
+        if not dish_name:
+            raise HTTPException(status_code=400, detail="请填写菜名")
+        # T-65 拍照估算：只按份量缩放，不入账直到这一步确认。
+        calories = round(payload.estimated.calories_kcal * payload.servings)
+        protein = round(payload.estimated.protein_g * payload.servings, 1)
+        source = "photo"
     else:
         dish_name = (payload.dish_name or "").strip()
         if not dish_name:
@@ -96,7 +114,7 @@ def log_meal(
         user_id=current_user.id or 0,
         recipe_id=recipe.id if recipe is not None else None,
         dish_name=dish_name,
-        source="recipe" if recipe is not None else "manual",
+        source=source,
         meal_type=payload.meal_type,
         servings=payload.servings,
         eaten_at=eaten_at,
@@ -107,6 +125,63 @@ def log_meal(
     session.commit()
     session.refresh(log)
     return log
+
+
+@router.post("/meals/estimate", summary="拍照记餐：上传餐盘图 → AI 估算草稿（不写库）")
+async def estimate_meal(
+    photo: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    user_id = current_user.id or 0
+    await enforce_ai_quota(session.get_bind(), user_id)
+    mime_type = (photo.content_type or "").strip().lower()
+    if mime_type == "image/jpg":
+        mime_type = "image/jpeg"
+    if mime_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise HTTPException(status_code=415, detail="只支持 JPG、PNG 或 WebP 图片。")
+    image_bytes = await photo.read(10 * 1024 * 1024 + 1)
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="图片不能为空")
+    if len(image_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="图片不能超过 10 MB。")
+
+    usages: list[tuple[str, dict | None]] = []
+
+    def _collect_usage(model: str, usage: dict | None) -> None:
+        usages.append((model, usage))
+
+    try:
+        estimate = await estimate_meal_from_image(image_bytes, mime_type, on_usage=_collect_usage)
+    finally:
+        for model, usage in usages:
+            await record_ai_usage_async(
+                session.get_bind(),
+                user_id=user_id,
+                operation="vision_meal",
+                model=model,
+                usage=usage,
+            )
+
+    if estimate is None or not estimate.is_food or not estimate.dish_name.strip():
+        return {
+            "recognized": False,
+            "notice": MEAL_ESTIMATE_NOTICE,
+            "disclaimer": MEAL_ESTIMATE_DISCLAIMER,
+        }
+    return {
+        "recognized": True,
+        "dish_name": estimate.dish_name.strip(),
+        "portion": estimate.portion,
+        "calories_kcal": round(estimate.calories_kcal, 1),
+        "protein_g": round(estimate.protein_g, 1),
+        "carbs_g": estimate.carbs_g,
+        "fat_g": estimate.fat_g,
+        "confidence": estimate.confidence,
+        "notice": "",
+        "disclaimer": MEAL_ESTIMATE_DISCLAIMER,
+        "source": "photo",
+    }
 
 
 @router.get("/meals", response_model=list[MealLogOut], summary="我的饮食记录（可按日期）")

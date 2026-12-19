@@ -99,6 +99,78 @@ async def recognize_dish(
         return None
 
 
+MEAL_ESTIMATE_NOTICE = "没认出食物，请重拍或手动输入"
+MEAL_ESTIMATE_DISCLAIMER = "AI 估算 ±20%，仅供参考"
+MEAL_ESTIMATE_PROMPT = """你是餐盘营养估算助手。只看照片里的食物，忽略餐具、桌面、手、背景。
+如果看不出食物/不是食物，只返回 {"is_food": false}。
+只返回 JSON，不要解释：{"is_food": true, "dish_name": "菜名", "portion": "1 盘（约350g）", "calories_kcal": 520, "protein_g": 22, "carbs_g": 60, "fat_g": 20, "confidence": "low 或 medium 或 high"}
+calories_kcal 是这一份食物的总热量（不是每 100g），protein_g / carbs_g / fat_g 单位克；
+拿不准时给合理估算并降低 confidence。"""
+
+
+class MealEstimate(BaseModel):
+    is_food: bool = True
+    dish_name: str = Field(default="", max_length=60)
+    portion: str = Field(default="1 份", max_length=60)
+    calories_kcal: float = Field(default=0, ge=0, le=5000)
+    protein_g: float = Field(default=0, ge=0, le=500)
+    carbs_g: float | None = Field(default=None, ge=0, le=1000)
+    fat_g: float | None = Field(default=None, ge=0, le=1000)
+    confidence: Literal["low", "medium", "high"] = "medium"
+
+
+async def estimate_meal_from_image(
+    image_bytes: bytes,
+    mime_type: str,
+    *,
+    on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
+) -> MealEstimate | None:
+    """T-65 拍照记餐估算：没有 Key、网络失败或解析失败返回 None。"""
+    if not settings.vision_api_key:
+        return None
+    try:
+        encoded = base64.b64encode(image_bytes).decode("ascii")
+        payload = {
+            "model": settings.vision_model,
+            "temperature": 0,
+            "messages": [{
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": MEAL_ESTIMATE_PROMPT},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:{mime_type};base64,{encoded}"},
+                    },
+                ],
+            }],
+        }
+        headers = {"Authorization": "Bearer " + settings.vision_api_key}
+        url = settings.vision_base_url.rstrip("/") + "/chat/completions"
+        shared_client = get_shared_http_client()
+        if shared_client is not None:
+            response = await shared_client.post(url, json=payload, headers=headers, timeout=30)
+        else:
+            async with httpx.AsyncClient(timeout=30) as client:
+                response = await client.post(url, json=payload, headers=headers)
+        if response.status_code >= 400:
+            return None
+        data = response.json()
+        if isinstance(data, dict):
+            usage = data.get("usage")
+            usage_dict = usage if isinstance(usage, dict) else None
+            metrics.record_llm_usage(settings.vision_model, usage_dict)
+            if on_usage is not None:
+                on_usage(settings.vision_model, usage_dict)
+        content = data["choices"][0]["message"]["content"]
+        if isinstance(content, list):
+            content = " ".join(
+                str(part.get("text", "")) for part in content if isinstance(part, dict)
+            )
+        return MealEstimate.model_validate(_extract_json(content))
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+        return None
+
+
 def recommend_from_image(
     session: Session,
     user: User,

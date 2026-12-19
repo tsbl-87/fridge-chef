@@ -201,9 +201,18 @@ class ProfileResponse(BaseModel):
 MealType = Literal["breakfast", "lunch", "dinner", "snack"]
 
 
+class MealEstimateDraft(BaseModel):
+    """拍照记餐估算草稿（前端确认/改份量后随 /meals 提交）。"""
+
+    dish_name: str = Field(min_length=1, max_length=80)
+    calories_kcal: float = Field(ge=0, le=5000)
+    protein_g: float = Field(default=0, ge=0, le=500)
+
+
 class MealLogCreate(BaseModel):
     recipe_id: int | None = None
     dish_name: str | None = Field(default=None, max_length=80)
+    estimated: MealEstimateDraft | None = None
     meal_type: MealType = "lunch"
     servings: float = Field(default=1, gt=0, le=20)
     eaten_at: datetime | None = None
