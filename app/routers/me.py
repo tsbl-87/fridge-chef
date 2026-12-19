@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete
 from sqlmodel import Session, select
@@ -14,6 +14,7 @@ from app.database import get_session
 from app.deps import get_current_user
 from app.models import (
     AIUsageRecord,
+    AuditEvent,
     ChatMessage,
     CookHistory,
     Favorite,
@@ -29,6 +30,7 @@ from app.models import (
 )
 from app.security import verify_password
 from app.services.ai_usage import usage_summary
+from app.services.audit import recent_audit_events, record_audit
 from app.services.auth_cookies import clear_auth_cookies
 
 router = APIRouter(prefix="/api/me", tags=["me"])
@@ -49,6 +51,7 @@ def _mine(session: Session, model: Any, user_id: int) -> list[dict[str, Any]]:
 
 @router.get("/export", summary="导出我的全部个人数据（不含密码哈希）")
 def export_my_data(
+    request: Request,
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
@@ -77,7 +80,7 @@ def export_my_data(
     custom_recipes = list(
         session.exec(select(Recipe).where(Recipe.owner_id == user_id)).all()
     )
-    return {
+    exported = {
         "exported_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "account": {
             "id": user_id,
@@ -98,6 +101,23 @@ def export_my_data(
         "chat_messages": _mine(session, ChatMessage, user_id),
         "recipe_ratings": _mine(session, RecipeRating, user_id),
         "ai_usage": _mine(session, AIUsageRecord, user_id),
+        "audit_events": _mine(session, AuditEvent, user_id),
+    }
+    # 导出本身也要留痕（数据里能看到导出前的事件）。
+    record_audit(session, action="privacy.export", user_id=user_id, request=request)
+    return exported
+
+
+@router.get("/audit-log", summary="我的最近安全审计事件（登录/刷新/登出/改名/导出/删号等）")
+def my_audit_log(
+    limit: int = 50,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    events = recent_audit_events(session, current_user.id or 0, limit)
+    return {
+        "count": len(events),
+        "events": [event.model_dump(mode="json") for event in events],
     }
 
 
@@ -113,6 +133,7 @@ def my_ai_usage(
 def delete_my_account(
     payload: DeleteAccountRequest,
     response: Response,
+    request: Request,
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> None:
@@ -138,6 +159,7 @@ def delete_my_account(
         RecipeRating,
         AIUsageRecord,
         RefreshToken,
+        AuditEvent,
     ):
         session.exec(delete(model).where(model.user_id == user_id))
     if custom_ids:
@@ -148,3 +170,5 @@ def delete_my_account(
     session.delete(current_user)
     session.commit()
     clear_auth_cookies(response)
+    # 该用户的审计事件已随账号删除；再留一条无 user_id 的匿名「账号已删除」记录。
+    record_audit(session, action="privacy.account_deleted", request=request)

@@ -16,6 +16,7 @@ from sqlmodel import SQLModel
 from app import models  # noqa: F401
 from app.database import (
     ALEMBIC_BASELINE_REVISION,
+    ALEMBIC_HEAD_REVISION,
     init_db,
     make_engine,
 )
@@ -45,11 +46,16 @@ def _schema(engine) -> dict:
     }
 
 
-def test_single_baseline_head() -> None:
+def test_single_head_and_baseline_chain() -> None:
     script = ScriptDirectory.from_config(_config())
-    assert script.get_heads() == [ALEMBIC_BASELINE_REVISION]
-    revisions = list(script.walk_revisions("base", "heads"))
-    assert [revision.revision for revision in revisions] == [ALEMBIC_BASELINE_REVISION]
+    assert script.get_heads() == [ALEMBIC_HEAD_REVISION]
+    baseline = script.get_revision(ALEMBIC_BASELINE_REVISION)
+    head = script.get_revision(ALEMBIC_HEAD_REVISION)
+    assert baseline.down_revision is None
+    assert head.down_revision == ALEMBIC_BASELINE_REVISION
+    revisions = [revision.revision for revision in script.walk_revisions("base", "heads")]
+    assert revisions[-1] == ALEMBIC_BASELINE_REVISION
+    assert ALEMBIC_HEAD_REVISION in revisions
 
 
 def test_upgrade_head_matches_init_db_and_downgrade_roundtrip(alembic_url, tmp_path) -> None:
@@ -62,11 +68,12 @@ def test_upgrade_head_matches_init_db_and_downgrade_roundtrip(alembic_url, tmp_p
 
     with upgraded.connect() as conn:
         version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-    assert version == ALEMBIC_BASELINE_REVISION
+    assert version == ALEMBIC_HEAD_REVISION
 
     command.downgrade(cfg, "base")
     names = set(inspect(upgraded).get_table_names())
     assert "user" not in names and "recipe" not in names and "refresh_token" not in names
+    assert "audit_event" not in names
     command.upgrade(cfg, "head")
     assert "user" in set(inspect(upgraded).get_table_names())
 
@@ -77,16 +84,16 @@ def test_init_db_stamps_baseline_and_never_overwrites_existing_version(tmp_path,
     init_db(engine)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
-            ALEMBIC_BASELINE_REVISION
+            ALEMBIC_HEAD_REVISION
         )
 
-    # 模拟没有版本表的老库（之前 create_all 建出来的）：init_db 会补上基线 stamp。
+    # 模拟没有版本表的老库（之前 create_all 建出来的）：init_db 会补上 head stamp。
     with engine.begin() as conn:
         conn.exec_driver_sql("DROP TABLE alembic_version")
     init_db(engine)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
-            ALEMBIC_BASELINE_REVISION
+            ALEMBIC_HEAD_REVISION
         )
 
     # 已有别的修订号（比如未来升级过）时绝不覆盖。
@@ -105,7 +112,7 @@ def test_init_db_stamps_baseline_and_never_overwrites_existing_version(tmp_path,
     command.upgrade(_config(), "head")
     with engine.connect() as conn:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
-            ALEMBIC_BASELINE_REVISION
+            ALEMBIC_HEAD_REVISION
         )
 
 
@@ -117,6 +124,7 @@ def test_offline_sql_generation_contains_create_table(alembic_url) -> None:
     assert "CREATE TABLE user" in sql
     assert "CREATE TABLE refresh_token" in sql
     assert "CREATE TABLE rate_limit_bucket" in sql
+    assert "CREATE TABLE audit_event" in sql
     assert "alembic_version" in sql
 
 
@@ -126,5 +134,6 @@ def test_model_metadata_drives_autogenerate() -> None:
         "user", "pantry_item", "recipe", "favorite", "shopping_item", "reminder",
         "cook_history", "chat_message", "meal_log", "weight_log", "recipe_rating",
         "revoked_token", "refresh_token", "rate_limit_bucket", "ai_usage_record",
+        "audit_event",
     }
     assert set(SQLModel.metadata.tables) == expected

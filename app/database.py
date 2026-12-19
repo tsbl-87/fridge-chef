@@ -13,8 +13,9 @@ from sqlmodel import Session, SQLModel
 
 from app.config import settings
 
-# 与 migrations/versions/0001_baseline.py 的 revision 对应；init_db 建表后据此 stamp。
+# 与 migrations/versions/0001_baseline.py / 0002_audit_event.py 的 revision 对应。
 ALEMBIC_BASELINE_REVISION = "0001_baseline"
+ALEMBIC_HEAD_REVISION = "0002_audit_event"
 
 
 def normalize_database_url(url: str) -> str:
@@ -132,9 +133,11 @@ def init_db(target_engine: Engine | None = None) -> None:
 
 
 def ensure_alembic_version(target_engine: Engine) -> None:
-    """给 create_all 建出来的库补上 alembic_version（stamp 成基线修订）。
+    """给 create_all 建出来的库对齐 alembic_version（stamp 成当前 head）。
 
-    只在版本表缺失或为空时写入基线号；已有其他修订（未来升级过的库）不动。
+    - 没有版本表 / 空表：写 head（init_db 的 create_all 已把所有表建好了）；
+    - 版本恰好是基线 0001：init_db 已把新表建出来 → 推进到 head；
+    - 已有其它修订号（未来升级过的库）：不动。
     这样 `alembic upgrade head` 对新库/老库都是安全的，不会重复 CREATE TABLE。
     """
     names = set(inspect(target_engine).get_table_names())
@@ -147,7 +150,7 @@ def ensure_alembic_version(target_engine: Engine) -> None:
             )
             conn.execute(
                 text("INSERT INTO alembic_version (version_num) VALUES (:rev)"),
-                {"rev": ALEMBIC_BASELINE_REVISION},
+                {"rev": ALEMBIC_HEAD_REVISION},
             )
         return
     with target_engine.begin() as conn:
@@ -155,7 +158,12 @@ def ensure_alembic_version(target_engine: Engine) -> None:
         if row is None:
             conn.execute(
                 text("INSERT INTO alembic_version (version_num) VALUES (:rev)"),
-                {"rev": ALEMBIC_BASELINE_REVISION},
+                {"rev": ALEMBIC_HEAD_REVISION},
+            )
+        elif row[0] == ALEMBIC_BASELINE_REVISION:
+            conn.execute(
+                text("UPDATE alembic_version SET version_num=:rev"),
+                {"rev": ALEMBIC_HEAD_REVISION},
             )
 
 

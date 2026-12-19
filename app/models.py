@@ -238,6 +238,22 @@ class AIUsageRecord(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow, index=True)
 
 
+class AuditEvent(SQLModel, table=True):
+    """安全审计事件（登录/刷新/登出/改名/隐私权利等）。只存行为元数据，不存密码或 token。"""
+
+    __tablename__ = "audit_event"
+
+    id: int | None = Field(default=None, primary_key=True)
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+    # 不设外键：删号后保留；删号会先把该用户的审计事件清掉，再留一条 user_id=None 的删除事件。
+    user_id: int | None = Field(default=None, index=True)
+    action: str = Field(max_length=64, index=True)
+    outcome: str = Field(default="success", max_length=16)
+    request_id: str | None = Field(default=None, max_length=64)
+    client_ip: str | None = Field(default=None, max_length=64)
+    detail: str | None = Field(default=None, max_length=500)
+
+
 ALL_TABLES = [
     "user",
     "pantry_item",
@@ -254,4 +270,5 @@ ALL_TABLES = [
     "refresh_token",
     "rate_limit_bucket",
     "ai_usage_record",
+    "audit_event",
 ]

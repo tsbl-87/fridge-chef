@@ -22,6 +22,7 @@ from app.schemas import (
     UserPublic,
 )
 from app.security import create_access_token, decode_access_token, hash_password, verify_password
+from app.services.audit import record_audit
 from app.services.auth_cookies import (
     ACCESS_COOKIE,
     REFRESH_COOKIE,
@@ -107,7 +108,9 @@ def register(
         session.rollback()
         raise HTTPException(status_code=409, detail=DUPLICATE_USERNAME) from None
     session.refresh(user)
-    return _token_response(user, session, response)
+    result = _token_response(user, session, response)
+    record_audit(session, action="auth.register", user_id=user.id, request=request)
+    return result
 
 
 @router.post("/login", response_model=TokenResponse, summary="登录")
@@ -125,8 +128,17 @@ def login(
     )
     user = session.exec(select(User).where(User.username == payload.username)).first()
     if user is None or not verify_password(payload.password, user.password_hash):
+        record_audit(
+            session,
+            action="auth.login",
+            outcome="failure",
+            user_id=user.id if user is not None else None,
+            request=request,
+        )
         raise HTTPException(status_code=401, detail="用户名或密码错误")
-    return _token_response(user, session, response)
+    result = _token_response(user, session, response)
+    record_audit(session, action="auth.login", user_id=user.id, request=request)
+    return result
 
 
 @router.post(
@@ -158,10 +170,22 @@ def refresh_tokens(
             detail="缺少刷新令牌，请重新登录",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    user, new_refresh, family_id = rotate_refresh_token(session, raw_token)
-    return _token_response(
+    try:
+        user, new_refresh, family_id = rotate_refresh_token(session, raw_token)
+    except HTTPException as exc:
+        record_audit(
+            session,
+            action="auth.refresh",
+            outcome="failure",
+            request=request,
+            detail={"status": exc.status_code},
+        )
+        raise
+    result = _token_response(
         user, session, response, refresh_token=new_refresh, family_id=family_id
     )
+    record_audit(session, action="auth.refresh", user_id=user.id, request=request)
+    return result
 
 
 @router.post("/logout", summary="登出：吊销当前 access 及其刷新链，并清除 HttpOnly Cookie")
@@ -210,17 +234,21 @@ def logout(
             )
     session.commit()
     clear_auth_cookies(response)
+    record_audit(session, action="auth.logout", user_id=caller_id, request=request)
     return {"ok": True}
 
 
 @router.post("/logout-all", summary="登出全部设备：吊销所有 refresh 并让现有 access 立即失效")
 def logout_all(
+    request: Request,
     response: Response,
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict[str, object]:
+    user_id = current_user.id or 0
     result = logout_all_devices(session, current_user)
     clear_auth_cookies(response)
+    record_audit(session, action="auth.logout_all", user_id=user_id, request=request)
     return {"ok": True, **result}
 
 
@@ -232,6 +260,7 @@ def me(current_user: User = Depends(get_current_user)) -> UserPublic:
 @router.patch("/me", response_model=UserPublic, summary="改自己的用户名")
 def update_me(
     payload: UsernameUpdate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> UserPublic:
@@ -247,4 +276,10 @@ def update_me(
             session.rollback()
             raise HTTPException(status_code=409, detail=DUPLICATE_USERNAME) from None
         session.refresh(current_user)
+        record_audit(
+            session,
+            action="auth.username_changed",
+            user_id=current_user.id,
+            request=request,
+        )
     return UserPublic.model_validate(current_user)

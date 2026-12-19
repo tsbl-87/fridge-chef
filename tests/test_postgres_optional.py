@@ -99,7 +99,9 @@ def test_postgres_upgrade_matches_metadata(pg_client) -> None:
     with engine.connect() as conn:
         version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
         diffs = compare_metadata(MigrationContext.configure(conn), SQLModel.metadata)
-    assert version == "0001_baseline"
+    from app.database import ALEMBIC_HEAD_REVISION
+
+    assert version == ALEMBIC_HEAD_REVISION
     assert diffs == []
     # 已升级的库再走 init_db（create_all + stamp 检查）是安全的。
     init_db(engine)
