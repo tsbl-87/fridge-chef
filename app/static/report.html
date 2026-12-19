@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>周报 · FridgeChef</title>
+  <link rel="stylesheet" href="/static/shared.css">
+  <link rel="stylesheet" href="/static/progress.css">
+  <style>
+    .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 16px 0; }
+    .report-stat { border: 1px solid var(--line, #d9ded5); border-radius: 12px; padding: 12px; }
+    .report-stat strong { display: block; font-size: 1.4rem; margin-top: 4px; }
+    .report-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    .report-table th, .report-table td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--line, #e5e8e2); }
+    .report-table td:not(:first-child), .report-table th:not(:first-child) { text-align: right; }
+    .report-day0 { color: var(--muted, #68766e); }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">FC</span>
+        <p class="progress-brand-title">FridgeChef <span>健康饮食管家</span></p>
+      </div>
+      <nav class="progress-nav" aria-label="周报页面导航">
+        <a class="ghost-button progress-nav-link" href="/ui">返回聊天</a>
+        <a class="ghost-button progress-nav-link" href="/ui/progress">健康总览</a>
+        <a class="ghost-button progress-nav-link" href="/ui/settings">设置</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-shell progress-page">
+    <p id="reportLoading" class="paper-card progress-state" role="status">正在加载本周周报…</p>
+
+    <div id="reportError" class="paper-card progress-state is-error" role="alert" hidden>
+      <p id="reportErrorText"></p>
+      <div class="progress-error-actions">
+        <button id="retryBtn" class="ghost-button" type="button">重新加载</button>
+        <a class="ghost-button progress-nav-link" href="/ui">返回聊天</a>
+      </div>
+    </div>
+
+    <div id="reportPage" hidden>
+      <header class="progress-intro">
+        <p class="section-kicker">周报</p>
+        <h1>这一周，吃得怎么样</h1>
+        <p id="reportPeriod" class="progress-date"></p>
+      </header>
+
+      <p id="reportInsufficient" class="paper-card progress-state" role="status" hidden>
+        记录还不够，本周先坚持记 3 天。下面的数字只作参考。
+      </p>
+
+      <section class="paper-card" aria-labelledby="reportSummaryHeading">
+        <h2 id="reportSummaryHeading">本周概览</h2>
+        <div class="report-grid">
+          <div class="report-stat"><span>记录天数</span><strong id="reportDays">—</strong></div>
+          <div class="report-stat"><span>日均热量</span><strong id="reportCalories">—</strong></div>
+          <div class="report-stat"><span>日均蛋白质</span><strong id="reportProtein">—</strong></div>
+          <div class="report-stat"><span>体重变化</span><strong id="reportWeightChange">—</strong></div>
+        </div>
+        <p id="reportTopDish"></p>
+      </section>
+
+      <section class="paper-card" aria-labelledby="reportDailyHeading">
+        <h2 id="reportDailyHeading">每日摄入</h2>
+        <table class="report-table" aria-label="最近七天每日热量和蛋白质">
+          <thead>
+            <tr><th scope="col">日期</th><th scope="col">热量 (kcal)</th><th scope="col">蛋白质 (g)</th><th scope="col">餐数</th></tr>
+          </thead>
+          <tbody id="reportDailyRows"></tbody>
+        </table>
+      </section>
+
+      <section class="paper-card" aria-labelledby="reportSuggestionsHeading">
+        <h2 id="reportSuggestionsHeading">给你的建议</h2>
+        <ul id="reportSuggestions"></ul>
+        <p><a class="ghost-button" href="/ui/progress">去记录今天的一餐</a></p>
+      </section>
+      <p class="page-disclaimer">营养数据为估算，仅供参考，不构成医疗建议。</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">FridgeChef · 这周记下来，下周更好调</footer>
+  <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
+    <div class="offline-card">
+      <p class="offline-kicker">当前离线</p>
+      <h2 id="offlineTitle">页面已打开，但暂时无法使用 FridgeChef</h2>
+      <p id="offlineDesc">FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。</p>
+      <button id="offlineRetryBtn" class="primary-button" type="button">重新检测</button>
+      <p id="offlineRetryStatus" class="offline-retry-status" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+  <script src="/static/locales.js" defer></script>
+  <script src="/static/i18n.js" defer></script>
+  <script src="/static/online-gate.js" defer></script>
+  <script src="/static/auth-session.js" defer></script>
+  <script src="/static/report.js" defer></script>
+</body>
+</html>

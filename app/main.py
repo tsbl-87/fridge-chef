@@ -200,6 +200,12 @@ def progress_ui() -> FileResponse:
     return FileResponse(STATIC_DIR / "progress.html")
 
 
+@app.get("/ui/report", include_in_schema=False)
+def report_ui() -> FileResponse:
+    """周报页（T-156）：最近 7 天热量/蛋白/体重/记录天数/建议。"""
+    return FileResponse(STATIC_DIR / "report.html")
+
+
 @app.get("/ui/recipes/new", include_in_schema=False)
 def create_recipe_ui() -> FileResponse:
     """制定菜谱页（T-49）：选食材、生成草稿、编辑并保存。"""
