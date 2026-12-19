@@ -6,11 +6,15 @@ import html
 import ipaddress
 import re
 import socket
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urljoin, urlparse
 
+import httpcore
 import httpx
 
 from app.config import settings
@@ -21,15 +25,79 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 _shared_web_client: httpx.Client | None = None
 
 
+_pin_context = threading.local()
+
+
+class _PinnedNetworkBackend(httpcore.SyncBackend):
+    """用线程内 host → 已校验 IP 的映射建 TCP 连接，堵住 DNS rebinding 的第二次解析窗口。
+
+    httpcore 的连接池和 TLS 仍用原 host 作为 key/SNI/证书校验对象（Host 头也保持原值），
+    只有最终 socket 连接地址使用 _validate_url_with_pin() 当时解析并校验过的 IP。
+    """
+
+    def connect_tcp(
+        self,
+        host: Any,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Any = None,
+    ) -> Any:
+        host_text = host.decode("ascii") if isinstance(host, bytes) else str(host)
+        pinned = _current_pin(host_text)
+        if pinned is not None:
+            host = pinned
+        return super().connect_tcp(
+            host,
+            port,
+            timeout=timeout,
+            local_address=local_address,
+            socket_options=socket_options,
+        )
+
+
+def _current_pin(host: str) -> str | None:
+    pins = getattr(_pin_context, "pins", None)
+    if not pins:
+        return None
+    return pins.get(host)
+
+
+@contextmanager
+def _pinned_ip(host: str, ip: str) -> Iterator[None]:
+    """当前线程中把 host 的连接固定到 ip；退出恢复（只影响本线程的这一次请求）。"""
+    pins = getattr(_pin_context, "pins", None)
+    if pins is None:
+        pins = {}
+        _pin_context.pins = pins
+    previous = pins.get(host)
+    pins[host] = ip
+    try:
+        yield
+    finally:
+        if previous is None:
+            pins.pop(host, None)
+        else:
+            pins[host] = previous
+
+
 def create_shared_web_client() -> httpx.Client:
-    """进程级共享同步 client：Bing 搜索 / 网页抓取复用 keep-alive 连接。"""
-    return httpx.Client(
-        timeout=httpx.Timeout(settings.web_timeout_seconds, connect=5.0),
-        follow_redirects=False,
+    """进程级共享同步 client：Bing 搜索 / 网页抓取复用 keep-alive 连接。
+
+    传输层换成带 _PinnedNetworkBackend 的连接池：fetch_webpage 每次校验 URL 后把
+    选定的公网 IP 放进线程本地映射，连接时直接用该 IP，不再二次 DNS 解析。
+    """
+    transport = httpx.HTTPTransport(
         limits=httpx.Limits(
             max_connections=max(1, settings.http_pool_max_connections),
             max_keepalive_connections=max(0, settings.http_pool_max_keepalive),
         ),
+    )
+    transport._pool._network_backend = _PinnedNetworkBackend()
+    return httpx.Client(
+        timeout=httpx.Timeout(settings.web_timeout_seconds, connect=5.0),
+        follow_redirects=False,
+        transport=transport,
         headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.5"},
     )
 
@@ -55,8 +123,34 @@ def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(text or "")).strip()
 
 
-def _validate_url(url: str) -> str:
-    """只允许公网 http/https，阻止 localhost / 内网 / 云元数据地址。"""
+def _resolve_public_ip(host: str, port: int) -> str:
+    """解析 host 并校验所有返回地址都是公网 IP，返回选定的一个（连接时钉死这个 IP）。"""
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise WebError("域名解析失败") from exc
+    chosen: str | None = None
+    for info in infos:
+        ip_text = info[4][0].split("%")[0]
+        try:
+            ip = ipaddress.ip_address(ip_text)
+        except ValueError:
+            continue
+        if not ip.is_global:
+            raise WebError("不能访问内网或本机地址")
+        if chosen is None:
+            chosen = ip_text
+    if chosen is None:
+        raise WebError("域名解析失败")
+    return chosen
+
+
+def _validate_url_with_pin(url: str) -> tuple[str, str, str]:
+    """只允许公网 http/https，阻止 localhost / 内网 / 云元数据地址；返回 (原 URL, host, 校验过的 IP)。
+
+    fetch_webpage 会把这个 IP 交给 _pinned_ip(host, ip) —— 连接层按该 IP 建 TCP，
+    不再第二次解析域名，从而堵住 DNS rebinding（先解析为公网、连接时变成内网）。
+    """
     raw = (url or "").strip()
     if not raw:
         raise WebError("URL 不能为空")
@@ -83,19 +177,12 @@ def _validate_url(url: str) -> str:
         port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
     except ValueError as exc:
         raise WebError("URL 端口不对") from exc
-    try:
-        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except socket.gaierror as exc:
-        raise WebError("域名解析失败") from exc
-    for info in infos:
-        ip_text = info[4][0].split("%")[0]
-        try:
-            ip = ipaddress.ip_address(ip_text)
-        except ValueError:
-            continue
-        if not ip.is_global:
-            raise WebError("不能访问内网或本机地址")
-    return raw
+    ip = _resolve_public_ip(host, port)
+    return raw, host, ip
+
+
+def _validate_url(url: str) -> str:
+    return _validate_url_with_pin(url)[0]
 
 
 def _strip_tags(text: str) -> str:
@@ -277,9 +364,10 @@ def fetch_webpage(
     try:
         response: httpx.Response | None = None
         for _ in range(4):
-            current = _validate_url(current)
+            current, host, pin_ip = _validate_url_with_pin(current)
             try:
-                response = cli.get(current, timeout=timeout, follow_redirects=False)
+                with _pinned_ip(host, pin_ip):
+                    response = cli.get(current, timeout=timeout, follow_redirects=False)
             except httpx.HTTPError as exc:
                 raise WebError(f"网页抓取失败：{exc}") from exc
             location = response.headers.get("location")
