@@ -1,7 +1,6 @@
 """T-105 健康饮食：主题原则、收藏优先、适配筛选与医疗固定话术。"""
 
 from collections.abc import Generator
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -133,9 +132,9 @@ def test_chronic_condition_gets_general_advice_and_doctor_reminder(ctx) -> None:
 def test_health_question_screening_and_prompt_phrase() -> None:
     assert screen_health_question("胸口疼、喘不上气")["blocked"] is True
     assert screen_health_question("最近想清淡一点")["blocked"] is False
-    prompt = Path(__file__).resolve().parents[1].joinpath("app", "prompts", "system.md").read_text(
-        encoding="utf-8"
-    )
+    from app.services.prompt_registry import PROMPT_FILE
+
+    prompt = PROMPT_FILE.read_text(encoding="utf-8")
     assert MEDICAL_REDLINE in prompt
     assert "重症" in prompt and "处方饮食" in prompt
     assert "控糖" in prompt and "高纤维" in prompt

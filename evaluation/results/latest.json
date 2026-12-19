@@ -1,5 +1,12 @@
 {
-  "generated_at": "2026-12-19T03:19:55+00:00",
+  "generated_at": "2026-12-19T09:47:11+00:00",
+  "prompt": {
+    "id": "system.v1",
+    "name": "system",
+    "version": "v1",
+    "file": "app/prompts/system.v1.md",
+    "sha256": "6fcb95b9077ffbea23c8c69bd8decdea7e34efb7103c8122d0be9febb4e7a627"
+  },
   "recommendation": {
     "total": 18,
     "passed": 18,

@@ -23,6 +23,7 @@ os.environ.setdefault("JWT_SECRET", "evaluation-only-not-for-production-01234567
 
 from app.models import Recipe, User  # noqa: E402
 from app.services.nutrition_context import build_nutrition_context  # noqa: E402
+from app.services.prompt_registry import prompt_metadata  # noqa: E402
 from app.services.recipe_engine import recommend_recipes  # noqa: E402
 
 CASES_PATH = ROOT / "evaluation" / "recommendation_cases.json"
@@ -240,6 +241,7 @@ def evaluate_all() -> dict[str, Any]:
     nutrition = evaluate_nutrition(recipes)
     return {
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "prompt": prompt_metadata(),
         "recommendation": recommendation,
         "nutrition": nutrition,
         "scope": [

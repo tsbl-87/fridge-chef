@@ -159,7 +159,9 @@ def test_passive_image_ui_and_prompt_rules_are_present() -> None:
     root = Path(__file__).resolve().parents[1]
     html = (root / "app" / "static" / "chat.html").read_text(encoding="utf-8")
     script = (root / "app" / "static" / "chat.js").read_text(encoding="utf-8")
-    prompt = (root / "app" / "prompts" / "system.md").read_text(encoding="utf-8")
+    from app.services.prompt_registry import PROMPT_FILE
+
+    prompt = PROMPT_FILE.read_text(encoding="utf-8")
     assert 'id="imageInput"' in html
     assert 'accept="image/jpeg,image/png,image/webp"' in html
     assert "发送图片" in html

@@ -126,11 +126,9 @@ def test_cooking_question_answers_timer_heat_and_fix_in_plain_text(ctx) -> None:
 
 
 def test_system_prompt_requires_cooking_answers_and_passive_photo_rule() -> None:
-    from pathlib import Path
+    from app.services.prompt_registry import PROMPT_FILE
 
-    prompt = Path(__file__).resolve().parents[1].joinpath("app", "prompts", "system.md").read_text(
-        encoding="utf-8"
-    )
+    prompt = PROMPT_FILE.read_text(encoding="utf-8")
     assert "烹饪" in prompt
     assert "不主动" in prompt and "拍照" in prompt
     assert "计时" in prompt

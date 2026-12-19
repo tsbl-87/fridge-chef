@@ -23,6 +23,12 @@
 金标用例写在 `evaluation/recommendation_cases.json`。每条包含测试输入、产品理由和可机检预期；
 它们不是把当前页面输出抄一遍。改推荐逻辑或菜谱数据后需要重跑，失败即回归。
 
+## Prompt 版本（T-149）
+
+- 当前系统提示词：`app/prompts/system.v1.md`，`prompt_registry.PROMPT_ID="system.v1"`。
+- `evaluation/results/latest.json` 记录 `prompt`（id/version/file/sha256）；`tests/test_evaluation.py` 会比对当前 prompt 的 hash。
+- 改 prompt 的流程：复制成 `system.vN+1.md` → 改 `app/services/prompt_registry.py` 的 `PROMPT_VERSION` → 跑 `.venv\Scripts\python.exe evaluation\run_eval.py --write` → 跑 pytest。**不重跑评测，hash 对不上会红。**
+
 ## 边界（不要把结论说大）
 
 - 饥饿/偏好/健身目标、口味、过敏原、时间、收藏与冰箱外食材的固定场景能回归，但不能代替真实用户测试。

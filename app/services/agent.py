@@ -8,7 +8,6 @@ import time
 from collections.abc import AsyncIterator
 from datetime import date, timedelta
 from functools import partial
-from pathlib import Path
 from typing import Any
 
 import anyio
@@ -22,17 +21,13 @@ from app.services import web as web_service
 from app.services.ai_usage import record_ai_usage_async
 from app.services.llm import LLMClient, LLMError, LLMNotConfigured
 from app.services.metrics import extract_usage_tokens, metrics
+from app.services.prompt_registry import (
+    system_prompt,
+)
 from app.services.recipe_engine import recommend_recipes
 from app.services.tools import TOOLS, execute_tool, tool_result_to_json
 
 MAX_TOOL_ROUNDS = 3
-
-_PROMPT_FILE = Path(__file__).resolve().parent.parent / "prompts" / "system.md"
-
-
-def system_prompt() -> str:
-    return _PROMPT_FILE.read_text(encoding="utf-8")
-
 
 _WEB_TRIGGER_WORDS = (
     "联网", "搜索", "搜一下", "查一下", "查一查", "最新", "实时", "新闻",

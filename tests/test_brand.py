@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.services.prompt_registry import PROMPT_FILE
 
 client = TestClient(app)
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,7 +22,7 @@ def test_new_brand_in_ui_pages() -> None:
 
 def test_new_brand_in_openapi_and_prompt() -> None:
     assert NEW_NAME in client.get("/openapi.json").json()["info"]["description"]
-    prompt = (ROOT / "app" / "prompts" / "system.md").read_text(encoding="utf-8")
+    prompt = PROMPT_FILE.read_text(encoding="utf-8")
     assert NEW_NAME in prompt
     assert OLD_NAME not in prompt
 
