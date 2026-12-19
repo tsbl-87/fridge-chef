@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T08:08:28+00:00",
+  "generated_at": "2026-12-19T08:50:24+00:00",
   "prometheus": "http://127.0.0.1:19090",
   "alertmanager": "http://127.0.0.1:19093",
   "grafana": "http://127.0.0.1:13000",
@@ -63,13 +63,13 @@
       "summary": "FridgeChef 429 限流明显增多"
     }
   ],
-  "active_alertmanagers": 1,
+  "active_alertmanagers": 2,
   "requests_total_series": 4,
   "sink": {
     "count": 1,
     "alerts": [
       {
-        "received_at": "2026-12-19T08:08:17+00:00",
+        "received_at": "2026-12-19T08:50:12+00:00",
         "status": "firing",
         "alertname": "FridgeChefRateLimitedSpike"
       }
@@ -84,11 +84,126 @@
     "dashboard_uid": "fridgechef-overview",
     "dashboard_title": "FridgeChef 运行概览",
     "panel_count": 12,
-    "datasource_query_value": 40.0
+    "datasource_query_value": 82.0
   },
-  "collector_accepted_spans": 37.0,
+  "collector_accepted_spans": 83.0,
   "collector_accepted_span_lines": [
-    "otelcol_receiver_accepted_spans{receiver=\"otlp\",transport=\"http\"} 37"
+    "otelcol_receiver_accepted_spans{receiver=\"otlp\",transport=\"http\"} 83"
+  ],
+  "alertmanager_ha": {
+    "alertmanager": {
+      "cluster": {
+        "name": "01MA6QTF9SH513D70RTN0PMNSR",
+        "peers": [
+          {
+            "address": "172.18.0.9:9094",
+            "name": "01MA6QTBP99407MQV6JCW9ECYZ"
+          },
+          {
+            "address": "172.18.0.6:9094",
+            "name": "01MA6QTF9SH513D70RTN0PMNSR"
+          }
+        ],
+        "status": "ready"
+      },
+      "alert_names": [
+        "FridgeChefRateLimitedSpike"
+      ]
+    },
+    "alertmanager2": {
+      "cluster": {
+        "name": "01MA6QTBP99407MQV6JCW9ECYZ",
+        "peers": [
+          {
+            "address": "172.18.0.9:9094",
+            "name": "01MA6QTBP99407MQV6JCW9ECYZ"
+          },
+          {
+            "address": "172.18.0.6:9094",
+            "name": "01MA6QTF9SH513D70RTN0PMNSR"
+          }
+        ],
+        "status": "ready"
+      },
+      "alert_names": [
+        "FridgeChefRateLimitedSpike"
+      ]
+    },
+    "peers_1": 2,
+    "peers_2": 2
+  },
+  "email": {
+    "mailpit": "http://127.0.0.1:18026",
+    "message_count": 1,
+    "subjects": [
+      "[FridgeChef] FIRING: FridgeChefRateLimitedSpike"
+    ]
+  },
+  "dingtalk": {
+    "count": 1,
+    "titles": [
+      "[FridgeChef] FIRING: FridgeChefRateLimitedSpike"
+    ],
+    "payloads": [
+      {
+        "title": "[FridgeChef] FIRING: FridgeChefRateLimitedSpike",
+        "text": "### [FridgeChef] FIRING: FridgeChefRateLimitedSpike\n- **FridgeChefRateLimitedSpike** (firing): FridgeChef 429 限流明显增多\n  - 过去 1 分钟新增 9.660599999999999 个 429，可能有人在爆破或流量异常。"
+      }
+    ],
+    "forward_records": [
+      {
+        "at": "2026-12-19T08:50:12+00:00",
+        "url": "http://alert-sink:19094/dingtalk-mock",
+        "ok": true,
+        "status": 200,
+        "response": "{\"errcode\": 0, \"errmsg\": \"ok\"}"
+      }
+    ]
+  },
+  "grafana_alerts_dashboard": {
+    "uid": "fridgechef-alerts",
+    "panel_count": 8
+  },
+  "tempo": {
+    "url": "http://127.0.0.1:13200",
+    "search_traces_found": 20,
+    "search_error": null,
+    "probed_trace_ids": [
+      "1d07b8bb12a1d3fcf15e1bb303324036",
+      "69eed7b9511df2ea220ccad79a94a5ec",
+      "57c5891c3168e2f6bd7b59b560335248",
+      "3cd55bb418eacdc6773c7a1e7eb8898e",
+      "70fc6d96279e55a6622170cfd61f9bda",
+      "604558cac6d7a217f533541f5155ecc4",
+      "c4ded0b1ecbdf1b69c7b172f578bd750",
+      "34c5a5fc66e51afe9fa80d067cf257db"
+    ],
+    "persisted_trace": {
+      "trace_id": "70fc6d96279e55a6622170cfd61f9bda",
+      "batch_count": 1
+    }
+  },
+  "tail_sampling_metric_lines": [
+    "otelcol_processor_tail_sampling_count_traces_sampled{decision=\"not_sampled\",policy=\"baseline\",sampled=\"false\"} 46",
+    "otelcol_processor_tail_sampling_count_traces_sampled{decision=\"not_sampled\",policy=\"errors\",sampled=\"false\"} 82",
+    "otelcol_processor_tail_sampling_count_traces_sampled{decision=\"not_sampled\",policy=\"slow-requests\",sampled=\"false\"} 82",
+    "otelcol_processor_tail_sampling_count_traces_sampled{decision=\"sampled\",policy=\"baseline\",sampled=\"true\"} 36",
+    "otelcol_processor_tail_sampling_global_count_traces_sampled{decision=\"not_sampled\",sampled=\"false\"} 46",
+    "otelcol_processor_tail_sampling_global_count_traces_sampled{decision=\"sampled\",sampled=\"true\"} 36",
+    "otelcol_processor_tail_sampling_new_trace_id_received 83",
+    "otelcol_processor_tail_sampling_sampling_decision_timer_latency_bucket{le=\"1\"} 96",
+    "otelcol_processor_tail_sampling_sampling_decision_timer_latency_bucket{le=\"2\"} 96",
+    "otelcol_processor_tail_sampling_sampling_decision_timer_latency_bucket{le=\"5\"} 96",
+    "otelcol_processor_tail_sampling_sampling_decision_timer_latency_bucket{le=\"10\"} 96",
+    "otelcol_processor_tail_sampling_sampling_decision_timer_latency_bucket{le=\"25\"} 96",
+    "otelcol_processor_tail_sampling_sampling_decision_timer_latency_bucket{le=\"50\"} 96",
+    "otelcol_processor_tail_sampling_sampling_decision_timer_latency_bucket{le=\"75\"} 96",
+    "otelcol_processor_tail_sampling_sampling_decision_timer_latency_bucket{le=\"100\"} 96",
+    "otelcol_processor_tail_sampling_sampling_decision_timer_latency_bucket{le=\"150\"} 96",
+    "otelcol_processor_tail_sampling_sampling_decision_timer_latency_bucket{le=\"200\"} 96",
+    "otelcol_processor_tail_sampling_sampling_decision_timer_latency_bucket{le=\"300\"} 96",
+    "otelcol_processor_tail_sampling_sampling_decision_timer_latency_bucket{le=\"400\"} 96",
+    "otelcol_processor_tail_sampling_sampling_decision_timer_latency_bucket{le=\"500\"} 96"
   ],
   "checks": {
     "target_up": true,
@@ -100,7 +215,14 @@
     "grafana_healthy": true,
     "grafana_dashboard_loaded": true,
     "grafana_datasource_query_ok": true,
-    "collector_received_spans": true
+    "collector_received_spans": true,
+    "grafana_alerts_dashboard_loaded": true,
+    "alertmanager_ha_peers": true,
+    "alertmanager_ha_both_see_alert": true,
+    "email_delivered": true,
+    "dingtalk_forward_ok": true,
+    "tempo_trace_persisted": true,
+    "tail_sampling_active": true
   },
   "passed": true
 }

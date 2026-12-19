@@ -1,18 +1,27 @@
-# Alertmanager 配置：把告警通过 webhook 真正投递到 alert-sink 服务（compose 内）。
-# 接真实邮件/钉钉/企微时，把 webhook_configs 换成对应 receiver 即可。
+# Alertmanager 配置：
+# - receiver fridgechef-notify 同时投递 webhook（alert-sink）与邮件（SMTP → mailpit 本地收件器）；
+# - 两个 Alertmanager 实例组成 gossip 集群（compose 中的 alertmanager / alertmanager2，见 docker-compose.yml 的 --cluster.*）。
 global:
   resolve_timeout: 1m
 
 route:
-  receiver: fridgechef-webhook
+  receiver: fridgechef-notify
   group_by: ["alertname"]
   group_wait: 3s
   group_interval: 10s
   repeat_interval: 1h
 
 receivers:
-  - name: fridgechef-webhook
+  - name: fridgechef-notify
     webhook_configs:
       - url: http://alert-sink:19094/fridgechef-alert
         send_resolved: true
         max_alerts: 0
+    email_configs:
+      - to: ops@fridgechef.local
+        from: alertmanager@fridgechef.local
+        smarthost: mail-sink:1025
+        require_tls: false
+        send_resolved: true
+        headers:
+          Subject: "[FridgeChef] {{ .Status | toUpper }}: {{ .CommonLabels.alertname }}"

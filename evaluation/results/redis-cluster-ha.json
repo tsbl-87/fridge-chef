@@ -1,0 +1,82 @@
+{
+  "generated_at": "2026-12-19T08:40:33+00:00",
+  "initial": {
+    "masters": [
+      7001,
+      7003,
+      7002
+    ],
+    "replicas": [
+      7004,
+      7006,
+      7005
+    ],
+    "master_count": 3,
+    "replica_count": 3,
+    "total_slots": 16384,
+    "masters_with_replica": 3
+  },
+  "failover": {
+    "master_port": 7001,
+    "replica_port": 7006,
+    "elapsed_s": 0.53,
+    "swapped": true,
+    "topology_after": {
+      "masters": [
+        7003,
+        7002,
+        7006
+      ],
+      "replicas": [
+        7001,
+        7005,
+        7004
+      ],
+      "master_count": 3,
+      "replica_count": 3,
+      "total_slots": 16384,
+      "masters_with_replica": 3
+    },
+    "limiter_after_ok": true
+  },
+  "reshard": {
+    "from_port": 7003,
+    "to_port": 7002,
+    "from_slots_before": 5461,
+    "to_slots_before": 5462,
+    "from_slots_after": 4461,
+    "to_slots_after": 6462,
+    "slots_moved": 1000,
+    "returncode": 0,
+    "stdout_tail": "11909 from 127.0.0.1:7003 to 127.0.0.1:7002: \nMoving slot 11910 from 127.0.0.1:7003 to 127.0.0.1:7002: \nMoving slot 11911 from 127.0.0.1:7003 to 127.0.0.1:7002: \nMoving slot 11912 from 127.0.0.1:7003 to 127.0.0.1:7002: \nMoving slot 11913 from 127.0.0.1:7003 to 127.0.0.1:7002: \nMoving slot 11914 from 127.0.0.1:7003 to 127.0.0.1:7002: \nMoving slot 11915 from 127.0.0.1:7003 to 127.0.0.1:7002: \nMoving slot 11916 from 127.0.0.1:7003 to 127.0.0.1:7002: \nMoving slot 11917 from 127.0.0.1:7003 to 127.0.0.1:7002: \nMoving slot 11918 from 127.0.0.1:7003 to 127.0.0.1:7002: \nMoving slot 11919 from 127.0.0.1:7003 to 127.0.0.1:7002: \nMoving slot 11920 from 127.0.0.1:7003 to 127.0.0.1:7002: \nMoving slot 11921 from 127.0.0.1:7003 to 127.0.0.1:7002: \nMoving slot 11922 from 127.0.0.1:7003 to 127.0.0.1:7002: \n",
+    "stderr_tail": "",
+    "topology_after": {
+      "masters": [
+        7006,
+        7003,
+        7002
+      ],
+      "replicas": [
+        7001,
+        7004,
+        7005
+      ],
+      "master_count": 3,
+      "replica_count": 3,
+      "total_slots": 16384,
+      "masters_with_replica": 3
+    },
+    "limiter_after_ok": true
+  },
+  "checks": {
+    "initial_3_masters_3_replicas": true,
+    "initial_every_master_has_replica": true,
+    "failover_replica_promoted": true,
+    "failover_still_3_masters": true,
+    "limiter_works_after_failover": true,
+    "reshard_command_ok": true,
+    "slots_total_still_16384": true,
+    "limiter_works_after_reshard": true
+  },
+  "passed": true
+}

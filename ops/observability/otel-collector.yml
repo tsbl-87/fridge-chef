@@ -1,5 +1,6 @@
-# OpenTelemetry Collector（core 发行版）最小配置：OTLP/HTTP + OTLP/gRPC 接收 → batch → debug 输出。
-# 收到的 span 计数可在 collector 自身指标 18888/metrics 的 otelcol_receiver_accepted_spans 查看。
+# OpenTelemetry Collector（contrib 发行版，含 tail_sampling processor）。
+# 链路：OTLP/HTTP + OTLP/gRPC 接收 → tail_sampling（错误/慢请求全留，其余 50% 概率采样）→ batch
+#       → OTLP gRPC 写 Tempo（本地持久存储）+ debug 打到日志。
 receivers:
   otlp:
     protocols:
@@ -9,10 +10,32 @@ receivers:
         endpoint: 0.0.0.0:4317
 
 processors:
+  tail_sampling:
+    decision_wait: 3s
+    num_traces: 50000
+    expected_new_traces_per_sec: 100
+    policies:
+      - name: errors
+        type: status_code
+        status_code:
+          status_codes: [ERROR]
+      - name: slow-requests
+        type: latency
+        latency:
+          threshold_ms: 500
+      - name: baseline
+        type: probabilistic
+        probabilistic:
+          sampling_percentage: 50
+
   batch:
     timeout: 2s
 
 exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
   debug:
     verbosity: basic
 
@@ -20,8 +43,8 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [batch]
-      exporters: [debug]
+      processors: [tail_sampling, batch]
+      exporters: [otlp/tempo, debug]
   telemetry:
     metrics:
       level: detailed

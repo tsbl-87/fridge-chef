@@ -1,0 +1,115 @@
+{
+  "generated_at": "2026-12-19T08:53:59+00:00",
+  "scope": "multi-container on ONE host (network-isolated load nodes); NOT physical multi-host",
+  "notes": "容器共享宿主内核/网卡，仅网络命名空间隔离；真正多机需要第二台物理机/云主机。",
+  "nodes_requested": 4,
+  "concurrency_per_node": 4,
+  "duration_s": 12.0,
+  "target_from_nodes": "http://host.docker.internal:8000",
+  "app_from_host": "http://127.0.0.1:8000",
+  "wall_elapsed_s": 13.55,
+  "nodes_ok": 4,
+  "total_requests": 3278,
+  "total_errors": 0,
+  "throughput_rps": 271.6,
+  "node_elapsed_s": 12.07,
+  "status_counts": {
+    "200": 3278
+  },
+  "nodes": [
+    {
+      "node": 0,
+      "ok": true,
+      "returncode": 0,
+      "result": {
+        "requests": 818,
+        "errors": 0,
+        "elapsed_s": 12.05,
+        "throughput_rps": 67.9,
+        "latency_ms": {
+          "p50": 60.0,
+          "p95": 78.1,
+          "p99": 126.7,
+          "max": 175.0
+        },
+        "status_counts": {
+          "200": 818
+        },
+        "input_has_token": true
+      },
+      "stderr_tail": ""
+    },
+    {
+      "node": 1,
+      "ok": true,
+      "returncode": 0,
+      "result": {
+        "requests": 820,
+        "errors": 0,
+        "elapsed_s": 12.07,
+        "throughput_rps": 67.9,
+        "latency_ms": {
+          "p50": 60.1,
+          "p95": 76.7,
+          "p99": 125.3,
+          "max": 154.9
+        },
+        "status_counts": {
+          "200": 820
+        },
+        "input_has_token": true
+      },
+      "stderr_tail": ""
+    },
+    {
+      "node": 2,
+      "ok": true,
+      "returncode": 0,
+      "result": {
+        "requests": 820,
+        "errors": 0,
+        "elapsed_s": 12.03,
+        "throughput_rps": 68.2,
+        "latency_ms": {
+          "p50": 60.0,
+          "p95": 76.1,
+          "p99": 112.4,
+          "max": 170.1
+        },
+        "status_counts": {
+          "200": 820
+        },
+        "input_has_token": true
+      },
+      "stderr_tail": ""
+    },
+    {
+      "node": 3,
+      "ok": true,
+      "returncode": 0,
+      "result": {
+        "requests": 820,
+        "errors": 0,
+        "elapsed_s": 12.04,
+        "throughput_rps": 68.1,
+        "latency_ms": {
+          "p50": 60.5,
+          "p95": 77.7,
+          "p99": 125.3,
+          "max": 166.8
+        },
+        "status_counts": {
+          "200": 820
+        },
+        "input_has_token": true
+      },
+      "stderr_tail": ""
+    }
+  ],
+  "checks": {
+    "all_nodes_ok": true,
+    "no_errors": true,
+    "multiple_nodes": true
+  },
+  "passed": true
+}

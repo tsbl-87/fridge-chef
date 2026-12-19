@@ -1,0 +1,22 @@
+{
+  "generated_at": "2026-12-19T08:53:11+00:00",
+  "grafana": "http://127.0.0.1:13000",
+  "screenshots": [
+    {
+      "uid": "fridgechef-overview",
+      "title": "运行概览",
+      "url": "http://127.0.0.1:13000/d/fridgechef-overview/fridgechef-overview?orgId=1&kiosk&from=now-5m&to=now",
+      "page_title": "FridgeChef 运行概览 - FridgeChef - Dashboards - Grafana",
+      "path": "docs/screenshots/grafana/fridgechef-overview.png",
+      "bytes": 93710
+    },
+    {
+      "uid": "fridgechef-alerts",
+      "title": "告警",
+      "url": "http://127.0.0.1:13000/d/fridgechef-alerts/fridgechef-alerts?orgId=1&kiosk&from=now-5m&to=now",
+      "page_title": "FridgeChef 告警 - FridgeChef - Dashboards - Grafana",
+      "path": "docs/screenshots/grafana/fridgechef-alerts.png",
+      "bytes": 74407
+    }
+  ]
+}

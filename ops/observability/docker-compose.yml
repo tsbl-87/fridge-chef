@@ -39,6 +39,8 @@ services:
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
+      - --cluster.listen-address=0.0.0.0:9094
+      - --cluster.peer=alertmanager2:9094
     volumes:
       - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager-data:/alertmanager
@@ -46,6 +48,32 @@ services:
       - "19093:9093"
     depends_on:
       - alert-sink
+      - mail-sink
+
+  alertmanager2:
+    image: ${ALERTMANAGER_IMAGE:-prom/alertmanager:latest}
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --cluster.listen-address=0.0.0.0:9094
+      - --cluster.peer=alertmanager:9094
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager2-data:/alertmanager
+    ports:
+      - "19095:9093"
+    depends_on:
+      - alert-sink
+      - mail-sink
+
+  mail-sink:
+    # 自带的极简 SMTP 收件器 + 查看 API（不依赖 Mailpit 镜像；只用于本地验收）
+    image: ${PYTHON_IMAGE:-python:3.12-alpine}
+    command: ["python", "/app/mail_sink.py"]
+    volumes:
+      - ./mail_sink.py:/app/mail_sink.py:ro
+    ports:
+      - "18026:8025"
 
   alert-sink:
     image: ${PYTHON_IMAGE:-python:3.12-alpine}
@@ -53,6 +81,8 @@ services:
     environment:
       ALERT_SINK_PORT: "19094"
       ALERT_SINK_FILE: "/data/alerts.jsonl"
+      # 默认转发到自身 /dingtalk-mock 本地假端点；接真实钉钉群机器人就换成它的完整 webhook 地址（含 access_token）
+      DINGTALK_WEBHOOK_URL: "${DINGTALK_WEBHOOK_URL:-http://alert-sink:19094/dingtalk-mock}"
     volumes:
       - ./alert_sink.py:/app/alert_sink.py:ro
       - alert-sink-data:/data
@@ -60,7 +90,7 @@ services:
       - "19094:19094"
 
   otel-collector:
-    image: ${OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector:latest}
+    image: ${OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector-contrib:latest}
     command:
       - --config=/etc/otelcol/config.yaml
     volumes:
@@ -69,6 +99,18 @@ services:
       - "14318:4318"
       - "14317:4317"
       - "18888:8888"
+    depends_on:
+      - tempo
+
+  tempo:
+    image: ${TEMPO_IMAGE:-grafana/tempo:latest}
+    command:
+      - -config.file=/etc/tempo.yml
+    volumes:
+      - ./tempo.yml:/etc/tempo.yml:ro
+      - tempo-data:/var/tempo
+    ports:
+      - "13200:3200"
 
   grafana:
     image: ${GRAFANA_IMAGE:-grafana/grafana:latest}
@@ -86,9 +128,12 @@ services:
       - "13000:3000"
     depends_on:
       - prometheus
+      - tempo
 
 volumes:
   prometheus-data:
   alertmanager-data:
+  alertmanager2-data:
   alert-sink-data:
   grafana-data:
+  tempo-data:
