@@ -27,6 +27,7 @@ from app.routers.me import router as me_router
 from app.routers.metrics import router as metrics_router
 from app.routers.pantry import router as pantry_router
 from app.routers.profile import router as profile_router
+from app.routers.recipe_rag import router as recipe_rag_router
 from app.routers.recipes import router as recipes_router
 from app.routers.reminders import router as reminders_router
 from app.routers.shopping import router as shopping_router
@@ -149,6 +150,7 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(auth_router)
 app.include_router(pantry_router)
 app.include_router(recipes_router)
+app.include_router(recipe_rag_router)
 app.include_router(cook_history_router)
 app.include_router(shopping_router)
 app.include_router(chat_router)
