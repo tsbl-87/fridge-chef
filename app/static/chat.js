@@ -2,7 +2,6 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const TOKEN_KEY = "fridgechef_token";
 
   const authPanel = $("authPanel");
   const chatPanel = $("chatPanel");
@@ -42,7 +41,6 @@
   let mode = "login";
   let busy = false;
   let imageBusy = false;
-  let token = localStorage.getItem(TOKEN_KEY) || "";
   let voiceTranscript = "";
   let voiceState = "idle";
   let localStream = null;
@@ -86,7 +84,8 @@
   }
 
   function authHeaders() {
-    return { Authorization: "Bearer " + token };
+    // 会话在 HttpOnly Cookie 里；auth-session.js 统一补 CSRF 头并处理 401 自动刷新。
+    return {};
   }
 
   function normalizePromptList(raw) {
@@ -265,12 +264,6 @@
     if (recommendationRotator) recommendationRotator.hidden = true;
     renderQuickPrompts();
     renderSidebarPrompts();
-    if (!token) {
-      suggestionState = "empty";
-      renderQuickPrompts();
-      renderSidebarPrompts();
-      return;
-    }
     try {
       const response = await fetch("/api/chat/suggestions", {
         headers: authHeaders(),
@@ -316,9 +309,7 @@
   }
 
   function showAuth() {
-    token = "";
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem("fridgechef_refresh_token");
+    if (window.fridgechefAuth) window.fridgechefAuth.clear(); // 只清旧版 localStorage 遗留；Cookie 由服务端登出清除
     abortVoiceInput();
     stopSpeaking();
     resetHomeSuggestions();
@@ -801,9 +792,8 @@
         authError.textContent = errorText(data);
         return;
       }
-      token = data.access_token;
-      localStorage.setItem(TOKEN_KEY, token);
-      if (data.refresh_token) localStorage.setItem("fridgechef_refresh_token", data.refresh_token);
+      // 登录响应已 Set-Cookie（HttpOnly access + refresh）；不在 JS 里保存任何 token。
+      if (window.fridgechefAuth) window.fridgechefAuth.clear();
       usernameInput.value = "";
       passwordInput.value = "";
       await showChat((data.user && data.user.username) || username);
@@ -946,10 +936,6 @@
       addMessage("assistant", "图片不能超过 8 MB。");
       return;
     }
-    if (!token) {
-      addMessage("assistant", "请先登录，再发送图片。");
-      return;
-    }
     imageBusy = true;
     addMessage("user", "发送了一张图片");
     const bubble = addMessage("assistant", "正在看这张图片…");
@@ -986,7 +972,6 @@
   }
 
   async function checkToken() {
-    if (!token) return;
     try {
       const response = await fetch("/api/auth/me", { headers: authHeaders() });
       if (!response.ok) {
@@ -1118,23 +1103,13 @@
   if (topbarNewChatBtn) topbarNewChatBtn.addEventListener("click", startNewChat);
 
   logoutBtn.addEventListener("click", async () => {
-    const previousToken = localStorage.getItem(TOKEN_KEY) || token;
-    const previousRefresh = localStorage.getItem("fridgechef_refresh_token") || "";
     showAuth();
     setMode("login");
-    if (previousToken) {
-      try {
-        await fetch("/api/auth/logout", {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer " + previousToken,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(previousRefresh ? { refresh_token: previousRefresh } : {}),
-        });
-      } catch (_error) {
-        // The local session is already cleared; retrying logout later is harmless.
-      }
+    try {
+      // Cookie 会话由服务端撤销并清 Cookie；旧版 localStorage token 已被 showAuth 清掉。
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch (_error) {
+      // The local session is already cleared; retrying logout later is harmless.
     }
   });
 

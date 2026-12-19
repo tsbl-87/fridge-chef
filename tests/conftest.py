@@ -11,6 +11,9 @@ os.environ.setdefault(
 )
 # 默认关闭限流，避免大量注册/登录用例互相污染；限流单测会自行打开。
 os.environ.setdefault("RATE_LIMIT_ENABLED", "0")
+# 默认关闭 Cookie 会话，避免 TestClient 把注册/登录响应的 Cookie 带进后续"未登录"断言；
+# Cookie 专项测试自行打开 settings.auth_cookie_enabled。
+os.environ.setdefault("AUTH_COOKIE_ENABLED", "0")
 
 
 @pytest.fixture(autouse=True, scope="session")

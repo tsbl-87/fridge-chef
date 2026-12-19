@@ -150,14 +150,21 @@ def rotate_refresh_token(session: Session, raw_token: str) -> tuple[User, str, s
     return user, new_raw, row.family_id
 
 
-def revoke_by_raw_token(session: Session, user_id: int, raw_token: str) -> int:
-    """登出时撤销给定刷新令牌所在的整条轮换链（仅限本人）。"""
+def revoke_by_raw_token(
+    session: Session, raw_token: str, *, user_id: int | None = None
+) -> int:
+    """撤销给定刷新令牌所在的整条轮换链。
+
+    user_id 不为 None 时仅允许本人（登出时防拿别人的 refresh 撤销对方会话）；
+    为 None 用于「只有 Cookie 里的 refresh、access 已过期」的登出场景——
+    持有原始令牌本身即证明。
+    """
     row = session.exec(
         select(RefreshToken).where(
             RefreshToken.token_hash == hash_refresh_token(raw_token)
         )
     ).first()
-    if row is None or row.user_id != user_id:
+    if row is None or (user_id is not None and row.user_id != user_id):
         return 0
     return revoke_refresh_family(session, row.family_id)
 

@@ -1,4 +1,4 @@
-"""P1-2 前端契约：auth-session.js 接入 8 个页面，登录保存 refresh、登出清理。"""
+"""T-120 前端契约：Cookie 会话适配脚本接入 8 个页面，页面脚本不再把 token 存 localStorage。"""
 
 from pathlib import Path
 
@@ -24,13 +24,16 @@ def _read(name: str) -> str:
 def test_auth_session_script_contract() -> None:
     text = _read("auth-session.js")
     for needle in (
-        "fridgechef_refresh_token",
+        "fridgechef_csrf",
+        "X-CSRF-Token",
+        "fridgechef_refresh_token",  # 仅用于清理旧版 localStorage 遗留
+        "fridgechef_token",
         "/api/auth/refresh",
         "window.fetch",
         "status !== 401",
         "refreshPromise",
-        "Authorization",
-        "clearTokens",
+        'credentials = "same-origin"',
+        "clearLegacy",
     ):
         assert needle in text, needle
 
@@ -42,19 +45,27 @@ def test_all_pages_load_auth_session_before_page_script() -> None:
         assert text.index("/static/auth-session.js") < text.index("/static/" + script), html
 
 
-def test_chat_stores_refresh_and_logout_sends_it() -> None:
+def test_page_scripts_no_longer_store_tokens_in_localstorage() -> None:
+    for script in PAGES.values():
+        text = _read(script)
+        assert "fridgechef_token" not in text, script
+        assert "fridgechef_refresh_token" not in text, script
+        assert "localStorage.setItem(TOKEN_KEY" not in text, script
+        assert 'Authorization: "Bearer "' not in text, script
+
+
+def test_chat_uses_cookie_session_and_logout_without_exposing_tokens() -> None:
     text = _read("chat.js")
-    assert 'localStorage.setItem("fridgechef_refresh_token", data.refresh_token)' in text
-    assert 'localStorage.removeItem("fridgechef_refresh_token")' in text
-    assert "previousRefresh" in text
-    assert 'refresh_token: previousRefresh' in text
-    # 登出要用刷新后的最新 access token，而不是页面加载时的旧变量。
-    assert "localStorage.getItem(TOKEN_KEY) || token" in text
+    assert "window.fridgechefAuth.clear()" in text
+    assert 'fetch("/api/auth/logout", { method: "POST" })' in text
+    assert "data.access_token" not in text
+    assert "data.refresh_token" not in text
 
 
-def test_settings_delete_account_clears_refresh_token() -> None:
+def test_settings_delete_account_clears_legacy_tokens() -> None:
     text = _read("settings.js")
-    assert 'localStorage.removeItem("fridgechef_refresh_token")' in text
+    assert "window.fridgechefAuth.clear()" in text
+    assert "localStorage.removeItem(TOKEN_KEY)" not in text
 
 
 def test_login_and_register_responses_carry_refresh_token() -> None:

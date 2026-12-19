@@ -2,8 +2,6 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const TOKEN_KEY = "fridgechef_token";
-  const token = localStorage.getItem(TOKEN_KEY) || "";
 
   const loading = $("myLoading");
   const errorBox = $("myError");
@@ -42,7 +40,6 @@
 
   async function api(path, options = {}) {
     const headers = new Headers(options.headers || {});
-    if (token) headers.set("Authorization", "Bearer " + token);
     if (options.body) headers.set("Content-Type", "application/json");
     let response;
     try {
@@ -153,10 +150,6 @@
     errorBox.hidden = true;
     content.hidden = true;
     setStatus("", "");
-    if (!token) {
-      showError("请先登录，再看你的菜谱。可以返回聊天页登录。");
-      return;
-    }
     try {
       const recipes = await api("/api/recipes/mine");
       state.recipes = Array.isArray(recipes) ? recipes : [];

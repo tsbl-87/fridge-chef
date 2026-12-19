@@ -1,61 +1,82 @@
-/* 会话刷新：access token 过期（401）时用 refresh token 换一对新令牌并重试原请求。
- * 登录 / 注册响应里的 refresh_token 由 chat.js 存入 localStorage；
- * 其它页面无需改 fetch 调用：这里统一把 Authorization 换成最新 access token。 */
+/* Cookie 会话适配（T-120）：
+ * - access / refresh 在 HttpOnly Cookie 里，JS 读不到、也不在 localStorage 里存 token。
+ * - 每个请求自动带 X-CSRF-Token（值取自可读的 fridgechef_csrf Cookie，double-submit）。
+ * - 401（登录/注册/刷新/登出端点除外）→ 单飞 POST /api/auth/refresh → 原请求重试一次。
+ * - 兼容迁移：localStorage 里若有旧版 fridgechef_token / fridgechef_refresh_token，
+ *   请求暂时以 Bearer 发送；刷新成功后清掉旧键，改用新 Cookie 会话。 */
 (function () {
   "use strict";
 
-  const ACCESS_KEY = "fridgechef_token";
-  const REFRESH_KEY = "fridgechef_refresh_token";
+  const LEGACY_ACCESS = "fridgechef_token";
+  const LEGACY_REFRESH = "fridgechef_refresh_token";
+  const CSRF_COOKIE = "fridgechef_csrf";
+  const CSRF_HEADER = "X-CSRF-Token";
   const originalFetch = window.fetch.bind(window);
   let refreshPromise = null;
 
-  function getAccess() {
-    try { return localStorage.getItem(ACCESS_KEY) || ""; } catch (_error) { return ""; }
+  function readCookie(name) {
+    const parts = document.cookie ? document.cookie.split("; ") : [];
+    for (const part of parts) {
+      const index = part.indexOf("=");
+      if (index > 0 && part.slice(0, index) === name) {
+        const raw = part.slice(index + 1);
+        try { return decodeURIComponent(raw); } catch (_error) { return raw; }
+      }
+    }
+    return "";
   }
-  function getRefresh() {
-    try { return localStorage.getItem(REFRESH_KEY) || ""; } catch (_error) { return ""; }
+  function legacyAccess() {
+    try { return localStorage.getItem(LEGACY_ACCESS) || ""; } catch (_error) { return ""; }
   }
-  function saveTokens(data) {
-    if (!data || !data.access_token) return false;
+  function legacyRefresh() {
+    try { return localStorage.getItem(LEGACY_REFRESH) || ""; } catch (_error) { return ""; }
+  }
+  function clearLegacy() {
     try {
-      localStorage.setItem(ACCESS_KEY, data.access_token);
-      if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
-    } catch (_error) { /* 存储不可用时只影响刷新令牌的持久化 */ }
-    return true;
-  }
-  function clearTokens() {
-    try {
-      localStorage.removeItem(ACCESS_KEY);
-      localStorage.removeItem(REFRESH_KEY);
+      localStorage.removeItem(LEGACY_ACCESS);
+      localStorage.removeItem(LEGACY_REFRESH);
     } catch (_error) { /* ignore */ }
   }
 
+  function prepare(input, init) {
+    const options = init ? Object.assign({}, init) : {};
+    const headers = new Headers(options.headers || {});
+    headers.delete("Authorization");
+    const legacy = legacyAccess();
+    if (legacy) headers.set("Authorization", "Bearer " + legacy);
+    const csrf = readCookie(CSRF_COOKIE);
+    if (csrf) headers.set(CSRF_HEADER, csrf);
+    options.headers = headers;
+    options.credentials = "same-origin";
+    return [input, options];
+  }
+
   async function doRefresh() {
-    const refreshToken = getRefresh();
-    if (!refreshToken) return "";
+    const legacy = legacyRefresh();
+    const headers = {};
+    const csrf = readCookie(CSRF_COOKIE);
+    if (csrf) headers[CSRF_HEADER] = csrf;
+    const options = { method: "POST", headers: headers, credentials: "same-origin" };
+    if (legacy) {
+      // 旧版 localStorage 会话带着 refresh token 迁移到 Cookie。
+      headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify({ refresh_token: legacy });
+    }
     try {
-      const response = await originalFetch("/api/auth/refresh", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh_token: refreshToken }),
-      });
+      const response = await originalFetch("/api/auth/refresh", options);
       if (!response.ok) {
-        clearTokens();
-        return "";
+        clearLegacy();
+        return false;
       }
-      const data = await response.json().catch(() => null);
-      if (!data || !data.access_token) {
-        clearTokens();
-        return "";
-      }
-      saveTokens(data);
-      return data.access_token;
+      // 新 Cookie 已由响应写入；旧版 localStorage token 不再使用。
+      clearLegacy();
+      return true;
     } catch (_error) {
-      return "";
+      return false;
     }
   }
 
-  function refreshAccessToken() {
+  function refreshSession() {
     if (!refreshPromise) {
       refreshPromise = doRefresh().finally(() => { refreshPromise = null; });
     }
@@ -73,32 +94,18 @@
 
   window.fetch = async function fridgechefFetch(input, init) {
     const url = typeof input === "string" ? input : (input && input.url) || "";
-    const options = init ? Object.assign({}, init) : {};
-    if (options.headers) {
-      const headers = new Headers(options.headers);
-      if (headers.has("Authorization")) {
-        const latest = getAccess();
-        if (latest) headers.set("Authorization", "Bearer " + latest);
-      }
-      options.headers = headers;
-    }
-    const firstResponse = await originalFetch(input, options);
+    const first = prepare(input, init);
+    const firstResponse = await originalFetch(first[0], first[1]);
     if (firstResponse.status !== 401 || skipsRefresh(url)) return firstResponse;
-    const headers = options.headers instanceof Headers
-      ? options.headers
-      : new Headers(options.headers || {});
-    if (!headers.has("Authorization")) return firstResponse;
-    const newAccess = await refreshAccessToken();
-    if (!newAccess) return firstResponse;
-    headers.set("Authorization", "Bearer " + newAccess);
-    return originalFetch(input, Object.assign({}, options, { headers: headers }));
+    const refreshed = await refreshSession();
+    if (!refreshed) return firstResponse;
+    const retry = prepare(input, init);
+    return originalFetch(retry[0], retry[1]);
   };
 
   window.fridgechefAuth = {
-    save: saveTokens,
-    clear: clearTokens,
-    refresh: refreshAccessToken,
-    getAccess: getAccess,
-    getRefresh: getRefresh,
+    clear: clearLegacy,
+    refresh: refreshSession,
+    readCookie: readCookie,
   };
 })();

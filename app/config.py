@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 30
     # 过期 token 清理间隔（秒）；0 = 只做启动时清理、不起后台循环
     token_cleanup_interval_seconds: int = 3600
+    # 浏览器会话 Cookie：登录/刷新写入 HttpOnly access+refresh 与可读 CSRF Cookie
+    auth_cookie_enabled: bool = True
+    # 生产 HTTPS 部署必须设为 1（本地 http 调试保持 0）
+    auth_cookie_secure: bool = False
 
     rate_limit_enabled: bool = True
     # database = SQLite 共享固定窗口（多 worker 可见、重启不清零）；memory = 进程内滑动窗口

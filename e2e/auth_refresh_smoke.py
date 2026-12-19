@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""P1-2 E2E：access 过期时浏览器自动刷新并重试；旧 refresh 复用被拒绝；登出撤销刷新链。"""
+"""T-120 E2E：HttpOnly Cookie 会话、CSRF、过期自动刷新、旧 refresh 复用与登出清 Cookie。"""
 
 import json
 import time
@@ -11,12 +11,14 @@ from playwright.sync_api import sync_playwright
 from _support import BASE
 
 
-def _api(method, path, body=None, token=None):
+def _api(method, path, body=None):
     data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
-    headers = {"Content-Type": "application/json"}
-    if token:
-        headers["Authorization"] = "Bearer " + token
-    request = urllib.request.Request(BASE + path, data=data, method=method, headers=headers)
+    request = urllib.request.Request(
+        BASE + path,
+        data=data,
+        method=method,
+        headers={"Content-Type": "application/json"},
+    )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             raw = response.read().decode("utf-8")
@@ -30,76 +32,74 @@ def _api(method, path, body=None, token=None):
         return exc.code, payload
 
 
-def main():
-    username = "refresh" + str(int(time.time() * 1000))[-8:]
-    status, registered = _api(
-        "POST", "/api/auth/register", {"username": username, "password": "secret123"}
-    )
-    assert status == 201, registered
-    original_refresh = registered["refresh_token"]
-    assert original_refresh
+def _cookie_map(context):
+    return {cookie["name"]: cookie for cookie in context.cookies(BASE)}
 
+
+def main():
+    username = "cookie" + str(int(time.time() * 1000))[-8:]
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        page.goto(BASE + "/ui", wait_until="networkidle")
+        page.fill("#username", username)
+        page.fill("#password", "secret123")
+        page.click("#registerTab")
+        page.click("#authSubmit")
+        page.wait_for_selector("#chatPanel:not([hidden])", timeout=15000)
 
-        # 1) 失效 access + 有效 refresh：页面加载 → 401 → 自动刷新 → 重试成功。
-        page = browser.new_page(viewport={"width": 1280, "height": 900})
-        page.add_init_script(
-            "localStorage.setItem('fridgechef_token', 'expired-access-token');"
-            "localStorage.setItem('fridgechef_refresh_token', %r);" % original_refresh
-        )
-        page.goto(BASE + "/ui/progress", wait_until="networkidle")
-        page.wait_for_selector("#progressPage:not([hidden])", timeout=15000)
-        tokens = page.evaluate(
-            "() => ({access: localStorage.getItem('fridgechef_token'),"
-            " refresh: localStorage.getItem('fridgechef_refresh_token')})"
-        )
-        assert tokens["access"] and tokens["access"] != "expired-access-token"
-        assert tokens["refresh"] and tokens["refresh"] != original_refresh
-        rotated_refresh = tokens["refresh"]
-        print("PASS: expired access auto-refreshed and progress page loaded")
-
-        # 2) 旧 refresh 再次出现（已被轮换）：复用检测 → 401 → 清空本地 token，页面提示登录过期。
-        page.goto(BASE + "/ui/progress", wait_until="networkidle")
-        page.wait_for_selector("#progressError:not([hidden])", timeout=15000)
-        error_text = page.locator("#progressErrorText").inner_text()
-        assert "登录已过期" in error_text, error_text
+        cookies = _cookie_map(context)
+        assert cookies["fridgechef_access"]["httpOnly"] is True
+        assert cookies["fridgechef_refresh"]["httpOnly"] is True
+        assert cookies["fridgechef_csrf"]["httpOnly"] is False
         assert page.evaluate("localStorage.getItem('fridgechef_token')") is None
         assert page.evaluate("localStorage.getItem('fridgechef_refresh_token')") is None
-        stale = _api("POST", "/api/auth/refresh", {"refresh_token": rotated_refresh})
-        assert stale[0] == 401, stale
-        print("PASS: reused refresh token rejected, rotated family revoked and local tokens cleared")
-        page.close()
+        original_refresh = cookies["fridgechef_refresh"]["value"]
+        print("PASS: register sets HttpOnly cookies and stores no token in localStorage")
 
-        # 3) 聊天页登录保存 refresh；过期后 reload 自动刷新；登出撤销刷新链。
-        page = browser.new_page(viewport={"width": 1280, "height": 900})
-        page.goto(BASE + "/ui", wait_until="networkidle")
+        # 1) 换掉 access Cookie 为坏值 → 401 → auth-session.js 用 CSRF 头刷新 → 重试成功。
+        context.add_cookies(
+            [{"name": "fridgechef_access", "value": "expired-access", "url": BASE}]
+        )
+        page.reload(wait_until="networkidle")
+        page.wait_for_selector("#chatPanel:not([hidden])", timeout=15000)
+        after = _cookie_map(context)
+        assert after["fridgechef_access"]["value"] != "expired-access"
+        assert after["fridgechef_refresh"]["value"] != original_refresh
+        print("PASS: expired access cookie auto-refreshed with CSRF and request retried")
+
+        # 2) Cookie 鉴权的写请求：没带 X-CSRF-Token → 403；带上可读 CSRF Cookie 的值 → 201。
+        csrf = after["fridgechef_csrf"]["value"]
+        without = context.request.post(BASE + "/api/pantry/items", data={"name": "鸡蛋"})
+        assert without.status == 403, without.status
+        accepted = context.request.post(
+            BASE + "/api/pantry/items",
+            data={"name": "鸡蛋"},
+            headers={"X-CSRF-Token": csrf},
+        )
+        assert accepted.status == 201, accepted.status
+        print("PASS: cookie POST requires X-CSRF-Token (403 without, 201 with)")
+
+        # 3) 旧的已轮换 refresh 再用 → 复用检测 401，并让该用户现有 access 全部失效。
+        status, body = _api("POST", "/api/auth/refresh", {"refresh_token": original_refresh})
+        assert status == 401, (status, body)
+        page.reload(wait_until="networkidle")
+        page.wait_for_selector("#authPanel:not([hidden])", timeout=15000)
+        print("PASS: reused refresh rejected; browser session invalidated on next load")
+
+        # 4) 重新登录 → 登出 → 三枚 Cookie 全被服务端清掉。
         page.fill("#username", username)
         page.fill("#password", "secret123")
         page.click("#authSubmit")
         page.wait_for_selector("#chatPanel:not([hidden])", timeout=15000)
-        saved_refresh = page.evaluate("localStorage.getItem('fridgechef_refresh_token')")
-        assert saved_refresh, "login did not persist refresh token"
-        print("PASS: login response refresh token saved")
-
-        page.evaluate("localStorage.setItem('fridgechef_token', 'expired-access-token')")
-        page.reload(wait_until="networkidle")
-        page.wait_for_selector("#chatPanel:not([hidden])", timeout=15000)
-        after_reload = page.evaluate(
-            "() => ({access: localStorage.getItem('fridgechef_token'),"
-            " refresh: localStorage.getItem('fridgechef_refresh_token')})"
-        )
-        assert after_reload["access"] and after_reload["access"] != "expired-access-token"
-        assert after_reload["refresh"] and after_reload["refresh"] != saved_refresh
-        print("PASS: chat page auto-refreshed on reload")
-
+        assert _cookie_map(context).get("fridgechef_access")
         page.click("#logoutBtn")
         page.wait_for_selector("#authPanel:not([hidden])", timeout=10000)
-        assert page.evaluate("localStorage.getItem('fridgechef_token')") is None
-        assert page.evaluate("localStorage.getItem('fridgechef_refresh_token')") is None
-        revoked = _api("POST", "/api/auth/refresh", {"refresh_token": after_reload["refresh"]})
-        assert revoked[0] == 401, revoked
-        print("PASS: logout cleared tokens and revoked the refresh family")
+        remaining = _cookie_map(context)
+        for name in ("fridgechef_access", "fridgechef_refresh", "fridgechef_csrf"):
+            assert name not in remaining, (name, remaining.get(name))
+        print("PASS: logout cleared access / refresh / csrf cookies")
 
         browser.close()
 

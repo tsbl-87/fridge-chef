@@ -16,7 +16,7 @@ python scripts/run_e2e.py
 
 | 文件 | 覆盖 |
 |---|---|
-| `auth_refresh_smoke.py` | access 过期自动刷新重试、旧 refresh 复用被拒、聊天页登录/重载刷新/登出撤销刷新链 |
+| `auth_refresh_smoke.py` | HttpOnly Cookie 会话、localStorage 无 token、access 过期自动刷新重试、CSRF 403/放行、旧 refresh 复用被拒、登出清三枚 Cookie |
 | `cooking_smoke.py` | 菜谱烹饪引导、30 秒倒计时、文字答疑、375px |
 | `favorites_smoke.py` | 收藏分组、备注、取消收藏 |
 | `fitness_acceptance_smoke.py` | 健身目标、热量/蛋白卡、推荐与免责声明 |

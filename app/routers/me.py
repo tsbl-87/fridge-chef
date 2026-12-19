@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete
 from sqlmodel import Session, select
@@ -29,6 +29,7 @@ from app.models import (
 )
 from app.security import verify_password
 from app.services.ai_usage import usage_summary
+from app.services.auth_cookies import clear_auth_cookies
 
 router = APIRouter(prefix="/api/me", tags=["me"])
 
@@ -111,6 +112,7 @@ def my_ai_usage(
 @router.delete("", status_code=204, summary="删除我的账号及个人数据（需要当前密码）")
 def delete_my_account(
     payload: DeleteAccountRequest,
+    response: Response,
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> None:
@@ -145,3 +147,4 @@ def delete_my_account(
         session.exec(delete(Recipe).where(Recipe.owner_id == user_id))
     session.delete(current_user)
     session.commit()
+    clear_auth_cookies(response)

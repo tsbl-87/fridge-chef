@@ -2,8 +2,6 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const TOKEN_KEY = "fridgechef_token";
-  const token = localStorage.getItem(TOKEN_KEY) || "";
 
   const loadingBox = $("progressLoading");
   const errorBox = $("progressError");
@@ -148,7 +146,6 @@
 
   async function api(path, options = {}) {
     const headers = new Headers(options.headers || {});
-    if (token) headers.set("Authorization", "Bearer " + token);
     if (options.body) headers.set("Content-Type", "application/json");
     let response;
     try {
@@ -157,7 +154,7 @@
       throw new Error("网络开小差了，稍后再试。");
     }
     if (response.status === 401) {
-      throw new Error("登录已过期，请返回聊天页重新登录。");
+      throw new Error("请先登录或确认登录是否已过期，请返回聊天页重新登录。");
     }
     if (response.status === 204) return null;
     const data = await response.json().catch(() => null);
@@ -546,10 +543,6 @@
     loadingBox.hidden = false;
     errorBox.hidden = true;
     page.hidden = true;
-    if (!token) {
-      showError("请先登录，再查看今日进度。可以返回聊天页登录。");
-      return;
-    }
     try {
       const progress = await api("/api/fitness/progress");
       const date = progress.date || localDateString();

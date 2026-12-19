@@ -2,8 +2,6 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const TOKEN_KEY = "fridgechef_token";
-  const token = localStorage.getItem(TOKEN_KEY) || "";
 
   const loading = $("favoritesLoading");
   const errorBox = $("favoritesError");
@@ -50,7 +48,6 @@
 
   async function api(path, options = {}) {
     const headers = new Headers(options.headers || {});
-    if (token) headers.set("Authorization", "Bearer " + token);
     if (options.body) headers.set("Content-Type", "application/json");
     let response;
     try {
@@ -267,10 +264,6 @@
     loading.hidden = false;
     errorBox.hidden = true;
     content.hidden = true;
-    if (!token) {
-      showError("请先登录，再看你的收藏。可以返回聊天页登录。");
-      return;
-    }
     try {
       await refreshData();
       loading.hidden = true;

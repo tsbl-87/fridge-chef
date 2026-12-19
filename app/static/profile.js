@@ -2,8 +2,6 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const TOKEN_KEY = "fridgechef_token";
-  const token = localStorage.getItem(TOKEN_KEY) || "";
 
   const loadingBox = $("profileLoading");
   const errorBox = $("profileError");
@@ -197,13 +195,8 @@
 
   async function loadProfile() {
     setLoading();
-    if (!token) {
-      showError("请先登录，再填写健身档案。可以返回聊天页登录。");
-      return;
-    }
     try {
       const response = await fetch("/api/profile", {
-        headers: { Authorization: "Bearer " + token },
       });
       if (response.status === 401) {
         showError("登录已过期，请返回聊天页重新登录。");
@@ -251,7 +244,6 @@
       const response = await fetch("/api/profile", {
         method: "PUT",
         headers: {
-          Authorization: "Bearer " + token,
           "Content-Type": "application/json",
         },
         body: JSON.stringify(readPayload()),

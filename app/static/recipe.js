@@ -2,8 +2,6 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const TOKEN_KEY = "fridgechef_token";
-  const token = localStorage.getItem(TOKEN_KEY) || "";
 
   const recipeLoading = $("recipeLoading");
   const recipeError = $("recipeError");
@@ -262,7 +260,6 @@
   async function loadCookingGuide(recipeId) {
     try {
       const response = await fetch("/api/recipes/" + encodeURIComponent(recipeId) + "/cooking-guide", {
-        headers: { Authorization: "Bearer " + token },
       });
       if (!response.ok) throw new Error("cooking guide unavailable");
       renderCookingGuide(await response.json());
@@ -286,7 +283,6 @@
         {
           method: "POST",
           headers: {
-            Authorization: "Bearer " + token,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
@@ -340,7 +336,6 @@
     favoriteBtn.disabled = true;
     try {
       const response = await fetch("/api/recipes/favorites", {
-        headers: { Authorization: "Bearer " + token },
       });
       if (!response.ok) return;
       const favorites = await response.json();
@@ -358,13 +353,8 @@
       showError("菜谱编号不对，请返回聊天重新打开。");
       return;
     }
-    if (!token) {
-      showError("请先登录，再查看菜谱。");
-      return;
-    }
     try {
       const response = await fetch("/api/recipes/" + recipeId, {
-        headers: { Authorization: "Bearer " + token },
       });
       if (response.status === 401) {
         showError("登录已过期，请返回聊天重新登录。");
@@ -539,7 +529,6 @@
         {
           method: "POST",
           headers: {
-            Authorization: "Bearer " + token,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({ favorite: !isFavorite }),
