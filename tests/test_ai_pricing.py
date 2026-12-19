@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Generator
 
 import pytest
@@ -97,7 +98,11 @@ def test_http_ai_usage_and_prometheus_include_cost(api, monkeypatch) -> None:
     assert body["daily"]["estimated_cost_cny"] == pytest.approx(1.8)
     assert body["pricing"]["configured"] is True
     text = client.get("/api/metrics/prometheus", headers=headers).text
-    assert "fridgechef_ai_estimated_cost_cny_daily 1.8" in text
-    assert "fridgechef_ai_estimated_cost_cny_monthly 1.8" in text
+    assert re.search(
+        r'^fridgechef_ai_estimated_cost_cny_daily\{[^}]+\} 1\.8$', text, re.M
+    )
+    assert re.search(
+        r'^fridgechef_ai_estimated_cost_cny_monthly\{[^}]+\} 1\.8$', text, re.M
+    )
     snap = client.get("/api/me/ai-usage", headers=headers).json()
     assert snap["monthly"]["estimated_cost_cny"] == pytest.approx(1.8)

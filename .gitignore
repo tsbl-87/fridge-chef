@@ -24,6 +24,7 @@ e2e-artifacts/
 *.db
 *.sqlite
 *.sqlite3
+*.init.lock
 data/uploads/
 *.log
 

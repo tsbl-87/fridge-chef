@@ -1,0 +1,23 @@
+﻿{
+    "captured_at":  "2026-12-19T08:11:52.2324106Z",
+    "source":  "http://127.0.0.1:19094/alerts",
+    "count":  2,
+    "deliveries":  [
+                       {
+                           "received_at":  "2026-12-19T08:08:17+00:00",
+                           "status":  "firing",
+                           "alertname":  "FridgeChefRateLimitedSpike",
+                           "startsAt":  "2026-12-19T08:08:14.638Z",
+                           "endsAt":  "0001-01-01T00:00:00Z",
+                           "receiver":  "fridgechef-webhook"
+                       },
+                       {
+                           "received_at":  "2026-12-19T08:09:17+00:00",
+                           "status":  "resolved",
+                           "alertname":  "FridgeChefRateLimitedSpike",
+                           "startsAt":  "2026-12-19T08:08:14.638Z",
+                           "endsAt":  "2026-12-19T08:09:09.638Z",
+                           "receiver":  "fridgechef-webhook"
+                       }
+                   ]
+}

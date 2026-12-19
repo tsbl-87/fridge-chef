@@ -1,14 +1,18 @@
-# Alertmanager 最小配置：单组、单 receiver（默认 null receiver，不真发通知）。
-# 生产请把 receiver 换成 webhook / 邮件 / 钉钉等，并补全 route。
+# Alertmanager 配置：把告警通过 webhook 真正投递到 alert-sink 服务（compose 内）。
+# 接真实邮件/钉钉/企微时，把 webhook_configs 换成对应 receiver 即可。
 global:
   resolve_timeout: 1m
 
 route:
-  receiver: default
+  receiver: fridgechef-webhook
   group_by: ["alertname"]
   group_wait: 3s
   group_interval: 10s
   repeat_interval: 1h
 
 receivers:
-  - name: default
+  - name: fridgechef-webhook
+    webhook_configs:
+      - url: http://alert-sink:19094/fridgechef-alert
+        send_resolved: true
+        max_alerts: 0

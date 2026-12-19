@@ -1,11 +1,11 @@
 # FridgeChef 告警规则（Prometheus rule file）。
-# 说明：指标是「每个进程/worker 一份」，多 worker 时这些表达式要在抓取侧按 job 聚合；
-# 下面用 sum/increase 仅演示单实例阈值，上线多 worker 时请改成 sum by (...) 并按需调阈值。
+# 指标每个 worker 一份（sample 带 worker_id 标签，Prometheus 自动带 instance）；多 worker 用聚合：
+# 计数类用 sum(increase(...))，延迟分位用 max(...)；单 worker 时等价。
 groups:
   - name: fridgechef-availability
     rules:
       - alert: FridgeChefServerErrors
-        expr: increase(fridgechef_server_errors_total[1m]) > 0
+        expr: sum(increase(fridgechef_server_errors_total[1m])) > 0
         for: 0m
         labels:
           severity: warning
@@ -14,7 +14,7 @@ groups:
           description: "过去 1 分钟新增 {{ $value }} 个 5xx（进程内 server_errors 计数）。"
 
       - alert: FridgeChefHighLatencyP95
-        expr: fridgechef_request_duration_ms{quantile="0.95"} > 1000
+        expr: max(fridgechef_request_duration_ms{quantile="0.95"}) > 1000
         for: 30s
         labels:
           severity: warning
@@ -23,7 +23,7 @@ groups:
           description: "当前进程 p95={{ $value }}ms（样本为进程内最近 2000 次请求）。"
 
       - alert: FridgeChefRateLimitedSpike
-        expr: increase(fridgechef_rate_limited_total[1m]) > 5
+        expr: sum(increase(fridgechef_rate_limited_total[1m])) > 5
         for: 0m
         labels:
           severity: warning
@@ -34,7 +34,7 @@ groups:
   - name: fridgechef-llm
     rules:
       - alert: FridgeChefLLMErrors
-        expr: increase(fridgechef_llm_errors_total[1m]) > 2
+        expr: sum(increase(fridgechef_llm_errors_total[1m])) > 2
         for: 0m
         labels:
           severity: warning
@@ -43,7 +43,7 @@ groups:
           description: "过去 1 分钟按类型统计的 LLM 失败合计 {{ $value }} 次（可能已走本地兜底）。"
 
       - alert: FridgeChefLLMTokenSurge
-        expr: increase(fridgechef_llm_tokens_total{kind="prompt"}[5m]) > 100000
+        expr: sum(increase(fridgechef_llm_tokens_total{kind="prompt"}[5m])) > 100000
         for: 0m
         labels:
           severity: info

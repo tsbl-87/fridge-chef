@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from collections import Counter, deque
@@ -32,6 +33,9 @@ class Metrics:
     def __init__(self, max_samples: int = 2000) -> None:
         self._lock = threading.Lock()
         self._started = time.monotonic()
+        self._pid = os.getpid()
+        # 多 worker（同端口、多个进程）时用来区分 Prometheus series；可用 env 显式指定。
+        self._worker_id = os.environ.get("FRIDGECHEF_WORKER_ID") or str(self._pid)
         self._max_samples = max_samples
         self._duration_samples: deque[float] = deque(maxlen=max_samples)
         self._requests_total = 0
@@ -126,6 +130,7 @@ class Metrics:
                     ),
                 },
                 "scope": "process-local",
+                "process": {"pid": self._pid, "worker_id": self._worker_id},
             }
 
     def reset(self) -> None:
@@ -153,6 +158,15 @@ def _label(value: Any) -> str:
 def prometheus_text(snapshot: dict[str, Any]) -> str:
     """把 metrics.snapshot()（可带 ai_budget）渲染成 Prometheus text 0.0.4。"""
     lines: list[str] = []
+    process = snapshot.get("process") or {}
+    worker_label = f'worker_id="{_label(process.get("worker_id", "unknown"))}"'
+
+    def with_worker(labels: str) -> str:
+        if not labels:
+            return "{" + worker_label + "}"
+        if labels.endswith("}"):
+            return labels[:-1] + "," + worker_label + "}"
+        return labels
 
     def family(name: str, help_text: str, kind: str, samples: list[tuple[str, Any]]) -> None:
         lines.append(f"# HELP {name} {help_text}")
@@ -160,7 +174,7 @@ def prometheus_text(snapshot: dict[str, Any]) -> str:
         for labels, value in samples:
             if value is None:
                 continue
-            lines.append(f"{name}{labels} {value}")
+            lines.append(f"{name}{with_worker(labels)} {value}")
 
     requests = snapshot.get("requests") or {}
     family(
@@ -247,10 +261,32 @@ def prometheus_text(snapshot: dict[str, Any]) -> str:
         [("", snapshot.get("uptime_seconds", 0))],
     )
     budget = snapshot.get("ai_budget") or {}
+    model_token_samples: list[tuple[str, Any]] = []
+    model_cost_samples: list[tuple[str, Any]] = []
     for window in ("daily", "monthly"):
         status = budget.get(window) or {}
         if not status:
             continue
+        for row in status.get("by_model") or []:
+            model_label = _label(row.get("model", "unknown"))
+            model_token_samples.extend(
+                [
+                    (
+                        f'{{window="{window}",model="{model_label}",kind="prompt"}}',
+                        row.get("prompt_tokens", 0),
+                    ),
+                    (
+                        f'{{window="{window}",model="{model_label}",kind="completion"}}',
+                        row.get("completion_tokens", 0),
+                    ),
+                ]
+            )
+            model_cost_samples.append(
+                (
+                    f'{{window="{window}",model="{model_label}"}}',
+                    row.get("estimated_cost_cny", 0),
+                )
+            )
         family(
             f"fridgechef_ai_tokens_used_{window}",
             f"Current user's AI tokens used in the {window} window (persistent ledger).",
@@ -280,6 +316,20 @@ def prometheus_text(snapshot: dict[str, Any]) -> str:
             f"Rough estimated LLM cost in CNY for the user's {window} window (0 when prices unset).",
             "gauge",
             [("", status.get("estimated_cost_cny", 0))],
+        )
+    if model_token_samples:
+        family(
+            "fridgechef_ai_model_tokens_total",
+            "Current user's AI tokens by model, window and kind (persistent ledger).",
+            "gauge",
+            model_token_samples,
+        )
+    if model_cost_samples:
+        family(
+            "fridgechef_ai_model_estimated_cost_cny",
+            "Rough estimated LLM cost in CNY by model (0 when prices unset).",
+            "gauge",
+            model_cost_samples,
         )
     lines.append("")
     return "\n".join(lines)

@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     # 例：http://127.0.0.1:4318/v1/traces；留空则只建 span 不导出
     otel_exporter_otlp_endpoint: str = ""
     otel_exporter_timeout_seconds: float = 5.0
+    # 根 span 采样比例 0~1（1=全采样；ParentBased：有上游 traceparent 时跟随上游的 sampled 决定）
+    otel_sample_ratio: float = 1.0
     # /api/metrics/prometheus 的抓取令牌（Prometheus 用 Authorization: Bearer <token>，不需要用户登录）
     metrics_scrape_token: str = ""
 
@@ -69,6 +71,8 @@ class Settings(BaseSettings):
     # 可选 Redis 共享限流（RATE_LIMIT_BACKEND=redis）
     redis_url: str = "redis://127.0.0.1:6379/0"
     redis_timeout_seconds: float = 1.0
+    # redis 后端是否用 Redis Cluster（redis-py RedisCluster 按 key slot 路由；REDIS_URL 可写一个种子节点）
+    redis_cluster: bool = False
     auth_rate_limit_per_minute: int = 30
     login_rate_limit_per_minute: int = 10
     ai_rate_limit_per_minute: int = 20
@@ -80,6 +84,9 @@ class Settings(BaseSettings):
     # 只做粗估：prompt_tokens（含缓存命中）都按输入价；不是账单金额。
     ai_input_price_per_million_cny: float = 0.0
     ai_output_price_per_million_cny: float = 0.0
+    # 按模型覆盖单价（JSON）：{"deepseek-flash": {"input": 2, "output": 8}}，单位同上；
+    # 没列出的模型回落到上面的全局单价。可用命令：AI_MODEL_PRICES_JSON='{"m": {"input":1,"output":2}}'
+    ai_model_prices_json: str = ""
 
     database_url: str = "sqlite:///data/fridgechef.db"
 

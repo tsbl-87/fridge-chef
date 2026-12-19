@@ -1,0 +1,57 @@
+{
+  "generated_at": "2026-12-19T07:49:27+00:00",
+  "scope": "single-host multi-worker + multi-thread clients (NOT multi-machine)",
+  "workers": 3,
+  "clients": 16,
+  "duration_s": 15.04,
+  "distinct_worker_ids": [
+    "13580",
+    "35532",
+    "37852"
+  ],
+  "worker_label_count": 3,
+  "rate_limit_across_workers": {
+    "login_limit_per_minute": 5,
+    "statuses": [
+      401,
+      401,
+      401,
+      401,
+      401,
+      429,
+      429,
+      429,
+      429,
+      429,
+      429,
+      429,
+      429,
+      429,
+      429
+    ],
+    "non_429": 5,
+    "count_429": 10,
+    "shared_correctly": true
+  },
+  "load": {
+    "requests": 4710,
+    "errors": 0,
+    "throughput_rps": 313.1,
+    "latency_ms": {
+      "p50": 47.9,
+      "p95": 86.7,
+      "p99": 103.4,
+      "max": 230.3
+    },
+    "status_counts": {
+      "200": 4710
+    }
+  },
+  "checks": {
+    "multiple_worker_ids_exposed": true,
+    "worker_id_labels_present": true,
+    "rate_limit_shared_across_workers": true,
+    "load_no_errors": true
+  },
+  "passed": true
+}

@@ -1,7 +1,10 @@
 {
-  "generated_at": "2026-12-19T07:33:22+00:00",
+  "generated_at": "2026-12-19T08:08:28+00:00",
   "prometheus": "http://127.0.0.1:19090",
   "alertmanager": "http://127.0.0.1:19093",
+  "grafana": "http://127.0.0.1:13000",
+  "collector": "http://127.0.0.1:18888",
+  "alert_sink": "http://127.0.0.1:19094",
   "targets": [
     {
       "scrapePool": "fridgechef",
@@ -62,12 +65,42 @@
   ],
   "active_alertmanagers": 1,
   "requests_total_series": 4,
+  "sink": {
+    "count": 1,
+    "alerts": [
+      {
+        "received_at": "2026-12-19T08:08:17+00:00",
+        "status": "firing",
+        "alertname": "FridgeChefRateLimitedSpike"
+      }
+    ]
+  },
+  "grafana_summary": {
+    "health": {
+      "database": "ok",
+      "version": "13.4.0",
+      "commit": "e360c799eda31299e1a21c9c4054af28750ded35"
+    },
+    "dashboard_uid": "fridgechef-overview",
+    "dashboard_title": "FridgeChef 运行概览",
+    "panel_count": 12,
+    "datasource_query_value": 40.0
+  },
+  "collector_accepted_spans": 37.0,
+  "collector_accepted_span_lines": [
+    "otelcol_receiver_accepted_spans{receiver=\"otlp\",transport=\"http\"} 37"
+  ],
   "checks": {
     "target_up": true,
     "alertmanager_connected": true,
     "rules_loaded": true,
     "prometheus_has_metrics": true,
-    "alert_fired_and_routed": true
+    "alert_fired_and_routed": true,
+    "webhook_delivered": true,
+    "grafana_healthy": true,
+    "grafana_dashboard_loaded": true,
+    "grafana_datasource_query_ok": true,
+    "collector_received_spans": true
   },
   "passed": true
 }

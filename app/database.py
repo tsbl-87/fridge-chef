@@ -2,6 +2,9 @@
 
 from collections.abc import Generator
 import json
+import os
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from sqlalchemy import create_engine, event, inspect, text
@@ -58,15 +61,74 @@ def make_engine(database_url: str | None = None) -> Engine:
 engine = make_engine()
 
 
+@contextmanager
+def _sqlite_init_lock(target_engine: Engine) -> Generator[None, None, None]:
+    """SQLite 文件库的跨进程 init_db 互斥锁（多 worker 同时启动会抢 DDL 锁）。
+
+    用数据库旁的 <db>.init.lock 文件；Windows 用 msvcrt.locking，其它平台用 fcntl.flock。
+    拿不到锁最多等 60s；内存库 / 非 SQLite 不锁。
+    """
+    if target_engine.dialect.name != "sqlite":
+        yield
+        return
+    db_path = target_engine.url.database
+    if not db_path or db_path == ":memory:":
+        yield
+        return
+    lock_path = Path(str(db_path) + ".init.lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(str(lock_path), os.O_RDWR | os.O_CREAT, 0o600)
+    deadline = time.monotonic() + 60.0
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            while True:
+                try:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.1)
+            try:
+                yield
+            finally:
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            while True:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.1)
+            try:
+                yield
+            finally:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
 def init_db(target_engine: Engine | None = None) -> None:
-    """建表；导入 models 让 SQLModel.metadata 知道全部表。"""
+    """建表；导入 models 让 SQLModel.metadata 知道全部表。
+
+    多 worker 同时启动时用 SQLite 文件锁串行化（否则并发 DDL 会 database is locked）。
+    """
     from app import models  # noqa: F401
 
     target = target_engine or engine
-    SQLModel.metadata.create_all(target)
-    if target.dialect.name == "sqlite":
-        _migrate_sqlite(target)
-    ensure_alembic_version(target)
+    with _sqlite_init_lock(target):
+        SQLModel.metadata.create_all(target)
+        if target.dialect.name == "sqlite":
+            _migrate_sqlite(target)
+        ensure_alembic_version(target)
 
 
 def ensure_alembic_version(target_engine: Engine) -> None:

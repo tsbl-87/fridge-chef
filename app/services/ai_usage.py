@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 from datetime import datetime, timedelta, timezone
@@ -143,6 +144,91 @@ def estimate_cost_cny(prompt_tokens: int, completion_tokens: int) -> float:
     )
 
 
+def model_price_map() -> dict[str, dict[str, float]]:
+    """解析 AI_MODEL_PRICES_JSON；格式非法时记 warning 并回落到全局单价。"""
+    raw = (settings.ai_model_prices_json or "").strip()
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        logger.warning("AI_MODEL_PRICES_JSON 不是合法 JSON，忽略按模型单价")
+        return {}
+    if not isinstance(data, dict):
+        logger.warning("AI_MODEL_PRICES_JSON 应为 {model: {input, output}} 对象，忽略")
+        return {}
+    prices: dict[str, dict[str, float]] = {}
+    for name, price in data.items():
+        if not isinstance(price, dict):
+            logger.warning("AI_MODEL_PRICES_JSON 的 %s 项不是对象，忽略", name)
+            continue
+        try:
+            prices[str(name)] = {
+                "input": max(0.0, float(price.get("input", 0) or 0)),
+                "output": max(0.0, float(price.get("output", 0) or 0)),
+            }
+        except (TypeError, ValueError):
+            logger.warning("AI_MODEL_PRICES_JSON 的 %s 项单价不是数字，忽略", name)
+    return prices
+
+
+def price_for_model(model: str | None) -> tuple[float, float]:
+    """模型单价（元/百万 token）：命中的模型覆盖价，否则回落全局单价。"""
+    override = model_price_map().get(model or "")
+    if override is not None:
+        return override["input"], override["output"]
+    return (
+        settings.ai_input_price_per_million_cny,
+        settings.ai_output_price_per_million_cny,
+    )
+
+
+def model_cost_cny(model: str | None, prompt_tokens: int, completion_tokens: int) -> float:
+    input_price, output_price = price_for_model(model)
+    return round(
+        prompt_tokens / 1_000_000 * input_price
+        + completion_tokens / 1_000_000 * output_price,
+        6,
+    )
+
+
+def _model_sums(
+    session: Session, user_id: int, since: datetime
+) -> list[dict[str, Any]]:
+    """按模型汇总区间 token 与按模型单价估算的费用。"""
+    rows = session.exec(
+        select(
+            AIUsageRecord.model,
+            func.coalesce(func.sum(AIUsageRecord.prompt_tokens), 0),
+            func.coalesce(func.sum(AIUsageRecord.completion_tokens), 0),
+        )
+        .where(
+            AIUsageRecord.user_id == user_id,
+            AIUsageRecord.created_at >= since,
+        )
+        .group_by(AIUsageRecord.model)
+    ).all()
+    result: list[dict[str, Any]] = []
+    for row in rows:
+        model = row[0] or "unknown"
+        prompt = int(row[1] or 0)
+        completion = int(row[2] or 0)
+        input_price, output_price = price_for_model(model)
+        result.append(
+            {
+                "model": model,
+                "prompt_tokens": prompt,
+                "completion_tokens": completion,
+                "used_tokens": prompt + completion,
+                "estimated_cost_cny": model_cost_cny(model, prompt, completion),
+                "input_price_per_million_cny": input_price,
+                "output_price_per_million_cny": output_price,
+            }
+        )
+    result.sort(key=lambda item: (-item["used_tokens"], item["model"]))
+    return result
+
+
 def _period_status(
     used: int,
     limit: int,
@@ -150,10 +236,17 @@ def _period_status(
     *,
     prompt_tokens: int = 0,
     completion_tokens: int = 0,
+    by_model: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     limited = limit > 0
     exceeded = limited and used >= limit
     warning = limited and used >= limit * BUDGET_WARNING_RATIO
+    models = by_model or []
+    cost = (
+        round(sum(item["estimated_cost_cny"] for item in models), 6)
+        if models
+        else estimate_cost_cny(prompt_tokens, completion_tokens)
+    )
     return {
         "used_tokens": used,
         "limit_tokens": limit,
@@ -164,7 +257,8 @@ def _period_status(
         "resets_at": reset_at.isoformat(),
         "prompt_tokens": prompt_tokens,
         "completion_tokens": completion_tokens,
-        "estimated_cost_cny": estimate_cost_cny(prompt_tokens, completion_tokens),
+        "estimated_cost_cny": cost,
+        "by_model": models,
     }
 
 
@@ -177,12 +271,15 @@ def usage_summary(
     month_start = day_start.replace(day=1)
     day_prompt, day_completion = _sum_usage(session, user_id, day_start)
     month_prompt, month_completion = _sum_usage(session, user_id, month_start)
+    day_models = _model_sums(session, user_id, day_start)
+    month_models = _model_sums(session, user_id, month_start)
     daily = _period_status(
         day_prompt + day_completion,
         settings.ai_daily_token_limit,
         _next_day(day_start),
         prompt_tokens=day_prompt,
         completion_tokens=day_completion,
+        by_model=day_models,
     )
     monthly = _period_status(
         month_prompt + month_completion,
@@ -190,7 +287,9 @@ def usage_summary(
         _next_month(month_start),
         prompt_tokens=month_prompt,
         completion_tokens=month_completion,
+        by_model=month_models,
     )
+    price_overrides = model_price_map()
     warnings: list[str] = []
     for label, status in (("今日", daily), ("本月", monthly)):
         if status["exceeded"]:
@@ -211,8 +310,20 @@ def usage_summary(
             "configured": bool(
                 settings.ai_input_price_per_million_cny
                 or settings.ai_output_price_per_million_cny
+                or price_overrides
             ),
-            "note": "粗估：prompt_tokens（含缓存命中）按输入价计；不是账单金额。",
+            "models": [
+                {
+                    "model": model,
+                    "input_price_per_million_cny": price["input"],
+                    "output_price_per_million_cny": price["output"],
+                }
+                for model, price in sorted(price_overrides.items())
+            ],
+            "note": (
+                "粗估：prompt_tokens（含缓存命中）按输入价计；按模型覆盖优先，"
+                "未列出的模型回落全局单价；不是账单金额。"
+            ),
         },
     }
 

@@ -171,8 +171,9 @@ class RedisFixedWindowLimiter:
     def reset(self) -> None:
         try:
             keys = list(self._client.scan_iter(match=self.PREFIX + "*", count=500))
-            if keys:
-                self._client.delete(*keys)
+            # 逐 key 删除：Cluster 下多 key 跨 slot 的 DELETE 会被 CROSSSLOT 拒绝。
+            for key in keys:
+                self._client.delete(key)
         except redis.RedisError:
             logger.debug("Redis 限流 reset 失败（忽略）", exc_info=True)
 
@@ -188,12 +189,20 @@ def get_redis_limiter() -> RedisFixedWindowLimiter:
     global _redis_limiter, _redis_limiter_url
     url = settings.redis_url
     if _redis_limiter is None or _redis_limiter_url != url:
-        client = redis.Redis.from_url(
-            url,
-            decode_responses=True,
-            socket_timeout=settings.redis_timeout_seconds,
-            socket_connect_timeout=settings.redis_timeout_seconds,
-        )
+        common = {
+            "decode_responses": True,
+            "socket_timeout": settings.redis_timeout_seconds,
+            "socket_connect_timeout": settings.redis_timeout_seconds,
+        }
+        if settings.redis_cluster:
+            from redis.cluster import RedisCluster
+
+            # 单 key EVAL 走 key slot 路由；seed 节点自动发现整个 cluster。
+            client: Any = RedisCluster.from_url(
+                url, require_full_coverage=False, **common
+            )
+        else:
+            client = redis.Redis.from_url(url, **common)
         _redis_limiter = RedisFixedWindowLimiter(client)
         _redis_limiter_url = url
     return _redis_limiter

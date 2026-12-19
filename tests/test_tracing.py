@@ -225,6 +225,26 @@ def test_otlp_http_exporter_actually_posts_spans(monkeypatch) -> None:
         server.server_close()
 
 
+def test_setup_tracing_sampling_ratio(monkeypatch) -> None:
+    tracing.configure_tracing(None)
+    monkeypatch.setattr(settings, "otel_enabled", True)
+    monkeypatch.setattr(settings, "otel_exporter_otlp_endpoint", "")
+    monkeypatch.setattr(settings, "otel_sample_ratio", 0.0)
+    provider = tracing.setup_tracing()
+    try:
+        with tracing.start_span("sampled-out") as span:
+            assert span is not None and span.is_recording() is False
+    finally:
+        tracing.shutdown_tracing(provider)
+    monkeypatch.setattr(settings, "otel_sample_ratio", 1.0)
+    provider = tracing.setup_tracing()
+    try:
+        with tracing.start_span("sampled-in") as span:
+            assert span is not None and span.is_recording() is True
+    finally:
+        tracing.shutdown_tracing(provider)
+
+
 def test_setup_tracing_respects_flag_and_shuts_down(monkeypatch) -> None:
     tracing.configure_tracing(None)
     monkeypatch.setattr(settings, "otel_enabled", False)

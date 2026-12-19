@@ -1,14 +1,18 @@
-# 本地装配 Prometheus + Alertmanager（FridgeChef 应用本身在宿主机跑，默认 8000 端口）。
+# 本地装配：Prometheus + Alertmanager + alert-sink + OTel Collector + Grafana。
+# FridgeChef 应用本身在宿主机跑，默认 8000 端口。
 #
 # 准备：
 #   mkdir ops/observability/.run  （gitignored）
 #   echo 你的METRICS_SCRAPE_TOKEN > ops/observability/.run/scrape_token
-#   （应用端 .env 设同一个 METRICS_SCRAPE_TOKEN）
+#   （应用端 .env 设同一个 METRICS_SCRAPE_TOKEN；OTEL_ENABLED=1 时 endpoint 用 http://127.0.0.1:14318/v1/traces）
 # 启动：
 #   docker compose -f ops/observability/docker-compose.yml up -d
 # 本机镜像源拉不动官方镜像时，用环境变量覆盖镜像名：
 #   PROMETHEUS_IMAGE=docker.m.daocloud.io/prom/prometheus:latest
 #   ALERTMANAGER_IMAGE=docker.m.daocloud.io/prom/alertmanager:latest
+#   OTEL_COLLECTOR_IMAGE=docker.m.daocloud.io/otel/opentelemetry-collector:latest
+#   GRAFANA_IMAGE=docker.m.daocloud.io/grafana/grafana:latest
+#   PYTHON_IMAGE=docker.m.daocloud.io/library/python:3.12-alpine
 name: fridgechef-observability
 
 services:
@@ -40,7 +44,51 @@ services:
       - alertmanager-data:/alertmanager
     ports:
       - "19093:9093"
+    depends_on:
+      - alert-sink
+
+  alert-sink:
+    image: ${PYTHON_IMAGE:-python:3.12-alpine}
+    command: ["python", "/app/alert_sink.py"]
+    environment:
+      ALERT_SINK_PORT: "19094"
+      ALERT_SINK_FILE: "/data/alerts.jsonl"
+    volumes:
+      - ./alert_sink.py:/app/alert_sink.py:ro
+      - alert-sink-data:/data
+    ports:
+      - "19094:19094"
+
+  otel-collector:
+    image: ${OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector:latest}
+    command:
+      - --config=/etc/otelcol/config.yaml
+    volumes:
+      - ./otel-collector.yml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "14318:4318"
+      - "14317:4317"
+      - "18888:8888"
+
+  grafana:
+    image: ${GRAFANA_IMAGE:-grafana/grafana:latest}
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-fridgechef-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "13000:3000"
+    depends_on:
+      - prometheus
 
 volumes:
   prometheus-data:
   alertmanager-data:
+  alert-sink-data:
+  grafana-data:

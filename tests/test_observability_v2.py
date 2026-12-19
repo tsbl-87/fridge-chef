@@ -55,6 +55,19 @@ def api() -> Generator:
     app.dependency_overrides.clear()
 
 
+def _has_metric(
+    text: str, name: str, *fragments: str, value: str | int | None = None
+) -> bool:
+    for line in text.splitlines():
+        if not line.startswith(name + "{"):
+            continue
+        if value is not None and not line.endswith(" " + str(value)):
+            continue
+        if all(fragment in line for fragment in fragments):
+            return True
+    return False
+
+
 def _register(client: TestClient, username: str = "观测用户") -> tuple[dict[str, str], int]:
     response = client.post(
         "/api/auth/register", json={"username": username, "password": "secret123"}
@@ -193,14 +206,21 @@ def test_prometheus_endpoint_requires_auth_and_renders_metrics(api) -> None:
     assert response.headers["content-type"].startswith("text/plain")
     text = response.text
     assert "# TYPE fridgechef_requests_total counter" in text
-    assert 'fridgechef_requests_total{status="200"}' in text
-    assert 'fridgechef_llm_calls_total{model="deepseek-test"}' in text
-    assert 'fridgechef_llm_tokens_total{kind="prompt"} 20' in text
-    assert 'fridgechef_tool_calls_total{tool="get_pantry"} 1' in text
+    assert _has_metric(text, "fridgechef_requests_total", 'status="200"')
+    assert _has_metric(text, "fridgechef_llm_calls_total", 'model="deepseek-test"')
+    assert _has_metric(text, "fridgechef_llm_tokens_total", 'kind="prompt"', value=20)
+    assert _has_metric(text, "fridgechef_tool_calls_total", 'tool="get_pantry"', value=1)
     assert "fridgechef_uptime_seconds" in text
-    assert 'fridgechef_ai_tokens_used_daily 25' in text
-    assert f"fridgechef_ai_tokens_limit_daily {settings.ai_daily_token_limit}" in text
+    assert _has_metric(text, "fridgechef_ai_tokens_used_daily", value=25)
+    assert _has_metric(
+        text, "fridgechef_ai_tokens_limit_daily", value=settings.ai_daily_token_limit
+    )
     assert "fridgechef_ai_tokens_percent_used_daily" in text
+    # 每条样本带 worker_id 标签（多 worker 同端口抓取时不串 series）。
+    assert _has_metric(text, "fridgechef_requests_total", 'worker_id="')
+    snap2 = client.get("/api/metrics", headers=headers).json()
+    assert snap2["process"]["worker_id"]
+    assert isinstance(snap2["process"]["pid"], int)
     assert "# EOF" not in text
     # 快照 JSON 也包含新字段。
     snap = client.get("/api/metrics", headers=headers).json()
@@ -243,9 +263,9 @@ def test_prometheus_renders_errors_and_budget_usage() -> None:
     snap["requests"]["rate_limited"] = 3
     snap["requests"]["server_errors"] = 1
     text = prometheus_text(snap)
-    assert 'fridgechef_llm_errors_total{kind="LLMAPIError"} 2' in text
-    assert "fridgechef_rate_limited_total 3" in text
-    assert "fridgechef_server_errors_total 1" in text
+    assert _has_metric(text, "fridgechef_llm_errors_total", 'kind="LLMAPIError"', value=2)
+    assert _has_metric(text, "fridgechef_rate_limited_total", value=3)
+    assert _has_metric(text, "fridgechef_server_errors_total", value=1)
 
 
 class _FakeStream:

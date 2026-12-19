@@ -45,9 +45,12 @@ def setup_tracing() -> Any | None:
     from opentelemetry.sdk.resources import Resource
     from opentelemetry.sdk.trace import TracerProvider
     from opentelemetry.sdk.trace.export import BatchSpanProcessor
+    from opentelemetry.sdk.trace.sampling import ParentBased, TraceIdRatioBased
 
+    ratio = max(0.0, min(1.0, float(settings.otel_sample_ratio)))
     provider = TracerProvider(
-        resource=Resource.create({"service.name": settings.otel_service_name})
+        resource=Resource.create({"service.name": settings.otel_service_name}),
+        sampler=ParentBased(root=TraceIdRatioBased(ratio)),
     )
     endpoint = settings.otel_exporter_otlp_endpoint.strip()
     if endpoint:
