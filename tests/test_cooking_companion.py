@@ -1,6 +1,9 @@
 """T-103 烹饪陪伴：每步计时、踩坑提示和文字答疑。"""
 
 from collections.abc import Generator
+import json
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,6 +12,7 @@ from sqlmodel import Session, SQLModel, create_engine
 
 from app.database import get_session
 from app.main import app
+from app.services.cooking_companion import build_cooking_guide
 from data.seed import seed_recipes
 
 
@@ -130,3 +134,73 @@ def test_system_prompt_requires_cooking_answers_and_passive_photo_rule() -> None
     assert "烹饪" in prompt
     assert "不主动" in prompt and "拍照" in prompt
     assert "计时" in prompt
+
+
+def test_builtin_guides_are_curated_per_step_and_do_not_repeat() -> None:
+    root = Path(__file__).resolve().parents[1]
+    recipes = json.loads((root / "data" / "recipes.json").read_text(encoding="utf-8"))
+    curated = json.loads(
+        (root / "data" / "cooking_guides.json").read_text(encoding="utf-8")
+    )["recipes"]
+    assert set(curated) == {recipe["title"] for recipe in recipes}
+
+    for recipe in recipes:
+        guide = build_cooking_guide(
+            SimpleNamespace(
+                id=0,
+                title=recipe["title"],
+                time_minutes=recipe["time_minutes"],
+                steps=recipe["steps"],
+            )
+        )
+        entries = curated[recipe["title"]]
+        assert len(guide["steps"]) == len(recipe["steps"]) == len(entries)
+        assert all(step["tips"] for step in guide["steps"])
+        tips = [tip for step in guide["steps"] for tip in step["tips"]]
+        pitfalls = [tip for step in guide["steps"] for tip in step["pitfalls"]]
+        assert len(tips) == len(set(tips)), recipe["title"]
+        assert len(pitfalls) == len(set(pitfalls)), recipe["title"]
+
+
+def test_tomato_egg_guide_matches_the_step_not_keywords() -> None:
+    recipes = json.loads(
+        (Path(__file__).resolve().parents[1] / "data" / "recipes.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    recipe = next(item for item in recipes if item["title"] == "番茄炒蛋")
+    guide = build_cooking_guide(
+        SimpleNamespace(
+            id=0,
+            title=recipe["title"],
+            time_minutes=recipe["time_minutes"],
+            steps=recipe["steps"],
+        )
+    )
+    step2 = guide["steps"][1]
+    step3 = guide["steps"][2]
+    assert any("半凝固" in tip for tip in step2["tips"])
+    assert not any("收干" in tip or "出水" in tip for tip in step2["tips"])
+    assert any("番茄" in tip for tip in step3["tips"])
+    assert all("蛋液充分打匀" not in tip for tip in step3["tips"])
+
+
+def test_custom_recipe_uses_single_non_repeating_fallback_tip_per_step() -> None:
+    custom = SimpleNamespace(
+        id=999,
+        title="番茄炒蛋",
+        time_minutes=5,
+        is_custom=True,
+        steps=[
+            "鸡蛋打散加少许盐；番茄切块。",
+            "热锅下油，倒入蛋液炒至半熟盛出。",
+            "下番茄炒出汁，倒回鸡蛋翻匀，撒葱花出锅。",
+        ],
+    )
+    guide = build_cooking_guide(custom)
+    tips = [tip for step in guide["steps"] for tip in step["tips"]]
+    pitfalls = [tip for step in guide["steps"] for tip in step["pitfalls"]]
+    assert all(len(step["tips"]) <= 1 for step in guide["steps"])
+    assert all(len(step["pitfalls"]) <= 1 for step in guide["steps"])
+    assert len(tips) == len(set(tips))
+    assert len(pitfalls) == len(set(pitfalls))

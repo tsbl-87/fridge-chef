@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import re
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from app.models import Recipe
+
+_CURATED_GUIDES_PATH = Path(__file__).resolve().parents[2] / "data" / "cooking_guides.json"
 
 _TIME_RE = re.compile(
     r"(\d+(?:\.\d+)?)\s*(?:[~～〜至到\-–]\s*(\d+(?:\.\d+)?))?\s*(分钟|小时|秒)"
@@ -17,7 +22,7 @@ _TIP_RULES: list[tuple[tuple[str, ...], str]] = [
     (("蒸",), "上汽后再开始计时，中途尽量少开盖，避免蒸汽流失。"),
     (("炖", "焖", "煮"), "先煮开后转小火保持微沸；水一次加够，中途补水用热水。"),
     (("煎",), "锅先烧热再下油和食材，先等一面定型再翻，中心要熟透。"),
-    (("炒",), "锅热再下菜，一次别堆太满；出水时先大火收干再调味。"),
+    (("炒",), "锅先烧热再下油和食材，一次别堆太满，保持翻炒让受热均匀。"),
     (("凉拌", "拌"), "凉拌前确认食材已经洗净并处理到可食状态，木耳、豆腐要先焯熟。"),
     (("烤", "空气炸锅"), "到时间先检查中心是否熟透，再决定要不要补几分钟。"),
     (("打散", "蛋液"), "蛋液充分打匀，刚凝固就先盛出，后面回锅还在加热。"),
@@ -94,17 +99,65 @@ def _matching_rules(text: str, rules: list[tuple[tuple[str, ...], str]]) -> list
     return hits
 
 
+@lru_cache(maxsize=1)
+def _load_curated_guides() -> dict[str, list[dict[str, list[str]]]]:
+    """读取内置菜谱的逐步提示。文件缺失或损坏时退回保守规则，不让页面报错。"""
+    try:
+        raw = json.loads(_CURATED_GUIDES_PATH.read_text(encoding="utf-8"))
+        recipes = raw.get("recipes", {}) if isinstance(raw, dict) else {}
+    except (OSError, ValueError):
+        return {}
+    return recipes if isinstance(recipes, dict) else {}
+
+
+def _curated_steps(recipe: Recipe, step_count: int) -> list[dict[str, list[str]]] | None:
+    """只对内置菜谱使用专属提示；自建或 AI 菜谱同名的也不能套用。"""
+    if getattr(recipe, "is_custom", False):
+        return None
+    entries = _load_curated_guides().get(recipe.title)
+    if not isinstance(entries, list) or len(entries) != step_count:
+        return None
+    if not all(isinstance(entry, dict) for entry in entries):
+        return None
+    return entries
+
+
+def _fallback_rules(
+    text: str,
+    rules: list[tuple[tuple[str, ...], str]],
+    used: set[str],
+) -> list[str]:
+    """自建菜谱没有人工校验的提示时，只保留一条最优先且不重复的规则建议。"""
+    for tip in _matching_rules(text, rules):
+        if tip not in used:
+            return [tip]
+    return []
+
+
 def build_cooking_guide(recipe: Recipe) -> dict[str, Any]:
     guide_steps: list[dict[str, Any]] = []
-    for index, step in enumerate(recipe.steps or [], start=1):
+    steps = list(recipe.steps or [])
+    curated = _curated_steps(recipe, len(steps))
+    used_tips: set[str] = set()
+    used_pitfalls: set[str] = set()
+    for index, step in enumerate(steps, start=1):
         text = str(step)
         timers = extract_timers(text)
+        if curated is not None:
+            entry = curated[index - 1]
+            tips = [str(item) for item in entry.get("tips", []) if str(item).strip()]
+            pitfalls = [str(item) for item in entry.get("pitfalls", []) if str(item).strip()]
+        else:
+            tips = _fallback_rules(text, _TIP_RULES, used_tips)
+            pitfalls = _fallback_rules(text, _PITFALL_RULES, used_pitfalls)
+        used_tips.update(tips)
+        used_pitfalls.update(pitfalls)
         guide_steps.append({
             "index": index,
             "text": text,
             "timers": timers,
-            "tips": _matching_rules(text, _TIP_RULES),
-            "pitfalls": _matching_rules(text, _PITFALL_RULES),
+            "tips": tips,
+            "pitfalls": pitfalls,
         })
 
     timed_step = next((step for step in guide_steps if step["timers"]), None)
