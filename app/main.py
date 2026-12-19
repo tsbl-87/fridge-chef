@@ -26,6 +26,7 @@ from app.routers.metrics import router as metrics_router
 from app.routers.pantry import router as pantry_router
 from app.routers.profile import router as profile_router
 from app.routers.recipes import router as recipes_router
+from app.routers.reminders import router as reminders_router
 from app.routers.voice import router as voice_router
 from app.routers.web import router as web_router
 from app.services import tracing
@@ -33,6 +34,7 @@ from app.services.adaptive_tdee import calibrate_due_users
 from app.services.connectivity import is_online
 from app.services.llm import create_shared_http_client, set_shared_http_client
 from app.services.logging_setup import configure_logging
+from app.services.scheduler import mark_due_reminders
 from app.services.tokens import cleanup_expired_tokens
 from app.services.web import create_shared_web_client, set_shared_web_client
 
@@ -48,6 +50,21 @@ def _cleanup_tokens_once() -> dict[str, int]:
 def _calibrate_adaptive_tdee_once() -> dict[str, int]:
     with Session(engine) as session:
         return calibrate_due_users(session)
+
+
+def _scan_reminders_once() -> dict[str, int]:
+    with Session(engine) as session:
+        return {"due_marked": len(mark_due_reminders(session))}
+
+
+async def _reminder_loop(interval_seconds: float) -> None:
+    """到期提醒扫描：把到点的 Reminder 标 sent；单次失败只记日志。"""
+    while True:
+        await asyncio.sleep(interval_seconds)
+        try:
+            await anyio.to_thread.run_sync(_scan_reminders_once)
+        except Exception:  # noqa: BLE001
+            logger.exception("后台提醒扫描失败")
 
 
 async def _token_cleanup_loop(interval_seconds: float) -> None:
@@ -78,6 +95,10 @@ async def lifespan(_: FastAPI):
         _calibrate_adaptive_tdee_once()
     except Exception:  # noqa: BLE001
         logger.exception("启动时自适应 TDEE 校准失败")
+    try:
+        _scan_reminders_once()
+    except Exception:  # noqa: BLE001
+        logger.exception("启动时提醒扫描失败")
     # 进程级共享 HTTP 连接池：LLM / 视觉调用复用 keep-alive，不再每次 new AsyncClient。
     shared_http = create_shared_http_client()
     set_shared_http_client(shared_http)
@@ -87,9 +108,19 @@ async def lifespan(_: FastAPI):
     cleanup_task = (
         asyncio.create_task(_token_cleanup_loop(interval)) if interval > 0 else None
     )
+    reminder_interval = settings.reminder_scan_interval_seconds
+    reminder_task = (
+        asyncio.create_task(_reminder_loop(reminder_interval))
+        if reminder_interval > 0
+        else None
+    )
     try:
         yield
     finally:
+        if reminder_task is not None:
+            reminder_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await reminder_task
         if cleanup_task is not None:
             cleanup_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -123,6 +154,7 @@ app.include_router(health_diet_router)
 app.include_router(me_router)
 app.include_router(metrics_router)
 app.include_router(profile_router)
+app.include_router(reminders_router)
 app.include_router(voice_router)
 
 
