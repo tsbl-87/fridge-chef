@@ -1,0 +1,45 @@
+{
+  "generated_at": "2026-12-19T04:11:58+00:00",
+  "llm_model": "deepseek-flash",
+  "llm_base_url": "https://api.deepseek.com/v1",
+  "vision_model": "deepseek-flash",
+  "checks": {
+    "chat": {
+      "passed": true,
+      "http_status": 200,
+      "engine": "llm",
+      "tools_used": [
+        "get_pantry",
+        "recommend_recipes"
+      ],
+      "tool_call_events": 2,
+      "content_preview": "我先看看冰箱里有什么。**你的冰箱里现在有：**\n1. 鸡蛋 ×1 份\n2. 番茄 ×1 份\n3. 葱 ×1 份\n\n**推荐菜：番茄炒蛋** 🍅🥚\n\n**为什么推荐它：**\n1. **食材正好都用上**：番茄、鸡蛋、葱三样全都能用上，主料完全覆盖，不用再买别的菜。\n2. **对口味也很友好**：酸甜开胃的国民家常菜，口味清淡，不油腻。它的评分 4.7，很适合做家常菜。\n3. **省时又省力**：大",
+      "reasons": []
+    },
+    "recipe_generation": {
+      "passed": true,
+      "http_status": 200,
+      "title": "番茄滑蛋（家常版）",
+      "ingredient_count": 6,
+      "step_count": 5,
+      "calories_kcal": 190,
+      "protein_g": 12.0,
+      "research_note": "这次没有检索到可用的网络参考，已按食材和你的个人情况生成。",
+      "reasons": []
+    },
+    "vision": {
+      "passed": true,
+      "http_status": 200,
+      "recognized": true,
+      "dish_name": "西红柿炒鸡蛋",
+      "main_ingredients": [
+        "西红柿",
+        "鸡蛋",
+        "葱丝"
+      ],
+      "recommendation_count": 3,
+      "reasons": []
+    }
+  },
+  "passed": true
+}

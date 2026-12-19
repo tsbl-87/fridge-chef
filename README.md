@@ -52,7 +52,7 @@
 
 ## 当前状态
 
-- ⚠️ **2026-12-19 复核**：本机没有 `LLM_API_KEY` / `VISION_API_KEY`，真实模型全链路还需配置后运行 `scripts/live_ai_acceptance.py`；不能把 mock/fallback 当作真实模型实测。
+- ✅ **2026-12-19 真实模型验收通过**：使用本地 `.env` 中的 DeepSeek 官方 Key 与 `deepseek-flash`（同一 Key 同时支持文本、工具调用和图片输入），`scripts/live_ai_acceptance.py` 三项全 PASS：聊天真实用了 `get_pantry` + `recommend_recipes`；菜谱生成通过 `RecipeDraft`；识图把测试图识别为「西红柿炒鸡蛋」并给出 3 条推荐。结果见 `evaluation/results/live-ai.json`；`.env` 已 gitignore，Key 不入库。
 - ✅ 2026-12-19：18 个 Function Calling 工具；全量非语音 **218 passed**；18 条推荐金标全通过、top1 16/16、安全词 0 命中；49/49 菜谱标注热量与 4/4/9 宏量折算偏差在 ±15% 内（最大 10.0%，仅内部一致性）；12 条隔离 E2E 全通过。
 - ⚠️ 真实用户访谈/留存尚未执行（方案见 `docs/13-用户验证方案.md`）；营养“内部自洽”不等于食物成分数据库级的绝对准确。
 - ✅ SDD 三件套已定稿 + 04 标杆 + 05 无短板自评（v2.1：无短板补齐 + 质量门禁）
@@ -106,7 +106,7 @@
 - ✅ 单文件演示：`docs/11-home-dynamic-single-file.html` 含模板、样式、脚本、状态模拟与 localStorage，可离线直接打开并可用 `?state=loading|empty|error|normal` 查看各态；正式能力已接入项目页面
 - ✅ 菜谱进入默认播放 + 精简收藏入口（2026-12-18）：菜谱详情一打开就是可见的 1/2/3 步骤清单；设置页「语音播报 → 自动朗读」默认开启时自动从第 1 步按顺序播放（可暂停、下一步、重新朗读），关闭时不自动播放；`autoSpeakToggle` 是唯一开关，跨标签页开启后已打开的菜谱页立即开始播放；移除菜谱页顶部与「收藏」旁的「我的收藏」链接，保留收藏开关
 - ✅ 12-18 收尾时全量非语音 **213 passed**；Playwright：菜谱默认播放（全步骤顺序）、设置关闭不播、设置页开启即时生效、从收藏列表点进详情直接见步骤并自动播、375px 无横溢；首页动态三态与轮播、自动朗读跨标签页实时生效、7 个主题页 375px、单文件演示均通过
-- ✅ 2026-12-19 复核整改：49 道逐菜谱审校提示；18 条推荐金标 + 49 条营养内部一致性评测；12 条 Playwright 冒烟进仓库 + 隔离 runner + GitHub Actions；真实模型验收脚本待 Key；全量非语音 **218 passed**
+- ✅ 2026-12-19 复核整改：49 道逐菜谱审校提示；18 条推荐金标 + 49 条营养内部一致性评测；12 条 Playwright 冒烟进仓库 + 隔离 runner + GitHub Actions；DeepSeek `deepseek-flash` 真实模型三项验收通过；全量非语音 **218 passed**
 - ✅ v3.3 + 健康饮食管家阶段收尾完成（2026-12-18）
 
 ## 本地运行（需联网使用）
@@ -149,11 +149,11 @@
 # 隔离 E2E（需 requirements-e2e.txt 与 chromium）
 python scripts/run_e2e.py
 
-# 真实模型验收：配置 LLM_API_KEY / VISION_API_KEY 后运行（会产生用量费用）
+# 真实模型验收：本机 .env 已配置 DeepSeek Key；换机器需重新配置再运行（会产生用量费用）
 .\.venv\Scripts\python.exe scripts\live_ai_acceptance.py --out evaluation/results/live-ai.json
 ```
 
-当前证据边界：真实 LLM/Vision 调用尚未执行；营养数据只核对了热量与宏量标注的自洽，未逐项对照权威食物成分库；真实用户调研未做。详见 [docs/12-真实模型验收.md](docs/12-真实模型验收.md) 与 [docs/13-用户验证方案.md](docs/13-用户验证方案.md)。
+当前证据边界：真实 LLM/Vision 调用已通过一次 DeepSeek `deepseek-flash` 验收，但这不等于所有模型/所有输入质量都已认证；营养数据只核对了热量与宏量标注的自洽，未逐项对照权威食物成分库；真实用户调研未做。详见 [docs/12-真实模型验收.md](docs/12-真实模型验收.md) 与 [docs/13-用户验证方案.md](docs/13-用户验证方案.md)。
 
 ## 目录
 
