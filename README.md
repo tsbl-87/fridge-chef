@@ -55,6 +55,7 @@
 
 - ✅ **2026-12-19 真实模型验收通过**：使用本地 `.env` 中的 DeepSeek 官方 Key 与 `deepseek-flash`（同一 Key 同时支持文本、工具调用和图片输入），`scripts/live_ai_acceptance.py` 三项全 PASS：聊天真实用了 `get_pantry` + `recommend_recipes`；菜谱生成通过 `RecipeDraft`；识图把测试图识别为「番茄炒蛋」并给出 3 条推荐。结果见 `evaluation/results/live-ai.json`；`.env` 已 gitignore，Key 不入库。
 - ✅ 2026-12-19 安全/性能加固：JWT 密钥缺省/示例值拒绝启动 + 可撤销 token + 登录登出；登录/注册/聊天/生成/识图/联网/语音滑动窗口限流；CSP 与安全响应头、X-Request-ID 访问日志；SQLite `foreign_keys=ON` + WAL + busy_timeout；AI 工具线程池执行避免阻塞事件循环；菜谱列表 `limit/offset` 分页；数据导出/删号与设置页入口；依赖锁定、ruff、coverage 综合 85% 与语句/分支双门槛（语句≥85%、分支≥75%）。
+- ✅ 2026-12-19（进度页体重卡跨整行 / T-176）：`.weight-entry-card` 跨整行，体重输入和记录按钮同一行、按钮靠右，不再左侧孤零零一块；375 无溢出；E2E 23/23；445 passed。
 - ✅ 2026-12-19（收藏分组工具条压缩 / T-175）：按用户截图把「收藏分组 + 新建分组」卡片从约 260px 压到 136px（padding 14×18，标题 1.2rem，新建分组标签与输入同行，分组间距收紧）；手机 198px 无溢出；E2E 加高度断言，23/23；445 passed。
 - ✅ 2026-12-19（页面复审第二轮 / T-174）：档案页过敏原与忌口并排，口味偏好横跨整行（7 个 chip 5+2）；做菜历史链接改为主题绿（原为浏览器默认蓝）；重截档案与收藏页；E2E 23/23，445 passed。
 - ✅ 2026-12-19（页面复审四处修补 / T-173）：档案页口味多选改 44px chip（不再被 `.field input` 撑成大方框）；拍照记餐/菜图上传改中文「选择照片 / 选择菜图」按钮+文件名；总览拍照卡标题缩短；菜谱详情 4 个操作控件合一行。E2E 加几何/文件名断言；重截 docs/screenshots/ui-polish-*.png；**E2E 23/23**，445 passed。
@@ -70,7 +71,7 @@
 - ✅ 2026-12-19（做菜历史 / T-163）：`POST/GET /api/cook-history`；菜谱页「我做过这道菜」按钮；favorites 页「最近做过的菜」列表；tests 1 + e2e cook_history_smoke → **E2E 20/20**；439 passed；语句 93.56% / 分支 84.51% / 综合 91.48%；mypy 60 files。
 - ✅ 2026-12-19（购物清单 / T-162）：`/api/shopping` 增删改查/勾选 + `from-recipe` 一键加缺料（去重、跳过冰箱已有）；`/ui/shopping` 待买/已买计数、手动添加、勾选完成、删除；菜谱页「缺的食材加入购物清单」按钮 + chat「更多工具」入口；tests 2 + e2e shopping_smoke → **E2E 19/19**，无障碍 11 页；438 passed；语句 93.52% / 分支 84.52% / 综合 91.44%；mypy 59 files。
 - ✅ 2026-12-19（我的冰箱页 / T-161）：`/ui/pantry`（pantry.html + pantry.js）列表/手动添加/改数量·单位·到期日/删除/过期徽标/加载-空-错误态；chat「更多工具」入口；E2E `pantry_smoke` 增改删 → **E2E 18/18**，无障碍 10 页；436 passed；语句 93.46% / 分支 84.40% / 综合 91.37%。
-- 📌 2026-12-19（阶段收口）：T-142 ~ T-160 的证据索引与边界声明见 `docs/19-差距收口清单-2026-12-19.md`、`docs/20-2026-12-19-补验与自评.md`；最终验证 445 passed / 语句 93.49% / 分支 84.45% / 综合 91.40% / E2E 23/23 / mypy 63 files 0 errors。真实用户验证、第三方审计、真正多机等外部验证仍未做，旧待办没冒充完成。发布 tag：`v1.0`（首轮收口）/ `v1.1`（T-171 后）；任务清单 163/173 完成、7 ◐、1 ☐。
+- 📌 2026-12-19（阶段收口）：T-142 ~ T-160 的证据索引与边界声明见 `docs/19-差距收口清单-2026-12-19.md`、`docs/20-2026-12-19-补验与自评.md`；最终验证 445 passed / 语句 93.49% / 分支 84.45% / 综合 91.40% / E2E 23/23 / mypy 63 files 0 errors。真实用户验证、第三方审计、真正多机等外部验证仍未做，旧待办没冒充完成。发布 tag：`v1.0`（首轮收口）/ `v1.1`（T-171 后）；任务清单 164/174 完成、7 ◐、1 ☐。
 - ✅ 2026-12-19（菜谱星级评分前端 / T-159）：recipe.html 加 5 星按钮/均值/人数/状态（aria-label、aria-pressed）；`recipe-rating.js` 调 `/rate` upsert；E2E `recipe_rating_smoke`（5→4 星、人数不变、无登录提示不写）→ **E2E 17/17**；顺手修掉 auth_refresh_smoke 的 logout 等待竞态。
 - ✅ 2026-12-19（回答质量反馈 / T-158）：`POST /api/feedback`（helpful + 可选自己的 message_id）→ AuditEvent `feedback.helpful/unhelpful` + 进程内指标/Prometheus `fridgechef_feedback_total`；`GET /api/feedback/summary` 本人计数 → **436 passed**；语句 93.48% / 分支 84.40% / 综合 91.38%；mypy 58 files。
 - ✅ 2026-12-19（拍照记餐前端 / T-157）：progress 页加拍照记餐入口与估算草稿卡（`photo-meal.js`）→ 上传/估算/置信度/免责声明/餐别与份数/确认入账/非食物固定提示；E2E `photo_meal_smoke` route mock 覆盖 0.5 份→260 kcal/11g `source=photo` → **E2E 16/16**；pytest 434 passed；语句 93.42% / 分支 84.35% / 综合 91.31%。

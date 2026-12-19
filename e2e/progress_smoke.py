@@ -56,6 +56,12 @@ def main():
         assert "2194" in page.locator("#progressSummary").inner_text()
         assert page.locator("#mealEmpty").is_visible()
         assert page.locator("#weightEmpty").is_visible()
+        weight_box = page.locator(".weight-entry-card").bounding_box()
+        forms_box = page.locator(".progress-forms").bounding_box()
+        assert weight_box["width"] > forms_box["width"] - 2, (weight_box, forms_box)
+        input_box = page.locator("#weightInput").bounding_box()
+        submit_box = page.locator("#weightSubmit").bounding_box()
+        assert abs((input_box["y"] + input_box["height"]) - (submit_box["y"] + submit_box["height"])) <= 2
         for label in ("从菜谱里选一道", "餐次", "份数", "体重（kg）"):
             assert page.get_by_label(label).count() == 1, label
         assert page.locator("#recipeSelect option").count() >= 30
