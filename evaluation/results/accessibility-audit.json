@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T14:26:14+00:00",
+  "generated_at": "2026-12-19T14:33:16+00:00",
   "routes_checked": 11,
   "checks": [
     "html[lang]",
@@ -12,7 +12,9 @@
     "375px 不横向溢出",
     "320px 重排不横向溢出",
     "200% 文字缩放不横向溢出",
-    "可见文本对比度 WCAG AA（纯色背景自动）"
+    "可见文本对比度 WCAG AA（纯色背景自动）",
+    "Tab 可达全部可见控件（details 展开后）",
+    "Tab 焦点有可见描边（outline/box-shadow）"
   ],
   "issues": [],
   "page_errors": [],
@@ -24,7 +26,12 @@
       "mobile_overflow": false,
       "text_200_overflow": false,
       "mobile_320_overflow": false,
-      "contrast_issues": []
+      "contrast_issues": [],
+      "keyboard": {
+        "focusable": 39,
+        "reached": 39,
+        "missing_focus_ring": []
+      }
     },
     {
       "route": "/ui/recipe/1",
@@ -33,7 +40,12 @@
       "mobile_overflow": false,
       "text_200_overflow": false,
       "mobile_320_overflow": false,
-      "contrast_issues": []
+      "contrast_issues": [],
+      "keyboard": {
+        "focusable": 20,
+        "reached": 20,
+        "missing_focus_ring": []
+      }
     },
     {
       "route": "/ui/profile",
@@ -42,7 +54,12 @@
       "mobile_overflow": false,
       "text_200_overflow": false,
       "mobile_320_overflow": false,
-      "contrast_issues": []
+      "contrast_issues": [],
+      "keyboard": {
+        "focusable": 21,
+        "reached": 21,
+        "missing_focus_ring": []
+      }
     },
     {
       "route": "/ui/progress",
@@ -51,7 +68,12 @@
       "mobile_overflow": false,
       "text_200_overflow": false,
       "mobile_320_overflow": false,
-      "contrast_issues": []
+      "contrast_issues": [],
+      "keyboard": {
+        "focusable": 17,
+        "reached": 17,
+        "missing_focus_ring": []
+      }
     },
     {
       "route": "/ui/report",
@@ -60,7 +82,12 @@
       "mobile_overflow": false,
       "text_200_overflow": false,
       "mobile_320_overflow": false,
-      "contrast_issues": []
+      "contrast_issues": [],
+      "keyboard": {
+        "focusable": 4,
+        "reached": 4,
+        "missing_focus_ring": []
+      }
     },
     {
       "route": "/ui/pantry",
@@ -69,7 +96,12 @@
       "mobile_overflow": false,
       "text_200_overflow": false,
       "mobile_320_overflow": false,
-      "contrast_issues": []
+      "contrast_issues": [],
+      "keyboard": {
+        "focusable": 13,
+        "reached": 13,
+        "missing_focus_ring": []
+      }
     },
     {
       "route": "/ui/shopping",
@@ -78,7 +110,12 @@
       "mobile_overflow": false,
       "text_200_overflow": false,
       "mobile_320_overflow": false,
-      "contrast_issues": []
+      "contrast_issues": [],
+      "keyboard": {
+        "focusable": 8,
+        "reached": 8,
+        "missing_focus_ring": []
+      }
     },
     {
       "route": "/ui/recipes/new",
@@ -87,7 +124,12 @@
       "mobile_overflow": false,
       "text_200_overflow": false,
       "mobile_320_overflow": false,
-      "contrast_issues": []
+      "contrast_issues": [],
+      "keyboard": {
+        "focusable": 12,
+        "reached": 12,
+        "missing_focus_ring": []
+      }
     },
     {
       "route": "/ui/my-recipes",
@@ -96,7 +138,12 @@
       "mobile_overflow": false,
       "text_200_overflow": false,
       "mobile_320_overflow": false,
-      "contrast_issues": []
+      "contrast_issues": [],
+      "keyboard": {
+        "focusable": 6,
+        "reached": 6,
+        "missing_focus_ring": []
+      }
     },
     {
       "route": "/ui/favorites",
@@ -105,7 +152,12 @@
       "mobile_overflow": false,
       "text_200_overflow": false,
       "mobile_320_overflow": false,
-      "contrast_issues": []
+      "contrast_issues": [],
+      "keyboard": {
+        "focusable": 8,
+        "reached": 8,
+        "missing_focus_ring": []
+      }
     },
     {
       "route": "/ui/settings",
@@ -114,13 +166,18 @@
       "mobile_overflow": false,
       "text_200_overflow": false,
       "mobile_320_overflow": false,
-      "contrast_issues": []
+      "contrast_issues": [],
+      "keyboard": {
+        "focusable": 9,
+        "reached": 9,
+        "missing_focus_ring": []
+      }
     }
   ],
   "passed": true,
   "not_checked": [
     "屏幕阅读器实测",
-    "完整键盘流程",
+    "完整键盘业务流程（回车/空格提交等）",
     "真实移动键盘遮挡",
     "动态提示/伪元素与渐变背景上的对比度（脚本仅扫可见文本节点+纯色背景）"
   ]

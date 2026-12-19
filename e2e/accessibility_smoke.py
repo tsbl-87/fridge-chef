@@ -132,6 +132,66 @@ CONTRAST_JS = r'''
 }
 '''
 
+KEYBOARD_COLLECT_JS = r'''
+() => {
+  document.querySelectorAll("details").forEach((detail) => { detail.open = true; });
+  const els = Array.from(document.querySelectorAll(
+    'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex]'
+  )).filter((el) => {
+    if (el.disabled || el.tabIndex < 0) return false;
+    const s = getComputedStyle(el);
+    if (s.display === "none" || s.visibility === "hidden" || s.visibility === "collapse") return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  });
+  els.forEach((el, i) => { el.dataset.kbdProbe = String(i); });
+  return els.length;
+}
+'''
+
+KEYBOARD_ACTIVE_JS = r'''
+() => {
+  const a = document.activeElement;
+  if (!a || a === document.body) return null;
+  const s = getComputedStyle(a);
+  const ow = parseFloat(s.outlineWidth) || 0;
+  let ring = (s.outlineStyle !== "none" && ow >= 2) || s.boxShadow !== "none";
+  if (!ring && a.id === "messageInput") {
+    const composer = a.closest(".composer");
+    ring = Boolean(composer && getComputedStyle(composer).boxShadow !== "none");
+  }
+  return {
+    i: a.dataset.kbdProbe !== undefined ? a.dataset.kbdProbe : null,
+    tag: a.tagName,
+    id: a.id || "",
+    label: (a.getAttribute("aria-label") || a.innerText || "").replace(/\s+/g, " ").trim().slice(0, 30),
+    ring: ring,
+  };
+}
+'''
+
+
+def audit_keyboard(page) -> tuple[dict, list[str]]:
+    """Tab 一遍本页可见控件（details 先展开）：确认全部可达且焦点有可见描边。"""
+    count = page.evaluate(KEYBOARD_COLLECT_JS)
+    page.evaluate("document.activeElement && document.activeElement.blur()")
+    seen: set[str] = set()
+    no_ring: dict[str, str] = {}
+    for _ in range(count + 15):
+        page.keyboard.press("Tab")
+        active = page.evaluate(KEYBOARD_ACTIVE_JS)
+        if not active or active["i"] is None:
+            continue
+        seen.add(active["i"])
+        if not active["ring"]:
+            no_ring[active["i"]] = f"{active['tag']}#{active['id']} {active['label']}".strip()
+    issues: list[str] = []
+    if len(seen) < count:
+        issues.append(f"Tab 未到达全部可见控件: {len(seen)}/{count}")
+    for label in no_ring.values():
+        issues.append("Tab 焦点无可见描边: " + label)
+    return {"focusable": count, "reached": len(seen), "missing_focus_ring": list(no_ring.values())}, issues
+
 
 def api(method: str, path: str, body=None, token: str | None = None):
     data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -190,7 +250,9 @@ def main() -> None:
                 "document.documentElement.scrollWidth > window.innerWidth + 1"
             )
             page.set_viewport_size({"width": 1280, "height": 1000})
+            keyboard_audit, keyboard_issues = audit_keyboard(page)
             route_issues = list(report["issues"])
+            route_issues.extend(keyboard_issues)
             route_issues.extend(
                 f"对比度 {item['ratio']} < {item['need']}: {item['text']} ({item['fg']} on {item['bg']}, {item['fs']}px/{item['fw']})"
                 for item in contrast_issues
@@ -210,6 +272,7 @@ def main() -> None:
                     "text_200_overflow": text_200_overflow,
                     "mobile_320_overflow": overflow_320,
                     "contrast_issues": contrast_issues,
+                    "keyboard": keyboard_audit,
                 }
             )
             issues_total.extend(f"{route}: {issue}" for issue in route_issues)
@@ -221,13 +284,15 @@ def main() -> None:
             "html[lang]", "title", "main 唯一", "h1 唯一", "可见控件可访问名", "表单控件有 label/aria", "img alt",
             "375px 不横向溢出", "320px 重排不横向溢出", "200% 文字缩放不横向溢出",
             "可见文本对比度 WCAG AA（纯色背景自动）",
+            "Tab 可达全部可见控件（details 展开后）",
+            "Tab 焦点有可见描边（outline/box-shadow）",
         ],
         "issues": issues_total,
         "page_errors": page_errors,
         "results": results,
         "passed": not issues_total and not page_errors,
         "not_checked": [
-            "屏幕阅读器实测", "完整键盘流程", "真实移动键盘遮挡",
+            "屏幕阅读器实测", "完整键盘业务流程（回车/空格提交等）", "真实移动键盘遮挡",
             "动态提示/伪元素与渐变背景上的对比度（脚本仅扫可见文本节点+纯色背景）",
         ],
     }

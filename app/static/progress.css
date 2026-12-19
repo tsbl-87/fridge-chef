@@ -325,6 +325,13 @@
   border-color: var(--green);
 }
 
+/* Chromium 的 date 输入在 Tab 进入内部子字段时不一定命中 :focus-visible，这里明确给焦点描边。 */
+.progress-page .field input[type="date"]:focus,
+.progress-page .field input[type="date"]:focus-within {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+
 .progress-page .field select {
   cursor: pointer;
 }
