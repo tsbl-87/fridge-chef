@@ -28,6 +28,7 @@ from app.routers.pantry import router as pantry_router
 from app.routers.profile import router as profile_router
 from app.routers.recipes import router as recipes_router
 from app.routers.reminders import router as reminders_router
+from app.routers.shopping import router as shopping_router
 from app.routers.voice import router as voice_router
 from app.routers.web import router as web_router
 from app.services import tracing
@@ -147,6 +148,7 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(auth_router)
 app.include_router(pantry_router)
 app.include_router(recipes_router)
+app.include_router(shopping_router)
 app.include_router(chat_router)
 app.include_router(web_router)
 app.include_router(exercise_router)
@@ -212,6 +214,12 @@ def report_ui() -> FileResponse:
 def pantry_ui() -> FileResponse:
     """我的冰箱页（T-161）：食材列表、手动添加、改数量/日期、删除。"""
     return FileResponse(STATIC_DIR / "pantry.html")
+
+
+@app.get("/ui/shopping", include_in_schema=False)
+def shopping_ui() -> FileResponse:
+    """购物清单页（T-162）：添加、勾选完成、删除、缺料一键加入。"""
+    return FileResponse(STATIC_DIR / "shopping.html")
 
 
 @app.get("/ui/recipes/new", include_in_schema=False)

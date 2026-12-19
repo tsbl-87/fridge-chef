@@ -37,6 +37,11 @@
         <button id="favoriteBtn" class="ghost-button" type="button" aria-pressed="false" hidden>收藏</button>
         <p id="favoriteStatus" class="form-status" role="status" aria-live="polite"></p>
       </div>
+      <div class="recipe-favorite-bar">
+        <button id="shoppingMissingBtn" class="ghost-button" type="button">缺的食材加入购物清单</button>
+        <p id="shoppingMissingStatus" class="form-status" role="status" aria-live="polite"></p>
+        <a class="ghost-button" href="/ui/shopping">去购物清单</a>
+      </div>
 
       <h2>用料</h2>
       <ul id="ingredientList" class="ingredient-list"></ul>
@@ -104,5 +109,6 @@
   <script src="/static/auth-session.js" defer></script>
   <script src="/static/recipe.js" defer></script>
   <script src="/static/recipe-rating.js" defer></script>
+  <script src="/static/recipe-shopping.js" defer></script>
 </body>
 </html>

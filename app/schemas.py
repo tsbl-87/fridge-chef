@@ -100,6 +100,27 @@ class PantryBulkCreate(BaseModel):
     items: list[PantryItemCreate] = Field(min_length=1, max_length=100)
 
 
+class ShoppingItemCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    quantity: str | None = Field(default=None, max_length=30)
+    unit: str | None = Field(default=None, max_length=20)
+
+    @field_validator("name")
+    @classmethod
+    def strip_shopping_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("不能为空")
+        return value
+
+
+class ShoppingItemUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    quantity: str | None = Field(default=None, max_length=30)
+    unit: str | None = Field(default=None, max_length=20)
+    done: bool | None = None
+
+
 class RecommendRequest(BaseModel):
     limit: int = Field(default=3, ge=1, le=20)
     max_time_minutes: int | None = Field(default=None, ge=1, le=300)

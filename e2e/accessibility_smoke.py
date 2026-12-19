@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "evaluation" / "results" / "accessibility-audit.json"
 ROUTES = [
     "/ui", "/ui/recipe/1", "/ui/profile", "/ui/progress", "/ui/report", "/ui/pantry",
-    "/ui/recipes/new", "/ui/my-recipes", "/ui/favorites", "/ui/settings",
+    "/ui/shopping", "/ui/recipes/new", "/ui/my-recipes", "/ui/favorites", "/ui/settings",
 ]
 
 AUDIT_JS = r"""
