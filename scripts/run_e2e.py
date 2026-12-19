@@ -44,6 +44,7 @@ TESTS = [
     "taste_recommend_smoke.py",
     "recipe_image_fill_smoke.py",
     "direction_switch_smoke.py",
+    "keyboard_flow_smoke.py",
 ]
 
 
