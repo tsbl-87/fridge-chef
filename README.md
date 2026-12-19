@@ -55,6 +55,7 @@
 
 - ✅ **2026-12-19 真实模型验收通过**：使用本地 `.env` 中的 DeepSeek 官方 Key 与 `deepseek-flash`（同一 Key 同时支持文本、工具调用和图片输入），`scripts/live_ai_acceptance.py` 三项全 PASS：聊天真实用了 `get_pantry` + `recommend_recipes`；菜谱生成通过 `RecipeDraft`；识图把测试图识别为「番茄炒蛋」并给出 3 条推荐。结果见 `evaluation/results/live-ai.json`；`.env` 已 gitignore，Key 不入库。
 - ✅ 2026-12-19 安全/性能加固：JWT 密钥缺省/示例值拒绝启动 + 可撤销 token + 登录登出；登录/注册/聊天/生成/识图/联网/语音滑动窗口限流；CSP 与安全响应头、X-Request-ID 访问日志；SQLite `foreign_keys=ON` + WAL + busy_timeout；AI 工具线程池执行避免阻塞事件循环；菜谱列表 `limit/offset` 分页；数据导出/删号与设置页入口；依赖锁定、ruff、coverage 综合 85% 与语句/分支双门槛（语句≥85%、分支≥75%）。
+- ✅ 2026-12-19（交接 P1-5 / T-121）：**共享 LLM / 视觉 HTTP 连接池** — lifespan 建/关进程级 `httpx.AsyncClient`（32 连接、16 keep-alive、60s）；`LLMClient` 默认复用共享池、`aclose()` 不关它、`Authorization` 逐请求带（不同实例的 key 不会串）；显式 `transport=` / `http_client=` 测试注入优先；`vision.recognize_dish` 也用共享池。全量非语音 **277 passed**（coverage 综合 87.50%；语句 91.06%、分支 76.21%）；E2E **13/13**；真实 DeepSeek 复跑 **3/3**。
 - ✅ 2026-12-19（交接 P1-2 第二阶段 / T-120）：**HttpOnly Cookie + CSRF** — 登录/注册/刷新写 `fridgechef_access`、`fridgechef_refresh`（HttpOnly）和 `fridgechef_csrf`（可读，double-submit）；`SameSite=Lax`，`AUTH_COOKIE_SECURE=1` 时加 `Secure`（生产 HTTPS 必须开）。Cookie 鉴权的写请求必须带 `X-CSRF-Token`（否则 403）；Bearer 仍供 API 客户端。8 个页面脚本移除 localStorage token 与 `Authorization` 头，`auth-session.js` 统一带 CSRF 并处理 401 自动刷新重试；旧 localStorage 会话兼容迁移。全量非语音 **271 passed**（coverage 综合 86.95%；语句 90.46%、分支 75.80%）；E2E **13/13**（重写 `auth_refresh_smoke.py` 覆盖 Cookie/CSRF/复用/登出）。
 - ✅ 2026-12-19（交接 P1-2 第一阶段）：**refresh 轮换 + 复用检测 + 登出全部设备 + 自动刷新** — 登录/注册额外返回 `refresh_token`（随机串，服务端只存 SHA-256，默认 30 天 `REFRESH_TOKEN_EXPIRE_DAYS`）；`POST /api/auth/refresh` 每次轮换，旧的已轮换令牌再出现就撤销整个 family 并令该用户全部 access token 立即失效（`token_version`）；`POST /api/auth/logout` 撤销当前 access 及刷新链，新增 `POST /api/auth/logout-all`；过期 `revoked_token` / `refresh_token` 启动时清理 + 后台定时清理；新增 `app/static/auth-session.js` 在 8 个页面统一做 401 → 刷新 → 重试。**仍存 localStorage，未迁 HttpOnly Cookie。** 全量非语音 **260 passed**（coverage 综合 86.87%；语句 90.43%、分支 75.57%）；E2E **13/13**（新增 `auth_refresh_smoke.py`）；真实 DeepSeek 复跑 3/3（结果写临时文件，仓库 `evaluation/results/live-ai.json` 仍为上一份）。
 - ✅ 2026-12-19（交接 P1-1）：**共享限流 + AI token 预算** — 默认 SQLite 固定窗口限流（`RATE_LIMIT_BACKEND=database`，多 worker / 重启共享计数；`memory` 可回退），新增 `GET /api/me/ai-usage`，`GET /api/metrics` 增加当前用户 `ai_budget`；chat / 菜谱生成 / 识图 usage 持久写入 `ai_usage_record`；每用户日 / 月 token 预算（默认 50 万 / 500 万，`AI_DAILY_TOKEN_LIMIT` / `AI_MONTHLY_TOKEN_LIMIT` 可配，0 不限），到 80% 告警、到 100% 返回 429 + `Retry-After`。全量非语音 **246 passed**（coverage 综合 86.73%；语句 90.33%、分支 75.44%）；E2E 12/12；详细边界见 `docs/15-行业标准加固记录.md`。
@@ -146,7 +147,7 @@
 ```powershell
 # 全量非语音（本机 PowerShell 语音识别环境卡死，2 项专项测试单独跑）
 .\.venv\Scripts\python.exe -m pytest -q --ignore=tests/test_local_speech.py
-# → 271 passed
+# → 277 passed
 
 # 质量门禁（需 requirements-e2e.txt）
 python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py

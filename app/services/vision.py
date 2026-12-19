@@ -13,6 +13,7 @@ from sqlmodel import Session, select
 from app.config import settings
 from app.models import Recipe, User
 from app.services.favorite_profile import build_favorite_profile
+from app.services.llm import get_shared_http_client
 from app.services.metrics import metrics
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes
@@ -73,8 +74,14 @@ async def recognize_dish(
         }
         headers = {"Authorization": "Bearer " + settings.vision_api_key}
         url = settings.vision_base_url.rstrip("/") + "/chat/completions"
-        async with httpx.AsyncClient(timeout=30) as client:
-            response = await client.post(url, json=payload, headers=headers)
+        shared_client = get_shared_http_client()
+        if shared_client is not None:
+            response = await shared_client.post(
+                url, json=payload, headers=headers, timeout=30
+            )
+        else:
+            async with httpx.AsyncClient(timeout=30) as client:
+                response = await client.post(url, json=payload, headers=headers)
         if response.status_code >= 400:
             return None
         data = response.json()

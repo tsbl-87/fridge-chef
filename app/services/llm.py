@@ -11,6 +11,26 @@ import httpx
 from app.config import settings
 from app.services.metrics import metrics
 
+_shared_http_client: httpx.AsyncClient | None = None
+
+
+def create_shared_http_client() -> httpx.AsyncClient:
+    """应用级共享 AsyncClient：LLM / 视觉请求复用连接池（keep-alive）。"""
+    return httpx.AsyncClient(
+        timeout=httpx.Timeout(60.0, connect=10.0),
+        limits=httpx.Limits(max_connections=32, max_keepalive_connections=16),
+    )
+
+
+def set_shared_http_client(client: httpx.AsyncClient | None) -> None:
+    """lifespan 启动时注入共享 client，关闭时置回 None（测试也可注入）。"""
+    global _shared_http_client
+    _shared_http_client = client
+
+
+def get_shared_http_client() -> httpx.AsyncClient | None:
+    return _shared_http_client
+
 
 class LLMError(RuntimeError):
     """大模型调用失败。"""
@@ -45,8 +65,13 @@ class LLMStream:
     _partial_tools: dict[int, dict[str, str]] = field(default_factory=dict, repr=False)
 
     async def __aiter__(self) -> AsyncIterator[str]:
+        # 共享 client 不能带某个实例的 Authorization 默认头，所以逐请求带。
         async with self.client._client.stream(
-            "POST", self.client.endpoint, json=self.payload
+            "POST",
+            self.client.endpoint,
+            json=self.payload,
+            headers={"Authorization": f"Bearer {self.client.api_key}"},
+            timeout=self.client.timeout,
         ) as response:
             if response.status_code >= 400:
                 body = (await response.aread()).decode("utf-8", errors="replace")[:500]
@@ -109,20 +134,28 @@ class LLMClient:
         model: str | None = None,
         timeout: float = 60.0,
         transport: httpx.AsyncBaseTransport | None = None,
+        http_client: httpx.AsyncClient | None = None,
     ):
         self.base_url = (base_url or settings.llm_base_url).rstrip("/")
         self.api_key = api_key if api_key is not None else settings.llm_api_key
         self.model = model or settings.llm_model
         self.endpoint = f"{self.base_url}/chat/completions"
+        self.timeout = timeout
         self.last_usage: dict[str, Any] | None = None
-        self._client = httpx.AsyncClient(
-            timeout=timeout,
-            transport=transport,
-            headers={"Authorization": f"Bearer {self.api_key}"},
-        )
+        # 显式 transport / http_client 的测试永远用自己的；否则用 lifespan 注入的共享池。
+        if http_client is None and transport is None:
+            http_client = get_shared_http_client()
+        if http_client is not None:
+            self._client = http_client
+            self._owns_client = False
+        else:
+            self._client = httpx.AsyncClient(timeout=timeout, transport=transport)
+            self._owns_client = True
 
     async def aclose(self) -> None:
-        await self._client.aclose()
+        # 共享 client 归应用 lifespan 管；LLMClient 只关自己创建的。
+        if self._owns_client:
+            await self._client.aclose()
 
     async def __aenter__(self) -> "LLMClient":
         return self

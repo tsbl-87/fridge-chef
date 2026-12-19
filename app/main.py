@@ -29,6 +29,7 @@ from app.routers.recipes import router as recipes_router
 from app.routers.voice import router as voice_router
 from app.routers.web import router as web_router
 from app.services.connectivity import is_online
+from app.services.llm import create_shared_http_client, set_shared_http_client
 from app.services.tokens import cleanup_expired_tokens
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,9 @@ async def lifespan(_: FastAPI):
         _cleanup_tokens_once()
     except Exception:  # noqa: BLE001
         logger.exception("启动时清理过期令牌失败")
+    # 进程级共享 HTTP 连接池：LLM / 视觉调用复用 keep-alive，不再每次 new AsyncClient。
+    shared_http = create_shared_http_client()
+    set_shared_http_client(shared_http)
     interval = settings.token_cleanup_interval_seconds
     cleanup_task = (
         asyncio.create_task(_token_cleanup_loop(interval)) if interval > 0 else None
@@ -69,6 +73,8 @@ async def lifespan(_: FastAPI):
             cleanup_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await cleanup_task
+        set_shared_http_client(None)
+        await shared_http.aclose()
 
 
 app = FastAPI(
