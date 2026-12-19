@@ -4,11 +4,23 @@ from collections.abc import Generator
 import json
 from pathlib import Path
 
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel
 
 from app.config import settings
+
+# 与 migrations/versions/0001_baseline.py 的 revision 对应；init_db 建表后据此 stamp。
+ALEMBIC_BASELINE_REVISION = "0001_baseline"
+
+
+def normalize_database_url(url: str) -> str:
+    """postgresql://... 默认改用 psycopg3 驱动（requirements 里装的是 psycopg[binary]）。"""
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgres://")
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgresql://")
+    return url
 
 
 def _ensure_sqlite_dir(database_url: str) -> None:
@@ -18,10 +30,14 @@ def _ensure_sqlite_dir(database_url: str) -> None:
 
 
 def make_engine(database_url: str | None = None) -> Engine:
-    url = database_url or settings.database_url
+    url = normalize_database_url(database_url or settings.database_url)
     _ensure_sqlite_dir(url)
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    target_engine = create_engine(url, connect_args=connect_args)
+    engine_kwargs: dict = {}
+    if url.startswith("postgresql"):
+        # 长连接可能被数据库回收：取连接前 ping 一下。
+        engine_kwargs["pool_pre_ping"] = True
+    target_engine = create_engine(url, connect_args=connect_args, **engine_kwargs)
     if url.startswith("sqlite"):
 
         @event.listens_for(target_engine, "connect")
@@ -50,6 +66,35 @@ def init_db(target_engine: Engine | None = None) -> None:
     SQLModel.metadata.create_all(target)
     if target.dialect.name == "sqlite":
         _migrate_sqlite(target)
+    ensure_alembic_version(target)
+
+
+def ensure_alembic_version(target_engine: Engine) -> None:
+    """给 create_all 建出来的库补上 alembic_version（stamp 成基线修订）。
+
+    只在版本表缺失或为空时写入基线号；已有其他修订（未来升级过的库）不动。
+    这样 `alembic upgrade head` 对新库/老库都是安全的，不会重复 CREATE TABLE。
+    """
+    names = set(inspect(target_engine).get_table_names())
+    if "alembic_version" not in names:
+        with target_engine.begin() as conn:
+            conn.exec_driver_sql(
+                "CREATE TABLE alembic_version ("
+                "version_num VARCHAR(32) NOT NULL, "
+                "CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num))"
+            )
+            conn.execute(
+                text("INSERT INTO alembic_version (version_num) VALUES (:rev)"),
+                {"rev": ALEMBIC_BASELINE_REVISION},
+            )
+        return
+    with target_engine.begin() as conn:
+        row = conn.execute(text("SELECT version_num FROM alembic_version")).first()
+        if row is None:
+            conn.execute(
+                text("INSERT INTO alembic_version (version_num) VALUES (:rev)"),
+                {"rev": ALEMBIC_BASELINE_REVISION},
+            )
 
 
 def _migrate_sqlite(target_engine: Engine) -> None:

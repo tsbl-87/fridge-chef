@@ -96,6 +96,29 @@ _SCENE_FILTER_SQL = text(
     )"""
 )
 
+# PostgreSQL：JSON 列是 json 类型，转 jsonb 后用 set-returning 函数展开，同样在 SQL 侧过滤 + 分页。
+_PG_JSON_SEARCH_SQL = text(
+    """(
+    EXISTS (SELECT 1 FROM jsonb_array_elements_text(CAST(recipe.tags AS jsonb)) AS je(value)
+            WHERE lower(je.value) LIKE :q ESCAPE '\\')
+    OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(CAST(recipe.flavor_tags AS jsonb)) AS je(value)
+               WHERE lower(je.value) LIKE :q ESCAPE '\\')
+    OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(CAST(recipe.meal_scenes AS jsonb)) AS je(value)
+               WHERE lower(je.value) LIKE :q ESCAPE '\\')
+    OR EXISTS (SELECT 1 FROM jsonb_array_elements(CAST(recipe.ingredients AS jsonb)) AS je(value)
+               WHERE lower(COALESCE(je.value ->> 'name', '')) LIKE :q ESCAPE '\\')
+    )"""
+)
+
+_PG_SCENE_FILTER_SQL = text(
+    """(
+    EXISTS (SELECT 1 FROM jsonb_array_elements_text(CAST(recipe.meal_scenes AS jsonb)) AS je(value)
+            WHERE je.value = :scene)
+    OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(CAST(recipe.tags AS jsonb)) AS je(value)
+               WHERE je.value = :scene)
+    )"""
+)
+
 
 def _filter_recipes_in_python(
     recipes: list[Recipe],
@@ -149,7 +172,8 @@ def list_recipes(
         .where(or_(Recipe.owner_id.is_(None), Recipe.owner_id == current_user.id))
         .order_by(Recipe.id)  # type: ignore[arg-type]
     )
-    if session.get_bind().dialect.name != "sqlite":
+    dialect = session.get_bind().dialect.name
+    if dialect not in {"sqlite", "postgresql"}:
         return _filter_recipes_in_python(
             list(session.exec(statement).all()),
             query=query,
@@ -160,6 +184,8 @@ def list_recipes(
             limit=limit,
             offset=offset,
         )
+    json_search_sql = _PG_JSON_SEARCH_SQL if dialect == "postgresql" else _JSON_SEARCH_SQL
+    scene_filter_sql = _PG_SCENE_FILTER_SQL if dialect == "postgresql" else _SCENE_FILTER_SQL
 
     if max_time is not None:
         statement = statement.where(Recipe.time_minutes <= max_time)
@@ -170,14 +196,14 @@ def list_recipes(
                 func.lower(Recipe.title).like(pattern, escape="\\"),
                 func.lower(Recipe.description).like(pattern, escape="\\"),
                 func.lower(Recipe.cuisine).like(pattern, escape="\\"),
-                _JSON_SEARCH_SQL.bindparams(q=pattern),
+                json_search_sql.bindparams(q=pattern),
             )
         )
     if cuisine and cuisine.strip():
         cuisine_pattern = f"%{_escape_like(cuisine.strip())}%"
         statement = statement.where(Recipe.cuisine.like(cuisine_pattern, escape="\\"))
     if scene and scene.strip():
-        statement = statement.where(_SCENE_FILTER_SQL.bindparams(scene=scene.strip()))
+        statement = statement.where(scene_filter_sql.bindparams(scene=scene.strip()))
     if difficulty and difficulty.strip():
         normalized_difficulty = {
             "简单": "easy", "较简单": "easy", "简单易做": "easy",

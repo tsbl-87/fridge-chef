@@ -1,0 +1,130 @@
+"""T-122：Alembic 迁移基线（SQLite 本地）— 与 init_db 的 schema 对齐。"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from sqlalchemy import inspect, text
+
+from app import models  # noqa: F401
+from app.database import (
+    ALEMBIC_BASELINE_REVISION,
+    init_db,
+    make_engine,
+)
+from sqlmodel import SQLModel
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _config() -> Config:
+    return Config(str(ROOT / "alembic.ini"))
+
+
+@pytest.fixture()
+def alembic_url(tmp_path, monkeypatch) -> str:
+    url = "sqlite:///" + (tmp_path / "alembic.db").as_posix()
+    monkeypatch.setenv("ALEMBIC_DATABASE_URL", url)
+    return url
+
+
+def _schema(engine) -> dict:
+    inspector = inspect(engine)
+    return {
+        table: [
+            (column["name"], str(column["type"]), column["nullable"])
+            for column in inspector.get_columns(table)
+        ]
+        for table in sorted(inspector.get_table_names())
+    }
+
+
+def test_single_baseline_head() -> None:
+    script = ScriptDirectory.from_config(_config())
+    assert script.get_heads() == [ALEMBIC_BASELINE_REVISION]
+    revisions = list(script.walk_revisions("base", "heads"))
+    assert [revision.revision for revision in revisions] == [ALEMBIC_BASELINE_REVISION]
+
+
+def test_upgrade_head_matches_init_db_and_downgrade_roundtrip(alembic_url, tmp_path) -> None:
+    cfg = _config()
+    command.upgrade(cfg, "head")
+    upgraded = make_engine(alembic_url)
+    other = make_engine("sqlite:///" + (tmp_path / "init.db").as_posix())
+    init_db(other)
+    assert _schema(upgraded) == _schema(other)
+
+    with upgraded.connect() as conn:
+        version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+    assert version == ALEMBIC_BASELINE_REVISION
+
+    command.downgrade(cfg, "base")
+    names = set(inspect(upgraded).get_table_names())
+    assert "user" not in names and "recipe" not in names and "refresh_token" not in names
+    command.upgrade(cfg, "head")
+    assert "user" in set(inspect(upgraded).get_table_names())
+
+
+def test_init_db_stamps_baseline_and_never_overwrites_existing_version(tmp_path, monkeypatch) -> None:
+    url = "sqlite:///" + (tmp_path / "stamped.db").as_posix()
+    engine = make_engine(url)
+    init_db(engine)
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
+            ALEMBIC_BASELINE_REVISION
+        )
+
+    # 模拟没有版本表的老库（之前 create_all 建出来的）：init_db 会补上基线 stamp。
+    with engine.begin() as conn:
+        conn.exec_driver_sql("DROP TABLE alembic_version")
+    init_db(engine)
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
+            ALEMBIC_BASELINE_REVISION
+        )
+
+    # 已有别的修订号（比如未来升级过）时绝不覆盖。
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE alembic_version SET version_num='9999_future'"))
+    init_db(engine)
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
+            "9999_future"
+        )
+
+    # 把版本号恢复成真实基线后，已 stamp 的库上 upgrade head 是安全 no-op。
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE alembic_version SET version_num=:rev"), {"rev": ALEMBIC_BASELINE_REVISION})
+    monkeypatch.setenv("ALEMBIC_DATABASE_URL", url)
+    command.upgrade(_config(), "head")
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
+            ALEMBIC_BASELINE_REVISION
+        )
+
+
+def test_offline_sql_generation_contains_create_table(alembic_url) -> None:
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        command.upgrade(_config(), "head", sql=True)
+    sql = buffer.getvalue()
+    assert "CREATE TABLE user" in sql
+    assert "CREATE TABLE refresh_token" in sql
+    assert "CREATE TABLE rate_limit_bucket" in sql
+    assert "alembic_version" in sql
+
+
+def test_model_metadata_drives_autogenerate() -> None:
+    """baseline 由 SQLModel.metadata 生成；这里防止 metadata 漏表。"""
+    expected = {
+        "user", "pantry_item", "recipe", "favorite", "shopping_item", "reminder",
+        "cook_history", "chat_message", "meal_log", "weight_log", "recipe_rating",
+        "revoked_token", "refresh_token", "rate_limit_bucket", "ai_usage_record",
+    }
+    assert set(SQLModel.metadata.tables) == expected

@@ -21,6 +21,7 @@ from typing import Any
 import anyio
 from fastapi import HTTPException
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
@@ -67,7 +68,7 @@ class SlidingWindowLimiter:
 
 
 class DatabaseFixedWindowLimiter:
-    """SQLite 共享固定窗口：原子 UPSERT 计数，多连接/多进程看到同一份计数。"""
+    """SQLite / PostgreSQL 共享固定窗口：原子 UPSERT 计数，多连接/多进程同一份。"""
 
     def __init__(
         self,
@@ -88,15 +89,23 @@ class DatabaseFixedWindowLimiter:
         bucket_key = f"{key}:{window_id}"
         expires_at = (window_id + 1) * window
 
+        engine = self._engine_provider()
+        dialect = engine.dialect.name
+        if dialect == "postgresql":
+            insert_fn = postgresql_insert
+        elif dialect == "sqlite":
+            insert_fn = sqlite_insert
+        else:
+            raise RuntimeError(f"限流数据库后端不支持方言：{dialect}")
         statement = (
-            sqlite_insert(RateLimitBucket)
+            insert_fn(RateLimitBucket)
             .values(key=bucket_key, count=1, expires_at=expires_at)
             .on_conflict_do_update(
                 index_elements=["key"],
                 set_={"count": RateLimitBucket.count + 1, "expires_at": expires_at},
             )
         )
-        with self._engine_provider().begin() as conn:
+        with engine.begin() as conn:
             conn.execute(statement)
             count = conn.execute(
                 select(RateLimitBucket.count).where(RateLimitBucket.key == bucket_key)
