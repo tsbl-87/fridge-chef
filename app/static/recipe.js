@@ -31,6 +31,12 @@
   const cookingSafety = $("cookingSafety");
   const cookingVoiceBtn = $("cookingVoiceBtn");
   const cookingVoiceStatus = $("cookingVoiceStatus");
+  const kitchenCue = $("kitchenCue");
+  const kitchenCueLabel = $("kitchenCueLabel");
+  const kitchenCueText = $("kitchenCueText");
+  const kitchenReadBtn = $("kitchenReadBtn");
+  const kitchenPrevBtn = $("kitchenPrevBtn");
+  const kitchenNextBtn = $("kitchenNextBtn");
 
   let steps = [];
   let stepEls = [];
@@ -179,6 +185,7 @@
       stepsList.appendChild(li);
       stepEls.push(li);
     });
+    syncKitchenCue();
   }
 
   function stopCookingTimer() {
@@ -280,6 +287,37 @@
       cookingGuide.appendChild(block);
     }
     cookingSafety.textContent = guide.safety_note || "";
+    syncKitchenCue();
+  }
+
+  function selectedCookingIndex() {
+    const value = Number(cookingStep.value);
+    if (!Number.isFinite(value) || value < 1) return Math.max(0, currentIndex);
+    return Math.max(0, Math.min(steps.length - 1, value - 1));
+  }
+
+  function syncKitchenCue() {
+    if (!kitchenCue || !kitchenCueLabel || !kitchenCueText) return;
+    if (!steps.length) {
+      kitchenCue.hidden = true;
+      return;
+    }
+    const index = selectedCookingIndex();
+    kitchenCue.hidden = false;
+    kitchenCueLabel.textContent = "第 " + (index + 1) + " / " + steps.length + " 步";
+    kitchenCueText.textContent = steps[index] || "";
+    kitchenPrevBtn.disabled = index <= 0;
+    kitchenNextBtn.disabled = index >= steps.length - 1;
+    kitchenReadBtn.disabled = !supportsTTS || !ttsEnabled;
+  }
+
+  function goToKitchenStep(index) {
+    if (!steps.length) return;
+    const target = Math.max(0, Math.min(steps.length - 1, index));
+    cookingStep.value = String(target + 1);
+    currentIndex = target;
+    syncKitchenCue();
+    if (supportsTTS && ttsEnabled) speakStep(target);
   }
 
   function setCookingVoiceStatus(message) {
@@ -645,6 +683,7 @@
       cookingAnswer.hidden = false;
       if (data.step_index && cookingStep.querySelector('option[value="' + data.step_index + '"]')) {
         cookingStep.value = String(data.step_index);
+        syncKitchenCue();
       }
       setCookingStatus("");
     } catch (_error) {
@@ -743,6 +782,7 @@
     nextBtn.disabled = !supportsTTS || !active;
     pauseBtn.textContent = state === "paused" ? "继续" : "暂停";
     startBtn.textContent = state === "done" ? "重新朗读" : "开始朗读";
+    syncKitchenCue();
   }
 
   function finishReading() {
@@ -859,6 +899,10 @@
   startBtn.addEventListener("click", startReading);
   pauseBtn.addEventListener("click", togglePause);
   nextBtn.addEventListener("click", nextStep);
+  cookingStep.addEventListener("change", syncKitchenCue);
+  kitchenReadBtn.addEventListener("click", () => speakStep(selectedCookingIndex()));
+  kitchenPrevBtn.addEventListener("click", () => goToKitchenStep(selectedCookingIndex() - 1));
+  kitchenNextBtn.addEventListener("click", () => goToKitchenStep(selectedCookingIndex() + 1));
   if (cookingVoiceBtn) {
     cookingVoiceBtn.addEventListener("click", toggleCookingVoice);
     updateCookingVoiceUi();

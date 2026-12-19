@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T15:49:09+00:00",
+  "generated_at": "2026-12-19T15:56:00+00:00",
   "routes_checked": 11,
   "checks": [
     "html[lang]",
@@ -50,8 +50,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 24,
-        "reached": 24,
+        "focusable": 26,
+        "reached": 26,
         "missing_focus_ring": []
       },
       "structure": {

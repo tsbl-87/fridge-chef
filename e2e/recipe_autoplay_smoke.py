@@ -65,8 +65,15 @@ def main():
         assert page.locator("a[href='/ui/favorites']").count() == 0
         assert page.locator("#favoriteBtn").is_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        page.wait_for_selector("#kitchenCue:not([hidden])")
+        assert "第 3 / 3 步" in page.locator("#kitchenCueLabel").inner_text()
+        steps_box = page.locator("#stepsList").bounding_box()
+        cue_box = page.locator("#kitchenCue").bounding_box()
+        assert steps_box and cue_box
+        assert cue_box["x"] > steps_box["x"] + steps_box["width"], "桌面端应显示左右两栏厨房工作台"
         print("PASS: entering the recipe page shows steps and auto-plays all steps by default")
         print("PASS: My Favorites shortcut removed, favorite toggle kept")
+        print("PASS: desktop shows the wide kitchen workbench with the current step synced to step 3")
 
         page.screenshot(path=str(SHOTS / "recipe-autoplay.png"), full_page=True)
 
@@ -109,6 +116,10 @@ def main():
         page.wait_for_selector("#recipeContent:not([hidden])")
         page.wait_for_selector("#stepsList .step-item")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        page.wait_for_selector("#kitchenCue:not([hidden])")
+        steps_box = page.locator("#stepsList").bounding_box()
+        cue_box = page.locator("#kitchenCue").bounding_box()
+        assert steps_box and cue_box and cue_box["y"] > steps_box["y"]
         print("PASS: 375px recipe steps page has no horizontal overflow")
 
         assert errors == [], errors
