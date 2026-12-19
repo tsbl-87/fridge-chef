@@ -700,31 +700,48 @@ button:disabled {
 }
 
 .favorites-toolbar {
-  margin-bottom: 16px;
-  padding: 22px;
+  margin-bottom: 12px;
+  padding: 14px 18px;
 }
 
 .favorites-toolbar-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px 20px;
+  gap: 8px 16px;
+}
+
+.favorites-toolbar .section-kicker {
+  margin-bottom: 2px;
 }
 
 .favorites-toolbar-head h2 {
   margin: 0;
+  font-size: 1.2rem;
 }
 
 .group-form {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: 8px;
 }
 
 .group-form .recipe-field {
-  min-width: min(260px, 100%);
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.group-form .recipe-field label {
+  white-space: nowrap;
+}
+
+.group-form .recipe-field input {
+  width: 220px;
+  max-width: 100%;
 }
 
 .group-form .primary-button {
@@ -735,8 +752,13 @@ button:disabled {
 .favorite-groups {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.favorites-toolbar #groupStatus {
+  margin: 4px 0 0;
+  min-height: 0;
 }
 
 .group-chip {

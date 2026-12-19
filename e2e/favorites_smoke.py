@@ -35,6 +35,8 @@ def main():
 
         page.goto(BASE + "/ui/favorites", wait_until="networkidle")
         page.wait_for_selector("#favoritesContent:not([hidden])")
+        toolbar_box = page.locator(".favorites-toolbar").bounding_box()
+        assert toolbar_box["height"] <= 170, toolbar_box
         assert page.locator("#favoritesEmpty").is_visible()
         assert "还没有收藏的菜" in page.locator("#favoritesEmptyTitle").inner_text()
         print("PASS: empty favorites page has actionable empty state")
