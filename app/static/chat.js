@@ -670,7 +670,62 @@
     messagesBox.hidden = true;
   }
 
-  function addMessage(role, text) {
+  function attachFeedbackControls(bubble, messageId) {
+    if (!messageId || bubble.querySelector(".message-feedback")) return;
+    const wrap = document.createElement("div");
+    wrap.className = "message-feedback";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", "这条回答有帮助吗");
+
+    const label = document.createElement("span");
+    label.className = "message-feedback-label";
+    label.textContent = "这条回答有帮助吗？";
+
+    const up = document.createElement("button");
+    up.type = "button";
+    up.className = "feedback-button";
+    up.textContent = "有帮助";
+    const down = document.createElement("button");
+    down.type = "button";
+    down.className = "feedback-button";
+    down.textContent = "没帮助";
+    const status = document.createElement("span");
+    status.className = "feedback-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+
+    async function submit(helpful) {
+      if (wrap.dataset.submitted === "1") return;
+      up.disabled = true;
+      down.disabled = true;
+      status.textContent = "正在记录反馈…";
+      try {
+        const response = await fetch("/api/feedback", {
+          method: "POST",
+          headers: { ...authHeaders(), "Content-Type": "application/json" },
+          body: JSON.stringify({ helpful, message_id: messageId }),
+        });
+        if (!response.ok) throw new Error("feedback failed");
+        wrap.dataset.submitted = "1";
+        up.setAttribute("aria-pressed", String(helpful));
+        down.setAttribute("aria-pressed", String(!helpful));
+        status.textContent = helpful
+          ? "谢谢反馈。"
+          : "已记下，会用于改进回答。";
+      } catch (_error) {
+        up.disabled = false;
+        down.disabled = false;
+        status.textContent = "反馈没记上，请稍后再试。";
+      }
+    }
+
+    up.addEventListener("click", () => { void submit(true); });
+    down.addEventListener("click", () => { void submit(false); });
+    wrap.append(label, up, down, status);
+    bubble.appendChild(wrap);
+  }
+
+  function addMessage(role, text, messageId) {
     removeEmptyNotes();
     messagesBox.hidden = false;
     const row = document.createElement("div");
@@ -685,6 +740,8 @@
     const content = document.createElement("p");
     content.textContent = text;
     bubble.appendChild(content);
+
+    if (role === "assistant" && messageId) attachFeedbackControls(bubble, messageId);
 
     row.appendChild(roleLabel);
     row.appendChild(bubble);
@@ -735,7 +792,7 @@
     removeEmptyNotes();
     for (const row of rows) {
       if (row.role === "user" || row.role === "assistant") {
-        addMessage(row.role, row.content || "");
+        addMessage(row.role, row.content || "", row.id);
       }
     }
   }
@@ -852,6 +909,7 @@
     } else if (data.type === "final") {
       finalText = data.content || finalText;
       if (finalText) contentParagraph.textContent = finalText;
+      if (data.message_id) attachFeedbackControls(bubble, data.message_id);
     }
     scrollMessages();
     return finalText;

@@ -46,6 +46,7 @@ TESTS = [
     "direction_switch_smoke.py",
     "keyboard_flow_smoke.py",
     "kitchen_voice_smoke.py",
+    "feedback_ui_smoke.py",
 ]
 
 

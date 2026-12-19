@@ -148,7 +148,12 @@ def test_chat_uses_history_and_validation(ctx, monkeypatch) -> None:
             {"role": "assistant", "content": "上一句回复"},
         ],
     }
-    assert client.post("/api/chat", headers=headers, json=body).status_code == 200
+    response = client.post("/api/chat", headers=headers, json=body)
+    assert response.status_code == 200
+    events, _ = _sse_events(response)
+    final = next(event for event in events if event["type"] == "final")
+    history = client.get("/api/chat/history", headers=headers).json()
+    assert final["message_id"] == history[-1]["id"]
     assert any(m.get("content") == "上一句" for m in fake.calls[0])
 
     assert client.post("/api/chat", headers=headers, json={"message": "  "}).status_code == 422

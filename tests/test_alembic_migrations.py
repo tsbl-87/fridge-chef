@@ -117,6 +117,39 @@ def test_init_db_stamps_baseline_and_never_overwrites_existing_version(tmp_path,
         )
 
 
+@pytest.mark.parametrize("pre_revision", ["0001_baseline", "0002_audit_event", "versionless"])
+def test_init_db_upgrades_old_sqlite_tdee_confidence(
+    tmp_path, monkeypatch, pre_revision
+) -> None:
+    """旧 SQLite 库必须真的补上 tdee_confidence，不能只把版本号 stamp 到 head。"""
+    url = "sqlite:///" + (tmp_path / "old.db").as_posix()
+    monkeypatch.setenv("ALEMBIC_DATABASE_URL", url)
+    cfg = _config()
+    command.upgrade(cfg, "0002_audit_event" if pre_revision == "versionless" else pre_revision)
+    old_engine = make_engine(url)
+    if pre_revision == "versionless":
+        with old_engine.begin() as conn:
+            conn.exec_driver_sql("DROP TABLE alembic_version")
+    assert "tdee_confidence" not in {
+        column["name"] for column in inspect(old_engine).get_columns("user")
+    }
+    init_db(old_engine)
+    assert "tdee_confidence" in {
+        column["name"] for column in inspect(old_engine).get_columns("user")
+    }
+    with old_engine.connect() as conn:
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
+            ALEMBIC_HEAD_REVISION
+        )
+    from sqlmodel import Session, select
+
+    from app.models import User
+
+    with Session(old_engine) as session:
+        assert session.exec(select(User)).all() == []
+    old_engine.dispose()
+
+
 def test_offline_sql_generation_contains_create_table(alembic_url) -> None:
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):

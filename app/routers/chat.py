@@ -158,16 +158,21 @@ async def chat(
                                 "type": "error",
                                 "message": "模型暂时不可用，已自动联网搜索",
                             })
+                        assistant_message_id = None
                         if final_content:
-                            db.add(ChatMessage(
+                            assistant_message = ChatMessage(
                                 user_id=user_id, role="assistant", content=final_content
-                            ))
+                            )
+                            db.add(assistant_message)
                             db.commit()
+                            db.refresh(assistant_message)
+                            assistant_message_id = assistant_message.id
                         yield _sse({
                             "type": "final",
                             "content": final_content,
                             "tools_used": tools_used,
                             "engine": engine,
+                            "message_id": assistant_message_id,
                         })
                         yield "data: [DONE]\n\n"
                         return

@@ -10,6 +10,32 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      FRIDGECHEF_TEST_POSTGRES_URL: postgresql+psycopg://fridgechef:fridgechef@127.0.0.1:5432/fridgechef_test
+      FRIDGECHEF_TEST_REDIS_URL: redis://127.0.0.1:6379/0
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: fridgechef
+          POSTGRES_PASSWORD: fridgechef
+          POSTGRES_DB: fridgechef_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fridgechef -d fridgechef_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,7 +43,9 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install dependencies
-        run: python -m pip install -r requirements-e2e.txt
+        run: |
+          python -m pip install -r requirements.lock
+          python -m pip install -r requirements-e2e.txt
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
       - name: Static checks (ruff E/F/I/UP/B + mypy baseline + JS syntax)

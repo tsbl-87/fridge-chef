@@ -197,6 +197,10 @@ def _migrate_sqlite(target_engine: Engine) -> None:
             conn.exec_driver_sql(
                 "ALTER TABLE user ADD COLUMN token_version INTEGER DEFAULT 0"
             )
+        if "tdee_confidence" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE user ADD COLUMN tdee_confidence VARCHAR"
+            )
         if "favorite_groups" not in columns:
             conn.exec_driver_sql(
                 "ALTER TABLE user ADD COLUMN favorite_groups JSON DEFAULT '[]'"

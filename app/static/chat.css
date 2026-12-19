@@ -737,6 +737,48 @@ p {
   font-size: 13px;
 }
 
+.message-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 8px;
+  white-space: normal;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.feedback-button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #b8c8ba;
+  border-radius: 8px;
+  background: #f6f8f5;
+  color: #35463a;
+  font: inherit;
+  cursor: pointer;
+}
+
+.feedback-button:hover:not(:disabled) {
+  background: #e6f0e8;
+}
+
+.feedback-button[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: 700;
+}
+
+.feedback-button:disabled {
+  cursor: not-allowed;
+}
+
+.feedback-status {
+  color: #33493a;
+  font-size: 13px;
+}
+
 .composer {
   width: min(100%, 720px);
   display: flex;

@@ -92,7 +92,14 @@ def main() -> None:
             "content_type": request.headers.get("content-type", ""),
             "bytes": request.post_data_buffer or b"",
         }
-        route.fulfill(status=200, content_type="application/json", body=json.dumps({"text": "第1步要多久？"}, ensure_ascii=False))
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"text": "还要多久？"}, ensure_ascii=False))
+
+    def handle_cooking_ask(route):
+        try:
+            state.setdefault("cooking_ask", []).append(json.loads(route.request.post_data or "{}"))
+        except ValueError:
+            pass
+        route.continue_()
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -103,12 +110,14 @@ def main() -> None:
         errors: list[str] = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.route("**/api/voice/transcribe", handle_transcribe)
+        page.route("**/cooking-ask", handle_cooking_ask)
         page.add_init_script(f"localStorage.setItem('fridgechef_token', {token!r});")
 
         page.goto(BASE + f"/ui/recipe/{recipe_id}", wait_until="networkidle")
         page.wait_for_selector("#recipeContent:not([hidden])")
         page.wait_for_selector("#cookingQuick .cooking-question-chip")
         wait_for_function(page, "document.getElementById('ttsStatus').textContent === '做完了'", timeout=5000)
+        assert page.locator("#cookingStep").input_value() == str(len(recipe["steps"])), "TTS 自动推进后应同步当前步骤"
         page.evaluate("window.__spoken = []")
 
         ingredient_boxes = page.locator("#ingredientList .ingredient-checkbox")
@@ -125,8 +134,9 @@ def main() -> None:
         page.click("#cookingVoiceBtn")
 
         page.wait_for_selector("#cookingAnswer:not([hidden])")
-        assert "30 秒" in page.locator("#cookingAnswer").inner_text()
-        assert page.locator("#cookingQuestion").input_value() == "第1步要多久？"
+        assert "第3步" in page.locator("#cookingAnswer").inner_text()
+        assert page.locator("#cookingQuestion").input_value() == "还要多久？"
+        assert state.get("cooking_ask") and state["cooking_ask"][-1].get("step_index") == len(recipe["steps"])
         wait_for_function(page, "window.__spoken.some((text) => text.startsWith('回答：'))", timeout=5000)
         assert page.locator("#cookingVoiceStatus").inner_text().startswith("回答已念出")
         assert page.locator("#cookingVoiceBtn").get_attribute("aria-pressed") == "false"

@@ -230,6 +230,9 @@
       option.textContent = "第 " + step.index + " 步：" + preview;
       cookingStep.appendChild(option);
     }
+    if (cookingStep.options.length) {
+      cookingStep.value = String(Math.min(currentIndex + 1, cookingStep.options.length));
+    }
     cookingQuick.textContent = "";
     for (const question of guide.quick_questions || []) {
       const chip = document.createElement("button");
@@ -768,6 +771,9 @@
       // 还没有在播放时 cancel 可能抛错。
     }
     currentIndex = index;
+    if (cookingStep.options.length > index) {
+      cookingStep.value = String(index + 1);
+    }
     state = "reading";
     highlightStep(index);
     syncControls();
