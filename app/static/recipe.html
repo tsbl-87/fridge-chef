@@ -53,7 +53,11 @@
 
       <section class="cooking-panel" aria-labelledby="cookingHeading">
         <h2 id="cookingHeading">做菜时，卡住就问</h2>
-        <p class="cooking-lede">选当前步骤问一句，或者直接给步骤里的时间开计时。不会主动让你拍照。</p>
+        <p class="cooking-lede">选当前步骤问一句，或者直接给步骤里的时间开计时。不会主动让你拍照。手上忙就点语音，回答会念出来。</p>
+        <div class="cooking-voice">
+          <button id="cookingVoiceBtn" class="cooking-voice-button" type="button" aria-pressed="false">点一下，说问题</button>
+          <p id="cookingVoiceStatus" class="form-status" role="status" aria-live="polite">手上忙就点这里说，回答会念出来；不用一直盯着屏幕。</p>
+        </div>
         <form id="cookingForm" class="cooking-form">
           <label for="cookingStep">当前步骤</label>
           <select id="cookingStep" name="stepIndex"></select>

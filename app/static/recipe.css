@@ -93,10 +93,48 @@
 
 .ingredient-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px 18px;
-  padding-left: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px 12px;
+  padding: 0;
+  list-style: none;
   color: var(--ink);
+}
+
+.ingredient-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.ingredient-check:has(input:checked) {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.ingredient-checkbox {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.ingredient-checkbox:checked ~ .ingredient-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.ingredient-amount {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .steps-list {
@@ -151,8 +189,11 @@
 
 .tts-controls .primary-button,
 .tts-controls .ghost-button {
+  min-height: 52px;
   margin-top: 0;
   min-width: 92px;
+  padding: 10px 18px;
+  font-size: 1rem;
 }
 
 .tts-controls .primary-button {
@@ -219,6 +260,42 @@
   line-height: 1.7;
 }
 
+.cooking-voice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 0 0 16px;
+}
+
+.cooking-voice-button {
+  min-height: 60px;
+  padding: 14px 24px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--green);
+  color: #ffffff;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cooking-voice-button:hover:not(:disabled) {
+  background: #175738;
+}
+
+.cooking-voice-button.is-listening {
+  background: #8f2c22;
+  color: #ffffff;
+}
+
+.cooking-voice .form-status {
+  flex: 1 1 220px;
+  margin: 0;
+  min-height: 0;
+}
+
 .cooking-form {
   display: flex;
   flex-wrap: wrap;
@@ -247,22 +324,25 @@
 
 .cooking-form select,
 .cooking-form input {
-  min-height: 44px;
-  padding: 8px 10px;
+  min-height: 52px;
+  padding: 10px 12px;
   border: 1px solid #7e8f82;
   border-radius: 8px;
   background: #fff;
   color: #152219;
   font: inherit;
+  font-size: 1rem;
 }
 
 .cooking-form .ghost-button {
-  min-height: 44px;
-  padding: 8px 16px;
+  min-height: 52px;
+  padding: 10px 20px;
   border: 1px solid #2f6f49;
   border-radius: 8px;
   background: #fff;
   color: #1d6b43;
+  font: inherit;
+  font-size: 1rem;
   font-weight: 700;
 }
 
@@ -278,8 +358,8 @@
 }
 
 .cooking-question-chip {
-  min-height: 40px;
-  padding: 6px 12px;
+  min-height: 44px;
+  padding: 8px 14px;
   border: 1px solid #b8c8ba;
   border-radius: 8px;
   background: #f6f8f5;
@@ -327,9 +407,9 @@
 }
 
 .cooking-timer-button {
-  min-height: 44px;
+  min-height: 52px;
   margin: 2px 0 8px;
-  padding: 8px 14px;
+  padding: 10px 18px;
   border: 1px solid #1d6b43;
   border-radius: 8px;
   background: #1d6b43;
@@ -358,7 +438,9 @@
   .cooking-form > label,
   .cooking-form > select,
   .cooking-form > input,
-  .cooking-form .ghost-button {
+  .cooking-form .ghost-button,
+  .cooking-voice-button {
     flex-basis: 100%;
+    width: 100%;
   }
 }
