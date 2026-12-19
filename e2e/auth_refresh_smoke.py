@@ -94,7 +94,12 @@ def main():
         page.click("#authSubmit")
         page.wait_for_selector("#chatPanel:not([hidden])", timeout=15000)
         assert _cookie_map(context).get("fridgechef_access")
-        page.click("#logoutBtn")
+        # showAuth() 是同步的；必须等 /logout 响应（Set-Cookie 清三枚 Cookie）回来再查。
+        with page.expect_response(
+            lambda r: r.url.endswith("/api/auth/logout") and r.request.method == "POST"
+        ) as logout_response:
+            page.click("#logoutBtn")
+        assert logout_response.value.status == 200
         page.wait_for_selector("#authPanel:not([hidden])", timeout=10000)
         remaining = _cookie_map(context)
         for name in ("fridgechef_access", "fridgechef_refresh", "fridgechef_csrf"):
