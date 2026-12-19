@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的冰箱 · FridgeChef</title>
+  <link rel="stylesheet" href="/static/shared.css">
+  <link rel="stylesheet" href="/static/progress.css">
+  <style>
+    .pantry-form-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1.5fr; gap: 12px; align-items: end; }
+    .pantry-item { display: grid; grid-template-columns: 1.2fr 0.8fr 0.8fr 1.1fr auto; gap: 10px; align-items: end; margin: 10px 0; padding: 12px; border-radius: 12px; border: 1px solid var(--line, #d9ded5); }
+    .pantry-item-title { grid-column: 1 / -1; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pantry-badge { font-size: 0.85rem; border-radius: 999px; padding: 2px 8px; border: 1px solid currentColor; color: #8a5a00; }
+    .pantry-badge.expired { color: #a03424; }
+    .pantry-actions { display: flex; gap: 6px; }
+    .pantry-item label { display: block; font-size: 0.85rem; }
+    .pantry-item input { width: 100%; box-sizing: border-box; }
+    @media (max-width: 720px) {
+      .pantry-form-grid, .pantry-item { grid-template-columns: 1fr 1fr; }
+      .pantry-item-title { grid-column: 1 / -1; }
+      .pantry-actions { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">FC</span>
+        <p class="progress-brand-title">FridgeChef <span>健康饮食管家</span></p>
+      </div>
+      <nav class="progress-nav" aria-label="我的冰箱页面导航">
+        <a class="ghost-button progress-nav-link" href="/ui">返回聊天</a>
+        <a class="ghost-button progress-nav-link" href="/ui/progress">健康总览</a>
+        <a class="ghost-button progress-nav-link" href="/ui/settings">设置</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-shell progress-page">
+    <p id="pantryLoading" class="paper-card progress-state" role="status">正在读取我的冰箱…</p>
+    <div id="pantryError" class="paper-card progress-state is-error" role="alert" hidden>
+      <p id="pantryErrorText"></p>
+      <div class="progress-error-actions">
+        <button id="retryBtn" class="ghost-button" type="button">重新加载</button>
+        <a class="ghost-button progress-nav-link" href="/ui">返回聊天</a>
+      </div>
+    </div>
+
+    <div id="pantryPage" hidden>
+      <header class="progress-intro">
+        <p class="section-kicker">我的冰箱</p>
+        <h1>冰箱里现在有什么</h1>
+        <p class="progress-lede">手动记下食材、数量和到期日；推荐会用到它们。这里不会自动识别或替你判断食材是否变质。</p>
+      </header>
+
+      <section class="paper-card" aria-labelledby="pantryAddHeading">
+        <h2 id="pantryAddHeading">放进冰箱</h2>
+        <form id="pantryForm">
+          <div class="pantry-form-grid">
+            <div class="field">
+              <label for="pantryName">食材名</label>
+              <input id="pantryName" name="name" type="text" maxlength="50" required placeholder="比如：番茄">
+            </div>
+            <div class="field">
+              <label for="pantryQuantity">数量</label>
+              <input id="pantryQuantity" name="quantity" type="number" min="0.1" step="0.1" value="1" inputmode="decimal" required>
+            </div>
+            <div class="field">
+              <label for="pantryUnit">单位</label>
+              <input id="pantryUnit" name="unit" type="text" maxlength="20" value="份" required>
+            </div>
+            <div class="field">
+              <label for="pantryExpires">到期日（可选）</label>
+              <input id="pantryExpires" name="expires_at" type="date">
+            </div>
+          </div>
+          <div class="inline-actions">
+            <button id="pantrySubmit" class="primary-button" type="submit">放进冰箱</button>
+            <p id="pantryStatus" class="form-status" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+      </section>
+
+      <section class="paper-card" aria-labelledby="pantryListHeading">
+        <div class="detail-head">
+          <div>
+            <p class="section-kicker">库存</p>
+            <h2 id="pantryListHeading">冰箱里的食材</h2>
+          </div>
+          <p id="pantryCount" class="count-label"></p>
+        </div>
+        <p id="pantryEmpty" class="empty-state" hidden>冰箱还是空的。先在上面加一个食材吧。</p>
+        <ul id="pantryList" aria-label="冰箱食材列表"></ul>
+      </section>
+      <p class="page-disclaimer">食材到期日只是你记下的提醒，不构成食品安全建议。</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">FridgeChef · 先看清冰箱，再决定下一顿</footer>
+  <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
+    <div class="offline-card">
+      <p class="offline-kicker">当前离线</p>
+      <h2 id="offlineTitle">页面已打开，但暂时无法使用 FridgeChef</h2>
+      <p id="offlineDesc">FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。</p>
+      <button id="offlineRetryBtn" class="primary-button" type="button">重新检测</button>
+      <p id="offlineRetryStatus" class="offline-retry-status" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+  <script src="/static/locales.js" defer></script>
+  <script src="/static/i18n.js" defer></script>
+  <script src="/static/online-gate.js" defer></script>
+  <script src="/static/auth-session.js" defer></script>
+  <script src="/static/pantry.js" defer></script>
+</body>
+</html>

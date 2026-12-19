@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-19T10:46:35+00:00",
-  "routes_checked": 9,
+  "generated_at": "2026-12-19T11:13:39+00:00",
+  "routes_checked": 10,
   "checks": [
     "html[lang]",
     "title",
@@ -41,6 +41,12 @@
     {
       "route": "/ui/report",
       "title": "周报 · FridgeChef",
+      "issues": [],
+      "mobile_overflow": false
+    },
+    {
+      "route": "/ui/pantry",
+      "title": "我的冰箱 · FridgeChef",
       "issues": [],
       "mobile_overflow": false
     },

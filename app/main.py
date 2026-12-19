@@ -208,6 +208,12 @@ def report_ui() -> FileResponse:
     return FileResponse(STATIC_DIR / "report.html")
 
 
+@app.get("/ui/pantry", include_in_schema=False)
+def pantry_ui() -> FileResponse:
+    """我的冰箱页（T-161）：食材列表、手动添加、改数量/日期、删除。"""
+    return FileResponse(STATIC_DIR / "pantry.html")
+
+
 @app.get("/ui/recipes/new", include_in_schema=False)
 def create_recipe_ui() -> FileResponse:
     """制定菜谱页（T-49）：选食材、生成草稿、编辑并保存。"""
