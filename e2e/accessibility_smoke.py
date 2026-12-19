@@ -63,6 +63,75 @@ AUDIT_JS = r"""
 }
 """
 
+CONTRAST_JS = r'''
+() => {
+  const parse = (s) => {
+    const m = s.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const v = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number);
+    return {r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1};
+  };
+  const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const lum = (c) => 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+  const contrast = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  const visible = (el) => {
+    if (!el.getClientRects().length) return false;
+    const s = getComputedStyle(el);
+    if (s.display === "none" || s.visibility === "hidden" || s.visibility === "collapse") return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const background = (el) => {
+    let e = el;
+    while (e) {
+      const c = parse(getComputedStyle(e).backgroundColor);
+      if (c && c.a > 0) {
+        if (c.a >= 0.999) return c;
+        const blend = (v) => Math.round(v * c.a + 255 * (1 - c.a));
+        return {r: blend(c.r), g: blend(c.g), b: blend(c.b), a: 1};
+      }
+      e = e.parentElement;
+    }
+    return {r: 255, g: 255, b: 255, a: 1};
+  };
+  const out = [];
+  const seen = new Set();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    if (!node.textContent.trim()) continue;
+    const el = node.parentElement;
+    if (!el || !visible(el)) continue;
+    if (["SCRIPT", "STYLE", "NOSCRIPT", "TITLE", "OPTION"].includes(el.tagName)) continue;
+    const s = getComputedStyle(el);
+    const fg = parse(s.color);
+    if (!fg) continue;
+    const bg = background(el);
+    const ratio = contrast(fg, bg);
+    const fs = parseFloat(s.fontSize) || 16;
+    const fw = parseInt(s.fontWeight, 10) || 400;
+    const large = fs >= 24 || (fs >= 18.66 && fw >= 700);
+    const need = large ? 3 : 4.5;
+    if (ratio + 0.02 >= need) continue;
+    const key = el.tagName + "|" + String(el.className || "") + "|" + node.textContent.trim().slice(0, 20);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      tag: el.tagName,
+      cls: String(el.className || "").slice(0, 80),
+      text: node.textContent.trim().replace(/\s+/g, " ").slice(0, 45),
+      ratio: Math.round(ratio * 100) / 100,
+      need,
+      fg: s.color,
+      bg: `rgb(${bg.r}, ${bg.g}, ${bg.b})`,
+      fs: Math.round(fs * 10) / 10,
+      fw,
+    });
+  }
+  return out;
+}
+'''
+
 
 def api(method: str, path: str, body=None, token: str | None = None):
     data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -102,29 +171,65 @@ def main() -> None:
             page.goto(BASE + route, wait_until="networkidle")
             page.wait_for_timeout(200)
             report = page.evaluate(AUDIT_JS)
+            contrast_issues = page.evaluate(CONTRAST_JS)
             page.set_viewport_size({"width": 375, "height": 812})
             page.wait_for_timeout(150)
             overflow = page.evaluate(
                 "document.documentElement.scrollWidth > window.innerWidth + 1"
             )
             page.set_viewport_size({"width": 1280, "height": 1000})
+            page.evaluate("document.documentElement.style.fontSize = '200%'")
+            page.wait_for_timeout(150)
+            text_200_overflow = page.evaluate(
+                "document.documentElement.scrollWidth > window.innerWidth + 1"
+            )
+            page.evaluate("document.documentElement.style.fontSize = ''")
+            page.set_viewport_size({"width": 320, "height": 700})
+            page.wait_for_timeout(150)
+            overflow_320 = page.evaluate(
+                "document.documentElement.scrollWidth > window.innerWidth + 1"
+            )
+            page.set_viewport_size({"width": 1280, "height": 1000})
             route_issues = list(report["issues"])
+            route_issues.extend(
+                f"对比度 {item['ratio']} < {item['need']}: {item['text']} ({item['fg']} on {item['bg']}, {item['fs']}px/{item['fw']})"
+                for item in contrast_issues
+            )
             if overflow:
                 route_issues.append("375px 横向溢出 scrollWidth>innerWidth")
+            if text_200_overflow:
+                route_issues.append("200% 文字缩放横向溢出")
+            if overflow_320:
+                route_issues.append("320px 横向溢出")
             results.append(
-                {"route": route, "title": report["title"], "issues": route_issues, "mobile_overflow": overflow}
+                {
+                    "route": route,
+                    "title": report["title"],
+                    "issues": route_issues,
+                    "mobile_overflow": overflow,
+                    "text_200_overflow": text_200_overflow,
+                    "mobile_320_overflow": overflow_320,
+                    "contrast_issues": contrast_issues,
+                }
             )
             issues_total.extend(f"{route}: {issue}" for issue in route_issues)
 
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "routes_checked": len(ROUTES),
-        "checks": ["html[lang]", "title", "main 唯一", "h1 唯一", "可见控件可访问名", "表单控件有 label/aria", "img alt", "375px 不横向溢出"],
+        "checks": [
+            "html[lang]", "title", "main 唯一", "h1 唯一", "可见控件可访问名", "表单控件有 label/aria", "img alt",
+            "375px 不横向溢出", "320px 重排不横向溢出", "200% 文字缩放不横向溢出",
+            "可见文本对比度 WCAG AA（纯色背景自动）",
+        ],
         "issues": issues_total,
         "page_errors": page_errors,
         "results": results,
         "passed": not issues_total and not page_errors,
-        "not_checked": ["颜色对比度", "200% 缩放", "屏幕阅读器实测", "全键盘流程", "真实移动键盘遮挡"],
+        "not_checked": [
+            "屏幕阅读器实测", "完整键盘流程", "真实移动键盘遮挡",
+            "动态提示/伪元素与渐变背景上的对比度（脚本仅扫可见文本节点+纯色背景）",
+        ],
     }
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
