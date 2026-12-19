@@ -33,6 +33,7 @@ from app.routers.reminders import router as reminders_router
 from app.routers.shopping import router as shopping_router
 from app.routers.voice import router as voice_router
 from app.routers.web import router as web_router
+from app.routers.ws import router as ws_router
 from app.services import tracing
 from app.services.adaptive_tdee import calibrate_due_users
 from app.services.connectivity import is_online
@@ -164,6 +165,7 @@ app.include_router(metrics_router)
 app.include_router(profile_router)
 app.include_router(reminders_router)
 app.include_router(voice_router)
+app.include_router(ws_router)
 
 
 @app.get("/docs", include_in_schema=False)
