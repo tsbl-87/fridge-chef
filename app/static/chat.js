@@ -36,7 +36,7 @@
   const sidebarCloseBtn = $("sidebarCloseBtn");
   const sidebarBackdrop = $("sidebarBackdrop");
   const appSidebar = $("appSidebar");
-  const modeTabs = Array.from(document.querySelectorAll(".mode-tab"));
+  const directionTabs = Array.from(document.querySelectorAll("[data-direction]"));
 
   let mode = "login";
   let busy = false;
@@ -50,7 +50,7 @@
   let autoSpeak = localStorage.getItem("fridgechef_auto_speak") !== "0";
   let speakingUtterance = null;
   let speakingBubble = null;
-  let chatMode = "chat";
+  let currentDirection = "healthy";
   let suggestionState = "loading";
   let suggestionSets = { chat: [], plan: [] };
   let suggestionRequestId = 0;
@@ -115,7 +115,7 @@
     quickPrompts.textContent = "";
     quickPrompts.setAttribute("aria-busy", String(suggestionState === "loading"));
     quickPrompts.dataset.state = suggestionState;
-    const items = suggestionSets[chatMode] || [];
+    const items = suggestionSets.chat || [];
     if (suggestionState === "loading") {
       quickPrompts.appendChild(promptStateText("正在准备今天的建议…"));
       return;
@@ -751,6 +751,7 @@
     clearMessages();
     showEmptyNote("还没开始聊", "先问一句「今天吃什么」吧。");
     void loadHomeSuggestions();
+    void loadDirection();
     await loadHistory();
     if (!messageInput.value.trim()) applyPromptFromUrl();
     messageInput.focus();
@@ -898,6 +899,7 @@
     } finally {
       setBusy(false);
       messageInput.focus();
+      void loadDirection();
     }
   }
 
@@ -1015,22 +1017,43 @@
     }
   });
 
-  function setChatMode(nextMode) {
-    chatMode = nextMode;
-    const isPlan = nextMode === "plan";
-    for (const tab of modeTabs) {
-      const active = tab.dataset.chatMode === nextMode;
+  const DIRECTION_PROMPTS = {
+    fitness: "选择健身目标",
+    healthy: "切换到普通模式",
+    medical: "切换到医疗健康模式",
+  };
+
+  function setDirectionTabs(nextDirection) {
+    currentDirection = nextDirection;
+    for (const tab of directionTabs) {
+      const active = tab.dataset.direction === nextDirection;
       tab.classList.toggle("is-active", active);
       tab.setAttribute("aria-pressed", String(active));
     }
-    renderQuickPrompts();
-    messageInput.placeholder = isPlan
-      ? "说说你的饮食目标、忌口和今天的安排…"
-      : "说说今天吃了什么，或现在想吃什么…";
   }
 
-  for (const tab of modeTabs) {
-    tab.addEventListener("click", () => setChatMode(tab.dataset.chatMode || "chat"));
+  async function loadDirection() {
+    try {
+      const response = await fetch("/api/profile", { headers: authHeaders(), cache: "no-store" });
+      if (!response.ok) return;
+      const data = await response.json();
+      const direction = data.profile && data.profile.direction;
+      if (direction) setDirectionTabs(direction);
+    } catch (_error) {
+      // 方向加载失败时保持默认，不打断聊天。
+    }
+  }
+
+  async function chooseDirection(nextDirection) {
+    if (busy || !DIRECTION_PROMPTS[nextDirection]) return;
+    if (nextDirection === currentDirection && nextDirection !== "fitness") return;
+    if (nextDirection === "medical" && !window.confirm("切换到医疗健康模式？这里只做健康信息参考，不诊断、不开药。")) return;
+    await sendMessage(DIRECTION_PROMPTS[nextDirection]);
+    await loadDirection();
+  }
+
+  for (const tab of directionTabs) {
+    tab.addEventListener("click", () => void chooseDirection(tab.dataset.direction || ""));
   }
 
   chatForm.addEventListener("submit", (event) => {
@@ -1134,6 +1157,6 @@
   }
 
   setMode("login");
-  setChatMode("chat");
+  setDirectionTabs("healthy");
   checkToken();
 })();

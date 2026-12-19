@@ -58,16 +58,12 @@ def main():
         page.screenshot(path=str(SHOTS / "health-home-redesigned.png"), full_page=True)
         print("PASS: desktop sidebar home screenshot and geometry")
 
-        page.click(".mode-tab[data-chat-mode='plan']")
-        assert page.locator(".mode-tab[data-chat-mode='plan']").get_attribute("aria-pressed") == "true"
+        assert page.locator(".mode-tab").count() == 3
+        labels = page.locator(".mode-tab").all_inner_texts()
+        assert labels == ["健身", "普通", "医疗健康"], labels
+        assert page.locator(".mode-tab[data-direction='healthy']").get_attribute("aria-pressed") == "true"
         assert page.locator(".quick-prompts .prompt-chip:visible").count() == 3
-        assert "目标" in page.locator("#messageInput").get_attribute("placeholder")
-        page.locator(".quick-prompts .prompt-chip:visible").first.click()
-        assert page.locator("#messageInput").input_value() == "帮我安排今天的健康饮食计划"
-        page.fill("#messageInput", "")
-        page.click(".mode-tab[data-chat-mode='chat']")
-        assert page.locator("#messageInput").get_attribute("placeholder") == "说说今天吃了什么，或现在想吃什么…"
-        print("PASS: chat/plan switch changes helper copy and prompt chips")
+        print("PASS: direction switch shows 健身/普通/医疗健康 (default 普通)")
 
         page.locator("#appSidebar [data-prompt='我的冰箱里现在有什么？']").click()
         assert page.locator("#messageInput").input_value() == "我的冰箱里现在有什么？"

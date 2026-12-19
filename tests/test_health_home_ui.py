@@ -17,8 +17,9 @@ def test_health_home_uses_sidebar_app_shell() -> None:
         'id="sidebarToggleBtn"',
         'id="sidebarBackdrop"',
         'class="mode-switch"',
-        'data-chat-mode="chat"',
-        'data-chat-mode="plan"',
+        'data-direction="fitness"',
+        'data-direction="healthy"',
+        'data-direction="medical"',
         'id="topbarNewChatBtn"',
         'id="voiceLabel"',
         'class="more-prompts"',
@@ -33,7 +34,8 @@ def test_health_home_script_handles_modes_and_mobile_sidebar() -> None:
     js = client.get("/static/chat.js").text
     for token in (
         "setSidebarOpen",
-        "setChatMode",
+        "setDirectionTabs",
+        "chooseDirection",
         "sidebar-open",
         "sidebarBackdrop.hidden",
         "topbarNewChatBtn",

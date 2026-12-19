@@ -127,9 +127,10 @@
         <section id="chatPanel" class="chat-home" aria-labelledby="chatHeading" hidden>
           <div class="chat-intro">
             <h1 id="chatHeading">今天，怎么吃更合适？</h1>
-            <div class="mode-switch" role="group" aria-label="对话方式">
-              <button class="mode-tab is-active" type="button" data-chat-mode="chat" aria-pressed="true">对话</button>
-              <button class="mode-tab" type="button" data-chat-mode="plan" aria-pressed="false">计划</button>
+            <div class="mode-switch" role="group" aria-label="饮食方向">
+              <button class="mode-tab" type="button" data-direction="fitness" aria-pressed="false">健身</button>
+              <button class="mode-tab is-active" type="button" data-direction="healthy" aria-pressed="true">普通</button>
+              <button class="mode-tab" type="button" data-direction="medical" aria-pressed="false">医疗健康</button>
             </div>
             <div id="recommendationRotator" class="recommendation-rotator" aria-label="今日推荐文案" hidden>
               <p id="recommendationCopy" class="recommendation-copy" aria-live="polite"></p>

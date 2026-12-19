@@ -43,6 +43,7 @@ TESTS = [
     "cook_history_smoke.py",
     "taste_recommend_smoke.py",
     "recipe_image_fill_smoke.py",
+    "direction_switch_smoke.py",
 ]
 
 
@@ -78,7 +79,7 @@ def main() -> int:
             return 2
 
     shutil.rmtree(ARTIFACTS, ignore_errors=True)
-    ARTIFACTS.mkdir(parents=True)
+    ARTIFACTS.mkdir(parents=True, exist_ok=True)
     shots = ARTIFACTS / "screenshots"
     work = ARTIFACTS / "work"
     shots.mkdir()
