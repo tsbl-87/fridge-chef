@@ -41,6 +41,7 @@ def test_tool_schemas() -> None:
         "web_search", "fetch_webpage", "recommend_exercises", "get_daily_fitness_advice",
         "get_fitness_profile", "log_meal", "get_daily_progress", "log_weight",
         "set_fitness_scene", "set_fitness_goals", "set_health_mode",
+        "generate_recipe", "save_custom_recipe", "list_my_recipes",
     }
     assert all(t["function"]["parameters"]["type"] == "object" for t in TOOLS)
     assert all("user_id" not in t["function"]["parameters"]["properties"] for t in TOOLS)

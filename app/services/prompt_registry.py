@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 
 PROMPT_NAME = "system"
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 PROMPT_ID = f"{PROMPT_NAME}.{PROMPT_VERSION}"
 PROMPT_FILE = Path(__file__).resolve().parent.parent / "prompts" / f"{PROMPT_ID}.md"
 

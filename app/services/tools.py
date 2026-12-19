@@ -6,8 +6,10 @@ import datetime as dt
 import json
 from collections.abc import Callable
 from datetime import date, datetime
+from functools import partial
 from typing import Any
 
+import anyio
 from pydantic import ValidationError
 from sqlalchemy import desc, or_
 from sqlmodel import Session, col, select
@@ -25,6 +27,7 @@ from app.models import (
 from app.schemas import MealLogCreate, PantryItemCreate
 from app.services import fitness as fitness_service
 from app.services import web as web_service
+from app.services.ai_usage import enforce_ai_quota, record_ai_usage_async
 from app.services.exercise_engine import GOAL_LABELS as EXERCISE_GOAL_LABELS
 from app.services.exercise_engine import SCENE_LABELS as EXERCISE_SCENE_LABELS
 from app.services.exercise_engine import (
@@ -33,7 +36,17 @@ from app.services.exercise_engine import (
 )
 from app.services.exercise_engine import recommend_scene_plans as _engine_recommend_scene_plans
 from app.services.fitness_advice import build_daily_advice
+from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes as _engine_recommend
+from app.services.recipe_gen import (
+    EMPTY_INGREDIENTS_ERROR,
+    UNREASONABLE_INGREDIENTS_ERROR,
+    RecipeDraft,
+    RecipeGenerationError,
+    generate_recipe_draft,
+    has_main_ingredient,
+)
+from app.services.recipe_research import search_recipe_references
 
 
 class ToolError(Exception):
@@ -205,6 +218,165 @@ def get_recipe(*, current_user: User, session: Session, recipe_id: int) -> dict[
     if recipe is None or (recipe.owner_id is not None and recipe.owner_id != current_user.id):
         raise ToolError("菜谱不存在或不属于你")
     return _recipe_detail(recipe)
+
+
+async def _generate_recipe_async(
+    *,
+    current_user: User,
+    session: Session,
+    ingredients: list[str],
+    extra_ingredients: list[str] | None = None,
+    goal: str | None = None,
+    cuisine: str | None = None,
+    servings: int | None = None,
+) -> dict[str, Any]:
+    cleaned = [
+        str(name).strip()
+        for name in [*(ingredients or []), *(extra_ingredients or [])]
+        if str(name).strip()
+    ]
+    if not cleaned:
+        raise ToolError(EMPTY_INGREDIENTS_ERROR)
+    if not has_main_ingredient(cleaned):
+        raise ToolError(UNREASONABLE_INGREDIENTS_ERROR)
+    if goal is not None and goal not in fitness_service.GOAL_LABELS:
+        raise ToolError(f"未知目标：{goal}")
+    user_id = current_user.id or 0
+    await enforce_ai_quota(session.get_bind(), user_id)
+    chosen_goal = goal or current_user.goal
+    goal_label = (
+        fitness_service.GOAL_LABELS.get(chosen_goal, chosen_goal) if chosen_goal else None
+    )
+    references = await anyio.to_thread.run_sync(
+        partial(
+            search_recipe_references,
+            ingredients=list(ingredients or []),
+            extra_ingredients=extra_ingredients,
+            goal_label=goal_label,
+        )
+    )
+    context = build_nutrition_context(current_user, goal_override=goal)
+    usages: list[tuple[str, dict | None]] = []
+
+    def _collect_usage(model: str, usage: dict | None) -> None:
+        usages.append((model, usage))
+
+    try:
+        draft = await generate_recipe_draft(
+            ingredients=list(ingredients or []),
+            extra_ingredients=extra_ingredients,
+            goal=chosen_goal,
+            cuisine=cuisine,
+            servings=servings,
+            context=context,
+            research_references=references,
+            on_usage=_collect_usage,
+        )
+    except RecipeGenerationError as exc:
+        raise ToolError(str(exc)) from exc
+    finally:
+        for model, usage in usages:
+            await record_ai_usage_async(
+                session.get_bind(),
+                user_id=user_id,
+                operation="recipe_generate",
+                model=model,
+                usage=usage,
+            )
+    if cuisine:
+        draft = draft.model_copy(update={"cuisine": cuisine.strip()[:30]})
+    return {
+        "draft": draft.model_dump(mode="json"),
+        "saved": False,
+        "notice": "这是菜谱草稿，还没有保存；用户要保存时把 draft 原样传给 save_custom_recipe。",
+    }
+
+
+def generate_recipe(
+    *,
+    current_user: User,
+    session: Session,
+    ingredients: list[str],
+    extra_ingredients: list[str] | None = None,
+    goal: str | None = None,
+    cuisine: str | None = None,
+    servings: int | None = None,
+) -> dict[str, Any]:
+    """T-151 agent 工具：生成菜谱草稿（不写库）。同步包装给 worker 线程里的工具执行器。"""
+    try:
+        return anyio.from_thread.run(
+            partial(
+                _generate_recipe_async,
+                current_user=current_user,
+                session=session,
+                ingredients=ingredients,
+                extra_ingredients=extra_ingredients,
+                goal=goal,
+                cuisine=cuisine,
+                servings=servings,
+            )
+        )
+    except RuntimeError as exc:
+        # 单元测试可直接在同步上下文调用；agent 路径始终在 worker 线程里走上面的分支。
+        if "worker thread" not in str(exc):
+            raise
+        return anyio.run(
+            partial(
+                _generate_recipe_async,
+                current_user=current_user,
+                session=session,
+                ingredients=ingredients,
+                extra_ingredients=extra_ingredients,
+                goal=goal,
+                cuisine=cuisine,
+                servings=servings,
+            )
+        )
+
+
+_DRAFT_RECIPE_FIELDS = (
+    "title", "description", "ingredients", "steps", "time_minutes", "difficulty",
+    "servings", "calories_kcal", "protein_g", "carbs_g", "fat_g", "goal_tags",
+    "cuisine", "meal_scenes",
+)
+
+
+def save_custom_recipe(
+    *, current_user: User, session: Session, draft: dict[str, Any]
+) -> dict[str, Any]:
+    """T-151 agent 工具：把 generate_recipe 的草稿保存为当前用户的「我的菜谱」。"""
+    try:
+        payload = RecipeDraft.model_validate(draft)
+    except ValidationError as exc:
+        raise ToolError(f"菜谱草稿校验失败：{exc.errors()[0].get('msg', '格式不对')}") from exc
+    values = payload.model_dump(include=set(_DRAFT_RECIPE_FIELDS))
+    recipe = Recipe(**values, source="ai", owner_id=current_user.id, is_custom=True)
+    session.add(recipe)
+    session.commit()
+    session.refresh(recipe)
+    return {
+        "saved": True,
+        "id": recipe.id,
+        "title": recipe.title,
+        "message": "已保存到我的菜谱。",
+        "recipe": _recipe_summary(recipe),
+    }
+
+
+def list_my_recipes(
+    *, current_user: User, session: Session, limit: int = 20
+) -> dict[str, Any]:
+    """T-151 agent 工具：列出当前用户保存的自定义菜谱。"""
+    safe_limit = max(1, min(int(limit or 20), 50))
+    rows = list(
+        session.exec(
+            select(Recipe)
+            .where(Recipe.owner_id == current_user.id)
+            .order_by(desc(col(Recipe.id)))
+            .limit(safe_limit)
+        ).all()
+    )
+    return {"count": len(rows), "recipes": [_recipe_summary(row) for row in rows]}
 
 
 def add_shopping_items(
@@ -673,6 +845,9 @@ TOOL_FUNCTIONS: dict[str, Callable[..., Any]] = {
     "remove_pantry_item": remove_pantry_item,
     "recommend_recipes": recommend_recipes,
     "get_recipe": get_recipe,
+    "generate_recipe": generate_recipe,
+    "save_custom_recipe": save_custom_recipe,
+    "list_my_recipes": list_my_recipes,
     "add_shopping_items": add_shopping_items,
     "create_reminder": create_reminder,
     "web_search": web_search,
@@ -775,6 +950,36 @@ TOOLS = [
         "按 id 取一道菜谱的详情（用料、步骤、营养）。",
         {"recipe_id": {"type": "integer"}},
         ["recipe_id"],
+    ),
+    _tool(
+        "generate_recipe",
+        "用户想吃某道菜或要制定新菜谱时，根据食材生成一份菜谱草稿（不写库）。返回 draft，向用户展示后问要不要保存；用户确认才调用 save_custom_recipe。",
+        {
+            "ingredients": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "主食材，如 [\"番茄\", \"牛腩\"]（至少一个非调味料食材）",
+            },
+            "extra_ingredients": {"type": "array", "items": {"type": "string"}},
+            "goal": {
+                "type": "string",
+                "enum": ["gain_weight", "gain_muscle", "lose_weight", "lose_fat", "body_recomp", "maintain"],
+            },
+            "cuisine": {"type": "string", "description": "可选：菜系，如 家常菜/川菜"},
+            "servings": {"type": "integer", "description": "几人份 1-10"},
+        },
+        ["ingredients"],
+    ),
+    _tool(
+        "save_custom_recipe",
+        "把 generate_recipe 的草稿保存为当前用户的「我的菜谱」。用户明确说要保存时才调用；draft 原样传入。",
+        {"draft": {"type": "object", "description": "generate_recipe 返回的 draft 对象"}},
+        ["draft"],
+    ),
+    _tool(
+        "list_my_recipes",
+        "列出当前用户保存的自定义菜谱（id、标题、热量、蛋白等）。用户问「我的菜谱 / 我保存的菜谱」时调用。",
+        {"limit": {"type": "integer", "description": "返回数量 1-50，默认 20"}},
     ),
     _tool(
         "add_shopping_items",

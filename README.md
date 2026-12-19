@@ -55,6 +55,7 @@
 
 - ✅ **2026-12-19 真实模型验收通过**：使用本地 `.env` 中的 DeepSeek 官方 Key 与 `deepseek-flash`（同一 Key 同时支持文本、工具调用和图片输入），`scripts/live_ai_acceptance.py` 三项全 PASS：聊天真实用了 `get_pantry` + `recommend_recipes`；菜谱生成通过 `RecipeDraft`；识图把测试图识别为「番茄炒蛋」并给出 3 条推荐。结果见 `evaluation/results/live-ai.json`；`.env` 已 gitignore，Key 不入库。
 - ✅ 2026-12-19 安全/性能加固：JWT 密钥缺省/示例值拒绝启动 + 可撤销 token + 登录登出；登录/注册/聊天/生成/识图/联网/语音滑动窗口限流；CSP 与安全响应头、X-Request-ID 访问日志；SQLite `foreign_keys=ON` + WAL + busy_timeout；AI 工具线程池执行避免阻塞事件循环；菜谱列表 `limit/offset` 分页；数据导出/删号与设置页入口；依赖锁定、ruff、coverage 综合 85% 与语句/分支双门槛（语句≥85%、分支≥75%）。
+- ✅ 2026-12-19（Agent 菜谱工具 / T-151）：`generate_recipe`（草稿不写库）/ `save_custom_recipe` / `list_my_recipes` 接入工具层；system prompt 升到 `system.v2.md` 并写清「生成→展示确认→保存→我的菜谱」流程；prompt hash 重跑 → **348 passed**；语句 91.14% / 分支 76.75% / 综合 87.80%。
 - ✅ 2026-12-19（mypy 全量 / T-150）：`[tool.mypy] files = ["app"]`，清零 114 个历史类型错误 → **Success: no issues found in 57 source files**；测试 345 passed；语句 91.18% / 分支 76.88% / 综合 87.85%；ruff 0。
 - ✅ 2026-12-19（Prompt 版本化 / T-149）：`app/prompts/system.md` → `system.v1.md`；新增 `app/services/prompt_registry.py`（`system.v1` + sha256）；`evaluation/run_eval.py` 结果写入 `prompt` 元数据，`test_evaluation` 要求与 `latest.json` 完全一致（改 prompt 不跑评测会失败）→ **345 passed**；语句 91.20% / 分支 76.91% / 综合 87.87%。
 - ✅ 2026-12-19（拍照记餐 / T-148）：`POST /api/fitness/meals/estimate`（multipart 图片 ≤10MB，AI 估算草稿，不写库，`AI 估算 ±20%` 免责声明，非食物固定提示）；`POST /api/fitness/meals` 接受 `estimated` 草稿 → `source="photo"`、份量缩放入账；依赖新增 `python-multipart` → **343 passed**；语句 91.19% / 分支 76.91% / 综合 87.86%。

@@ -40,4 +40,4 @@ def test_committed_evaluation_result_matches_current_run() -> None:
     assert committed["scope"] == fresh["scope"]
     # T-149：prompt 一变（hash 变）就必须重跑评测并 --write，否则这里会失败。
     assert committed["prompt"] == fresh["prompt"]
-    assert fresh["prompt"]["id"] == "system.v1"
+    assert fresh["prompt"]["id"] == "system.v2"
