@@ -59,6 +59,7 @@ def access_event_fields(
     user_id: int | None = None,
     auth_source: str | None = None,
     client_ip: str | None = None,
+    trace_id: str | None = None,
 ) -> dict[str, Any]:
     """构造 JSON 日志 / 测试共用的字段字典（不含 query、body、token）。"""
     fields: dict[str, Any] = {
@@ -75,4 +76,6 @@ def access_event_fields(
             fields["auth_source"] = auth_source
     if client_ip:
         fields["client_ip"] = client_ip
+    if trace_id:
+        fields["trace_id"] = trace_id
     return fields

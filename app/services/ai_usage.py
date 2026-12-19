@@ -120,18 +120,36 @@ def _next_month(month_start: datetime) -> datetime:
     )
 
 
-def _sum_tokens(session: Session, user_id: int, since: datetime) -> int:
-    value = session.exec(
-        select(func.coalesce(func.sum(AIUsageRecord.total_tokens), 0)).where(
+def _sum_usage(session: Session, user_id: int, since: datetime) -> tuple[int, int]:
+    """返回 (prompt_tokens, completion_tokens) 的区间合计。"""
+    row = session.exec(
+        select(
+            func.coalesce(func.sum(AIUsageRecord.prompt_tokens), 0),
+            func.coalesce(func.sum(AIUsageRecord.completion_tokens), 0),
+        ).where(
             AIUsageRecord.user_id == user_id,
             AIUsageRecord.created_at >= since,
         )
     ).one()
-    return int(value or 0)
+    return int(row[0] or 0), int(row[1] or 0)
+
+
+def estimate_cost_cny(prompt_tokens: int, completion_tokens: int) -> float:
+    """按配置的 元/百万 token 单价粗估费用（四舍五入到 6 位小数；未配价则为 0）。"""
+    return round(
+        prompt_tokens / 1_000_000 * settings.ai_input_price_per_million_cny
+        + completion_tokens / 1_000_000 * settings.ai_output_price_per_million_cny,
+        6,
+    )
 
 
 def _period_status(
-    used: int, limit: int, reset_at: datetime
+    used: int,
+    limit: int,
+    reset_at: datetime,
+    *,
+    prompt_tokens: int = 0,
+    completion_tokens: int = 0,
 ) -> dict[str, Any]:
     limited = limit > 0
     exceeded = limited and used >= limit
@@ -144,25 +162,34 @@ def _period_status(
         "warning": warning,
         "exceeded": exceeded,
         "resets_at": reset_at.isoformat(),
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "estimated_cost_cny": estimate_cost_cny(prompt_tokens, completion_tokens),
     }
 
 
 def usage_summary(
     session: Session, user_id: int, *, now: datetime | None = None
 ) -> dict[str, Any]:
-    """当前用户的日 / 月 token 用量、阈值与重置时间（UTC）。"""
+    """当前用户的日 / 月 token 用量、阈值、重置时间与可选费用估算（UTC）。"""
     current = _as_utc(now)
     day_start = current.replace(hour=0, minute=0, second=0, microsecond=0)
     month_start = day_start.replace(day=1)
+    day_prompt, day_completion = _sum_usage(session, user_id, day_start)
+    month_prompt, month_completion = _sum_usage(session, user_id, month_start)
     daily = _period_status(
-        _sum_tokens(session, user_id, day_start),
+        day_prompt + day_completion,
         settings.ai_daily_token_limit,
         _next_day(day_start),
+        prompt_tokens=day_prompt,
+        completion_tokens=day_completion,
     )
     monthly = _period_status(
-        _sum_tokens(session, user_id, month_start),
+        month_prompt + month_completion,
         settings.ai_monthly_token_limit,
         _next_month(month_start),
+        prompt_tokens=month_prompt,
+        completion_tokens=month_completion,
     )
     warnings: list[str] = []
     for label, status in (("今日", daily), ("本月", monthly)):
@@ -177,6 +204,16 @@ def usage_summary(
         "monthly": monthly,
         "warning": bool(warnings),
         "warnings": warnings,
+        "pricing": {
+            "currency": "CNY",
+            "input_price_per_million_cny": settings.ai_input_price_per_million_cny,
+            "output_price_per_million_cny": settings.ai_output_price_per_million_cny,
+            "configured": bool(
+                settings.ai_input_price_per_million_cny
+                or settings.ai_output_price_per_million_cny
+            ),
+            "note": "粗估：prompt_tokens（含缓存命中）按输入价计；不是账单金额。",
+        },
     }
 
 

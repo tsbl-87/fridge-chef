@@ -32,6 +32,7 @@ from app.services.connectivity import is_online
 from app.services.llm import create_shared_http_client, set_shared_http_client
 from app.services.logging_setup import configure_logging
 from app.services.tokens import cleanup_expired_tokens
+from app.services import tracing
 from app.services.web import create_shared_web_client, set_shared_web_client
 
 logger = logging.getLogger(__name__)
@@ -57,6 +58,7 @@ async def _token_cleanup_loop(interval_seconds: float) -> None:
 async def lifespan(_: FastAPI):
     """应用启动时建表（首次运行直接可用），并清理过期令牌。"""
     configure_logging(settings.log_json)
+    tracer_provider = tracing.setup_tracing()
     init_db()
     try:
         _cleanup_tokens_once()
@@ -82,6 +84,7 @@ async def lifespan(_: FastAPI):
         await shared_http.aclose()
         set_shared_web_client(None)
         shared_web.close()
+        tracing.shutdown_tracing(tracer_provider)
 
 
 app = FastAPI(

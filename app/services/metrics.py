@@ -275,6 +275,12 @@ def prometheus_text(snapshot: dict[str, Any]) -> str:
             "gauge",
             [("", 1 if status.get("warning") else 0)],
         )
+        family(
+            f"fridgechef_ai_estimated_cost_cny_{window}",
+            f"Rough estimated LLM cost in CNY for the user's {window} window (0 when prices unset).",
+            "gauge",
+            [("", status.get("estimated_cost_cny", 0))],
+        )
     lines.append("")
     return "\n".join(lines)
 

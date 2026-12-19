@@ -1,0 +1,73 @@
+{
+  "generated_at": "2026-12-19T07:33:22+00:00",
+  "prometheus": "http://127.0.0.1:19090",
+  "alertmanager": "http://127.0.0.1:19093",
+  "targets": [
+    {
+      "scrapePool": "fridgechef",
+      "scrapeUrl": "http://host.docker.internal:8000/api/metrics/prometheus",
+      "health": "up",
+      "lastError": ""
+    }
+  ],
+  "rules": [
+    {
+      "group": "fridgechef-availability",
+      "name": "FridgeChefServerErrors",
+      "state": "inactive",
+      "health": "ok",
+      "lastError": null
+    },
+    {
+      "group": "fridgechef-availability",
+      "name": "FridgeChefHighLatencyP95",
+      "state": "inactive",
+      "health": "ok",
+      "lastError": null
+    },
+    {
+      "group": "fridgechef-availability",
+      "name": "FridgeChefRateLimitedSpike",
+      "state": "firing",
+      "health": "ok",
+      "lastError": null
+    },
+    {
+      "group": "fridgechef-llm",
+      "name": "FridgeChefLLMErrors",
+      "state": "inactive",
+      "health": "ok",
+      "lastError": null
+    },
+    {
+      "group": "fridgechef-llm",
+      "name": "FridgeChefLLMTokenSurge",
+      "state": "inactive",
+      "health": "ok",
+      "lastError": null
+    }
+  ],
+  "prometheus_alerts": [
+    {
+      "alertname": "FridgeChefRateLimitedSpike",
+      "state": "firing"
+    }
+  ],
+  "alertmanager_alerts": [
+    {
+      "alertname": "FridgeChefRateLimitedSpike",
+      "status": "active",
+      "summary": "FridgeChef 429 限流明显增多"
+    }
+  ],
+  "active_alertmanagers": 1,
+  "requests_total_series": 4,
+  "checks": {
+    "target_up": true,
+    "alertmanager_connected": true,
+    "rules_loaded": true,
+    "prometheus_has_metrics": true,
+    "alert_fired_and_routed": true
+  },
+  "passed": true
+}

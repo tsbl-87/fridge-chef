@@ -209,6 +209,28 @@ def test_prometheus_endpoint_requires_auth_and_renders_metrics(api) -> None:
     assert snap["requests"]["rate_limited"] == 0
 
 
+def test_prometheus_scrape_token_is_aggregate_only(api, monkeypatch) -> None:
+    client, _ = api
+    monkeypatch.setattr(settings, "metrics_scrape_token", "scrape-token-123")
+    assert client.get("/api/metrics/prometheus").status_code == 401
+    wrong = client.get(
+        "/api/metrics/prometheus", headers={"Authorization": "Bearer nope"}
+    )
+    assert wrong.status_code == 401
+    scraped = client.get(
+        "/api/metrics/prometheus",
+        headers={"Authorization": "Bearer scrape-token-123"},
+    )
+    assert scraped.status_code == 200
+    assert "fridgechef_uptime_seconds" in scraped.text
+    # 抓取令牌视图不包含任何用户预算数据。
+    assert "fridgechef_ai_tokens_used_daily" not in scraped.text
+    headers, _ = _register(client)
+    user_view = client.get("/api/metrics/prometheus", headers=headers)
+    assert user_view.status_code == 200
+    assert "fridgechef_ai_tokens_used_daily" in user_view.text
+
+
 def test_prometheus_renders_errors_and_budget_usage() -> None:
     snap = metrics.snapshot()
     snap["llm"] = {

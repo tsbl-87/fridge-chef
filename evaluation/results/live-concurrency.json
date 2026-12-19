@@ -1,0 +1,24 @@
+{
+  "configured": true,
+  "generated_at": "2026-12-19T07:30:15+00:00",
+  "provider_base_url": "https://api.deepseek.com/v1",
+  "model": "deepseek-flash",
+  "concurrency": 4,
+  "total_requests": 8,
+  "ok": 8,
+  "failures": [],
+  "elapsed_s": 1.616,
+  "throughput_rps": 4.95,
+  "latency_ms": {
+    "p50": 660.8,
+    "p95": 913.1,
+    "max": 913.1
+  },
+  "prompt_tokens": 392,
+  "completion_tokens": 443,
+  "total_tokens": 835,
+  "models": [
+    "deepseek-flash"
+  ],
+  "passed": true
+}

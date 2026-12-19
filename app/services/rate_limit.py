@@ -1,10 +1,12 @@
-"""限流：默认 SQLite 共享固定窗口（多进程可见、重启不清零），可切回进程内滑动窗口。
+"""限流：默认 SQLite/PostgreSQL 共享固定窗口，可选 Redis 或进程内滑动窗口。
 
 - database 后端：每个请求对 rate_limit_bucket 做一次原子 UPSERT；
   窗口按 Unix epoch 对齐，跨 worker 共享，进程重启后计数仍在。
   固定窗口在窗口边界最多允许 2× 限额的短暂突发，这是换取低成本的取舍。
+- redis 后端（RATE_LIMIT_BACKEND=redis）：Lua 原子 INCR+PEXPIRE，跨主机/跨 worker 共享；
+  适合多实例部署。
 - memory 后端：原进程内滑动窗口，适合单进程或测试。
-- 数据库暂时不可用时记录日志并退回进程内限流，避免整站 500。
+- 当前后端暂时不可用时记录日志并退回进程内限流，避免整站 500。
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from functools import partial
 from typing import Any
 
 import anyio
+import redis
 from fastapi import HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
@@ -129,8 +132,78 @@ class DatabaseFixedWindowLimiter:
             logger.debug("rate_limit_bucket 尚未创建，跳过 reset", exc_info=True)
 
 
+REDIS_FIXED_WINDOW_LUA = """
+local current = redis.call('INCR', KEYS[1])
+if current == 1 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+end
+local ttl = redis.call('PTTL', KEYS[1])
+return {current, ttl}
+"""
+
+
+class RedisFixedWindowLimiter:
+    """Redis 固定窗口：Lua 把 INCR + 首次 PEXPIRE + PTTL 放在一次原子调用里。"""
+
+    PREFIX = "fridgechef:rl:"
+
+    def __init__(self, client: Any, clock: Callable[[], float] = time.time) -> None:
+        self._client = client
+        self._clock = clock
+
+    def hit(self, key: str, *, limit: int, window_seconds: float) -> tuple[bool, float]:
+        if limit <= 0:
+            return True, 0.0
+        window = max(1, int(window_seconds))
+        now = self._clock()
+        window_id = int(now // window)
+        redis_key = f"{self.PREFIX}{key}:{window_id}"
+        ttl_ms = max(1000, int((window_id + 1) * window * 1000 - now * 1000))
+        count, ttl = self._client.eval(
+            REDIS_FIXED_WINDOW_LUA, 1, redis_key, ttl_ms
+        )
+        count = int(count)
+        ttl_ms_actual = int(ttl or ttl_ms)
+        if count > limit:
+            return False, max(0.0, ttl_ms_actual / 1000.0)
+        return True, 0.0
+
+    def reset(self) -> None:
+        try:
+            keys = list(self._client.scan_iter(match=self.PREFIX + "*", count=500))
+            if keys:
+                self._client.delete(*keys)
+        except redis.RedisError:
+            logger.debug("Redis 限流 reset 失败（忽略）", exc_info=True)
+
+
 _memory_limiter = SlidingWindowLimiter()
 _shared_engine: Engine | None = None
+_redis_limiter: RedisFixedWindowLimiter | None = None
+_redis_limiter_url: str | None = None
+
+
+def get_redis_limiter() -> RedisFixedWindowLimiter:
+    """按 settings.redis_url 懒建（URL 变了会重建）；redis-py 的连接池线程安全。"""
+    global _redis_limiter, _redis_limiter_url
+    url = settings.redis_url
+    if _redis_limiter is None or _redis_limiter_url != url:
+        client = redis.Redis.from_url(
+            url,
+            decode_responses=True,
+            socket_timeout=settings.redis_timeout_seconds,
+            socket_connect_timeout=settings.redis_timeout_seconds,
+        )
+        _redis_limiter = RedisFixedWindowLimiter(client)
+        _redis_limiter_url = url
+    return _redis_limiter
+
+
+def configure_redis_limiter(limiter_obj: RedisFixedWindowLimiter | None) -> None:
+    """测试用：直接注入 Redis limiter（None 恢复按 URL 懒建）。"""
+    global _redis_limiter, _redis_limiter_url
+    _redis_limiter = limiter_obj
+    _redis_limiter_url = None if limiter_obj is None else settings.redis_url
 
 
 def configure_rate_limit_engine(engine: Engine | None) -> None:
@@ -152,14 +225,25 @@ _database_limiter = DatabaseFixedWindowLimiter(_resolve_rate_limit_engine)
 
 def set_rate_limit_clock(clock: Callable[[], float] | None = None) -> None:
     """测试用：固定共享固定窗口的时钟；None 恢复 time.time（避免跨窗口边界抖动）。"""
-    _database_limiter._clock = clock or time.time
+    current = clock or time.time
+    _database_limiter._clock = current
+    if _redis_limiter is not None:
+        _redis_limiter._clock = current
 
 
 class _LimiterFacade:
-    """按配置选择后端；reset() 清空两个后端，测试无需关心当前后端。"""
+    """按配置选择后端；reset() 清空全部后端，测试无需关心当前后端。"""
 
     def hit(self, key: str, *, limit: int, window_seconds: float) -> tuple[bool, float]:
-        if settings.rate_limit_backend == "database":
+        backend = settings.rate_limit_backend
+        if backend == "redis":
+            try:
+                return get_redis_limiter().hit(
+                    key, limit=limit, window_seconds=window_seconds
+                )
+            except redis.RedisError:
+                logger.exception("Redis 限流不可用，本进程退回内存限流")
+        elif backend == "database":
             try:
                 return _database_limiter.hit(
                     key, limit=limit, window_seconds=window_seconds
@@ -171,6 +255,8 @@ class _LimiterFacade:
     def reset(self) -> None:
         _memory_limiter.reset()
         _database_limiter.reset()
+        if _redis_limiter is not None:
+            _redis_limiter.reset()
 
 
 limiter = _LimiterFacade()

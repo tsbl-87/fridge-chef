@@ -54,10 +54,21 @@ class Settings(BaseSettings):
 
     # 可观测性 v2：LOG_JSON=1 时访问日志输出单行 JSON（含 request_id / user_id / client_ip）
     log_json: bool = False
+    # 可选 OpenTelemetry 链路追踪（默认关闭；OTEL_ENABLED=1 开启）
+    otel_enabled: bool = False
+    otel_service_name: str = "fridgechef"
+    # 例：http://127.0.0.1:4318/v1/traces；留空则只建 span 不导出
+    otel_exporter_otlp_endpoint: str = ""
+    otel_exporter_timeout_seconds: float = 5.0
+    # /api/metrics/prometheus 的抓取令牌（Prometheus 用 Authorization: Bearer <token>，不需要用户登录）
+    metrics_scrape_token: str = ""
 
     rate_limit_enabled: bool = True
     # database = SQLite 共享固定窗口（多 worker 可见、重启不清零）；memory = 进程内滑动窗口
-    rate_limit_backend: Literal["database", "memory"] = "database"
+    rate_limit_backend: Literal["database", "memory", "redis"] = "database"
+    # 可选 Redis 共享限流（RATE_LIMIT_BACKEND=redis）
+    redis_url: str = "redis://127.0.0.1:6379/0"
+    redis_timeout_seconds: float = 1.0
     auth_rate_limit_per_minute: int = 30
     login_rate_limit_per_minute: int = 10
     ai_rate_limit_per_minute: int = 20
@@ -65,6 +76,10 @@ class Settings(BaseSettings):
     # 每用户 AI token 预算（prompt + completion，按 UTC 自然日/月）；0 表示不限
     ai_daily_token_limit: int = 500_000
     ai_monthly_token_limit: int = 5_000_000
+    # 可选 token 计价（人民币 / 每百万 token）；默认 0 = 未配价（只报 token 数，估值为 0）
+    # 只做粗估：prompt_tokens（含缓存命中）都按输入价；不是账单金额。
+    ai_input_price_per_million_cny: float = 0.0
+    ai_output_price_per_million_cny: float = 0.0
 
     database_url: str = "sqlite:///data/fridgechef.db"
 

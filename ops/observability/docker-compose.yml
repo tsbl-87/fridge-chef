@@ -1,0 +1,46 @@
+# 本地装配 Prometheus + Alertmanager（FridgeChef 应用本身在宿主机跑，默认 8000 端口）。
+#
+# 准备：
+#   mkdir ops/observability/.run  （gitignored）
+#   echo 你的METRICS_SCRAPE_TOKEN > ops/observability/.run/scrape_token
+#   （应用端 .env 设同一个 METRICS_SCRAPE_TOKEN）
+# 启动：
+#   docker compose -f ops/observability/docker-compose.yml up -d
+# 本机镜像源拉不动官方镜像时，用环境变量覆盖镜像名：
+#   PROMETHEUS_IMAGE=docker.m.daocloud.io/prom/prometheus:latest
+#   ALERTMANAGER_IMAGE=docker.m.daocloud.io/prom/alertmanager:latest
+name: fridgechef-observability
+
+services:
+  prometheus:
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:latest}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./.run/scrape_token:/etc/prometheus/scrape_token:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "19090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - alertmanager
+
+  alertmanager:
+    image: ${ALERTMANAGER_IMAGE:-prom/alertmanager:latest}
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - "19093:9093"
+
+volumes:
+  prometheus-data:
+  alertmanager-data:

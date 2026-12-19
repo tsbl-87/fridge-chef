@@ -19,10 +19,11 @@ from app.models import PantryItem, Recipe, User
 from app.services import exercise_engine
 from app.services import fitness_advice
 from app.services import fitness as fitness_service
+from app.services import tracing
 from app.services import web as web_service
 from app.services.ai_usage import record_ai_usage_async
 from app.services.llm import LLMClient, LLMError, LLMNotConfigured
-from app.services.metrics import metrics
+from app.services.metrics import extract_usage_tokens, metrics
 from app.services.recipe_engine import recommend_recipes
 from app.services.tools import TOOLS, execute_tool, tool_result_to_json
 
@@ -660,15 +661,32 @@ async def run_agent(
 
     try:
         for _round in range(MAX_TOOL_ROUNDS):
+            model_name = str(getattr(llm, "model", "unknown"))
             try:
-                stream = llm.stream_chat(messages, tools=TOOLS)
-                text_parts: list[str] = []
-                async for delta in stream:
-                    text_parts.append(delta)
-                    yield {"type": "text", "text": delta}
-                model_name = str(getattr(llm, "model", "unknown"))
-                usage = getattr(stream, "usage", None)
-                metrics.record_llm_usage(model_name, usage)
+                with tracing.start_span(
+                    "llm.chat",
+                    attributes={"llm.model": model_name, "llm.operation": "chat"},
+                ) as llm_span:
+                    stream = llm.stream_chat(messages, tools=TOOLS)
+                    text_parts: list[str] = []
+                    async for delta in stream:
+                        text_parts.append(delta)
+                        yield {"type": "text", "text": delta}
+                    usage = getattr(stream, "usage", None)
+                    metrics.record_llm_usage(model_name, usage)
+                    tokens = extract_usage_tokens(usage)
+                    tracing.set_attributes(
+                        llm_span,
+                        {
+                            "llm.finish_reason": getattr(stream, "finish_reason", None),
+                            "llm.usage.prompt_tokens": tokens["prompt_tokens"],
+                            "llm.usage.completion_tokens": tokens["completion_tokens"],
+                            "llm.usage.cached_prompt_tokens": tokens["cached_prompt_tokens"],
+                            "llm.tool_call_count": len(
+                                getattr(stream, "tool_calls", None) or []
+                            ),
+                        },
+                    )
                 await record_ai_usage_async(
                     engine,
                     user_id=user_id,
@@ -703,30 +721,46 @@ async def run_agent(
                 })
                 for call in stream.tool_calls:
                     tool_started = time.perf_counter()
-                    arguments: Any = {}
-                    error: dict[str, str] | None = None
-                    try:
-                        arguments = json.loads(call.arguments or "{}")
-                        if not isinstance(arguments, dict):
-                            error = {"error": "工具参数必须是 JSON 对象"}
-                    except (json.JSONDecodeError, TypeError):
-                        error = {"error": "工具参数不是合法 JSON"}
-                    result = error
-                    if result is None:
-                        result = await anyio.to_thread.run_sync(
-                            partial(
-                                _execute_tool_isolated,
-                                engine,
-                                user_id,
-                                call.name,
-                                arguments,
+                    with tracing.start_span(
+                        f"tool.{call.name}", attributes={"tool.name": call.name}
+                    ) as tool_span:
+                        arguments: Any = {}
+                        error: dict[str, str] | None = None
+                        try:
+                            arguments = json.loads(call.arguments or "{}")
+                            if not isinstance(arguments, dict):
+                                error = {"error": "工具参数必须是 JSON 对象"}
+                        except (json.JSONDecodeError, TypeError):
+                            error = {"error": "工具参数不是合法 JSON"}
+                        result = error
+                        if result is None:
+                            result = await anyio.to_thread.run_sync(
+                                partial(
+                                    _execute_tool_isolated,
+                                    engine,
+                                    user_id,
+                                    call.name,
+                                    arguments,
+                                )
                             )
+                        tool_ok = not (
+                            isinstance(result, dict) and result.get("error")
                         )
-                    metrics.record_tool_call(
-                        call.name,
-                        (time.perf_counter() - tool_started) * 1000,
-                        ok=not (isinstance(result, dict) and result.get("error")),
-                    )
+                        tool_duration_ms = (
+                            time.perf_counter() - tool_started
+                        ) * 1000
+                        metrics.record_tool_call(
+                            call.name, tool_duration_ms, ok=tool_ok
+                        )
+                        tracing.set_attributes(
+                            tool_span,
+                            {
+                                "tool.duration_ms": round(tool_duration_ms, 1),
+                                "tool.ok": tool_ok,
+                            },
+                        )
+                        if not tool_ok:
+                            tracing.mark_error(tool_span, "tool_error")
                     if (
                         call.name in {"recommend_exercises", "get_daily_fitness_advice"}
                         and not (isinstance(result, dict) and result.get("error"))

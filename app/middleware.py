@@ -10,6 +10,7 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import Request, Response
 
+from app.services import tracing
 from app.services.logging_setup import access_event_fields
 from app.services.metrics import metrics
 
@@ -63,30 +64,56 @@ async def security_and_request_log_middleware(
     request_id = _request_id(request)
     request.state.request_id = request_id
     started = time.perf_counter()
-    try:
-        response = await call_next(request)
-    except Exception:
-        access_log.exception(
-            "request_failed method=%s path=%s request_id=%s",
-            request.method,
-            request.url.path,
-            request_id,
-            extra={
+    carrier = tracing.carrier_from_headers(request.headers)
+    with tracing.start_span(
+        f"{request.method} {request.url.path}",
+        kind=tracing.SpanKind.SERVER,
+        attributes={
+            "http.request.method": request.method,
+            "url.path": request.url.path,
+            "http.request.id": request_id,
+        },
+        carrier=carrier,
+    ) as span:
+        trace_id = tracing.trace_id_of(span)
+        request.state.trace_id = trace_id
+        try:
+            response = await call_next(request)
+        except Exception:
+            tracing.mark_error(span, "unhandled_exception")
+            error_extra: dict = {
                 "event": "request_failed",
                 "request_id": request_id,
                 "method": request.method,
                 "path": request.url.path,
-                **(
-                    {"user_id": getattr(request.state, "user_id")}
-                    if getattr(request.state, "user_id", None) is not None
-                    else {}
-                ),
+            }
+            if getattr(request.state, "user_id", None) is not None:
+                error_extra["user_id"] = request.state.user_id
+            if trace_id:
+                error_extra["trace_id"] = trace_id
+            access_log.exception(
+                "request_failed method=%s path=%s request_id=%s",
+                request.method,
+                request.url.path,
+                request_id,
+                extra=error_extra,
+            )
+            raise
+
+        duration_ms = (time.perf_counter() - started) * 1000
+        tracing.set_attributes(
+            span,
+            {
+                "http.response.status_code": response.status_code,
+                "duration_ms": round(duration_ms, 1),
             },
         )
-        raise
+        if response.status_code >= 500:
+            tracing.mark_error(span, f"HTTP {response.status_code}")
 
-    duration_ms = (time.perf_counter() - started) * 1000
     response.headers["X-Request-ID"] = request_id
+    if trace_id:
+        response.headers["X-Trace-ID"] = trace_id
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
@@ -113,6 +140,7 @@ async def security_and_request_log_middleware(
         user_id=getattr(request.state, "user_id", None),
         auth_source=getattr(request.state, "auth_source", None),
         client_ip=client_ip,
+        trace_id=trace_id,
     )
     access_log.info(
         "request method=%s path=%s status=%s duration_ms=%.1f request_id=%s",

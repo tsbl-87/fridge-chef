@@ -1,0 +1,52 @@
+# FridgeChef 告警规则（Prometheus rule file）。
+# 说明：指标是「每个进程/worker 一份」，多 worker 时这些表达式要在抓取侧按 job 聚合；
+# 下面用 sum/increase 仅演示单实例阈值，上线多 worker 时请改成 sum by (...) 并按需调阈值。
+groups:
+  - name: fridgechef-availability
+    rules:
+      - alert: FridgeChefServerErrors
+        expr: increase(fridgechef_server_errors_total[1m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "FridgeChef 出现 5xx 响应"
+          description: "过去 1 分钟新增 {{ $value }} 个 5xx（进程内 server_errors 计数）。"
+
+      - alert: FridgeChefHighLatencyP95
+        expr: fridgechef_request_duration_ms{quantile="0.95"} > 1000
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "FridgeChef 请求 p95 延迟超过 1s"
+          description: "当前进程 p95={{ $value }}ms（样本为进程内最近 2000 次请求）。"
+
+      - alert: FridgeChefRateLimitedSpike
+        expr: increase(fridgechef_rate_limited_total[1m]) > 5
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "FridgeChef 429 限流明显增多"
+          description: "过去 1 分钟新增 {{ $value }} 个 429，可能有人在爆破或流量异常。"
+
+  - name: fridgechef-llm
+    rules:
+      - alert: FridgeChefLLMErrors
+        expr: increase(fridgechef_llm_errors_total[1m]) > 2
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "FridgeChef LLM 调用失败增多"
+          description: "过去 1 分钟按类型统计的 LLM 失败合计 {{ $value }} 次（可能已走本地兜底）。"
+
+      - alert: FridgeChefLLMTokenSurge
+        expr: increase(fridgechef_llm_tokens_total{kind="prompt"}[5m]) > 100000
+        for: 0m
+        labels:
+          severity: info
+        annotations:
+          summary: "FridgeChef LLM prompt token 5 分钟用量偏高"
+          description: "5 分钟新增 prompt token {{ $value }}（按进程统计，可能含工具调用多轮）。"

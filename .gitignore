@@ -32,3 +32,6 @@ data/uploads/
 Thumbs.db
 .idea/
 .vscode/
+
+# 可观测性装配的本地密钥（抓取令牌）
+ops/observability/.run/
