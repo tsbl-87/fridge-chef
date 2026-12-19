@@ -9,6 +9,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from _support import BASE
+from _support import wait_for_function
 from _support import SHOTS
 
 
@@ -177,7 +178,7 @@ def main():
         page2.wait_for_selector("#createWorkspace:not([hidden])")
         page2.locator(".pantry-pick input").first.check()
         page2.click("#generateBtn")
-        page2.wait_for_function("document.getElementById('generateStatus').textContent.includes('生成失败，请重试')")
+        wait_for_function(page2, "document.getElementById('generateStatus').textContent.includes('生成失败，请重试')")
         assert page2.locator("#recipeEditor").is_hidden()
         assert page2.locator('.pantry-pick input').first.is_checked()
         print("PASS: 502 generation failure is announced; selected ingredients remain intact")

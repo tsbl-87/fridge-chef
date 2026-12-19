@@ -7,6 +7,7 @@ from urllib.parse import quote
 from playwright.sync_api import sync_playwright
 
 from _support import ROOT
+from _support import wait_for_function
 DEMO = ROOT / "docs" / "11-home-dynamic-single-file.html"
 from _support import SHOTS
 
@@ -23,7 +24,7 @@ def main():
         assert page.locator("#quickPrompts .prompt-chip").count() == 3
         assert page.locator("#rotatorCopy").inner_text().strip()
         first = page.locator("#rotatorCopy").inner_text()
-        page.wait_for_function("(prev) => document.getElementById('rotatorCopy').textContent !== prev", arg=first, timeout=9000)
+        wait_for_function(page, "(prev) => document.getElementById('rotatorCopy').textContent !== prev", arg=first, timeout=9000)
         assert page.locator("#rotatorDots button").count() >= 2
         page.click(".mode-tab[data-mode='plan']")
         assert page.locator("#quickPrompts .prompt-chip").first.inner_text() == "安排今天的三餐"
@@ -45,7 +46,7 @@ def main():
         print("PASS: single-file auto-read setting persists in localStorage")
 
         page.goto(url + "?state=empty")
-        page.wait_for_function("document.querySelector('#quickPrompts')?.textContent.includes('今天暂时没有推荐问法')")
+        wait_for_function(page, "document.querySelector('#quickPrompts')?.textContent.includes('今天暂时没有推荐问法')")
         assert page.locator("#quickPrompts .prompt-chip").count() == 0
         assert page.locator("#rotator").is_hidden()
         page.goto(url + "?state=loading")

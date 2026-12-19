@@ -90,6 +90,16 @@
         <p class="settings-hint">页面可以离线打开，但需要连接网络后才能使用。断网时所有功能会暂时不可用，恢复网络后自动恢复。</p>
       </section>
 
+      <section class="settings-section" aria-labelledby="privacyHeading">
+        <h2 id="privacyHeading">我的数据</h2>
+        <p class="settings-hint">导出你的档案、记录与聊天，或永久删除账号及其个人数据。删除后无法恢复。</p>
+        <div class="settings-actions">
+          <button id="exportDataBtn" class="ghost-button" type="button">导出我的数据</button>
+          <button id="deleteAccountBtn" class="ghost-button settings-danger" type="button">删除账号</button>
+        </div>
+        <p id="privacyStatus" class="settings-status" role="status" aria-live="polite"></p>
+      </section>
+
       <p id="settingsStatus" class="settings-status" role="status" aria-live="polite"></p>
     </div>
   </main>

@@ -3,9 +3,16 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+INSECURE_JWT_SECRETS = {
+    "",
+    "dev-only-change-me-please-use-a-32-byte-secret",
+    "change-me-to-a-random-string-at-least-32-bytes",
+}
 
 
 class Settings(BaseSettings):
@@ -27,9 +34,15 @@ class Settings(BaseSettings):
     vision_model: str = "qwen-vl-plus"
     mock_vision: bool = False
 
-    jwt_secret: str = "dev-only-change-me-please-use-a-32-byte-secret"
+    jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 24 * 60
+
+    rate_limit_enabled: bool = True
+    auth_rate_limit_per_minute: int = 30
+    login_rate_limit_per_minute: int = 10
+    ai_rate_limit_per_minute: int = 20
+    ai_daily_request_limit: int = 200
 
     database_url: str = "sqlite:///data/fridgechef.db"
 
@@ -40,6 +53,15 @@ class Settings(BaseSettings):
     @property
     def has_vision_key(self) -> bool:
         return bool(self.vision_api_key)
+
+    @model_validator(mode="after")
+    def validate_jwt_secret(self) -> "Settings":
+        if self.jwt_secret in INSECURE_JWT_SECRETS or len(self.jwt_secret) < 32:
+            raise ValueError(
+                "JWT_SECRET 必须设置为至少 32 个字符的随机字符串；"
+                "可运行 `python -c \"import secrets; print(secrets.token_urlsafe(48))\"` 生成。"
+            )
+        return self
 
 
 @lru_cache

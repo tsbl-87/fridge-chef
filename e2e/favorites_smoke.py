@@ -9,6 +9,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from _support import BASE
+from _support import wait_for_function
 from _support import SHOTS
 
 
@@ -40,13 +41,13 @@ def main():
 
         page.fill("#groupName", "周末硬菜")
         page.click("#groupSubmit")
-        page.wait_for_function("document.getElementById('groupStatus').textContent.includes('已新建分组')")
+        wait_for_function(page, "document.getElementById('groupStatus').textContent.includes('已新建分组')")
         page.locator('.group-chip[data-group=""]').click()
         page.goto(BASE + "/ui/recipe/1", wait_until="networkidle")
         page.wait_for_selector("#recipeContent:not([hidden])")
         page.wait_for_selector("#favoriteBtn:not([hidden])")
         page.locator("#favoriteBtn").click()
-        page.wait_for_function("document.getElementById('favoriteBtn').textContent.includes('已收藏')")
+        wait_for_function(page, "document.getElementById('favoriteBtn').textContent.includes('已收藏')")
         assert page.locator("#favoriteBtn").get_attribute("aria-pressed") == "true"
         favorites = api("GET", "/api/recipes/favorites", token=token)
         assert len(favorites) == 1 and favorites[0]["recipe_id"] == 1
@@ -60,7 +61,7 @@ def main():
         page.locator(".favorite-edit-form textarea").fill("周末做给家人")
         page.locator(".favorite-edit-form select").select_option("周末硬菜")
         page.locator(".favorite-edit-form button[type=submit]").click()
-        page.wait_for_function("document.querySelectorAll('.favorite-card').length === 1 && document.querySelector('.favorite-note-text').textContent.includes('周末做给家人')")
+        wait_for_function(page, "document.querySelectorAll('.favorite-card').length === 1 && document.querySelector('.favorite-note-text').textContent.includes('周末做给家人')")
         saved = api("GET", "/api/recipes/favorites", token=token)[0]
         assert saved["note"] == "周末做给家人" and saved["group_name"] == "周末硬菜"
         assert page.locator("#favoriteProfileSummary").is_visible()
@@ -73,7 +74,7 @@ def main():
 
         page.fill("#groupName", "快手菜")
         page.click("#groupSubmit")
-        page.wait_for_function("document.getElementById('groupStatus').textContent.includes('已新建分组')")
+        wait_for_function(page, "document.getElementById('groupStatus').textContent.includes('已新建分组')")
         assert page.locator("#favoritesEmpty").is_visible()
         assert "这个分组里还没有菜" in page.locator("#favoritesEmptyTitle").inner_text()
         page.locator('.group-chip[data-group=""]').click()

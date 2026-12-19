@@ -1,4 +1,4 @@
-"""T-08 验收：11 张表能建出来，关键字段能存能读。"""
+"""T-08 验收：核心业务表能建出来，关键字段能存能读。"""
 
 from datetime import date, datetime
 
@@ -32,7 +32,15 @@ def test_all_tables_exist() -> None:
     init_db(engine)
     names = set(inspect(engine).get_table_names())
     assert set(ALL_TABLES) <= names
-    assert len(ALL_TABLES) == 11
+    assert len(ALL_TABLES) == 12
+
+
+def test_sqlite_engine_enables_fk_wal_and_busy_timeout(tmp_path) -> None:
+    engine = make_engine(f"sqlite:///{(tmp_path / 'pragmas.db').as_posix()}")
+    with engine.connect() as connection:
+        assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
+        assert connection.exec_driver_sql("PRAGMA journal_mode").scalar().lower() == "wal"
+        assert connection.exec_driver_sql("PRAGMA busy_timeout").scalar() == 5000
 
 
 def test_user_pantry_recipe_roundtrip(tmp_path) -> None:

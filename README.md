@@ -20,7 +20,7 @@
 |---|---|---|
 | [01-规格说明书](docs/01-规格说明书.md) | 背景、目标、用户画像（含健身人群）、用户故事、Given-When-Then 验收标准、功能/非功能需求 | 规格说明书 3 分 |
 | [02-技术设计文档](docs/02-技术设计文档.md) | 架构图、模块划分、数据模型（SQLModel）、接口定义、Function Calling、语音链路、健身目标计算 | 技术设计文档 4 分 |
-| [03-任务清单](docs/03-任务清单.md) | 任务拆解 T-01~T-112、依赖、验收、状态、变更记录、追踪矩阵 | 任务拆解与实施跟踪 3 分 |
+| [03-任务清单](docs/03-任务清单.md) | 任务拆解 T-01~T-118、依赖、验收、状态、变更记录、追踪矩阵 | 任务拆解与实施跟踪 3 分 |
 | [04-行业顶尖标杆](docs/04-行业顶尖标杆.md) | 「行业顶尖」= 6 条可验收标准 + 对标产品 + 指标 | 双创 / 创新思路 |
 | [05-无短板自评表](docs/05-无短板自评表.md) | 逐维短板审计 + 竞品矩阵 + 商业模式 + 隐私要点 + v2.1 质量门禁 | 双创 +2 / 答辩 |
 | [Git协作规范](docs/Git协作规范.md) | 分支 / 提交 / 当前 1 人组口径 / DoD | Git 10 分 |
@@ -53,13 +53,14 @@
 ## 当前状态
 
 - ✅ **2026-12-19 真实模型验收通过**：使用本地 `.env` 中的 DeepSeek 官方 Key 与 `deepseek-flash`（同一 Key 同时支持文本、工具调用和图片输入），`scripts/live_ai_acceptance.py` 三项全 PASS：聊天真实用了 `get_pantry` + `recommend_recipes`；菜谱生成通过 `RecipeDraft`；识图把测试图识别为「西红柿炒鸡蛋」并给出 3 条推荐。结果见 `evaluation/results/live-ai.json`；`.env` 已 gitignore，Key 不入库。
-- ✅ 2026-12-19：18 个 Function Calling 工具；全量非语音 **218 passed**；18 条推荐金标全通过、top1 16/16、安全词 0 命中；49/49 菜谱标注热量与 4/4/9 宏量折算偏差在 ±15% 内（最大 10.0%，仅内部一致性）；12 条隔离 E2E 全通过。
+- ✅ 2026-12-19 安全/性能加固：JWT 密钥缺省/示例值拒绝启动 + 可撤销 token + 登录登出；登录/注册/聊天/生成/识图/联网/语音滑动窗口限流；CSP 与安全响应头、X-Request-ID 访问日志；SQLite `foreign_keys=ON` + WAL + busy_timeout；AI 工具线程池执行避免阻塞事件循环；菜谱列表 `limit/offset` 分页；数据导出/删号与设置页入口；依赖锁定、ruff 与分支覆盖率 85% 门禁。
+- ✅ 2026-12-19：18 个 Function Calling 工具；全量非语音 **225 passed**（分支覆盖率 86%）；18 条推荐金标全通过、top1 16/16、安全词 0 命中；49/49 菜谱标注热量与 4/4/9 宏量折算偏差在 ±15% 内（最大 10.0%，仅内部一致性）；12 条隔离 E2E 全通过。
 - ⚠️ 真实用户访谈/留存尚未执行（方案见 `docs/13-用户验证方案.md`）；营养“内部自洽”不等于食物成分数据库级的绝对准确。
 - ✅ SDD 三件套已定稿 + 04 标杆 + 05 无短板自评（v2.1：无短板补齐 + 质量门禁）
 - ✅ T-01 Git 仓库、Gitee 远程、SDD 基线 tag `sdd-v2.1`
 - ✅ T-06 FastAPI 骨架 + `GET /api/health`（pytest 3 passed）
 - ✅ T-07 配置：`app/config.py` 读 `.env` + `.env.example`（pytest 5 passed）
-- ✅ T-08 数据库：`app/models.py`（SQLModel 11 张表）+ `app/database.py`（启动时 `init_db()` 建表，pytest 8 passed）
+- ✅ T-08 数据库：`app/models.py`（SQLModel 12 张表，含 token 撤销表）+ `app/database.py`（启动时 `init_db()` 建表，pytest 8 passed）
 - ✅ T-09 鉴权：`register / login / me / PATCH me` + JWT + bcrypt（pytest 22 passed）
 - ✅ T-11 食材 CRUD API + bulk + 过期排序/筛选 + 用户隔离（pytest 28 passed）
 - ✅ T-15 内置菜谱 49 道 + `data/seed.py` 幂等导入（pytest 30 passed）
@@ -99,14 +100,14 @@
 - ✅ T-104 健身餐单 / 采购清单：`GET /api/fitness/meal-plan`（单日四餐或单餐：早餐/午餐/晚餐/加餐、练前/练后/日常正餐），按收藏达标 → 同口味达标 → 通用达标分级；每道菜有热量/蛋白/碳水/脂肪、理由与份量；采购清单可保存并跳过冰箱已有；新增 5 条测试（全量非语音 195 passed）
 - ✅ T-105 健康饮食合规：六个通用主题（控糖/控脂/降压/养胃/清淡/高纤维），收藏优先 + 同口味 + 通用，过滤高油/高糖/重口/辛辣；`GET /api/health-diet/plan`；`POST /api/health-diet/advice` 命中重症/急性/用药/处方红线只回固定话术，慢性病/孕期/术后给通用注意事项并提醒遵医嘱（非语音全量 200 passed）
 - ✅ T-106 被动识图规则：聊天输入区可选发图（不主动引导拍照）；`POST /api/recipes/recognize` 识别菜品/食材后结合健身目标、忌口和收藏画像推荐 3-5 道；收藏菜带「你的收藏」排前；失败只回固定原句；新增 5 条测试（非语音全量 205 passed，真实视觉 Key 未配置，模型路径 mock 验收）
-- ✅ T-107 v3.3 验收完成：核心原则、收藏画像与收藏优先、T-101~T-106 全部有测试或 Playwright 证据；T-107 当时 205 passed，12-18 收尾 213，**12-19 复核 218 passed**；验收报告见 [docs/10-v3.3-验收报告.md](docs/10-v3.3-验收报告.md)（真实视觉 Key 未配置，模型链路 mock 验收）
+- ✅ T-107 v3.3 验收完成：核心原则、收藏画像与收藏优先、T-101~T-106 全部有测试或 Playwright 证据；T-107 当时 205 passed，12-18 收尾 213，**12-19 复核 225 passed**；验收报告见 [docs/10-v3.3-验收报告.md](docs/10-v3.3-验收报告.md)（真实视觉 Key 未配置，模型链路 mock 验收）
 - ✅ 全站主题统一（2026-12-18）：健康总览、健身档案、我的收藏、制定菜谱、我的菜谱、设置、菜谱详情全部回到白底深绿主题，主按钮改深绿；新增主题守护测试；7 个页面 375px 无横溢，Playwright 通过
 - ✅ 首页动态建议（2026-12-18）：移除 HTML 里写死的三枚按钮；`GET /api/chat/suggestions` 按食材、收藏、健身目标/模式动态返回对话/计划两组建议和轮播文案；加载、空数据、错误重试、正常四态；文案 6.5 秒轮播，悬停/聚焦暂停，支持 prefers-reduced-motion；侧栏也由接口动态渲染
 - ✅ 自动朗读迁到设置页（2026-12-18）：聊天页移除「自动朗读」复选框，设置页「语音播报 → 自动朗读」开关即原键 `fridgechef_auto_speak`；localStorage 持久化，聊天、菜谱、设置读写同一配置并监听 storage/pageshow/visibilitychange 实时生效
 - ✅ 单文件演示：`docs/11-home-dynamic-single-file.html` 含模板、样式、脚本、状态模拟与 localStorage，可离线直接打开并可用 `?state=loading|empty|error|normal` 查看各态；正式能力已接入项目页面
 - ✅ 菜谱进入默认播放 + 精简收藏入口（2026-12-18）：菜谱详情一打开就是可见的 1/2/3 步骤清单；设置页「语音播报 → 自动朗读」默认开启时自动从第 1 步按顺序播放（可暂停、下一步、重新朗读），关闭时不自动播放；`autoSpeakToggle` 是唯一开关，跨标签页开启后已打开的菜谱页立即开始播放；移除菜谱页顶部与「收藏」旁的「我的收藏」链接，保留收藏开关
 - ✅ 12-18 收尾时全量非语音 **213 passed**；Playwright：菜谱默认播放（全步骤顺序）、设置关闭不播、设置页开启即时生效、从收藏列表点进详情直接见步骤并自动播、375px 无横溢；首页动态三态与轮播、自动朗读跨标签页实时生效、7 个主题页 375px、单文件演示均通过
-- ✅ 2026-12-19 复核整改：49 道逐菜谱审校提示；18 条推荐金标 + 49 条营养内部一致性评测；12 条 Playwright 冒烟进仓库 + 隔离 runner + GitHub Actions；DeepSeek `deepseek-flash` 真实模型三项验收通过；全量非语音 **218 passed**
+- ✅ 2026-12-19 复核整改：49 道逐菜谱审校提示；18 条推荐金标 + 49 条营养内部一致性评测；12 条 Playwright 冒烟进仓库 + 隔离 runner + GitHub Actions；DeepSeek `deepseek-flash` 真实模型三项验收通过；全量非语音 **225 passed**
 - ✅ v3.3 + 健康饮食管家阶段收尾完成（2026-12-18）
 
 ## 本地运行（需联网使用）
@@ -141,7 +142,12 @@
 ```powershell
 # 全量非语音（本机 PowerShell 语音识别环境卡死，2 项专项测试单独跑）
 .\.venv\Scripts\python.exe -m pytest -q --ignore=tests/test_local_speech.py
-# → 218 passed
+# → 225 passed
+
+# 质量门禁（需 requirements-e2e.txt）
+python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py
+python -m coverage report --fail-under=85
+python -m ruff check app tests evaluation scripts --select E9,F63,F7,F82
 
 # 固定评测：推荐金标 + 营养内部一致性
 .\.venv\Scripts\python.exe evaluation\run_eval.py --write
@@ -154,6 +160,14 @@ python scripts/run_e2e.py
 ```
 
 当前证据边界：真实 LLM/Vision 调用已通过一次 DeepSeek `deepseek-flash` 验收，但这不等于所有模型/所有输入质量都已认证；营养数据只核对了热量与宏量标注的自洽，未逐项对照权威食物成分库；真实用户调研未做。详见 [docs/12-真实模型验收.md](docs/12-真实模型验收.md) 与 [docs/13-用户验证方案.md](docs/13-用户验证方案.md)。
+
+## 安全与隐私
+
+- 启动强制要求 `JWT_SECRET` 至少 32 字节随机值；缺省、示例占位符会直接启动失败。`.env` 不入库，Token 有效期默认 24 小时并支持 `POST /api/auth/logout` 撤销。
+- 登录、注册、AI 聊天/生成/识图、联网搜索、语音转写均有进程内滑动窗口限流（`RATE_LIMIT_ENABLED`、`*_PER_MINUTE`、`AI_DAILY_REQUEST_LIMIT` 可配）。多 worker 部署需把限流器换成 Redis/数据库共享实现。
+- 所有响应带 CSP、`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`；请求带 `X-Request-ID`，访问日志只记方法/路径/状态/耗时，不记 query 或请求体。
+- 设置页提供「导出我的数据」JSON 和「删除账号」（需当前密码）；导出不包含密码哈希。健康数据属敏感信息，部署前请配置 HTTPS、备份和访问控制。
+- 依赖锁定见 `requirements.lock`；许可证为 [MIT](LICENSE)。详细的数据来源、估算误差与医疗边界见 [docs/14-数据来源与估算边界.md](docs/14-数据来源与估算边界.md)。
 
 ## 目录
 

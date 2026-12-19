@@ -1,6 +1,7 @@
 """密码哈希与 JWT（T-09）。"""
 
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 
 import bcrypt
 import jwt
@@ -28,6 +29,7 @@ def create_access_token(user_id: int, expires_minutes: int | None = None) -> str
         "sub": str(user_id),
         "iat": now,
         "exp": now + timedelta(minutes=ttl),
+        "jti": uuid4().hex,
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 

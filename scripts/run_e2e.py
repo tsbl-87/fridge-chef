@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 import shutil
 import socket
 import subprocess
@@ -79,6 +80,8 @@ def main() -> int:
     env.update(
         {
             "DATABASE_URL": url,
+            "JWT_SECRET": secrets.token_urlsafe(48),
+            "RATE_LIMIT_ENABLED": "1",
             "PYTHONUTF8": "1",
             "PYTHONIOENCODING": "utf-8",
         }

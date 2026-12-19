@@ -9,11 +9,13 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.database import init_db
+from app.middleware import security_and_request_log_middleware
 from app.routers.auth import router as auth_router
 from app.routers.chat import router as chat_router
 from app.routers.exercise import router as exercise_router
 from app.routers.fitness import router as fitness_router
 from app.routers.health_diet import router as health_diet_router
+from app.routers.me import router as me_router
 from app.routers.pantry import router as pantry_router
 from app.routers.profile import router as profile_router
 from app.routers.recipes import router as recipes_router
@@ -39,6 +41,7 @@ app = FastAPI(
     docs_url=None,
     redoc_url=None,
 )
+app.middleware("http")(security_and_request_log_middleware)
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(auth_router)
@@ -49,6 +52,7 @@ app.include_router(web_router)
 app.include_router(exercise_router)
 app.include_router(fitness_router)
 app.include_router(health_diet_router)
+app.include_router(me_router)
 app.include_router(profile_router)
 app.include_router(voice_router)
 

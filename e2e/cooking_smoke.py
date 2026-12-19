@@ -10,6 +10,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from _support import BASE
+from _support import wait_for_function
 from _support import SHOTS
 
 
@@ -48,14 +49,14 @@ def main():
         timer_label = timer_button.inner_text()
         assert "30 秒" in timer_label
         timer_button.click()
-        page.wait_for_function("document.getElementById('cookingTimerStatus').textContent.includes('正在计时')")
+        wait_for_function(page, "document.getElementById('cookingTimerStatus').textContent.includes('正在计时')")
         assert page.locator("#cookingTimerStatus").inner_text().startswith("第 1 步")
 
         page.locator("#cookingQuestion").fill("第1步要多久？")
         page.locator("#cookingAsk").click()
         page.wait_for_selector("#cookingAnswer:not([hidden])")
         assert "30 秒" in page.locator("#cookingAnswer").inner_text()
-        page.wait_for_function("document.getElementById('cookingTimerStatus').textContent.includes('计时结束')", timeout=40000)
+        wait_for_function(page, "document.getElementById('cookingTimerStatus').textContent.includes('计时结束')", timeout=40000)
         assert "第 1 步计时结束" in page.locator("#cookingTimerStatus").inner_text()
         page.screenshot(path=str(SHOTS / "health-cooking-companion.png"), full_page=True)
         print("PASS: recipe cooking guide, 30-second timer, text answer and visible timer completion")
@@ -65,7 +66,7 @@ def main():
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.locator("#cookingQuestion").fill("盐放多了怎么办？")
         page.locator("#cookingAsk").click()
-        page.wait_for_function("document.getElementById('cookingAnswer').textContent.includes('不要再加盐')")
+        wait_for_function(page, "document.getElementById('cookingAnswer').textContent.includes('不要再加盐')")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         print("PASS: mobile 375px no horizontal overflow, salty-food fix answer available")
 

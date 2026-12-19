@@ -8,6 +8,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from _support import BASE
+from _support import wait_for_function
 from _support import SHOTS
 SUGGESTIONS_URL = "**/api/chat/suggestions"
 
@@ -36,7 +37,7 @@ def main():
         assert page.locator("#recommendationCopy").inner_text().strip()
         assert page.locator("#recommendationDots button").count() >= 2
         first_copy = page.locator("#recommendationCopy").inner_text()
-        page.wait_for_function(
+        wait_for_function(page,
             "(previous) => document.getElementById('recommendationCopy').textContent !== previous",
             arg=first_copy,
             timeout=9000,
@@ -59,7 +60,7 @@ def main():
         page.evaluate("sessionStorage.setItem('delaySuggestions', '1')")
         page.reload(wait_until="domcontentloaded")
         page.wait_for_selector("#chatPanel:not([hidden])")
-        page.wait_for_function(
+        wait_for_function(page,
             "document.querySelector('#quickPrompts')?.textContent.includes('正在准备今天的建议')",
             timeout=5000,
         )
@@ -87,7 +88,7 @@ def main():
         )
         page.reload(wait_until="domcontentloaded")
         page.wait_for_selector("#chatPanel:not([hidden])")
-        page.wait_for_function(
+        wait_for_function(page,
             "document.querySelector('#quickPrompts')?.textContent.includes('今天暂时没有推荐问法')",
             timeout=5000,
         )
@@ -139,7 +140,7 @@ def main():
         assert not toggle.is_checked()
         assert page.evaluate("localStorage.getItem('fridgechef_auto_speak')") == "0"
         if spy_ok:
-            chat_page.wait_for_function("window.__ttsCancelled > 0", timeout=3000)
+            wait_for_function(chat_page, "window.__ttsCancelled > 0", timeout=3000)
             print("PASS: chat page reacts immediately to auto-read off via storage event")
         else:
             print("NOTE: speechSynthesis.cancel is read-only in this headless browser; storage event still checked")
@@ -153,7 +154,7 @@ def main():
         assert recipe_page.locator("#startBtn").is_disabled()
         page.locator("label.switch-row").click()
         assert page.locator("#autoSpeakToggle").is_checked()
-        recipe_page.wait_for_function(
+        wait_for_function(recipe_page,
             "!document.getElementById('ttsStatus').textContent.includes('关闭')", timeout=3000
         )
         page.screenshot(path=str(SHOTS / "settings-auto-read.png"), full_page=True)

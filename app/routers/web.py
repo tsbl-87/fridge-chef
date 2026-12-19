@@ -2,8 +2,10 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app.config import settings
 from app.deps import get_current_user
 from app.models import User
+from app.services.rate_limit import enforce_rate_limit
 from app.services import web as web_service
 
 router = APIRouter(prefix="/api/web", tags=["web"])
@@ -15,6 +17,12 @@ def search(
     max_results: int = Query(default=5, ge=1, le=10),
     current_user: User = Depends(get_current_user),
 ) -> dict:
+    enforce_rate_limit(
+        "web-search",
+        current_user.id or 0,
+        limit=settings.ai_rate_limit_per_minute,
+        window_seconds=60,
+    )
     try:
         return web_service.search_web(query, max_results=max_results)
     except web_service.WebError as exc:

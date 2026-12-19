@@ -6,9 +6,11 @@ import json
 import re
 from collections.abc import AsyncIterator
 from datetime import date, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+import anyio
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
@@ -637,7 +639,14 @@ async def run_agent(
                     text_parts.append(delta)
                     yield {"type": "text", "text": delta}
             except (LLMNotConfigured, LLMError) as exc:
-                fallback = fallback_chat(message, current_user=current_user, session=session)
+                fallback = await anyio.to_thread.run_sync(
+                    partial(
+                        fallback_chat,
+                        message,
+                        current_user=current_user,
+                        session=session,
+                    )
+                )
                 yield {"type": "text", "text": fallback["text"]}
                 yield {
                     "type": "done",
@@ -662,13 +671,17 @@ async def run_agent(
                             error = {"error": "工具参数必须是 JSON 对象"}
                     except (json.JSONDecodeError, TypeError):
                         error = {"error": "工具参数不是合法 JSON"}
-                    result = (
-                        error
-                        if error is not None
-                        else execute_tool(
-                            call.name, arguments, current_user=current_user, session=session
+                    result = error
+                    if result is None:
+                        result = await anyio.to_thread.run_sync(
+                            partial(
+                                execute_tool,
+                                call.name,
+                                arguments,
+                                current_user=current_user,
+                                session=session,
+                            )
                         )
-                    )
                     if (
                         call.name in {"recommend_exercises", "get_daily_fitness_advice"}
                         and not (isinstance(result, dict) and result.get("error"))

@@ -4,7 +4,7 @@ from collections.abc import Generator
 import json
 from pathlib import Path
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel
 
@@ -21,7 +21,22 @@ def make_engine(database_url: str | None = None) -> Engine:
     url = database_url or settings.database_url
     _ensure_sqlite_dir(url)
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    return create_engine(url, connect_args=connect_args)
+    target_engine = create_engine(url, connect_args=connect_args)
+    if url.startswith("sqlite"):
+
+        @event.listens_for(target_engine, "connect")
+        def _sqlite_pragmas(dbapi_connection, _connection_record) -> None:  # noqa: ANN001
+            cursor = dbapi_connection.cursor()
+            try:
+                cursor.execute("PRAGMA foreign_keys=ON")
+                cursor.execute("PRAGMA busy_timeout=5000")
+                if ":memory:" not in url:
+                    cursor.execute("PRAGMA journal_mode=WAL")
+                    cursor.execute("PRAGMA synchronous=NORMAL")
+            finally:
+                cursor.close()
+
+    return target_engine
 
 
 engine = make_engine()

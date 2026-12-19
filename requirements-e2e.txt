@@ -2,3 +2,5 @@
 
 # Playwright 仅用于 e2e/ 冒烟；装完浏览器：python -m playwright install chromium
 playwright>=1.50,<2
+coverage>=7.6,<8.0
+ruff>=0.8,<1.0

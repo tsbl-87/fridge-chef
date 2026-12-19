@@ -1,4 +1,4 @@
-"""SQLModel 数据模型：11 张表（T-08，对齐设计文档 §5）。"""
+"""SQLModel 数据模型：核心业务表 + 安全撤销表（T-08 起）。"""
 
 from datetime import date, datetime, timezone
 from typing import Any
@@ -184,6 +184,16 @@ class RecipeRating(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class RevokedToken(SQLModel, table=True):
+    """已登出/吊销的访问令牌；比 JWT 到期时间短的记录可在清理时删除。"""
+
+    __tablename__ = "revoked_token"
+
+    jti: str = Field(primary_key=True, max_length=64)
+    expires_at: datetime
+    revoked_at: datetime = Field(default_factory=utcnow)
+
+
 ALL_TABLES = [
     "user",
     "pantry_item",
@@ -196,4 +206,5 @@ ALL_TABLES = [
     "meal_log",
     "weight_log",
     "recipe_rating",
+    "revoked_token",
 ]

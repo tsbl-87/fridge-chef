@@ -364,6 +364,22 @@
   font-size: 0.9rem;
 }
 
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.settings-danger {
+  border-color: #a33b2f;
+  color: #8f2c22;
+}
+
+.settings-danger:hover {
+  background: #fdf0ee;
+}
+
 @media (max-width: 520px) {
   .settings-brand-title {
     font-size: 1.02rem;

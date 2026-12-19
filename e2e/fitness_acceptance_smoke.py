@@ -10,6 +10,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from _support import BASE
+from _support import wait_for_function
 from _support import SHOTS
 
 
@@ -63,7 +64,7 @@ def main():
         print("PASS AC-16a: nutrition result page shows the required disclaimer")
 
         page.click("#recommendBtn")
-        page.wait_for_function("document.querySelectorAll('.recommend-item').length === 3")
+        wait_for_function(page, "document.querySelectorAll('.recommend-item').length === 3")
         rows = api("POST", "/api/recipes/recommend", {"limit": 3}, token)["recommendations"]
         titles = page.locator(".recommend-link").all_inner_texts()
         assert titles == [row["recipe"]["title"] for row in rows]
@@ -86,7 +87,7 @@ def main():
         page.wait_for_selector("#progressPage:not([hidden])")
         assert "2194" in page.locator("#progressSummary").inner_text()
         page.click("#recommendBtn")
-        page.wait_for_function("document.querySelectorAll('.recommend-item').length === 3")
+        wait_for_function(page, "document.querySelectorAll('.recommend-item').length === 3")
         fat_rows = api("POST", "/api/recipes/recommend", {"limit": 3}, token)["recommendations"]
         assert page.locator(".recommend-link").all_inner_texts() == [row["recipe"]["title"] for row in fat_rows]
         assert all((row["recipe"]["goal_tags"] and "lose_fat" in row["recipe"]["goal_tags"]) or row["goal_fit"] < 1 for row in fat_rows)

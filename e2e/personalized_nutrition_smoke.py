@@ -9,6 +9,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from _support import BASE
+from _support import wait_for_function
 from _support import SHOTS
 
 
@@ -82,7 +83,7 @@ def main():
         page.locator("#dietary_restrictions").fill("不吃牛肉、低糖")
         page.locator("#medical_notes").fill("医嘱：避免含糖饮料")
         page.locator("#saveBtn").click()
-        page.wait_for_function("document.getElementById('saveStatus').textContent.includes('已保存')")
+        wait_for_function(page, "document.getElementById('saveStatus').textContent.includes('已保存')")
         profile_after = api("GET", "/api/profile", token=token)["profile"]
         assert profile_after["allergens"] == ["花生", "虾"]
         assert profile_after["dietary_restrictions"] == ["不吃牛肉", "低糖"]

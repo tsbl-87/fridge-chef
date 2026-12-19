@@ -17,6 +17,7 @@ from app.models import ChatMessage, User
 from app.schemas import ChatRequest
 from app.services.agent import run_agent
 from app.services.home_suggestions import build_home_suggestions
+from app.services.rate_limit import enforce_ai_limits
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +96,7 @@ async def chat(
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
     user_id = current_user.id or 0
+    enforce_ai_limits(user_id)
     user_snapshot = current_user.model_copy(deep=True)
     message = payload.message
 

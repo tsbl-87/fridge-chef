@@ -12,7 +12,7 @@ from sqlmodel import Session, select
 
 from app.database import get_session
 from app.deps import get_current_user
-from app.models import Favorite, MealLog, PantryItem, Recipe, User
+from app.models import CookHistory, Favorite, MealLog, PantryItem, Recipe, RecipeRating, User
 from app.schemas import (
     FavoriteGroupCreate,
     FavoriteToggleRequest,
@@ -29,6 +29,7 @@ from app.services.fitness import GOAL_LABELS
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes
 from app.services.recipe_helper import scale_recipe, substitution_advice
+from app.services.rate_limit import enforce_ai_limits
 from app.services.recipe_gen import (
     EMPTY_INGREDIENTS_ERROR,
     GENERATION_ERROR,
@@ -74,6 +75,8 @@ def list_recipes(
     cuisine: str | None = Query(default=None, max_length=30),
     scene: str | None = Query(default=None, max_length=30),
     difficulty: str | None = Query(default=None, max_length=20),
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> list[Recipe]:
@@ -103,7 +106,7 @@ def list_recipes(
             "中等": "medium", "适中": "medium",
         }.get(difficulty.strip(), difficulty.strip().lower())
         recipes = [r for r in recipes if (r.difficulty or "").lower() == normalized_difficulty]
-    return recipes
+    return recipes[offset : offset + limit]
 
 
 @router.get("/filters", summary="菜谱筛选可选值")
@@ -140,6 +143,7 @@ async def recognize_recipe_image(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict:
+    enforce_ai_limits(current_user.id or 0)
     mime_type = payload.mime_type.strip().lower()
     if mime_type not in {"image/jpeg", "image/jpg", "image/png", "image/webp"}:
         raise HTTPException(status_code=415, detail="只支持 JPG、PNG 或 WebP 图片。")
@@ -231,6 +235,7 @@ async def generate_recipe(
     payload: RecipeGenerateRequest,
     current_user: User = Depends(get_current_user),
 ) -> RecipeDraft:
+    enforce_ai_limits(current_user.id or 0)
     cleaned = [
         str(name).strip()
         for name in [*payload.ingredients, *payload.extra_ingredients]
@@ -618,6 +623,9 @@ def delete_custom_recipe(
     recipe = _own_custom(recipe_id, current_user, session)
     for favorite in session.exec(select(Favorite).where(Favorite.recipe_id == recipe.id)).all():
         session.delete(favorite)
+    for model in (CookHistory, MealLog, RecipeRating):
+        for row in session.exec(select(model).where(model.recipe_id == recipe.id)).all():
+            session.delete(row)
     session.delete(recipe)
     session.commit()
     return Response(status_code=204)

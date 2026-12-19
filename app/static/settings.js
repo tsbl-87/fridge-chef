@@ -46,6 +46,9 @@
   const languageSearch = $("languageSearch");
   const languageList = $("languageList");
   const languageNoResults = $("languageNoResults");
+  const exportDataBtn = $("exportDataBtn");
+  const deleteAccountBtn = $("deleteAccountBtn");
+  const privacyStatus = $("privacyStatus");
 
   function currentLanguage() {
     const saved = localStorage.getItem(LANGUAGE_KEY) || "zh-CN";
@@ -209,6 +212,86 @@
     }
   }
 
+  function setPrivacyStatus(message, isError) {
+    privacyStatus.textContent = message;
+    privacyStatus.style.color = isError ? "#8f2c22" : "";
+  }
+
+  function errorDetail(data, fallback) {
+    if (data && typeof data.detail === "string") return data.detail;
+    return fallback;
+  }
+
+  async function exportMyData() {
+    const token = localStorage.getItem(TOKEN_KEY) || "";
+    if (!token) {
+      setPrivacyStatus("请先登录后再导出。", true);
+      return;
+    }
+    exportDataBtn.disabled = true;
+    setPrivacyStatus("正在准备导出文件…", false);
+    try {
+      const response = await fetch("/api/me/export", {
+        headers: { Authorization: "Bearer " + token },
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(errorDetail(data, "导出失败，请稍后再试。"));
+      }
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "fridgechef-data-" + new Date().toISOString().slice(0, 10) + ".json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setPrivacyStatus("数据已导出；文件仅保存在你的设备上。", false);
+    } catch (error) {
+      setPrivacyStatus(error.message || "导出失败，请稍后再试。", true);
+    } finally {
+      exportDataBtn.disabled = false;
+    }
+  }
+
+  async function deleteMyAccount() {
+    const token = localStorage.getItem(TOKEN_KEY) || "";
+    if (!token) {
+      setPrivacyStatus("请先登录后再删除账号。", true);
+      return;
+    }
+    const password = window.prompt("删除账号会永久清除你的档案、记录和聊天，无法恢复。请输入当前密码确认：");
+    if (password === null) return;
+    if (!password) {
+      setPrivacyStatus("未输入密码，账号未删除。", true);
+      return;
+    }
+    if (!window.confirm("最后一次确认：确定永久删除账号吗？")) return;
+    deleteAccountBtn.disabled = true;
+    setPrivacyStatus("正在删除账号…", false);
+    try {
+      const response = await fetch("/api/me", {
+        method: "DELETE",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ password }),
+      });
+      const data = await response.json().catch(() => null);
+      if (response.status !== 204) {
+        throw new Error(errorDetail(data, "删除失败，请稍后再试。"));
+      }
+      localStorage.removeItem(TOKEN_KEY);
+      setPrivacyStatus("账号已删除。即将返回登录页。", false);
+      window.setTimeout(() => window.location.assign("/ui"), 800);
+    } catch (error) {
+      deleteAccountBtn.disabled = false;
+      setPrivacyStatus(error.message || "删除失败，请稍后再试。", true);
+    }
+  }
+
   languageButton.addEventListener("click", () => {
     if (languageMenu.hidden) openLanguageMenu();
     else closeLanguageMenu(true);
@@ -265,6 +348,8 @@
     ttsVolumeValue.textContent = ttsVolume.value + "%";
   });
   ttsVolume.addEventListener("change", onVoiceChange);
+  exportDataBtn.addEventListener("click", exportMyData);
+  deleteAccountBtn.addEventListener("click", deleteMyAccount);
 
   window.addEventListener("storage", (event) => {
     if (event.key === SPEAK_KEY || event.key === VOLUME_KEY) syncVoiceControls();

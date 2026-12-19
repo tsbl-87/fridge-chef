@@ -27,6 +27,9 @@ def test_settings_page_controls_and_defaults() -> None:
         'id="ttsVolume"',
         'min="0" max="100" step="5" value="100"',
         'id="currentMode"',
+        'id="exportDataBtn"',
+        'id="deleteAccountBtn"',
+        'id="privacyStatus"',
         "普通（默认）",
         "/static/locales.js",
         "/static/i18n.js",
@@ -70,6 +73,8 @@ def test_settings_script_persists_preferences() -> None:
         "renderLanguageOptions",
         "languageSearch",
         "loadCurrentMode",
+        "exportMyData",
+        "deleteMyAccount",
         "普通（默认）",
     ):
         assert token in js

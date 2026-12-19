@@ -8,6 +8,7 @@ import urllib.request
 from playwright.sync_api import sync_playwright
 
 from _support import BASE
+from _support import wait_for_function
 from _support import SHOTS
 
 
@@ -69,7 +70,7 @@ def main():
         preview = page.locator("#mealPreview").inner_text()
         assert "260" in preview and "18" in preview, preview
         page.click("#mealSubmit")
-        page.wait_for_function(
+        wait_for_function(page,
             "document.getElementById('mealStatus').textContent.includes('已记下这餐，今日进度已更新。')"
         )
         summary = page.locator("#progressSummary").inner_text()
@@ -88,13 +89,13 @@ def main():
         first_weight = page.locator("#weightSubmit")
         page.fill("#weightInput", "70")
         first_weight.click()
-        page.wait_for_function("document.getElementById('latestWeight').textContent === '70 kg'")
-        page.wait_for_function(
+        wait_for_function(page, "document.getElementById('latestWeight').textContent === '70 kg'")
+        wait_for_function(page,
             "document.getElementById('weightStatus').textContent.includes('已记录体重 70 kg')"
         )
         page.fill("#weightInput", "68.5")
         first_weight.click()
-        page.wait_for_function("document.getElementById('weightChange').textContent.includes('−1.5')")
+        wait_for_function(page, "document.getElementById('weightChange').textContent.includes('−1.5')")
         assert page.locator("#latestWeight").inner_text() == "68.5 kg"
         assert page.locator("#weightChange").inner_text() == "比上次 −1.5 kg"
         assert page.locator("#weightTarget").inner_text() == "距目标还有 3.5 kg"
@@ -129,7 +130,7 @@ def main():
         print("PASS recipe detail -> progress prefilled with recipe")
 
         page.locator(".meal-undo").click()
-        page.wait_for_function("document.getElementById('mealStatus').textContent.includes('已撤销')")
+        wait_for_function(page, "document.getElementById('mealStatus').textContent.includes('已撤销')")
         assert page.locator("#mealEmpty").is_visible()
         assert page.locator(".meal-item").count() == 0
         assert "已摄入 0 /" in page.locator("#progressSummary").inner_text()

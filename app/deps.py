@@ -6,7 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlmodel import Session
 
 from app.database import get_session
-from app.models import User
+from app.models import RevokedToken, User
 from app.security import decode_access_token
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -29,8 +29,11 @@ def get_current_user(
     try:
         payload = decode_access_token(credentials.credentials)
         user_id = int(payload.get("sub", ""))
+        jti = str(payload.get("jti") or "")
     except (jwt.InvalidTokenError, TypeError, ValueError):
         raise _unauthorized() from None
+    if not jti or session.get(RevokedToken, jti) is not None:
+        raise _unauthorized()
     user = session.get(User, user_id)
     if user is None:
         raise _unauthorized()

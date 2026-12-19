@@ -1115,9 +1115,20 @@
   newChatBtn.addEventListener("click", startNewChat);
   if (topbarNewChatBtn) topbarNewChatBtn.addEventListener("click", startNewChat);
 
-  logoutBtn.addEventListener("click", () => {
+  logoutBtn.addEventListener("click", async () => {
+    const previousToken = token;
     showAuth();
     setMode("login");
+    if (previousToken) {
+      try {
+        await fetch("/api/auth/logout", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + previousToken },
+        });
+      } catch (_error) {
+        // The local session is already cleared; retrying logout later is harmless.
+      }
+    }
   });
 
   stopSpeakBtn.addEventListener("click", stopSpeaking);

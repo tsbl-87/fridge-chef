@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T04:11:58+00:00",
+  "generated_at": "2026-12-19T04:37:32+00:00",
   "llm_model": "deepseek-flash",
   "llm_base_url": "https://api.deepseek.com/v1",
   "vision_model": "deepseek-flash",
@@ -10,20 +10,21 @@
       "engine": "llm",
       "tools_used": [
         "get_pantry",
+        "get_fitness_profile",
         "recommend_recipes"
       ],
-      "tool_call_events": 2,
-      "content_preview": "我先看看冰箱里有什么。**你的冰箱里现在有：**\n1. 鸡蛋 ×1 份\n2. 番茄 ×1 份\n3. 葱 ×1 份\n\n**推荐菜：番茄炒蛋** 🍅🥚\n\n**为什么推荐它：**\n1. **食材正好都用上**：番茄、鸡蛋、葱三样全都能用上，主料完全覆盖，不用再买别的菜。\n2. **对口味也很友好**：酸甜开胃的国民家常菜，口味清淡，不油腻。它的评分 4.7，很适合做家常菜。\n3. **省时又省力**：大",
+      "tool_call_events": 3,
+      "content_preview": "我先查看一下你的冰箱和档案，同时推荐菜谱。**你的冰箱现在有 3 样食材**\n1. 鸡蛋 ×1 份\n2. 番茄 ×1 份\n3. 葱 ×1 份\n\n**推荐：番茄炒蛋**\n- 用时约 10 分钟，难度简单，2 人份\n- 热量约 260 kcal/份，蛋白质约 18 g，碳水 14 g，脂肪 16 g\n- 口味：酸甜、清淡；评分 4.7\n- 标签：减脂、减肥、塑形、维持体重都适配\n\n**推荐它的原因**",
       "reasons": []
     },
     "recipe_generation": {
       "passed": true,
       "http_status": 200,
-      "title": "番茄滑蛋（家常版）",
-      "ingredient_count": 6,
-      "step_count": 5,
-      "calories_kcal": 190,
-      "protein_g": 12.0,
+      "title": "番茄滑蛋",
+      "ingredient_count": 5,
+      "step_count": 4,
+      "calories_kcal": 220,
+      "protein_g": 14.0,
       "research_note": "这次没有检索到可用的网络参考，已按食材和你的个人情况生成。",
       "reasons": []
     },
@@ -31,11 +32,11 @@
       "passed": true,
       "http_status": 200,
       "recognized": true,
-      "dish_name": "西红柿炒鸡蛋",
+      "dish_name": "番茄炒蛋",
       "main_ingredients": [
-        "西红柿",
+        "番茄",
         "鸡蛋",
-        "葱丝"
+        "葱花"
       ],
       "recommendation_count": 3,
       "reasons": []

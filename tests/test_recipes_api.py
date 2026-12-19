@@ -62,6 +62,8 @@ def test_list_and_detail(ctx) -> None:
     assert len(rows) >= 30
     assert rows[0]["title"] == "番茄炒蛋"
     assert len(rows[0]["steps"]) >= 2
+    page = client.get("/api/recipes?limit=2&offset=1", headers=headers).json()
+    assert page == rows[1:3]
 
     one = client.get(f"/api/recipes/{rows[0]['id']}", headers=headers)
     assert one.status_code == 200

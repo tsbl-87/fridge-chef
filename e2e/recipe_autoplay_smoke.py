@@ -7,6 +7,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from _support import BASE
+from _support import wait_for_function
 from _support import SHOTS
 
 # Replace only the speech output side in headless Chromium, so we can assert exactly what the page speaks.
@@ -50,14 +51,14 @@ def main():
         page.goto(BASE + "/ui/recipe/1", wait_until="networkidle")
         page.wait_for_selector("#recipeContent:not([hidden])")
         page.wait_for_selector("#stepsList .step-item")
-        page.wait_for_function("window.__spoken.length >= 3", timeout=5000)
+        wait_for_function(page, "window.__spoken.length >= 3", timeout=5000)
         step_texts = page.locator("#stepsList .step-item").all_inner_texts()
         spoken = page.evaluate("window.__spoken")
         assert len(step_texts) == 3
         assert len(spoken) == len(step_texts)
         for index, text in enumerate(step_texts):
             assert spoken[index].startswith("第 " + str(index + 1) + " 步：")
-        page.wait_for_function("document.getElementById('ttsStatus').textContent === '做完了'", timeout=3000)
+        wait_for_function(page, "document.getElementById('ttsStatus').textContent === '做完了'", timeout=3000)
         assert page.locator("#startBtn").inner_text() == "重新朗读"
         body_text = page.locator("body").inner_text()
         assert "我的收藏" not in body_text
@@ -70,13 +71,13 @@ def main():
         page.screenshot(path=str(SHOTS / "recipe-autoplay.png"), full_page=True)
 
         page.click("#favoriteBtn")
-        page.wait_for_function("document.getElementById('favoriteBtn').textContent === '已收藏'")
+        wait_for_function(page, "document.getElementById('favoriteBtn').textContent === '已收藏'")
         page.goto(BASE + "/ui/favorites", wait_until="networkidle")
         page.wait_for_selector("a[href='/ui/recipe/1']:visible")
         page.locator("a[href='/ui/recipe/1']:visible").first.click()
         page.wait_for_selector("#recipeContent:not([hidden])")
         page.wait_for_selector("#stepsList .step-item")
-        page.wait_for_function("window.__spoken.length >= 3", timeout=5000)
+        wait_for_function(page, "window.__spoken.length >= 3", timeout=5000)
         assert page.locator("#stepsList .step-item").count() == 3
         print("PASS: clicking a favorite recipe opens its steps directly and auto-plays again")
 
@@ -95,12 +96,12 @@ def main():
         assert not toggle.is_checked()
         settings.locator("label.switch-row").click()
         assert toggle.is_checked()
-        page.wait_for_function("window.__spoken.length >= 3", timeout=5000)
-        page.wait_for_function("document.getElementById('ttsStatus').textContent === '做完了'", timeout=3000)
+        wait_for_function(page, "window.__spoken.length >= 3", timeout=5000)
+        wait_for_function(page, "document.getElementById('ttsStatus').textContent === '做完了'", timeout=3000)
         print("PASS: turning auto-read on in settings makes an already-open recipe page start right away")
 
         page.click("#startBtn")
-        page.wait_for_function("window.__spoken.length >= 6", timeout=5000)
+        wait_for_function(page, "window.__spoken.length >= 6", timeout=5000)
         print("PASS: the page's manual replay button still works")
 
         page.set_viewport_size({"width": 375, "height": 850})
