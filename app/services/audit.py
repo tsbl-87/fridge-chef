@@ -11,7 +11,8 @@ import json
 from typing import Any
 
 from fastapi import Request
-from sqlmodel import Session, select
+from sqlalchemy import desc
+from sqlmodel import Session, col, select
 
 from app.models import AuditEvent
 
@@ -56,7 +57,7 @@ def recent_audit_events(session: Session, user_id: int, limit: int = 50) -> list
     statement = (
         select(AuditEvent)
         .where(AuditEvent.user_id == user_id)
-        .order_by(AuditEvent.id.desc())
+        .order_by(desc(col(AuditEvent.id)))
         .limit(safe_limit)
     )
     return list(session.exec(statement).all())

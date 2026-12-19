@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import secrets
+from typing import Literal, TypedDict
 
 from fastapi import HTTPException, Request, Response
 
@@ -21,7 +22,13 @@ CSRF_HEADER = "X-CSRF-Token"
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 
-def _common() -> dict[str, object]:
+class _CommonCookieOptions(TypedDict):
+    path: str
+    secure: bool
+    samesite: Literal["lax"]
+
+
+def _common() -> _CommonCookieOptions:
     return {
         "path": "/",
         "secure": bool(settings.auth_cookie_secure),

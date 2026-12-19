@@ -14,7 +14,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import delete, update
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.config import settings
 from app.models import RefreshToken, RevokedToken, User, utcnow
@@ -64,11 +64,11 @@ def revoke_refresh_family(
 ) -> int:
     current = now or utcnow()
     conditions = [
-        RefreshToken.family_id == family_id,
-        RefreshToken.revoked_at.is_(None),
+        col(RefreshToken.family_id) == family_id,
+        col(RefreshToken.revoked_at).is_(None),
     ]
     if user_id is not None:
-        conditions.append(RefreshToken.user_id == user_id)
+        conditions.append(col(RefreshToken.user_id) == user_id)
     result = session.exec(
         update(RefreshToken).where(*conditions).values(revoked_at=current)
     )
@@ -82,8 +82,8 @@ def revoke_all_refresh_tokens(
     result = session.exec(
         update(RefreshToken)
         .where(
-            RefreshToken.user_id == user_id,
-            RefreshToken.revoked_at.is_(None),
+            col(RefreshToken.user_id) == user_id,
+            col(RefreshToken.revoked_at).is_(None),
         )
         .values(revoked_at=current)
     )
@@ -119,7 +119,7 @@ def rotate_refresh_token(session: Session, raw_token: str) -> tuple[User, str, s
     # 原子占用：并发的两个 refresh 只有一个能把 used_at 从 NULL 改成 now。
     claimed = session.exec(
         update(RefreshToken)
-        .where(RefreshToken.id == row.id, RefreshToken.used_at.is_(None))
+        .where(col(RefreshToken.id) == row.id, col(RefreshToken.used_at).is_(None))
         .values(used_at=now)
     )
     if int(claimed.rowcount or 0) != 1:
@@ -139,7 +139,7 @@ def rotate_refresh_token(session: Session, raw_token: str) -> tuple[User, str, s
     )
     session.exec(
         update(RefreshToken)
-        .where(RefreshToken.id == row.id)
+        .where(col(RefreshToken.id) == row.id)
         .values(replaced_by_hash=new_hash)
     )
     user = session.get(User, row.user_id)
@@ -182,10 +182,10 @@ def cleanup_expired_tokens(session: Session, *, now: datetime | None = None) -> 
     """删掉已过期的 access 撤销记录与刷新令牌；返回删除条数。"""
     current = now or utcnow()
     revoked = session.exec(
-        delete(RevokedToken).where(RevokedToken.expires_at < current)
+        delete(RevokedToken).where(col(RevokedToken.expires_at) < current)
     )
     refreshed = session.exec(
-        delete(RefreshToken).where(RefreshToken.expires_at < current)
+        delete(RefreshToken).where(col(RefreshToken.expires_at) < current)
     )
     session.commit()
     return {

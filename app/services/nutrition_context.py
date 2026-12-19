@@ -110,8 +110,13 @@ def _macro_targets(targets: dict[str, Any]) -> tuple[int, int, int, int, int, in
 
 
 def _targets_for_goal(user: User, goal: str) -> dict[str, Any] | None:
-    required = ("sex", "age", "height_cm", "weight_kg", "activity_level")
-    if any(getattr(user, field, None) is None for field in required):
+    if (
+        user.sex is None
+        or user.age is None
+        or user.height_cm is None
+        or user.weight_kg is None
+        or user.activity_level is None
+    ):
         return None
     try:
         return calculate_targets(

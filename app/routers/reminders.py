@@ -7,7 +7,8 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlmodel import Session, select
+from sqlalchemy import desc
+from sqlmodel import Session, col, select
 
 from app.database import get_session
 from app.deps import get_current_user
@@ -50,7 +51,7 @@ def list_reminders(
         session.exec(
             select(Reminder)
             .where(Reminder.user_id == user_id)
-            .order_by(Reminder.remind_at.desc())
+            .order_by(desc(col(Reminder.remind_at)))
             .limit(limit)
         ).all()
     )

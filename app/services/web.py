@@ -131,7 +131,10 @@ def _resolve_public_ip(host: str, port: int) -> str:
         raise WebError("域名解析失败") from exc
     chosen: str | None = None
     for info in infos:
-        ip_text = info[4][0].split("%")[0]
+        address = info[4][0]
+        if not isinstance(address, str):
+            continue
+        ip_text = address.split("%")[0]
         try:
             ip = ipaddress.ip_address(ip_text)
         except ValueError:

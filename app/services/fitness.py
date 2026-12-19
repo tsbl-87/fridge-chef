@@ -136,8 +136,13 @@ def calculate_targets(
 
 def targets_for_user(user: User) -> dict[str, Any] | None:
     """档案不完整时返回 None（提示先完善档案）。"""
-    required = ("sex", "age", "height_cm", "weight_kg", "activity_level")
-    if any(getattr(user, field, None) is None for field in required):
+    if (
+        user.sex is None
+        or user.age is None
+        or user.height_cm is None
+        or user.weight_kg is None
+        or user.activity_level is None
+    ):
         return None
     try:
         return calculate_targets(

@@ -233,7 +233,7 @@ class MealLogOut(BaseModel):
     calories_kcal: int
     protein_g: float
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def title(self) -> str:
         return self.dish_name or ""

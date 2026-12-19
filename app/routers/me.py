@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.database import get_session
 from app.deps import get_current_user
@@ -162,12 +162,14 @@ def delete_my_account(
         RefreshToken,
         AuditEvent,
     ):
-        session.exec(delete(model).where(model.user_id == user_id))
+        table_model = cast(Any, model)
+        session.exec(delete(table_model).where(table_model.user_id == user_id))
     if custom_ids:
         # 自建菜谱可能被自己的收藏/记录/评分引用；先清引用再删菜谱。
         for model in (Favorite, CookHistory, MealLog, RecipeRating):
-            session.exec(delete(model).where(model.recipe_id.in_(custom_ids)))
-        session.exec(delete(Recipe).where(Recipe.owner_id == user_id))
+            table_model = cast(Any, model)
+            session.exec(delete(table_model).where(table_model.recipe_id.in_(custom_ids)))
+        session.exec(delete(Recipe).where(col(Recipe.owner_id) == user_id))
     session.delete(current_user)
     session.commit()
     clear_auth_cookies(response)

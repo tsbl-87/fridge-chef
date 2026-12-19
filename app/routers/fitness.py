@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
-from sqlmodel import Session, select
+from sqlalchemy import asc, desc
+from sqlmodel import Session, col, select
 
 from app.database import get_session
 from app.deps import get_current_user
@@ -57,7 +59,7 @@ def _user_logs(session: Session, user_id: int) -> list[MealLog]:
         session.exec(
             select(MealLog)
             .where(MealLog.user_id == user_id)
-            .order_by(MealLog.eaten_at.desc(), MealLog.id.desc())
+            .order_by(desc(col(MealLog.eaten_at)), desc(col(MealLog.id)))
         ).all()
     )
 
@@ -319,7 +321,7 @@ def weight_history(
         session.exec(
             select(WeightLog)
             .where(WeightLog.user_id == current_user.id)
-            .order_by(WeightLog.recorded_at.asc(), WeightLog.id.asc())
+            .order_by(asc(col(WeightLog.recorded_at)), asc(col(WeightLog.id)))
         ).all()
     )
     records = rows[-limit:]
@@ -330,7 +332,7 @@ def weight_history(
     latest = records[-1].weight_kg if records else None
     previous = records[-2].weight_kg if len(records) >= 2 else None
     change = round(latest - previous, 2) if latest is not None and previous is not None else None
-    direction = None
+    direction: Literal["up", "down", "stable"] | None = None
     if change is not None:
         direction = "down" if change < -0.01 else "up" if change > 0.01 else "stable"
     target = current_user.target_weight_kg

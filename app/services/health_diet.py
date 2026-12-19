@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.models import Recipe, User
 from app.services.favorite_profile import build_favorite_profile
@@ -195,7 +195,9 @@ def build_health_diet_plan(
     profile = build_favorite_profile(session, user.id or 0)
     recipes = list(
         session.exec(
-            select(Recipe).where((Recipe.owner_id.is_(None)) | (Recipe.owner_id == user.id))
+            select(Recipe).where(
+                col(Recipe.owner_id).is_(None) | (col(Recipe.owner_id) == user.id)
+            )
         ).all()
     )
     rows = recommend_recipes(

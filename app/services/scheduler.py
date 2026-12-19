@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.models import PantryItem, Reminder
 
@@ -23,7 +23,7 @@ def mark_due_reminders(session: Session, *, now: datetime | None = None) -> list
         session.exec(
             select(Reminder)
             .where(Reminder.sent == False)  # noqa: E712
-            .order_by(Reminder.remind_at)
+            .order_by(col(Reminder.remind_at))
         ).all()
     )
     due = [row for row in rows if _as_utc(row.remind_at) <= now_dt]

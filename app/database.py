@@ -6,6 +6,7 @@ import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any, cast
 
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
@@ -102,9 +103,11 @@ def _sqlite_init_lock(target_engine: Engine) -> Generator[None, None, None]:
         else:
             import fcntl
 
+            # fcntl 的 typeshed 存根带平台保护，Windows 上检查时属性不可见；运行期仅在非 nt 分支导入。
+            fcntl_module = cast(Any, fcntl)
             while True:
                 try:
-                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fcntl_module.flock(fd, fcntl_module.LOCK_EX | fcntl_module.LOCK_NB)
                     break
                 except OSError:
                     if time.monotonic() >= deadline:
@@ -113,7 +116,7 @@ def _sqlite_init_lock(target_engine: Engine) -> Generator[None, None, None]:
             try:
                 yield
             finally:
-                fcntl.flock(fd, fcntl.LOCK_UN)
+                fcntl_module.flock(fd, fcntl_module.LOCK_UN)
     finally:
         os.close(fd)
 

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from collections.abc import Callable
 from datetime import date, datetime
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import or_
-from sqlmodel import Session, select
+from sqlalchemy import desc, or_
+from sqlmodel import Session, col, select
 
 from app.models import (
     MealLog,
@@ -168,7 +169,7 @@ def recommend_recipes(
     recipes = list(
         session.exec(
             select(Recipe).where(
-                or_(Recipe.owner_id.is_(None), Recipe.owner_id == current_user.id)
+                or_(col(Recipe.owner_id).is_(None), col(Recipe.owner_id) == current_user.id)
             )
         ).all()
     )
@@ -433,7 +434,7 @@ def _daily_progress_data(
         session.exec(
             select(MealLog)
             .where(MealLog.user_id == current_user.id)
-            .order_by(MealLog.eaten_at.desc(), MealLog.id.desc())
+            .order_by(desc(col(MealLog.eaten_at)), desc(col(MealLog.id)))
         ).all()
     )
     meals = [log for log in rows if _local_day(log.eaten_at) == target_day]
@@ -487,14 +488,17 @@ def log_meal(
 ) -> dict[str, Any]:
     """记一餐：优先用菜谱 id 和份数计算，也支持手工给菜名与热量。"""
     try:
-        payload = MealLogCreate(
-            recipe_id=recipe_id,
-            dish_name=dish_name,
-            meal_type=meal_type,
-            servings=servings,
-            eaten_at=eaten_at,
-            calories_kcal=calories_kcal,
-            protein_g=protein_g,
+        # 工具参数来自模型 JSON：交给 pydantic 做和 HTTP 入口一致的解析/校验。
+        payload = MealLogCreate.model_validate(
+            {
+                "recipe_id": recipe_id,
+                "dish_name": dish_name,
+                "meal_type": meal_type,
+                "servings": servings,
+                "eaten_at": eaten_at,
+                "calories_kcal": calories_kcal,
+                "protein_g": protein_g,
+            }
         )
     except ValidationError as exc:
         raise ToolError(f"记餐参数不对：{exc.errors()[0].get('msg', '参数错误')}") from exc
@@ -585,7 +589,7 @@ def log_weight(
     previous = session.exec(
         select(WeightLog)
         .where(WeightLog.user_id == current_user.id)
-        .order_by(WeightLog.recorded_at.desc(), WeightLog.id.desc())
+        .order_by(desc(col(WeightLog.recorded_at)), desc(col(WeightLog.id)))
     ).first()
     log = WeightLog(
         user_id=current_user.id or 0,
@@ -663,7 +667,7 @@ def set_health_mode(
     }
 
 
-TOOL_FUNCTIONS = {
+TOOL_FUNCTIONS: dict[str, Callable[..., Any]] = {
     "get_pantry": get_pantry,
     "add_pantry_items": add_pantry_items,
     "remove_pantry_item": remove_pantry_item,

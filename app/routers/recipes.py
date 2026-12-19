@@ -6,8 +6,8 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import func, or_, text
-from sqlmodel import Session, select
+from sqlalchemy import desc, func, or_, text
+from sqlmodel import Session, col, select
 from starlette.concurrency import run_in_threadpool
 
 from app.database import get_session
@@ -169,8 +169,8 @@ def list_recipes(
 ) -> list[Recipe]:
     statement = (
         select(Recipe)
-        .where(or_(Recipe.owner_id.is_(None), Recipe.owner_id == current_user.id))
-        .order_by(Recipe.id)  # type: ignore[arg-type]
+        .where(or_(col(Recipe.owner_id).is_(None), col(Recipe.owner_id) == current_user.id))
+        .order_by(col(Recipe.id))
     )
     dialect = session.get_bind().dialect.name
     if dialect not in {"sqlite", "postgresql"}:
@@ -201,7 +201,7 @@ def list_recipes(
         )
     if cuisine and cuisine.strip():
         cuisine_pattern = f"%{_escape_like(cuisine.strip())}%"
-        statement = statement.where(Recipe.cuisine.like(cuisine_pattern, escape="\\"))
+        statement = statement.where(col(Recipe.cuisine).like(cuisine_pattern, escape="\\"))
     if scene and scene.strip():
         statement = statement.where(scene_filter_sql.bindparams(scene=scene.strip()))
     if difficulty and difficulty.strip():
@@ -224,7 +224,7 @@ def recipe_filter_options(
     recipes = list(
         session.exec(
             select(Recipe).where(
-                or_(Recipe.owner_id.is_(None), Recipe.owner_id == current_user.id)
+                or_(col(Recipe.owner_id).is_(None), col(Recipe.owner_id) == current_user.id)
             )
         ).all()
     )
@@ -312,7 +312,7 @@ def recommend(
     recipes = list(
         session.exec(
             select(Recipe).where(
-                or_(Recipe.owner_id.is_(None), Recipe.owner_id == current_user.id)
+                or_(col(Recipe.owner_id).is_(None), col(Recipe.owner_id) == current_user.id)
             )
         ).all()
     )
@@ -449,7 +449,7 @@ def my_recipes(
         session.exec(
             select(Recipe)
             .where(Recipe.owner_id == current_user.id)
-            .order_by(Recipe.id.desc())  # type: ignore[arg-type]
+            .order_by(desc(col(Recipe.id)))
         ).all()
     )
 
@@ -488,7 +488,7 @@ def list_favorites(
         session.exec(
             select(Favorite)
             .where(Favorite.user_id == current_user.id)
-            .order_by(Favorite.created_at.desc(), Favorite.id.desc())  # type: ignore[arg-type]
+            .order_by(desc(col(Favorite.created_at)), desc(col(Favorite.id)))
         ).all()
     )
     wanted_group = _clean_optional_text(group)
@@ -586,6 +586,7 @@ def toggle_favorite(
 
     if desired:
         if favorite is None:
+            assert current_user.id is not None
             favorite = Favorite(
                 user_id=current_user.id,
                 recipe_id=recipe_id,

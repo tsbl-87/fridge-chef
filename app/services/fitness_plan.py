@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.models import PantryItem, Recipe, User
 from app.services.favorite_profile import build_favorite_profile
@@ -272,7 +272,7 @@ def build_fitness_meal_plan(
     recipes = list(
         session.exec(
             select(Recipe).where(
-                (Recipe.owner_id.is_(None)) | (Recipe.owner_id == user.id)
+                col(Recipe.owner_id).is_(None) | (col(Recipe.owner_id) == user.id)
             )
         ).all()
     )

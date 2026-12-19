@@ -8,8 +8,8 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy import delete
-from sqlmodel import Session, select
+from sqlalchemy import delete, desc
+from sqlmodel import Session, col, select
 
 from app.database import get_session
 from app.deps import get_current_user
@@ -73,7 +73,7 @@ def get_chat_history(
     rows = session.exec(
         select(ChatMessage)
         .where(ChatMessage.user_id == current_user.id)
-        .order_by(ChatMessage.id.desc())  # type: ignore[arg-type]
+        .order_by(desc(col(ChatMessage.id)))
         .limit(limit)
     ).all()
     return list(reversed(rows))
@@ -84,7 +84,7 @@ def clear_chat_history(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict[str, bool]:
-    session.exec(delete(ChatMessage).where(ChatMessage.user_id == current_user.id))
+    session.exec(delete(ChatMessage).where(col(ChatMessage.user_id) == current_user.id))
     session.commit()
     return {"ok": True}
 
@@ -106,7 +106,7 @@ async def chat(
         rows = session.exec(
             select(ChatMessage)
             .where(ChatMessage.user_id == user_id)
-            .order_by(ChatMessage.id.desc())  # type: ignore[arg-type]
+            .order_by(desc(col(ChatMessage.id)))
             .limit(10)
         ).all()
         history = [{"role": m.role, "content": m.content} for m in reversed(rows)]

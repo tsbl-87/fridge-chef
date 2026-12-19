@@ -12,7 +12,7 @@ from typing import Any
 
 import anyio
 from sqlalchemy import or_
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.models import PantryItem, Recipe, User
 from app.services import exercise_engine, fitness_advice, tracing
@@ -441,7 +441,7 @@ def _tracking_fallback(
         recipes = list(
             session.exec(
                 select(Recipe).where(
-                    or_(Recipe.owner_id.is_(None), Recipe.owner_id == current_user.id)
+                    or_(col(Recipe.owner_id).is_(None), col(Recipe.owner_id) == current_user.id)
                 )
             ).all()
         )
@@ -519,7 +519,7 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
     recipes = list(
         session.exec(
             select(Recipe).where(
-                or_(Recipe.owner_id.is_(None), Recipe.owner_id == current_user.id)
+                or_(col(Recipe.owner_id).is_(None), col(Recipe.owner_id) == current_user.id)
             )
         ).all()
     )

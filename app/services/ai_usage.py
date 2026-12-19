@@ -51,8 +51,10 @@ def record_ai_usage(
         user_id=user_id,
         operation=operation,
         model=(model or "unknown")[:128],
+        prompt_tokens=tokens["prompt_tokens"],
+        completion_tokens=tokens["completion_tokens"],
+        cached_prompt_tokens=tokens["cached_prompt_tokens"],
         total_tokens=total,
-        **tokens,
     )
     session.add(record)
     session.commit()

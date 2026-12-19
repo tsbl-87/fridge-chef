@@ -28,6 +28,7 @@ from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
+from sqlmodel import col
 
 from app.config import settings
 
@@ -94,6 +95,7 @@ class DatabaseFixedWindowLimiter:
 
         engine = self._engine_provider()
         dialect = engine.dialect.name
+        insert_fn: Callable[..., Any]
         if dialect == "postgresql":
             insert_fn = postgresql_insert
         elif dialect == "sqlite":
@@ -105,18 +107,18 @@ class DatabaseFixedWindowLimiter:
             .values(key=bucket_key, count=1, expires_at=expires_at)
             .on_conflict_do_update(
                 index_elements=["key"],
-                set_={"count": RateLimitBucket.count + 1, "expires_at": expires_at},
+                set_={"count": col(RateLimitBucket.count) + 1, "expires_at": expires_at},
             )
         )
         with engine.begin() as conn:
             conn.execute(statement)
             count = conn.execute(
-                select(RateLimitBucket.count).where(RateLimitBucket.key == bucket_key)
+                select(col(RateLimitBucket.count)).where(col(RateLimitBucket.key) == bucket_key)
             ).scalar_one()
             if count == 1:
                 # 顺手清掉一天前过期的桶，表不会无限增长。
                 conn.execute(
-                    delete(RateLimitBucket).where(RateLimitBucket.expires_at < now - 86_400)
+                    delete(RateLimitBucket).where(col(RateLimitBucket.expires_at) < now - 86_400)
                 )
         if count > limit:
             return False, max(0.0, expires_at - now)

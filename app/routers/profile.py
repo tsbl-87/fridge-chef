@@ -58,14 +58,15 @@ def put_profile(
         # 档案页只改身体数据时，不动聊天里选好的医疗健康模式。
         apply_profile_direction(current_user, "medical")
     else:
+        goals: list[str]
         if payload.fitness_goals is not None:
-            goals = payload.fitness_goals
+            goals = list(payload.fitness_goals)
         elif payload.goal is not None:
             # 兼容只传单目标 goal 的旧客户端。
             goals = [] if payload.goal == "maintain" else [payload.goal]
         else:
             goals = selected_fitness_goals(current_user)
-        primary = payload.goal
+        primary: str | None = payload.goal
         if primary is None and payload.fitness_goals is None:
             current_goal = current_user.goal or "maintain"
             if current_goal in goals or (not goals and current_goal == "maintain"):

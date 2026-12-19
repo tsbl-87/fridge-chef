@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 import httpx
 from pydantic import BaseModel, Field, field_validator
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.config import settings
 from app.models import Recipe, User
@@ -189,7 +189,9 @@ def recommend_from_image(
     profile = build_favorite_profile(session, user.id or 0)
     recipes = list(
         session.exec(
-            select(Recipe).where((Recipe.owner_id.is_(None)) | (Recipe.owner_id == user.id))
+            select(Recipe).where(
+                col(Recipe.owner_id).is_(None) | (col(Recipe.owner_id) == user.id)
+            )
         ).all()
     )
     rows = recommend_recipes(
