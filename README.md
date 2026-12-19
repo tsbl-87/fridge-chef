@@ -1,4 +1,4 @@
-# FridgeChef 健康饮食管家
+﻿# FridgeChef 健康饮食管家
 
 > 远程仓库：<https://gitee.com/tsbl-87/fridge-chef>
 
@@ -66,7 +66,7 @@
 - ✅ 2026-12-19（做菜历史 / T-163）：`POST/GET /api/cook-history`；菜谱页「我做过这道菜」按钮；favorites 页「最近做过的菜」列表；tests 1 + e2e cook_history_smoke → **E2E 20/20**；439 passed；语句 93.56% / 分支 84.51% / 综合 91.48%；mypy 60 files。
 - ✅ 2026-12-19（购物清单 / T-162）：`/api/shopping` 增删改查/勾选 + `from-recipe` 一键加缺料（去重、跳过冰箱已有）；`/ui/shopping` 待买/已买计数、手动添加、勾选完成、删除；菜谱页「缺的食材加入购物清单」按钮 + chat「更多工具」入口；tests 2 + e2e shopping_smoke → **E2E 19/19**，无障碍 11 页；438 passed；语句 93.52% / 分支 84.52% / 综合 91.44%；mypy 59 files。
 - ✅ 2026-12-19（我的冰箱页 / T-161）：`/ui/pantry`（pantry.html + pantry.js）列表/手动添加/改数量·单位·到期日/删除/过期徽标/加载-空-错误态；chat「更多工具」入口；E2E `pantry_smoke` 增改删 → **E2E 18/18**，无障碍 10 页；436 passed；语句 93.46% / 分支 84.40% / 综合 91.37%。
-- 📌 2026-12-19（阶段收口）：T-142 ~ T-160 的证据索引与边界声明见 `docs/19-差距收口清单-2026-12-19.md`、`docs/20-2026-12-19-补验与自评.md`；最终验证 445 passed / 语句 93.49% / 分支 84.45% / 综合 91.40% / E2E 22/22 / mypy 63 files 0 errors。真实用户验证、第三方审计、真正多机等外部验证仍未做，旧待办没冒充完成。发布 tag：`v1.0`；任务清单 159/169 完成、7 ◐、1 ☐。
+- 📌 2026-12-19（阶段收口）：T-142 ~ T-160 的证据索引与边界声明见 `docs/19-差距收口清单-2026-12-19.md`、`docs/20-2026-12-19-补验与自评.md`；最终验证 445 passed / 语句 93.49% / 分支 84.45% / 综合 91.40% / E2E 22/22 / mypy 63 files 0 errors。真实用户验证、第三方审计、真正多机等外部验证仍未做，旧待办没冒充完成。发布 tag：`v1.0`（首轮收口）/ `v1.1`（T-171 后）；任务清单 159/169 完成、7 ◐、1 ☐。
 - ✅ 2026-12-19（菜谱星级评分前端 / T-159）：recipe.html 加 5 星按钮/均值/人数/状态（aria-label、aria-pressed）；`recipe-rating.js` 调 `/rate` upsert；E2E `recipe_rating_smoke`（5→4 星、人数不变、无登录提示不写）→ **E2E 17/17**；顺手修掉 auth_refresh_smoke 的 logout 等待竞态。
 - ✅ 2026-12-19（回答质量反馈 / T-158）：`POST /api/feedback`（helpful + 可选自己的 message_id）→ AuditEvent `feedback.helpful/unhelpful` + 进程内指标/Prometheus `fridgechef_feedback_total`；`GET /api/feedback/summary` 本人计数 → **436 passed**；语句 93.48% / 分支 84.40% / 综合 91.38%；mypy 58 files。
 - ✅ 2026-12-19（拍照记餐前端 / T-157）：progress 页加拍照记餐入口与估算草稿卡（`photo-meal.js`）→ 上传/估算/置信度/免责声明/餐别与份数/确认入账/非食物固定提示；E2E `photo_meal_smoke` route mock 覆盖 0.5 份→260 kcal/11g `source=photo` → **E2E 16/16**；pytest 434 passed；语句 93.42% / 分支 84.35% / 综合 91.31%。

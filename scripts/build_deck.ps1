@@ -5,7 +5,7 @@ if (-not $Out) { $Out = Join-Path (Resolve-Path (Join-Path $PSScriptRoot "..")) 
 
 $slides = @(
   @{ kicker = "FRIDGECHEF · 5 分钟答辩"; title = "FridgeChef 健康饮食管家"; subtitle = "把冰箱里的下一顿，先想好";
-     bullets = @("中文家常菜 × 健身目标 × 拍照记餐 × 周报", "2026-12-19 · main d57ecdb · 一键演示 scripts/demo.py") },
+     bullets = @("中文家常菜 × 健身目标 × 拍照记餐 × 周报", "2026-12-19 · main fbf1244 · 一键演示 scripts/demo.py") },
   @{ kicker = "01 / 问题"; title = "冰箱里有菜，下一顿却还是不知道吃什么";
      bullets = @("有菜不会配：番茄、鸡蛋、葱，只能想到老三样", "健康目标难坚持：减脂/增肌不知道吃多少", "记录太麻烦：估热量、记体重、看趋势", "菜谱与个人情况脱节：口味、过敏原、预算、时间") },
   @{ kicker = "02 / 方案"; title = "一餐闭环：从冰箱到下一周的周报";
@@ -17,13 +17,13 @@ $slides = @(
   @{ kicker = "05 / AI 与个性化"; title = "规则打底，AI 锦上添花";
      bullets = @("Agent 菜谱工具：generate_recipe / save_custom_recipe / list_my_recipes", "prompt v2 + hash 绑定评测；改 prompt 不重跑评测会失败", "口味多选、过敏原/忌口、自适应 TDEE、解馋剩余热量", "菜谱 RAG：TF-IDF 字词向量检索，回答引用步骤与出处") },
   @{ kicker = "06 / 工程质量"; title = "用数字说话（T-167 之后）";
-     bullets = @("443 passed · 语句 93.62% · 分支 84.62% · 综合 91.54%", "E2E 22/22 · 无障碍审计 11 页 · Node 单测 5 pass", "mypy 62 files 0 error · ruff 0 · 秘密扫描 0 finding", "推荐金标 18/18 · 营养内部一致性 49/49 · CI 门槛 语句90/分支80") },
+     bullets = @("445 passed · 语句 93.49% · 分支 84.45% · 综合 91.40%", "E2E 22/22 · 无障碍审计 11 页 · Node 单测 5 pass", "mypy 63 files 0 error · ruff 0 · 秘密扫描 0 finding", "推荐金标 18/18 · 营养内部一致性 49/49 · CI 门槛 语句90/分支80") },
   @{ kicker = "07 / 安全 · 可观测 · 运维"; title = "安全与运维不是一句口号";
      bullets = @("HttpOnly Cookie + CSRF；refresh 轮换/复用检测；限流 + AI token 预算", "审计追踪、SSRF DNS rebinding pin IP、上传/视觉输入校验", "备份恢复演练、SLO/告警手册、Prometheus/Grafana 可观测栈", "合规自评 docs/18 + 密钥 Runbook + 仓库秘密扫描") },
   @{ kicker = "08 / 边界与不足"; title = "不敢说「无短板」：这些还没做";
-     bullets = @("真实用户访谈 / 7 日留存 / 商业验证：未做", "第三方审计、等保/合规认证、第三方渗透：未做", "真正多机/跨机故障转移：未做；CI 未在云端实跑", "旧待办 2 ☐（T-29/T-73）、6 ◐ 未冒充完成") },
+     bullets = @("真实用户访谈 / 7 日留存 / 商业验证：未做", "第三方审计、等保/合规认证、第三方渗透：未做", "真正多机/跨机故障转移：未做；CI 未在云端实跑", "旧待办 1 ☐（T-73 用户调研）、7 ◐ 未冒充完成") },
   @{ kicker = "09 / 收尾"; title = "本机可落地的主线已做完并验证";
-     bullets = @("任务清单：158 / 168 完成 · 6 ◐ · 2 ☐ · 2 ⊘", "最新 main d57ecdb · tag v1.0 发布快照", "复现：scripts/demo.py（临时库 7 步）", "证据与边界：docs/19、docs/20、docs/21 · 谢谢") }
+     bullets = @("任务清单：159 / 169 完成 · 7 ◐ · 1 ☐ · 2 ⊘", "最新 main fbf1244 · tag v1.0 发布快照", "复现：scripts/demo.py（临时库 7 步）", "证据与边界：docs/19、docs/20、docs/21 · 谢谢") }
 )
 
 function Set-Rgb($shape, [int]$r, [int]$g, [int]$b) {
