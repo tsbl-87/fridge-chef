@@ -28,11 +28,11 @@ from app.routers.profile import router as profile_router
 from app.routers.recipes import router as recipes_router
 from app.routers.voice import router as voice_router
 from app.routers.web import router as web_router
+from app.services import tracing
 from app.services.connectivity import is_online
 from app.services.llm import create_shared_http_client, set_shared_http_client
 from app.services.logging_setup import configure_logging
 from app.services.tokens import cleanup_expired_tokens
-from app.services import tracing
 from app.services.web import create_shared_web_client, set_shared_web_client
 
 logger = logging.getLogger(__name__)

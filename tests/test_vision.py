@@ -15,7 +15,6 @@ from app.main import app
 from app.services.vision import (
     RECOGNITION_FAILURE_MESSAGE,
     DishRecognition,
-    recommend_from_image,
 )
 from data.seed import seed_recipes
 

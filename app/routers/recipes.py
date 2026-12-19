@@ -6,14 +6,15 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import ValidationError
-from sqlalchemy import String, cast, func, or_, text
-from starlette.concurrency import run_in_threadpool
+from sqlalchemy import func, or_, text
 from sqlmodel import Session, select
+from starlette.concurrency import run_in_threadpool
 
 from app.database import get_session
 from app.deps import get_current_user
 from app.models import CookHistory, Favorite, MealLog, PantryItem, Recipe, RecipeRating, User
 from app.schemas import (
+    CookingQuestionRequest,
     FavoriteGroupCreate,
     FavoriteToggleRequest,
     FavoriteUpdate,
@@ -21,15 +22,13 @@ from app.schemas import (
     RecipeCustomUpdate,
     RecipeGenerateRequest,
     RecommendRequest,
-    CookingQuestionRequest,
 )
+from app.services.ai_usage import enforce_ai_quota, record_ai_usage_async
 from app.services.cooking_companion import answer_cooking_question, build_cooking_guide
 from app.services.favorite_profile import build_favorite_profile
 from app.services.fitness import GOAL_LABELS
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes
-from app.services.recipe_helper import scale_recipe, substitution_advice
-from app.services.ai_usage import enforce_ai_quota, record_ai_usage_async
 from app.services.recipe_gen import (
     EMPTY_INGREDIENTS_ERROR,
     GENERATION_ERROR,
@@ -39,6 +38,7 @@ from app.services.recipe_gen import (
     generate_recipe_draft,
     has_main_ingredient,
 )
+from app.services.recipe_helper import scale_recipe, substitution_advice
 from app.services.recipe_research import search_recipe_references
 from app.services.vision import (
     RECOGNITION_FAILURE_MESSAGE,

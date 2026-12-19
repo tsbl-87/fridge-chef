@@ -11,6 +11,7 @@ from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, text
+from sqlmodel import SQLModel
 
 from app import models  # noqa: F401
 from app.database import (
@@ -18,7 +19,6 @@ from app.database import (
     init_db,
     make_engine,
 )
-from sqlmodel import SQLModel
 
 ROOT = Path(__file__).resolve().parent.parent
 

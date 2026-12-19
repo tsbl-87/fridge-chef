@@ -1,6 +1,6 @@
 """SQLModel 数据模型：核心业务表 + 安全撤销表（T-08 起）。"""
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import JSON, Column, UniqueConstraint
@@ -9,7 +9,7 @@ from sqlmodel import Field, SQLModel
 
 def utcnow() -> datetime:
     """SQLModel 0.0.51 的 UTCDateTime 要求带时区；统一存 UTC。"""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class User(SQLModel, table=True):

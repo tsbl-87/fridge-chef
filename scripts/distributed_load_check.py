@@ -17,11 +17,10 @@ import concurrent.futures
 import json
 import os
 import subprocess
-import sys
 import time
 import urllib.request
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,7 +118,7 @@ def main() -> int:
             all_status[status_key] = all_status.get(status_key, 0) + count
 
     report = {
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "scope": "multi-container on ONE host (network-isolated load nodes); NOT physical multi-host",
         "notes": "容器共享宿主内核/网卡，仅网络命名空间隔离；真正多机需要第二台物理机/云主机。",
         "nodes_requested": args.nodes,

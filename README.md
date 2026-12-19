@@ -55,6 +55,7 @@
 
 - ✅ **2026-12-19 真实模型验收通过**：使用本地 `.env` 中的 DeepSeek 官方 Key 与 `deepseek-flash`（同一 Key 同时支持文本、工具调用和图片输入），`scripts/live_ai_acceptance.py` 三项全 PASS：聊天真实用了 `get_pantry` + `recommend_recipes`；菜谱生成通过 `RecipeDraft`；识图把测试图识别为「番茄炒蛋」并给出 3 条推荐。结果见 `evaluation/results/live-ai.json`；`.env` 已 gitignore，Key 不入库。
 - ✅ 2026-12-19 安全/性能加固：JWT 密钥缺省/示例值拒绝启动 + 可撤销 token + 登录登出；登录/注册/聊天/生成/识图/联网/语音滑动窗口限流；CSP 与安全响应头、X-Request-ID 访问日志；SQLite `foreign_keys=ON` + WAL + busy_timeout；AI 工具线程池执行避免阻塞事件循环；菜谱列表 `limit/offset` 分页；数据导出/删号与设置页入口；依赖锁定、ruff、coverage 综合 85% 与语句/分支双门槛（语句≥85%、分支≥75%）。
+- ✅ 2026-12-19（质量门禁 v2 / T-141）：**ruff 从 4 类语法扩到 E/F/I/UP/B（自动修 127 条 + B905 `zip(strict=True)`）；mypy 起步门禁（`app/config.py` + metrics/logging_setup/tracing 4 模块，0 issue）；CI 加 mypy + `node --check`，覆盖率门槛提到语句 90 / 分支 76.5** — 315 passed；语句 91.00% / 分支 76.93% / 综合 87.64%；ruff 0；mypy 0（4 files）；12 个 static JS `node --check` 通过。类型门禁只覆盖 4 模块，其余 19 个文件 110 条历史类型错误未纳入。
 - ✅ 2026-12-19（三收尾 / T-136~T-140）：**Tempo 持久 trace + tail sampling、Grafana 告警看板 + 截图、Alertmanager HA + 邮件/钉钉格式转发、Redis Cluster 故障转移/重分片、容器化多节点压测** — Collector 换 contrib，tail_sampling 50% + 错误/慢请求全留 → Tempo（`/api/traces/<X-Trace-ID>` 可查）；新 `fridgechef-alerts` 看板 + 2 张 Playwright 截图（`docs/screenshots/grafana/`）；Alertmanager 双实例 peers=2、两边都收到告警，SMTP 邮件（自建 mail-sink）主题 `[FridgeChef] FIRING: …` 与钉钉 markdown（本地 mock）都投递成功；Redis Cluster 3 master+3 replica：replica 0.53s 升主、reshard 1000 slots 后限流仍可用（8/8）；4 个容器节点 12s 压测 3278 请求 0 错误 271.6rps（**同宿主，非真正多机**）。stack-check **17/17**。315 passed（app 代码未改）。
 - ✅ 2026-12-19（边界清单再续 / T-130~T-135）：**多 worker 验收 + worker_id 标签、OTel Collector + 采样、Grafana 看板、Alertmanager webhook 实际投递、按模型定价、Redis Cluster** — 3 worker × 16 客户端 15s 共 4710 请求 0 错误 313.1rps、跨 worker 限流共享（5×401+10×429）、修 SQLite 多 worker init_db `database is locked`（文件锁）、Prometheus 全样本带 `worker_id`（告警改 sum/max）；OTel Collector 0.167.0 接收 37 spans，`OTEL_SAMPLE_RATIO`；Grafana 13.4.0 看板 12 panel；alert-sink 收到 firing→resolved 两次 webhook；`AI_MODEL_PRICES_JSON` 按模型单价；`REDIS_CLUSTER=1` 3 master Redis Cluster。**315 passed**；语句 90.99% / 分支 76.93% / 综合 87.64%；E2E 13/13。
 - ✅ 2026-12-19（边界清单续 / T-125~T-129）：**Redis 共享限流、token 粗估计价、OpenTelemetry 追踪、真实并发 + 120s 长时压测、Prometheus+Alertmanager 本地部署** — `RATE_LIMIT_BACKEND=redis`（Lua 固定窗口，Redis 异常退回内存）；`AI_INPUT/OUTPUT_PRICE_PER_MILLION_CNY` 配价后 `/api/me/ai-usage` 与 Prometheus 出 `estimated_cost_cny`；`OTEL_ENABLED=1` 时请求 SERVER span + W3C traceparent + `X-Trace-ID` + JSON 日志 trace_id，agent LLM/工具子 span，OTLP HTTP 导出；真实 DeepSeek 4 并发×8 请求 8/8、120s 8 并发 soak 7869 请求 0 错误 65.6rps p95 172.8ms；`ops/observability/` compose 启动 Prometheus+Alertmanager（`METRICS_SCRAPE_TOKEN` 抓取令牌），实测 429 触发 `FridgeChefRateLimitedSpike` 到 Alertmanager active。**309 passed**；语句91.19% / 分支76.87% / 综合87.77%；E2E 13/13；真实 DeepSeek 3/3。
@@ -156,8 +157,10 @@
 # 质量门禁（需 requirements-e2e.txt）
 python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py
 python -m coverage report --fail-under=85
-python scripts/check_coverage.py --min-statements 85 --min-branches 75
-python -m ruff check app tests evaluation scripts --select E9,F63,F7,F82
+python scripts/check_coverage.py --min-statements 90 --min-branches 76.5
+python -m ruff check app tests evaluation scripts   # pyproject 规则：E/F/I/UP/B
+python -m mypy                                    # 起步门禁：config + metrics + logging_setup + tracing
+Get-ChildItem app/static/*.js | ForEach-Object { node --check $_.FullName }
 
 # 固定评测：推荐金标 + 营养内部一致性
 .\.venv\Scripts\python.exe evaluation\run_eval.py --write

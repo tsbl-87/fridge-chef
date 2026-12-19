@@ -1,7 +1,7 @@
 """T-41 验收：记一餐 → 今日进度（热量 / 蛋白质 / 剩余）→ 撤销。"""
 
 from collections.abc import Generator
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -134,7 +134,7 @@ def test_manual_meal_and_servings_and_ownership(client_ctx) -> None:
 
     # Date filtering uses the local calendar day, including timezone conversion.
     local_tz = datetime.now().astimezone().tzinfo
-    eaten = datetime.combine(date(2026, 12, 16), time(12), tzinfo=timezone.utc).astimezone(local_tz)
+    eaten = datetime.combine(date(2026, 12, 16), time(12), tzinfo=UTC).astimezone(local_tz)
     dated = client.post(
         "/api/fitness/meals",
         headers=headers,

@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import math
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Any
 
@@ -107,8 +107,8 @@ async def record_ai_usage_async(
 def _as_utc(now: datetime | None) -> datetime:
     current = now or utcnow()
     if current.tzinfo is None:
-        return current.replace(tzinfo=timezone.utc)
-    return current.astimezone(timezone.utc)
+        return current.replace(tzinfo=UTC)
+    return current.astimezone(UTC)
 
 
 def _next_day(day_start: datetime) -> datetime:

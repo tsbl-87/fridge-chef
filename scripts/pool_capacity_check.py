@@ -19,7 +19,7 @@ import math
 import sys
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -34,9 +34,9 @@ from app.services.llm import LLMClient  # noqa: E402
 
 DELAY_SECONDS = 0.05
 _SSE_BODY = (
-    'data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\n'
-    "data: [DONE]\n\n"
-).encode("utf-8")
+    b'data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\n'
+    b"data: [DONE]\n\n"
+)
 
 
 class _State:
@@ -228,7 +228,7 @@ def main() -> int:
         "cold_clients_open_many_connections": scenarios[3]["server_connections"] >= 16,
     }
     report = {
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "python": sys.version.split()[0],
         "server_delay_seconds": DELAY_SECONDS,
         "scenarios": scenarios,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -129,7 +129,7 @@ def test_refresh_rejects_unknown_expired_and_revoked_tokens(ctx) -> None:
     headers, body = _register(client)
     assert _refresh(client, "x" * 60).status_code == 401
 
-    expires_past = datetime.now(timezone.utc) - timedelta(minutes=1)
+    expires_past = datetime.now(UTC) - timedelta(minutes=1)
     with Session(engine) as session:
         rows = session.exec(select(RefreshToken)).all()
         session.get(RefreshToken, rows[0].id).expires_at = expires_past
@@ -243,7 +243,7 @@ def test_access_token_with_wrong_version_is_rejected(ctx) -> None:
 
 def test_cleanup_expired_tokens(ctx) -> None:
     _, engine = ctx
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     with Session(engine) as session:
         session.add_all([
             RevokedToken(jti="expired-1", expires_at=now - timedelta(hours=1)),

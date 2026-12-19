@@ -1,13 +1,11 @@
 """v3.2 验收：普通 / 健身 / 医疗人群的个人营养上下文、忌口和迁移。"""
 
 from sqlalchemy import create_engine
-from sqlmodel import Session, SQLModel, select
 
 from app.database import init_db
 from app.models import User
 from app.schemas import ProfileOut, ProfileUpdate
 from app.services.fitness import apply_profile_direction
-from app.services.llm import LLMClient
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_research import build_recipe_search_query, search_recipe_references
 from app.services.web import WebError

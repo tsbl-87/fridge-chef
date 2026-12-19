@@ -3,11 +3,10 @@
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from app.models import PantryItem, Reminder, Recipe, ShoppingItem, User
+from app.models import PantryItem, Recipe, Reminder, ShoppingItem, User
 from app.services.tools import (
     TOOL_FUNCTIONS,
     TOOLS,
-    create_reminder,
     execute_tool,
 )
 from data.seed import seed_recipes

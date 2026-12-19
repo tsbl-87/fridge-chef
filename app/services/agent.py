@@ -16,10 +16,8 @@ from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from app.models import PantryItem, Recipe, User
-from app.services import exercise_engine
-from app.services import fitness_advice
+from app.services import exercise_engine, fitness_advice, tracing
 from app.services import fitness as fitness_service
-from app.services import tracing
 from app.services import web as web_service
 from app.services.ai_usage import record_ai_usage_async
 from app.services.llm import LLMClient, LLMError, LLMNotConfigured

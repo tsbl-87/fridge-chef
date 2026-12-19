@@ -2,11 +2,8 @@
 
 from datetime import date
 
-import pytest
-
 from app.models import User
 from app.services.fitness_advice import (
-    TRAINING_WEEKDAYS,
     build_daily_advice,
     load_tips,
 )

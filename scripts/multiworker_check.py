@@ -26,7 +26,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -217,7 +217,7 @@ def main() -> int:
         total = len(latencies)
         error_count = sum(count for status, count in status_counts.items() if status == "0" or not status.startswith("2"))
         report = {
-            "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "scope": "single-host multi-worker + multi-thread clients (NOT multi-machine)",
             "workers": args.workers,
             "clients": args.clients,

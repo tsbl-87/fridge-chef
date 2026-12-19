@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -10,8 +10,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete
 from sqlmodel import Session, select
 
-from app.deps import get_current_user
 from app.database import get_session
+from app.deps import get_current_user
 from app.models import (
     AIUsageRecord,
     ChatMessage,
@@ -78,7 +78,7 @@ def export_my_data(
         session.exec(select(Recipe).where(Recipe.owner_id == user_id)).all()
     )
     return {
-        "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "exported_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "account": {
             "id": user_id,
             "username": current_user.username,

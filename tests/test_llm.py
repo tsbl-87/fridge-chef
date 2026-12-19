@@ -1,7 +1,6 @@
 """T-18 验收：OpenAI 兼容流式客户端（不联网，用 httpx.MockTransport）。"""
 
 import json
-from collections.abc import AsyncIterator
 
 import httpx
 import pytest

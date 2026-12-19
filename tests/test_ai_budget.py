@@ -6,7 +6,7 @@ import base64
 import copy
 import logging
 from collections.abc import Generator
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 
 import pytest
 from fastapi import HTTPException
@@ -18,8 +18,8 @@ from app.config import settings
 from app.database import get_session
 from app.main import app
 from app.models import AIUsageRecord
-from app.services import agent as agent_module
 from app.routers import recipes as recipes_router
+from app.services import agent as agent_module
 from app.services.ai_usage import (
     enforce_ai_token_budget,
     record_ai_usage,
@@ -238,12 +238,12 @@ def test_monthly_budget_exhausted_even_when_daily_has_room(ctx, monkeypatch) -> 
     headers, user_id = _register(client)
     monkeypatch.setattr(settings, "ai_daily_token_limit", 10_000)
     monkeypatch.setattr(settings, "ai_monthly_token_limit", 100)
-    now = datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
     _add_usage(
         engine,
         user_id,
         prompt=100,
-        created_at=datetime(2026, 12, 2, 8, 0, tzinfo=timezone.utc),
+        created_at=datetime(2026, 12, 2, 8, 0, tzinfo=UTC),
     )
     with Session(engine) as session:
         summary = usage_summary(session, user_id, now=now)
@@ -262,24 +262,24 @@ def test_daily_and_monthly_windows_exclude_old_records(ctx, monkeypatch) -> None
     _, user_id = _register(client)
     monkeypatch.setattr(settings, "ai_daily_token_limit", 1000)
     monkeypatch.setattr(settings, "ai_monthly_token_limit", 5000)
-    now = datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
     _add_usage(
         engine,
         user_id,
         prompt=40,
-        created_at=datetime(2026, 12, 19, 0, 30, tzinfo=timezone.utc),
+        created_at=datetime(2026, 12, 19, 0, 30, tzinfo=UTC),
     )
     _add_usage(
         engine,
         user_id,
         prompt=300,
-        created_at=datetime(2026, 12, 18, 23, 59, tzinfo=timezone.utc),
+        created_at=datetime(2026, 12, 18, 23, 59, tzinfo=UTC),
     )
     _add_usage(
         engine,
         user_id,
         prompt=500,
-        created_at=datetime(2026, 11, 30, 23, 59, tzinfo=timezone.utc),
+        created_at=datetime(2026, 11, 30, 23, 59, tzinfo=UTC),
     )
     with Session(engine) as session:
         summary = usage_summary(session, user_id, now=now)

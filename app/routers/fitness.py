@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlmodel import Session, select
@@ -38,7 +38,7 @@ def _today() -> date:
 def _as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         value = value.replace(tzinfo=datetime.now().astimezone().tzinfo)
-    return value.astimezone(timezone.utc)
+    return value.astimezone(UTC)
 
 
 def _local_date(value: datetime) -> date:

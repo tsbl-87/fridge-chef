@@ -8,9 +8,9 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 from app.models import MealLog, PantryItem, Recipe, User, WeightLog
 from app.services.agent import fallback_chat, run_agent, system_prompt
+from app.services.fitness import targets_for_user
 from app.services.llm import ToolCall
 from app.services.tools import TOOLS, execute_tool
-from app.services.fitness import targets_for_user
 from data.seed import seed_recipes
 
 

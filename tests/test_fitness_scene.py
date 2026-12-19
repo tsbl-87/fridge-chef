@@ -13,7 +13,6 @@ from sqlmodel import Session, SQLModel, create_engine
 from app.database import get_session, init_db
 from app.main import app
 from app.models import User
-from app.services import agent as agent_module
 from app.services.agent import fallback_chat, run_agent, system_prompt
 from app.services.exercise_engine import (
     SCENE_PROMPT,

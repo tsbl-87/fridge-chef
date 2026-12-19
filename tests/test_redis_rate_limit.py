@@ -17,7 +17,6 @@ from sqlmodel import Session, SQLModel, create_engine
 from app.config import settings
 from app.database import get_session
 from app.main import app
-from app.services import rate_limit as rate_limit_module
 from app.services.rate_limit import (
     RedisFixedWindowLimiter,
     configure_redis_limiter,

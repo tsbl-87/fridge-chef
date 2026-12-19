@@ -1,7 +1,7 @@
 """T-103 烹饪陪伴：每步计时、踩坑提示和文字答疑。"""
 
-from collections.abc import Generator
 import json
+from collections.abc import Generator
 from pathlib import Path
 from types import SimpleNamespace
 

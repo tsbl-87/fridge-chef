@@ -19,7 +19,7 @@ import shutil
 import sys
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +31,9 @@ os.environ.setdefault("JWT_SECRET", "load-test-only-jwt-secret-0123456789abcdef0
 os.environ.setdefault("RATE_LIMIT_ENABLED", "0")
 os.environ.setdefault("AUTH_COOKIE_ENABLED", "0")
 
+# 压测时每个请求都打访问日志太吵；只保留 warning 以上（指标仍然统计）。
+import logging  # noqa: E402
+
 import httpx  # noqa: E402
 from sqlmodel import Session  # noqa: E402
 
@@ -38,9 +41,6 @@ from app.database import get_session, make_engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.metrics import metrics  # noqa: E402
 from data.seed import seed_recipes  # noqa: E402
-
-# 压测时每个请求都打访问日志太吵；只保留 warning 以上（指标仍然统计）。
-import logging  # noqa: E402
 
 logging.getLogger("fridgechef.access").setLevel(logging.WARNING)
 
@@ -147,7 +147,7 @@ async def _run(duration: float, concurrency: int) -> dict:
     }
     all_latencies = [lat for bucket in stats.values() for lat in bucket["latencies"]]
     result = {
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "duration_s": round(elapsed, 2),
         "concurrency": concurrency,
         "total_requests": total_requests,

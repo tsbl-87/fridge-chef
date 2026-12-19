@@ -15,7 +15,7 @@ import os
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,7 +43,7 @@ def _json(url: str, headers: dict[str, str] | None = None):
 
 
 def _grafana_headers() -> dict[str, str]:
-    token = base64.b64encode(f"{GRAFANA_USER}:{GRAFANA_PASSWORD}".encode("utf-8")).decode("ascii")
+    token = base64.b64encode(f"{GRAFANA_USER}:{GRAFANA_PASSWORD}".encode()).decode("ascii")
     return {"Authorization": "Basic " + token}
 
 
@@ -264,7 +264,7 @@ def main() -> int:
         "tail_sampling_active": bool(tail_sampling_lines),
     }
     report = {
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "prometheus": PROMETHEUS,
         "alertmanager": ALERTMANAGER,
         "grafana": GRAFANA,

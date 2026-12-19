@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 DATA_FILE = Path(__file__).resolve().parent.parent.parent / "data" / "exercises.json"
 

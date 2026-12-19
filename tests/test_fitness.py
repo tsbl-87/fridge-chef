@@ -20,7 +20,6 @@ from app.services.fitness import (
 )
 from app.services.tools import execute_tool
 
-
 PROFILE = {
     "sex": "male",
     "age": 25,

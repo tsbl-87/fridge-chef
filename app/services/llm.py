@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from typing import Any, AsyncIterator
+from typing import Any
 
 import httpx
 
@@ -60,7 +61,7 @@ class ToolCall:
 class LLMStream:
     """异步文本增量流；遍历完可读 finish_reason / tool_calls。"""
 
-    client: "LLMClient"
+    client: LLMClient
     payload: dict[str, Any]
     finish_reason: str | None = None
     tool_calls: list[ToolCall] = field(default_factory=list)
@@ -165,7 +166,7 @@ class LLMClient:
         if self._owns_client:
             await self._client.aclose()
 
-    async def __aenter__(self) -> "LLMClient":
+    async def __aenter__(self) -> LLMClient:
         return self
 
     async def __aexit__(self, *_exc) -> None:

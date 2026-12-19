@@ -14,7 +14,7 @@ import base64
 import json
 import sys
 from collections.abc import Generator
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -79,7 +79,7 @@ class Ctx:
 
 
 def _register(ctx: Ctx) -> dict[str, str]:
-    username = "livecheck" + datetime.now(timezone.utc).strftime("%m%d%H%M%S")
+    username = "livecheck" + datetime.now(UTC).strftime("%m%d%H%M%S")
     response = ctx.client.post(
         "/api/auth/register",
         json={"username": username, "password": "secret123"},
@@ -227,7 +227,7 @@ def main() -> int:
     try:
         headers = _register(ctx)
         report: dict[str, Any] = {
-            "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "llm_model": None if args.skip_chat and args.skip_generation else settings.llm_model,
             "llm_base_url": None
             if args.skip_chat and args.skip_generation

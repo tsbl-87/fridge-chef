@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import ValidationError
@@ -22,15 +22,15 @@ from app.models import (
     utcnow,
 )
 from app.schemas import MealLogCreate, PantryItemCreate
-from app.services import web as web_service
 from app.services import fitness as fitness_service
+from app.services import web as web_service
+from app.services.exercise_engine import GOAL_LABELS as EXERCISE_GOAL_LABELS
+from app.services.exercise_engine import SCENE_LABELS as EXERCISE_SCENE_LABELS
 from app.services.exercise_engine import (
-    GOAL_LABELS as EXERCISE_GOAL_LABELS,
-    SCENE_LABELS as EXERCISE_SCENE_LABELS,
     load_exercises,
     normalize_scene,
-    recommend_scene_plans as _engine_recommend_scene_plans,
 )
+from app.services.exercise_engine import recommend_scene_plans as _engine_recommend_scene_plans
 from app.services.fitness_advice import build_daily_advice
 from app.services.recipe_engine import recommend_recipes as _engine_recommend
 
@@ -255,7 +255,7 @@ def create_reminder(
     except ValueError as exc:
         raise ToolError("remind_at 需要 ISO 时间，例如 2026-12-18T09:00:00+08:00") from exc
     if when.tzinfo is None:
-        when = when.replace(tzinfo=timezone.utc)
+        when = when.replace(tzinfo=dt.UTC)
     if ingredient_id is not None:
         ingredient = session.get(PantryItem, int(ingredient_id))
         if ingredient is None or ingredient.user_id != current_user.id:
@@ -409,7 +409,7 @@ def get_fitness_profile(
 
 def _local_day(value: datetime) -> date:
     if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
+        value = value.replace(tzinfo=dt.UTC)
     return value.astimezone().date()
 
 
@@ -531,7 +531,7 @@ def log_meal(
     eaten = payload.eaten_at if payload.eaten_at is not None else utcnow()
     if eaten.tzinfo is None:
         eaten = eaten.replace(tzinfo=datetime.now().astimezone().tzinfo)
-    eaten = eaten.astimezone(timezone.utc)
+    eaten = eaten.astimezone(dt.UTC)
     log = MealLog(
         user_id=current_user.id or 0,
         recipe_id=recipe.id if recipe is not None else None,

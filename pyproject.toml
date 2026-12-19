@@ -12,4 +12,19 @@ line-length = 120
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E9", "F63", "F7", "F82"]
+# T-141：从原来的 4 类语法规则扩到 E/F/I/UP/B（E501 行长与 FastAPI Depends 的 B008 例外）
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "B008"]
+
+[tool.mypy]
+python_version = "3.11"
+# T-141：类型门禁起步 —— 先覆盖 4 个无历史债务的可观测性/配置模块，后续逐文件纳入。
+files = [
+  "app/config.py",
+  "app/services/metrics.py",
+  "app/services/logging_setup.py",
+  "app/services/tracing.py",
+]
+ignore_missing_imports = true
+warn_unused_ignores = false
+warn_unused_configs = true

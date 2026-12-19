@@ -1,8 +1,8 @@
 """账号：注册 / 登录 / 我（T-09，FR-01）。"""
 
-import jwt
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.exc import IntegrityError
@@ -205,7 +205,7 @@ def logout(
             session.add(
                 RevokedToken(
                     jti=jti,
-                    expires_at=datetime.fromtimestamp(exp, tz=timezone.utc),
+                    expires_at=datetime.fromtimestamp(exp, tz=UTC),
                 )
             )
     session.commit()

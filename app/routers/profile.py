@@ -11,8 +11,8 @@ from app.services.fitness import (
     apply_goal_choice,
     apply_profile_direction,
     normalize_goal_choice,
-    profile_direction,
     profile_dict,
+    profile_direction,
     selected_fitness_goals,
     targets_for_user,
 )

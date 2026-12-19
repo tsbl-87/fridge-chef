@@ -11,8 +11,8 @@ from starlette.concurrency import run_in_threadpool
 from app.config import settings
 from app.deps import get_current_user
 from app.models import User
-from app.services.rate_limit import enforce_rate_limit_async
 from app.services import local_speech
+from app.services.rate_limit import enforce_rate_limit_async
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])
 

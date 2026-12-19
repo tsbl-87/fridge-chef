@@ -10,9 +10,8 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,7 +77,7 @@ def main() -> int:
         browser.close()
 
     meta = {
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "grafana": GRAFANA,
         "screenshots": results,
     }

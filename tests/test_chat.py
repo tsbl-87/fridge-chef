@@ -11,7 +11,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 from app.database import get_session
 from app.main import app
-from app.models import ChatMessage, PantryItem, User
+from app.models import ChatMessage
 from app.services import agent as agent_module
 from app.services.llm import LLMClient, ToolCall
 from data.seed import seed_recipes

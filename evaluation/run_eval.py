@@ -11,7 +11,7 @@ import argparse
 import json
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -176,7 +176,7 @@ def evaluate_recommendations(recipes: list[Recipe]) -> dict[str, Any]:
     top1_cases = [case for case in cases if case.get("checks", {}).get("top1")]
     top1_hits = sum(
         1
-        for case, result in zip(cases, results)
+        for case, result in zip(cases, results, strict=True)
         if case.get("checks", {}).get("top1")
         and result["titles"][:1] == [case["checks"]["top1"]]
     )
@@ -239,7 +239,7 @@ def evaluate_all() -> dict[str, Any]:
     recommendation = evaluate_recommendations(recipes)
     nutrition = evaluate_nutrition(recipes)
     return {
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "recommendation": recommendation,
         "nutrition": nutrition,
         "scope": [

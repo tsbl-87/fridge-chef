@@ -2,7 +2,7 @@
 
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import bcrypt
@@ -34,7 +34,7 @@ def create_access_token(
     fam 是刷新令牌轮换链的 family_id：登出时即使客户端没带 refresh_token，
     服务端也能凭它撤销整条会话链。
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     ttl = settings.jwt_expire_minutes if expires_minutes is None else expires_minutes
     payload = {
         "sub": str(user_id),

@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.config import settings
 from app.deps import get_current_user
 from app.models import User
-from app.services.rate_limit import enforce_rate_limit
 from app.services import web as web_service
+from app.services.rate_limit import enforce_rate_limit
 
 router = APIRouter(prefix="/api/web", tags=["web"])
 
