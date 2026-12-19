@@ -40,6 +40,7 @@ TESTS = [
     "recipe_rating_smoke.py",
     "pantry_smoke.py",
     "shopping_smoke.py",
+    "cook_history_smoke.py",
 ]
 
 

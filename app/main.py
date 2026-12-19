@@ -18,6 +18,7 @@ from app.database import engine, init_db
 from app.middleware import security_and_request_log_middleware
 from app.routers.auth import router as auth_router
 from app.routers.chat import router as chat_router
+from app.routers.cook_history import router as cook_history_router
 from app.routers.exercise import router as exercise_router
 from app.routers.feedback import router as feedback_router
 from app.routers.fitness import router as fitness_router
@@ -148,6 +149,7 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(auth_router)
 app.include_router(pantry_router)
 app.include_router(recipes_router)
+app.include_router(cook_history_router)
 app.include_router(shopping_router)
 app.include_router(chat_router)
 app.include_router(web_router)
