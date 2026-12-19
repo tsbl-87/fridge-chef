@@ -5,7 +5,7 @@ import binascii
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, or_, text
 from sqlmodel import Session, select
 from starlette.concurrency import run_in_threadpool
@@ -646,6 +646,53 @@ def delete_favorite(
     session.delete(favorite)
     session.commit()
     return Response(status_code=204)
+
+
+class RecipeRatingIn(BaseModel):
+    rating: int = Field(ge=1, le=5, description="1–5 星")
+
+
+@router.post("/{recipe_id}/rate", summary="给菜谱打 1–5 星（同用户重复打分覆盖自己的旧分）")
+def rate_recipe(
+    recipe_id: int,
+    payload: RecipeRatingIn,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    recipe = session.get(Recipe, recipe_id)
+    if recipe is None or (recipe.owner_id is not None and recipe.owner_id != current_user.id):
+        raise HTTPException(status_code=404, detail="菜谱不存在，或者不属于你")
+    user_id = current_user.id or 0
+    row = session.exec(
+        select(RecipeRating).where(
+            RecipeRating.user_id == user_id, RecipeRating.recipe_id == recipe_id
+        )
+    ).first()
+    if row is None:
+        session.add(
+            RecipeRating(user_id=user_id, recipe_id=recipe_id, rating=payload.rating)
+        )
+    else:
+        row.rating = payload.rating
+        session.add(row)
+    session.commit()
+    ratings = list(
+        session.exec(
+            select(RecipeRating.rating).where(RecipeRating.recipe_id == recipe_id)
+        ).all()
+    )
+    rating_count = len(ratings)
+    rating_avg = round(sum(ratings) / rating_count, 2) if rating_count else None
+    recipe.rating_avg = rating_avg
+    recipe.rating_count = rating_count
+    session.add(recipe)
+    session.commit()
+    return {
+        "recipe_id": recipe_id,
+        "my_rating": payload.rating,
+        "rating_avg": rating_avg,
+        "rating_count": rating_count,
+    }
 
 
 @router.get("/{recipe_id}/scale", summary="按人数换算用料和营养")

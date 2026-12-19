@@ -27,6 +27,7 @@ from app.services.fitness_plan import (
     list_shopping_items,
     save_shopping_items,
 )
+from app.services.weekly_report import build_weekly_report
 
 router = APIRouter(prefix="/api/fitness", tags=["fitness"])
 
@@ -161,6 +162,15 @@ def daily_progress(
         meal_count=len(meals),
         meals=[MealLogOut.model_validate(log) for log in meals],
     )
+
+
+@router.get("/report/weekly", summary="周报：最近 7 天体重/热量/蛋白/记录天数/建议")
+def weekly_report(
+    day: date | None = Query(default=None, alias="date"),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    return build_weekly_report(session, current_user, end_day=day or _today())
 
 
 @router.get("/meal-plan", summary="健身餐单：单日或单餐搭配（收藏优先）")
