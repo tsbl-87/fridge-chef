@@ -40,6 +40,8 @@ class Metrics:
         self._duration_samples: deque[float] = deque(maxlen=max_samples)
         self._requests_total = 0
         self._status_counts: Counter[str] = Counter()
+        self._feedback_helpful = 0
+        self._feedback_unhelpful = 0
         self._llm_calls = 0
         self._prompt_tokens = 0
         self._completion_tokens = 0
@@ -50,6 +52,16 @@ class Metrics:
         self._tool_errors = 0
         self._tool_duration_ms = 0.0
         self._tool_by_name: Counter[str] = Counter()
+        self._feedback_helpful = 0
+        self._feedback_unhelpful = 0
+
+    def record_feedback(self, helpful: bool) -> None:
+        """T-158 回答质量反馈（点赞/点踩），只在本进程聚合，长期计数在 AuditEvent。"""
+        with self._lock:
+            if helpful:
+                self._feedback_helpful += 1
+            else:
+                self._feedback_unhelpful += 1
 
     def record_request(self, status: int, duration_ms: float) -> None:
         with self._lock:
@@ -128,6 +140,10 @@ class Metrics:
                     "avg_ms": (
                         round(self._tool_duration_ms / tool_calls, 1) if tool_calls else None
                     ),
+                },
+                "feedback": {
+                    "helpful": self._feedback_helpful,
+                    "unhelpful": self._feedback_unhelpful,
                 },
                 "scope": "process-local",
                 "process": {"pid": self._pid, "worker_id": self._worker_id},
@@ -253,6 +269,16 @@ def prometheus_text(snapshot: dict[str, Any]) -> str:
         "Agent tool executions that returned an error.",
         "counter",
         [("", tools.get("errors", 0))],
+    )
+    feedback = snapshot.get("feedback") or {}
+    family(
+        "fridgechef_feedback_total",
+        "User feedback on assistant answers (helpful/unhelpful), process-local.",
+        "counter",
+        [
+            ('{sentiment="helpful"}', feedback.get("helpful", 0)),
+            ('{sentiment="unhelpful"}', feedback.get("unhelpful", 0)),
+        ],
     )
     family(
         "fridgechef_uptime_seconds",

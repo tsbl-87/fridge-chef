@@ -19,6 +19,7 @@ from app.middleware import security_and_request_log_middleware
 from app.routers.auth import router as auth_router
 from app.routers.chat import router as chat_router
 from app.routers.exercise import router as exercise_router
+from app.routers.feedback import router as feedback_router
 from app.routers.fitness import router as fitness_router
 from app.routers.health_diet import router as health_diet_router
 from app.routers.me import router as me_router
@@ -150,6 +151,7 @@ app.include_router(chat_router)
 app.include_router(web_router)
 app.include_router(exercise_router)
 app.include_router(fitness_router)
+app.include_router(feedback_router)
 app.include_router(health_diet_router)
 app.include_router(me_router)
 app.include_router(metrics_router)
