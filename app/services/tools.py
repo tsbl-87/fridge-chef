@@ -26,6 +26,7 @@ from app.models import (
 )
 from app.schemas import MealLogCreate, PantryItemCreate
 from app.services import fitness as fitness_service
+from app.services import food_data as food_data_service
 from app.services import web as web_service
 from app.services.ai_usage import enforce_ai_quota, record_ai_usage_async
 from app.services.exercise_engine import GOAL_LABELS as EXERCISE_GOAL_LABELS
@@ -464,6 +465,20 @@ def web_search(
         raise ToolError(f"联网搜索失败：{exc}") from exc
 
 
+def search_food_data(
+    *,
+    current_user: User | None = None,
+    session: Session | None = None,
+    query: str,
+    max_results: int = 5,
+) -> dict[str, Any]:
+    """查公开营养数据库 USDA FoodData Central；返回每 100g 能量/蛋白/碳水/脂肪和来源。"""
+    try:
+        return food_data_service.search_food_data(query, max_results=max_results)
+    except food_data_service.FoodDataError as exc:
+        raise ToolError(f"营养数据库查询失败：{exc}") from exc
+
+
 def fetch_webpage(
     *,
     current_user: User | None = None,
@@ -850,6 +865,7 @@ TOOL_FUNCTIONS: dict[str, Callable[..., Any]] = {
     "list_my_recipes": list_my_recipes,
     "add_shopping_items": add_shopping_items,
     "create_reminder": create_reminder,
+    "search_food_data": search_food_data,
     "web_search": web_search,
     "fetch_webpage": fetch_webpage,
     "recommend_exercises": recommend_exercises,
@@ -1011,8 +1027,17 @@ TOOLS = [
         ["text", "remind_at"],
     ),
     _tool(
+        "search_food_data",
+        "查公开营养数据库 USDA FoodData Central：输入食物/菜品名，返回每 100g 能量、蛋白质、碳水、脂肪和 fdc_id/来源链接。用户问热量、营养、食材成分时优先调用；中文名无结果时换英文食物名再查；仍无结果才 web_search 兜底。",
+        {
+            "query": {"type": "string", "description": "食物名称，如 apple、chicken breast、番茄"},
+            "max_results": {"type": "integer", "description": "返回条数 1-10，默认 5"},
+        },
+        ["query"],
+    ),
+    _tool(
         "web_search",
-        "实时联网搜索最新信息（菜谱、营养、食材、新闻等）；返回标题、链接、摘要和抓取时间。需要时再用 fetch_webpage 读正文。",
+        "通用网页搜索兜底（最新信息/新闻/菜谱做法等）；返回标题、链接、摘要和抓取时间。营养/食材成分优先用 search_food_data，只有它无结果或需要最新网页信息时才用本工具。需要细节可再用 fetch_webpage。",
         {
             "query": {"type": "string", "description": "搜索关键词，例如：番茄炒蛋 热量"},
             "max_results": {"type": "integer", "description": "返回条数 1-10，默认 5"},

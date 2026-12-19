@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     http_pool_max_keepalive: int = 16
     http_pool_timeout_seconds: float = 60.0
     web_timeout_seconds: float = 15.0
+    # 公开营养数据库 USDA FoodData Central（DEMO_KEY 是官方低配额演示 key）
+    usda_fdc_api_key: str = "DEMO_KEY"
+    food_data_timeout_seconds: float = 12.0
 
     # 可观测性 v2：LOG_JSON=1 时访问日志输出单行 JSON（含 request_id / user_id / client_ip）
     log_json: bool = False

@@ -13,14 +13,14 @@ from app.services.prompt_registry import (
 
 
 def test_prompt_file_named_with_version_and_metadata_consistent() -> None:
-    assert PROMPT_ID == "system.v2" and PROMPT_VERSION == "v2"
-    assert PROMPT_FILE.name == "system.v2.md" and PROMPT_FILE.exists()
+    assert PROMPT_ID == "system.v3" and PROMPT_VERSION == "v3"
+    assert PROMPT_FILE.name == "system.v3.md" and PROMPT_FILE.exists()
     text = system_prompt()
     assert text.strip()
     meta = prompt_metadata()
     assert meta["id"] == PROMPT_ID
     assert meta["version"] == PROMPT_VERSION
-    assert meta["file"] == "app/prompts/system.v2.md"
+    assert meta["file"] == "app/prompts/system.v3.md"
     assert len(meta["sha256"]) == 64
     assert "FridgeChef 健康饮食管家" in text
 

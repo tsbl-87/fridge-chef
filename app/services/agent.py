@@ -17,6 +17,7 @@ from sqlmodel import Session, col, select
 from app.models import PantryItem, Recipe, User
 from app.services import exercise_engine, fitness_advice, tracing
 from app.services import fitness as fitness_service
+from app.services import food_data as food_data_service
 from app.services import web as web_service
 from app.services.ai_usage import record_ai_usage_async
 from app.services.llm import LLMClient, LLMError, LLMNotConfigured
@@ -34,6 +35,9 @@ _WEB_TRIGGER_WORDS = (
     "价格", "多少钱", "热量", "营养",
 )
 _RECIPE_QUERY_WORDS = ("做法", "怎么做", "怎么烧", "怎么煮", "菜谱", "教程", "步骤", "用料")
+_NUTRITION_QUERY_WORDS = (
+    "热量", "卡路里", "千卡", "大卡", "营养", "能量", "蛋白质", "碳水", "脂肪", "成分",
+)
 
 
 def _local_recipe_text(recipe: Recipe) -> str:
@@ -59,7 +63,7 @@ def _local_recipe_text(recipe: Recipe) -> str:
 
 
 def _web_fallback_answer(message: str) -> dict[str, Any] | None:
-    """本地找不到时自动联网，不要求用户说「联网」或「搜索」。"""
+    """本地找不到时先查公开营养数据库，仍不足以回答时再走通用网页兜底。"""
     raw = (message or "").strip()
     if not raw:
         return None
@@ -73,6 +77,28 @@ def _web_fallback_answer(message: str) -> dict[str, Any] | None:
             break
     if not query:
         query = raw
+    if any(word in query for word in _NUTRITION_QUERY_WORDS):
+        try:
+            found_food = food_data_service.search_food_data(query, max_results=3)
+        except food_data_service.FoodDataError:
+            found_food = None
+        food_rows = (found_food or {}).get("results") or []
+        if food_rows:
+            lines = ["本地菜谱没找到，我已查公开营养数据库（USDA FoodData Central）："]
+            sources = []
+            for i, row in enumerate(food_rows, 1):
+                lines.append(f"{i}. {row['name']}")
+                if row.get("snippet"):
+                    lines.append(f"   {row['snippet']}")
+                lines.append(f"   来源：{row['url']}")
+                sources.append({"title": row["name"], "url": row["url"]})
+            lines.append("（数值为每 100g 估算，食材品种和烹饪方式不同会变化，仅供参考。）")
+            return {
+                "text": "\n".join(lines),
+                "engine": "food_data",
+                "recommendations": [],
+                "sources": sources,
+            }
     try:
         found = web_service.search_web(query, max_results=3)
     except web_service.WebError:

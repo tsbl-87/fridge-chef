@@ -38,7 +38,7 @@ def test_tool_schemas() -> None:
     assert names == {
         "get_pantry", "add_pantry_items", "remove_pantry_item",
         "recommend_recipes", "get_recipe", "add_shopping_items", "create_reminder",
-        "web_search", "fetch_webpage", "recommend_exercises", "get_daily_fitness_advice",
+    "search_food_data", "web_search", "fetch_webpage", "recommend_exercises", "get_daily_fitness_advice",
         "get_fitness_profile", "log_meal", "get_daily_progress", "log_weight",
         "set_fitness_scene", "set_fitness_goals", "set_health_mode",
         "generate_recipe", "save_custom_recipe", "list_my_recipes",

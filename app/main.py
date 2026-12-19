@@ -22,6 +22,7 @@ from app.routers.cook_history import router as cook_history_router
 from app.routers.exercise import router as exercise_router
 from app.routers.feedback import router as feedback_router
 from app.routers.fitness import router as fitness_router
+from app.routers.food_data import router as food_data_router
 from app.routers.health_diet import router as health_diet_router
 from app.routers.me import router as me_router
 from app.routers.metrics import router as metrics_router
@@ -156,6 +157,7 @@ app.include_router(cook_history_router)
 app.include_router(shopping_router)
 app.include_router(chat_router)
 app.include_router(web_router)
+app.include_router(food_data_router)
 app.include_router(exercise_router)
 app.include_router(fitness_router)
 app.include_router(feedback_router)

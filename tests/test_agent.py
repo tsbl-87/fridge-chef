@@ -165,6 +165,57 @@ def test_fallback_unknown_dish_searches_web_automatically(monkeypatch) -> None:
     assert "自动联网" in result["text"]
 
 
+def test_fallback_nutrition_uses_public_food_database_before_web(monkeypatch) -> None:
+    session, user = _ctx()
+
+    def fake_food(query, max_results=5):
+        assert "热量" in query
+        return {
+            "query": query,
+            "engine": "usda_fdc",
+            "source": "USDA FoodData Central",
+            "count": 1,
+            "results": [{
+                "name": "Apples, raw, with skin",
+                "url": "https://fdc.nal.usda.gov/food-details/175265/foods",
+                "snippet": "每100g（USDA SR Legacy）：能量 52 kcal，蛋白质 0.26 g",
+            }],
+        }
+
+    def no_web(*args, **kwargs):
+        raise AssertionError("营养查询命中公开营养数据库时不应再搜网页")
+
+    monkeypatch.setattr(agent_module.food_data_service, "search_food_data", fake_food)
+    monkeypatch.setattr(agent_module.web_service, "search_web", no_web)
+    result = fallback_chat("苹果的热量是多少", current_user=user, session=session)
+    assert result["engine"] == "food_data"
+    assert "USDA FoodData Central" in result["text"]
+    assert "每100g" in result["text"]
+    assert result["sources"] == [{
+        "title": "Apples, raw, with skin",
+        "url": "https://fdc.nal.usda.gov/food-details/175265/foods",
+    }]
+
+
+def test_fallback_nutrition_falls_back_to_web_when_food_database_fails(monkeypatch) -> None:
+    session, user = _ctx()
+
+    def food_fail(*args, **kwargs):
+        raise agent_module.food_data_service.FoodDataError("营养数据库暂不可用")
+
+    def fake_web(query, max_results=5):
+        return {
+            "query": query, "engine": "fake", "fetched_at": "now", "count": 1,
+            "results": [{"title": "热量资料", "url": "https://example.com/calories", "snippet": "摘要"}],
+        }
+
+    monkeypatch.setattr(agent_module.food_data_service, "search_food_data", food_fail)
+    monkeypatch.setattr(agent_module.web_service, "search_web", fake_web)
+    result = fallback_chat("苹果的热量是多少", current_user=user, session=session)
+    assert result["engine"] == "web"
+    assert "https://example.com/calories" in result["text"]
+
+
 def test_fallback_local_dish_does_not_search_web(monkeypatch) -> None:
     session, user = _ctx()
 
