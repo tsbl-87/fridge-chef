@@ -1,0 +1,119 @@
+# -*- coding: utf-8 -*-
+"""Recipe page: visible steps, autoplay by default, settings gate, no My Favorites shortcut."""
+
+import time
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+from _support import BASE
+from _support import SHOTS
+
+# Replace only the speech output side in headless Chromium, so we can assert exactly what the page speaks.
+SPEECH_STUB = """
+(() => {
+  if (!window.speechSynthesis) return;
+  window.__spoken = [];
+  window.speechSynthesis.cancel = () => {};
+  window.speechSynthesis.pause = () => {};
+  window.speechSynthesis.resume = () => {};
+  window.speechSynthesis.getVoices = () => [];
+  window.speechSynthesis.speak = (utterance) => {
+    window.__spoken.push(utterance.text);
+    setTimeout(() => {
+      try { if (utterance.onstart) utterance.onstart(); } catch (_error) {}
+      setTimeout(() => {
+        try { if (utterance.onend) utterance.onend(); } catch (_error) {}
+      }, 25);
+    }, 20);
+  };
+})();
+"""
+
+
+def main():
+    username = "autoplay" + str(int(time.time() * 1000))[-8:]
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(viewport={"width": 1280, "height": 1000})
+        context.add_init_script(SPEECH_STUB)
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(BASE + "/ui", wait_until="networkidle")
+        page.click("#registerTab")
+        page.fill("#username", username)
+        page.fill("#password", "secret123")
+        page.click("#authSubmit")
+        page.wait_for_selector("#chatPanel:not([hidden])")
+
+        page.goto(BASE + "/ui/recipe/1", wait_until="networkidle")
+        page.wait_for_selector("#recipeContent:not([hidden])")
+        page.wait_for_selector("#stepsList .step-item")
+        page.wait_for_function("window.__spoken.length >= 3", timeout=5000)
+        step_texts = page.locator("#stepsList .step-item").all_inner_texts()
+        spoken = page.evaluate("window.__spoken")
+        assert len(step_texts) == 3
+        assert len(spoken) == len(step_texts)
+        for index, text in enumerate(step_texts):
+            assert spoken[index].startswith("第 " + str(index + 1) + " 步：")
+        page.wait_for_function("document.getElementById('ttsStatus').textContent === '做完了'", timeout=3000)
+        assert page.locator("#startBtn").inner_text() == "重新朗读"
+        body_text = page.locator("body").inner_text()
+        assert "我的收藏" not in body_text
+        assert page.locator("a[href='/ui/favorites']").count() == 0
+        assert page.locator("#favoriteBtn").is_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        print("PASS: entering the recipe page shows steps and auto-plays all steps by default")
+        print("PASS: My Favorites shortcut removed, favorite toggle kept")
+
+        page.screenshot(path=str(SHOTS / "recipe-autoplay.png"), full_page=True)
+
+        page.click("#favoriteBtn")
+        page.wait_for_function("document.getElementById('favoriteBtn').textContent === '已收藏'")
+        page.goto(BASE + "/ui/favorites", wait_until="networkidle")
+        page.wait_for_selector("a[href='/ui/recipe/1']:visible")
+        page.locator("a[href='/ui/recipe/1']:visible").first.click()
+        page.wait_for_selector("#recipeContent:not([hidden])")
+        page.wait_for_selector("#stepsList .step-item")
+        page.wait_for_function("window.__spoken.length >= 3", timeout=5000)
+        assert page.locator("#stepsList .step-item").count() == 3
+        print("PASS: clicking a favorite recipe opens its steps directly and auto-plays again")
+
+        page.evaluate("localStorage.setItem('fridgechef_auto_speak', '0')")
+        page.reload(wait_until="networkidle")
+        page.wait_for_selector("#recipeContent:not([hidden])")
+        page.wait_for_timeout(300)
+        assert page.evaluate("window.__spoken.length") == 0
+        assert page.locator("#startBtn").is_disabled()
+        assert "语音播报已在设置里关闭" in page.locator("#ttsStatus").inner_text()
+        print("PASS: when auto-read is off, entering a recipe does not speak or enable manual read")
+
+        settings = context.new_page()
+        settings.goto(BASE + "/ui/settings", wait_until="networkidle")
+        toggle = settings.locator("#autoSpeakToggle")
+        assert not toggle.is_checked()
+        settings.locator("label.switch-row").click()
+        assert toggle.is_checked()
+        page.wait_for_function("window.__spoken.length >= 3", timeout=5000)
+        page.wait_for_function("document.getElementById('ttsStatus').textContent === '做完了'", timeout=3000)
+        print("PASS: turning auto-read on in settings makes an already-open recipe page start right away")
+
+        page.click("#startBtn")
+        page.wait_for_function("window.__spoken.length >= 6", timeout=5000)
+        print("PASS: the page's manual replay button still works")
+
+        page.set_viewport_size({"width": 375, "height": 850})
+        page.reload(wait_until="networkidle")
+        page.wait_for_selector("#recipeContent:not([hidden])")
+        page.wait_for_selector("#stepsList .step-item")
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        print("PASS: 375px recipe steps page has no horizontal overflow")
+
+        assert errors == [], errors
+        browser.close()
+    print("ALL RECIPE AUTOPLAY CHECKS PASSED")
+
+
+if __name__ == "__main__":
+    main()
