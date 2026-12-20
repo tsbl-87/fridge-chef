@@ -904,17 +904,7 @@
     utterance.rate = 1.05;
     utterance.pitch = 1;
     utterance.volume = getTtsVolume();
-    try {
-      const voices = window.speechSynthesis.getVoices
-        ? window.speechSynthesis.getVoices()
-        : [];
-      const localVoices = voices.filter((voice) => voice.localService === true);
-      const zhVoice = localVoices.find((voice) => voice.lang && voice.lang.toLowerCase().startsWith("zh"))
-        || localVoices.find((voice) => voice.lang);
-      if (zhVoice) utterance.voice = zhVoice;
-    } catch (_error) {
-      // 有些浏览器拿不到 voice 列表，用默认声音也可以。
-    }
+    if (window.fridgechefVoice) window.fridgechefVoice.apply(utterance);
     speakingUtterance = utterance;
     speakingBubble = bubble || null;
     if (speakingBubble) speakingBubble.classList.add("is-speaking");

@@ -452,6 +452,7 @@
     utterance.rate = 1;
     utterance.pitch = 1;
     utterance.volume = ttsVolume;
+    if (window.fridgechefVoice) window.fridgechefVoice.apply(utterance);
     const tokenForAnswer = speechToken;
     utterance.onstart = () => {
       if (tokenForAnswer === speechToken) setTtsStatus("正在朗读回答…");
@@ -834,6 +835,7 @@
     utterance.rate = 1;
     utterance.pitch = 1;
     utterance.volume = ttsVolume;
+    if (window.fridgechefVoice) window.fridgechefVoice.apply(utterance);
     utterance.onstart = () => {
       if (tokenForThisStep !== speechToken) return;
       setTtsStatus("正在朗读第 " + (index + 1) + " / " + steps.length + " 步");
