@@ -11,6 +11,7 @@ from playwright.sync_api import sync_playwright
 from _support import BASE
 from _support import ROOT
 from _support import SHOTS
+from _support import wait_for_function
 
 
 def main():
@@ -105,7 +106,10 @@ def main():
         prompt_button.click()
         page.wait_for_selector(".message-row.is-user")
         assert page.locator(".message-row.is-user").last.inner_text().endswith(prompt_text)
-        page.wait_for_function("document.querySelector('.message-row.is-assistant p').innerText.includes('已收到快捷问法')")
+        wait_for_function(
+            page,
+            "document.querySelector('.message-row.is-assistant p').innerText.includes('已收到快捷问法')",
+        )
         assert page.locator("#chatPanel").evaluate("(el) => el.classList.contains('is-chatting')")
         assert page.locator("#chatHeading").is_hidden()
         assert page.locator("#conversationHead").is_visible()
