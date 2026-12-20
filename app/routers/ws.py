@@ -9,7 +9,9 @@ from __future__ import annotations
 import base64
 import binascii
 import tempfile
+from fnmatch import fnmatch
 from pathlib import Path
+from urllib.parse import urlparse
 
 import jwt
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -17,15 +19,29 @@ from sqlalchemy import or_
 from sqlmodel import Session, col, select
 from starlette.concurrency import run_in_threadpool
 
+from app.config import settings
 from app.database import engine
 from app.models import Recipe, RevokedToken, User
 from app.security import decode_access_token
 from app.services import local_speech
+from app.services.auth_cookies import ACCESS_COOKIE
 from app.services.recipe_rag import answer_recipe_question
 
 router = APIRouter(tags=["voice-ws"])
 
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
+
+
+def _origin_allowed(origin: str | None) -> bool:
+    """浏览器 Cookie 鉴权时校验 Origin；无 Origin 的非浏览器客户端不受影响。"""
+    if not origin:
+        return True
+    try:
+        hostname = (urlparse(origin).hostname or "").strip("[]").lower()
+    except ValueError:
+        return False
+    hosts = [item.strip().strip("[]").lower() for item in settings.trusted_hosts.split(",") if item.strip()]
+    return bool(hostname) and any(fnmatch(hostname, allowed) for allowed in hosts)
 
 
 def _user_from_token(token: str) -> User | None:
@@ -87,7 +103,12 @@ async def _transcribe_audio(audio_base64: str, mime_type: str = "audio/wav") -> 
 @router.websocket("/ws/voice")
 async def voice_ws(websocket: WebSocket) -> None:
     await websocket.accept()
-    user = _user_from_token(websocket.query_params.get("token", ""))
+    token = websocket.query_params.get("token", "")
+    user = _user_from_token(token) if token else None
+    if user is None and not token and settings.auth_cookie_enabled:
+        origin = websocket.headers.get("origin")
+        if _origin_allowed(origin):
+            user = _user_from_token(websocket.cookies.get(ACCESS_COOKIE, ""))
     if user is None:
         await websocket.send_json(
             {"type": "error", "code": "unauthorized", "message": "未登录或 token 无效"}

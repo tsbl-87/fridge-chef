@@ -12,6 +12,7 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
 import app.routers.ws as ws_module
+from app.config import settings
 from app.database import get_session
 from app.main import app
 from app.models import Recipe
@@ -51,6 +52,35 @@ def _register(client: TestClient, username: str) -> tuple[str, int]:
 def test_voice_ws_unauthorized_closes(api) -> None:
     client, _engine = api
     with client.websocket_connect("/ws/voice") as websocket:
+        message = websocket.receive_json()
+        assert message["type"] == "error" and message["code"] == "unauthorized"
+
+
+def test_voice_ws_cookie_auth_and_origin_guard(api, monkeypatch) -> None:
+    client, _engine = api
+    monkeypatch.setattr(settings, "auth_cookie_enabled", True)
+    response = client.post(
+        "/api/auth/register", json={"username": "语音Cookie", "password": "secret123"}
+    )
+    assert response.status_code == 201
+    login = client.post(
+        "/api/auth/login", json={"username": "语音Cookie", "password": "secret123"}
+    )
+    assert login.status_code == 200
+    access_cookie = login.cookies.get("fridgechef_access")
+    assert access_cookie
+
+    with client.websocket_connect(
+        "/ws/voice",
+        headers={"origin": "http://testserver", "cookie": "fridgechef_access=" + access_cookie},
+    ) as websocket:
+        websocket.send_json({"type": "ping"})
+        assert websocket.receive_json() == {"type": "pong"}
+
+    with client.websocket_connect(
+        "/ws/voice",
+        headers={"origin": "https://evil.example", "cookie": "fridgechef_access=" + access_cookie},
+    ) as websocket:
         message = websocket.receive_json()
         assert message["type"] == "error" and message["code"] == "unauthorized"
 

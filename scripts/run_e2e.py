@@ -48,6 +48,7 @@ TESTS = [
     "kitchen_voice_smoke.py",
     "feedback_ui_smoke.py",
     "reminders_ui_smoke.py",
+    "voice_ws_ui_smoke.py",
 ]
 
 
