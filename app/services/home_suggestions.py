@@ -6,12 +6,26 @@
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
+import json
+import logging
+import time
+from functools import partial
 from typing import Any
 
+import anyio
 from sqlmodel import Session, select
 
-from app.models import Favorite, PantryItem, User
+from app.config import settings
+from app.models import Favorite, PantryItem, Recipe, User
+from app.services.ai_usage import (
+    record_ai_usage_async,
+    release_ai_reservation_async,
+    reserve_ai_token_budget,
+)
 from app.services.fitness import GOAL_LABELS
+from app.services.llm import LLMClient, LLMError, LLMNotConfigured
 
 
 def _item(item_id: str, label: str, prompt: str, icon: str) -> dict[str, str]:
@@ -104,3 +118,170 @@ def build_home_suggestions(session: Session, user: User) -> dict[str, Any]:
             "profile_direction": direction,
         },
     }
+
+
+logger = logging.getLogger(__name__)
+_SUGGESTION_CACHE: dict[tuple[int, int], tuple[str, float, dict[str, Any]]] = {}
+_CACHE_SECONDS = 300
+_ALLOWED_ICONS = {"fridge", "bowl", "leaf", "bookmark"}
+
+
+def _clean_text(value: Any, limit: int) -> str:
+    text = str(value or "").replace("**", "").replace("*", "").replace("`", "").strip()
+    text = " ".join(text.split())
+    return text[:limit]
+
+
+def _personal_context(session: Session, user: User) -> dict[str, Any]:
+    """只把生成首页问法需要的最少资料交给模型；不发送账号、密码、聊天历史。"""
+    uid = user.id or 0
+    pantry = [
+        row for row in session.exec(
+            select(PantryItem.name).where(PantryItem.user_id == uid).limit(10)
+        ).all() if row
+    ]
+    favorite_ids = list(session.exec(
+        select(Favorite.recipe_id).where(Favorite.user_id == uid).limit(6)
+    ).all())
+    favorites = list(session.exec(
+        select(Recipe.title).where(Recipe.id.in_(favorite_ids))  # type: ignore[union-attr]
+    ).all()) if favorite_ids else []
+    goals = [GOAL_LABELS[g] for g in (getattr(user, "fitness_goals", None) or []) if g in GOAL_LABELS]
+    direction = getattr(user, "profile_direction", "healthy") or "healthy"
+    return {
+        "direction": {"fitness": "健身", "healthy": "普通", "medical": "医疗健康"}.get(direction, "普通"),
+        "fitness_goals": goals,
+        "primary_goal": GOAL_LABELS.get(getattr(user, "goal", "") or "", ""),
+        "taste_prefs": list(getattr(user, "taste_prefs", None) or [])[:8],
+        "dietary_restrictions": list(getattr(user, "dietary_restrictions", None) or [])[:8],
+        "allergens": list(getattr(user, "allergens", None) or [])[:8],
+        "pantry": pantry,
+        "favorite_titles": favorites,
+        "calorie_target_kcal": getattr(user, "daily_calorie_target", None),
+        "protein_target_g": getattr(user, "protein_target_g", None),
+    }
+
+
+def _parse_json_object(text: str) -> dict[str, Any] | None:
+    cleaned = (text or "").strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`").strip()
+        if cleaned.lower().startswith("json"):
+            cleaned = cleaned[4:].strip()
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if start < 0 or end <= start:
+        return None
+    try:
+        value = json.loads(cleaned[start:end + 1])
+    except (TypeError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _apply_ai_suggestions(base: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
+    """只采用可校验的短文案；结构不对或太少时保留原有规则版。"""
+    result = json.loads(json.dumps(base, ensure_ascii=False))
+    if isinstance(data.get("suggestions"), list) and len(data["suggestions"]) >= 3:
+        items = []
+        for index, item in enumerate(data["suggestions"][:3]):
+            if not isinstance(item, dict):
+                return base
+            label, prompt = _clean_text(item.get("label"), 18), _clean_text(item.get("prompt"), 80)
+            if not label or not prompt:
+                return base
+            icon = item.get("icon") if item.get("icon") in _ALLOWED_ICONS else base["suggestions"][index]["icon"]
+            items.append({"id": f"ai-chat-{index}", "label": label, "prompt": prompt, "icon": icon})
+        result["suggestions"] = items
+    if isinstance(data.get("plan_suggestions"), list) and len(data["plan_suggestions"]) >= 3:
+        items = []
+        for index, item in enumerate(data["plan_suggestions"][:3]):
+            if not isinstance(item, dict):
+                return base
+            label, prompt = _clean_text(item.get("label"), 18), _clean_text(item.get("prompt"), 80)
+            if not label or not prompt:
+                return base
+            icon = item.get("icon") if item.get("icon") in _ALLOWED_ICONS else base["plan_suggestions"][index]["icon"]
+            items.append({"id": f"ai-plan-{index}", "label": label, "prompt": prompt, "icon": icon})
+        result["plan_suggestions"] = items
+    copies = [_clean_text(line, 80) for line in (data.get("rotating_copy") or []) if isinstance(line, str)]
+    copies = [line for line in copies if line]
+    if len(copies) >= 2:
+        result["rotating_copy"] = copies[:4]
+    broadcast = _clean_text(data.get("broadcast"), 120)
+    result["broadcast"] = broadcast or (result["rotating_copy"][0] if result["rotating_copy"] else "")
+    result["ai_generated"] = True
+    result["context"] = {**base.get("context", {}), "suggestions_source": "llm"}
+    return result
+
+
+async def build_home_suggestions_ai(
+    session: Session,
+    user: User,
+    *,
+    client: LLMClient | None = None,
+) -> dict[str, Any]:
+    """规则版是保底；有模型且开关开时，用模型按用户饮食偏好重写问法/轮播/播报。"""
+    base = build_home_suggestions(session, user)
+    if not settings.home_suggestions_ai_enabled or not settings.has_llm_key:
+        return base
+    context = _personal_context(session, user)
+    fingerprint = hashlib.sha256(json.dumps(context, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    cache_key = (id(session.get_bind()), int(user.id or 0))
+    cached = _SUGGESTION_CACHE.get(cache_key)
+    if cached and cached[0] == fingerprint and time.monotonic() - cached[1] < _CACHE_SECONDS:
+        return cached[2]
+
+    bind = session.get_bind()
+    user_id = user.id or 0
+    reservation_id = None
+    try:
+        quota = await anyio.to_thread.run_sync(partial(reserve_ai_token_budget, bind, user_id))
+        reservation_id = quota.get("reservation_id") if isinstance(quota, dict) else None
+    except Exception:  # 配额不足时仍让首页有规则版可用
+        logger.info("home suggestions skipped: ai quota unavailable")
+        return base
+
+    llm = client or LLMClient(timeout=settings.home_suggestions_ai_timeout_seconds)
+    owns_client = client is None
+    prompt = (
+        "你是 FridgeChef 的首页导览编辑。根据下面真实用户资料，改写首页的 3 个快捷问法、"
+        "3 个计划快捷问法和 2–4 句轮播文案，并给一句可朗读的播报文案。\n"
+        "只返回严格 JSON：{\"suggestions\":[{\"label\":\"中文短标签，不超过12字\",\"prompt\":\"用户点后发送的完整中文问题\",\"icon\":\"fridge|bowl|leaf\"}],"
+        "\"plan_suggestions\":[...同样三项...],\"rotating_copy\":[\"温暖、具体、不超过36字\"],\"broadcast\":\"不超过50字的语音播报\"}。\n"
+        "所有文案必须中文、纯文本、不用 Markdown 星号、不用英文内部字段名/枚举/工具名。"
+        "不得编造用户没有的食材、收藏、目标或营养数字；没有食材时提醒记录冰箱。"
+        "可以引用用户真实有偏好口味/忌口/目标；不要给诊断或疗效承诺。\n"
+        f"用户资料：{json.dumps(context, ensure_ascii=False)}"
+    )
+    try:
+        text = await asyncio.wait_for(
+            llm.complete([
+                {"role": "system", "content": "只输出 JSON 对象，不要解释，不要 Markdown 代码块。"},
+                {"role": "user", "content": prompt},
+            ], temperature=0.7, max_tokens=1800),
+            timeout=settings.home_suggestions_ai_timeout_seconds,
+        )
+        parsed = _parse_json_object(text)
+        await record_ai_usage_async(
+            bind, user_id=user_id, operation="home_suggestions",
+            model=str(getattr(llm, "model", "unknown")), usage=getattr(llm, "last_usage", None),
+        )
+        if not parsed:
+            logger.info("home suggestions LLM returned no valid JSON; using rule fallback")
+            return base
+        result = _apply_ai_suggestions(base, parsed)
+        _SUGGESTION_CACHE[cache_key] = (fingerprint, time.monotonic(), result)
+        return result
+    except (TimeoutError, LLMError, LLMNotConfigured, OSError, ValueError):
+        logger.info("home suggestions fell back to rule version")
+        return base
+    except Exception:  # noqa: BLE001
+        logger.exception("home suggestions failed; using rule fallback")
+        return base
+    finally:
+        await release_ai_reservation_async(bind, reservation_id)
+        if owns_client:
+            try:
+                await llm.aclose()
+            except Exception:  # noqa: BLE001
+                pass

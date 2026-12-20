@@ -79,6 +79,7 @@
   let suggestionSets = { chat: [], plan: [] };
   let suggestionRequestId = 0;
   let rotatingCopy = [];
+  let recommendationBroadcast = "";
   let copyIndex = 0;
   let copyTimer = null;
   const COPY_INTERVAL_MS = 6500;
@@ -271,6 +272,7 @@
     suggestionSets = { chat: [], plan: [] };
     stopCopyRotation();
     rotatingCopy = [];
+    recommendationBroadcast = "";
     copyIndex = 0;
     if (recommendationRotator) recommendationRotator.hidden = true;
     if (recommendationCopy) recommendationCopy.textContent = "";
@@ -309,6 +311,10 @@
       renderQuickPrompts();
       renderSidebarPrompts();
       setRotatingCopy(data.rotating_copy);
+      recommendationBroadcast = data.ai_generated && typeof data.broadcast === "string"
+        ? data.broadcast.trim()
+        : "";
+      if (recommendationBroadcast) speakReply(recommendationBroadcast, null);
     } catch (_error) {
       if (requestId !== suggestionRequestId) return;
       suggestionState = "error";

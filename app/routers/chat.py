@@ -17,7 +17,7 @@ from app.models import ChatMessage, User
 from app.schemas import ChatRequest
 from app.services.agent import run_agent
 from app.services.ai_usage import enforce_ai_quota, release_ai_reservation_async
-from app.services.home_suggestions import build_home_suggestions
+from app.services.home_suggestions import build_home_suggestions_ai
 
 logger = logging.getLogger(__name__)
 
@@ -56,12 +56,12 @@ def _tool_summary(name: str, result: Any) -> str:
 
 
 @router.get("/suggestions", summary="首页动态快捷建议与轮播文案")
-def get_home_suggestions(
+async def get_home_suggestions(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
     """按当前用户的食材、收藏、目标和模式生成，不给未登录用户编造个性化建议。"""
-    return build_home_suggestions(session, current_user)
+    return await build_home_suggestions_ai(session, current_user)
 
 
 @router.get("/history", response_model=list[ChatMessage], summary="我的聊天记录")

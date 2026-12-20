@@ -14,6 +14,8 @@ os.environ.setdefault("RATE_LIMIT_ENABLED", "0")
 # 默认关闭 Cookie 会话，避免 TestClient 把注册/登录响应的 Cookie 带进后续"未登录"断言；
 # Cookie 专项测试自行打开 settings.auth_cookie_enabled。
 os.environ.setdefault("AUTH_COOKIE_ENABLED", "0")
+# 首页建议的规则版断言需要确定性；LLM 个性化单独用假客户端测试。
+os.environ.setdefault("HOME_SUGGESTIONS_AI_ENABLED", "0")
 
 
 @pytest.fixture(autouse=True, scope="session")

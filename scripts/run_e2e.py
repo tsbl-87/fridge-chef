@@ -103,6 +103,7 @@ def main() -> int:
             "RATE_LIMIT_ENABLED": "1",
             "PYTHONUTF8": "1",
             "PYTHONIOENCODING": "utf-8",
+            "HOME_SUGGESTIONS_AI_ENABLED": "0",
         }
     )
     seeded = subprocess.run(

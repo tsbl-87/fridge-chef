@@ -156,3 +156,67 @@ def test_single_file_deliverable_contains_template_style_script_and_storage() ->
         'preferredState === "error"',
     ):
         assert token in html
+
+def test_home_suggestions_use_llm_personalization_and_cache(ctx, monkeypatch) -> None:
+    import asyncio
+
+    from sqlmodel import select
+
+    from app.config import settings
+    from app.models import User
+    from app.services import home_suggestions as hs
+
+    client, engine = ctx
+    _register(client, "AI首页测试")
+    with Session(engine) as session:
+        user = session.exec(select(User)).first()
+        assert user is not None
+        user.taste_prefs = ["清淡"]
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        calls = []
+
+        class FakeLLM:
+            model = "fake-sweet-model"
+            last_usage = {"prompt_tokens": 30, "completion_tokens": 50}
+
+            async def complete(self, messages, **kwargs):
+                calls.append(messages)
+                return ('{"suggestions":['
+                        '{"label":"清淡晚餐","prompt":"按清淡口味推荐晚餐","icon":"bowl"},'
+                        '{"label":"看看冰箱","prompt":"看看我的冰箱","icon":"fridge"},'
+                        '{"label":"高蛋白","prompt":"推荐高蛋白的一餐","icon":"leaf"}],'
+                        '"plan_suggestions":['
+                        '{"label":"安排三餐","prompt":"安排今天的清淡三餐","icon":"bowl"},'
+                        '{"label":"买点什么","prompt":"帮我列采购清单","icon":"bookmark"},'
+                        '{"label":"高蛋白计划","prompt":"安排高蛋白饮食","icon":"leaf"}],'
+                        '"rotating_copy":["清淡口味的一天，可以从这道菜开始。","今天也要好好吃饭。"],'
+                        '"broadcast":"根据你的清淡偏好，今天为你准备了新的首页建议。"}')
+
+        async def noop(*_args, **_kwargs):
+            return None
+
+        monkeypatch.setattr(settings, "llm_api_key", "test-key")
+        monkeypatch.setattr(settings, "home_suggestions_ai_enabled", True)
+        monkeypatch.setattr(hs, "reserve_ai_token_budget", lambda *_a, **_k: {"reservation_id": 1})
+        monkeypatch.setattr(hs, "release_ai_reservation_async", noop)
+        monkeypatch.setattr(hs, "record_ai_usage_async", noop)
+        hs._SUGGESTION_CACHE.clear()
+        result = asyncio.run(hs.build_home_suggestions_ai(session, user, client=FakeLLM()))
+        assert result["ai_generated"] is True
+        assert result["suggestions"][0]["label"] == "清淡晚餐"
+        assert result["plan_suggestions"][0]["label"] == "安排三餐"
+        assert "清淡" in result["broadcast"]
+        assert result["rotating_copy"][0].startswith("清淡")
+        assert "**" not in json_text(result)
+        assert len(calls) == 1
+        asyncio.run(hs.build_home_suggestions_ai(session, user, client=FakeLLM()))
+        assert len(calls) == 1
+        hs._SUGGESTION_CACHE.clear()
+
+
+def json_text(value) -> str:
+    import json
+
+    return json.dumps(value, ensure_ascii=False)
