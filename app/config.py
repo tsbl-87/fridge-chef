@@ -35,9 +35,12 @@ class Settings(BaseSettings):
     vision_model: str = "qwen-vl-plus"
     mock_vision: bool = False
 
+    app_env: str = "development"
+    # 逗号分隔；生产必须换成真实域名（不能含 localhost / *），本地默认只放行本机。
+    trusted_hosts: str = "127.0.0.1,localhost,testserver"
     jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
-    jwt_expire_minutes: int = 24 * 60
+    jwt_expire_minutes: int = 60
     refresh_token_expire_days: int = 30
     # 过期 token 清理间隔（秒）；0 = 只做启动时清理、不起后台循环
     token_cleanup_interval_seconds: int = 3600
@@ -110,6 +113,21 @@ class Settings(BaseSettings):
                 "JWT_SECRET 必须设置为至少 32 个字符的随机字符串；"
                 "可运行 `python -c \"import secrets; print(secrets.token_urlsafe(48))\"` 生成。"
             )
+        return self
+
+    @model_validator(mode="after")
+    def validate_production_defaults(self) -> "Settings":
+        """生产环境不允许带着本地开发默认值启动。"""
+        if self.app_env.strip().lower() not in {"production", "prod"}:
+            return self
+        if not self.auth_cookie_secure:
+            raise ValueError("生产环境必须设置 AUTH_COOKIE_SECURE=1")
+        if self.jwt_expire_minutes > 60:
+            raise ValueError("生产环境 JWT_EXPIRE_MINUTES 不能超过 60")
+        hosts = [item.strip().lower() for item in self.trusted_hosts.split(",") if item.strip()]
+        local_names = {"localhost", "127.0.0.1", "::1", "[::1]", "testserver"}
+        if not hosts or "*" in hosts or any(host in local_names for host in hosts):
+            raise ValueError("生产环境 TRUSTED_HOSTS 必须是真实域名，不能包含 localhost 或 *")
         return self
 
 
