@@ -60,9 +60,8 @@ def main():
             assert spoken[index].startswith("第 " + str(index + 1) + " 步：")
         wait_for_function(page, "document.getElementById('ttsStatus').textContent === '做完了'", timeout=3000)
         assert page.locator("#startBtn").inner_text() == "重新朗读"
-        body_text = page.locator("body").inner_text()
-        assert "我的收藏" not in body_text
-        assert page.locator("a[href='/ui/favorites']").count() == 0
+        # 新导航壳：所有登录后页面（含菜谱页）共用同一套左侧栏。
+        assert page.locator("#sharedAppNav a[href='/ui/favorites']").count() == 1
         assert page.locator("#favoriteBtn").is_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.wait_for_selector("#kitchenCue:not([hidden])")
@@ -72,7 +71,7 @@ def main():
         assert steps_box and cue_box
         assert cue_box["x"] > steps_box["x"] + steps_box["width"], "桌面端应显示左右两栏厨房工作台"
         print("PASS: entering the recipe page shows steps and auto-plays all steps by default")
-        print("PASS: My Favorites shortcut removed, favorite toggle kept")
+        print("PASS: shared left navigation is present and favorite toggle kept")
         print("PASS: desktop shows the wide kitchen workbench with the current step synced to step 3")
 
         page.screenshot(path=str(SHOTS / "recipe-autoplay.png"), full_page=True)

@@ -1,0 +1,137 @@
+/* 登录后子页的统一侧栏：桌面端与聊天首页共用同一套导航项。 */
+.app-nav-rail { display: none; }
+
+@media (min-width: 1024px) {
+  body.has-shared-nav {
+    padding-left: 248px;
+  }
+
+  body.has-shared-nav .site-header {
+    display: none;
+  }
+
+  .app-nav-rail {
+    position: fixed;
+    z-index: 20;
+    inset: 0 auto 0 0;
+    display: flex;
+    width: 248px;
+    height: 100dvh;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    padding: 24px 16px 18px;
+    border-right: 1px solid var(--line);
+    background: var(--card);
+  }
+
+  .app-nav-head {
+    padding: 0 6px 24px;
+  }
+
+  .app-nav-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .app-nav-brand strong {
+    display: block;
+    font-size: 19px;
+    letter-spacing: -0.02em;
+  }
+
+  .app-nav-brand-text span {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .app-nav-brand-text strong {
+    display: block;
+    font-size: 19px;
+    letter-spacing: -0.02em;
+  }
+
+  .app-nav-link {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    color: #2d3e32;
+    font-size: 15px;
+    line-height: 1.4;
+    text-decoration: none;
+  }
+
+  .app-nav-link:hover {
+    background: #e9f0eb;
+  }
+
+  .app-nav-link[aria-current="page"] {
+    background: var(--green-soft);
+    color: var(--green);
+    font-weight: 700;
+  }
+
+  .app-nav-more {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  .app-nav-more > summary {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    color: #2d3e32;
+    font-size: 15px;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .app-nav-more > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .app-nav-more > summary::after {
+    content: "+";
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 18px;
+  }
+
+  .app-nav-more[open] > summary::after {
+    content: "−";
+  }
+
+  .app-nav-more > summary:hover {
+    background: #e9f0eb;
+  }
+
+  .app-nav-sub {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-left: 14px;
+  }
+
+  .app-nav-sub .app-nav-link {
+    min-height: 40px;
+    padding: 6px 12px;
+    color: #4b5c50;
+    font-size: 14px;
+  }
+
+  .app-nav-foot {
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+}

@@ -34,9 +34,7 @@
   const kitchenCue = $("kitchenCue");
   const kitchenCueLabel = $("kitchenCueLabel");
   const kitchenCueText = $("kitchenCueText");
-  const kitchenReadBtn = $("kitchenReadBtn");
   const kitchenPrevBtn = $("kitchenPrevBtn");
-  const kitchenNextBtn = $("kitchenNextBtn");
 
   let steps = [];
   let stepEls = [];
@@ -320,9 +318,7 @@
     kitchenCue.hidden = false;
     kitchenCueLabel.textContent = "第 " + (index + 1) + " / " + steps.length + " 步";
     kitchenCueText.textContent = steps[index] || "";
-    kitchenPrevBtn.disabled = index <= 0;
-    kitchenNextBtn.disabled = index >= steps.length - 1;
-    kitchenReadBtn.disabled = !supportsTTS || !ttsEnabled;
+    if (kitchenPrevBtn) kitchenPrevBtn.disabled = index <= 0;
   }
 
   function goToKitchenStep(index) {
@@ -914,9 +910,7 @@
   pauseBtn.addEventListener("click", togglePause);
   nextBtn.addEventListener("click", nextStep);
   cookingStep.addEventListener("change", syncKitchenCue);
-  kitchenReadBtn.addEventListener("click", () => speakStep(selectedCookingIndex()));
   kitchenPrevBtn.addEventListener("click", () => goToKitchenStep(selectedCookingIndex() - 1));
-  kitchenNextBtn.addEventListener("click", () => goToKitchenStep(selectedCookingIndex() + 1));
   if (cookingVoiceBtn) {
     cookingVoiceBtn.addEventListener("click", toggleCookingVoice);
     updateCookingVoiceUi();

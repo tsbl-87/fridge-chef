@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>健康总览 · FridgeChef</title>
   <link rel="stylesheet" href="/static/shared.css">
+  <link rel="stylesheet" href="/static/app-nav.css">
   <link rel="stylesheet" href="/static/progress.css">
 </head>
 <body>
@@ -51,7 +52,8 @@
           <a class="ghost-button" href="/ui/profile">调整目标</a>
         </div>
 
-        <p id="progressSummary" class="progress-summary" aria-live="polite">正在计算…</p>
+        <p id="progressSummary" class="progress-summary sr-only" aria-live="polite">正在计算…</p>
+        <div id="progressMetrics" class="progress-metrics" aria-label="今日摄入与目标"></div>
 
         <div class="progress-meter-grid">
           <div class="progress-meter">
@@ -274,5 +276,6 @@
   <script src="/static/auth-session.js" defer></script>
   <script src="/static/progress.js" defer></script>
   <script src="/static/photo-meal.js" defer></script>
+  <script src="/static/app-nav.js" defer></script>
 </body>
 </html>

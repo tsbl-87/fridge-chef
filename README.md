@@ -55,6 +55,7 @@
 
 - ✅ **2026-12-19 真实模型验收通过**：使用本地 `.env` 中的 DeepSeek 官方 Key 与 `deepseek-flash`（同一 Key 同时支持文本、工具调用和图片输入），`scripts/live_ai_acceptance.py` 三项全 PASS：聊天真实用了 `get_pantry` + `recommend_recipes`；菜谱生成通过 `RecipeDraft`；识图把测试图识别为「番茄炒蛋」并给出 3 条推荐。结果见 `evaluation/results/live-ai.json`；`.env` 已 gitignore，Key 不入库。
 - ✅ 2026-12-19 安全/性能加固：JWT 密钥缺省/示例值拒绝启动 + 可撤销 token + 登录登出；登录/注册/聊天/生成/识图/联网/语音滑动窗口限流；CSP 与安全响应头、X-Request-ID 访问日志；SQLite `foreign_keys=ON` + WAL + busy_timeout；AI 工具线程池执行避免阻塞事件循环；菜谱列表 `limit/offset` 分页；数据导出/删号与设置页入口；依赖锁定、ruff、coverage 综合 85% 与语句/分支双门槛（语句≥85%、分支≥75%）。
+- ✅ 2026-12-20（全站 UI/UX 整改第一轮 / T-194）：所有登录后子页统一为与聊天首页同构的左侧栏（新对话、健康总览、减脂怎么办、我的收藏、更多工具、设置）；菜谱工作台把「现在做」里三按钮与「听步骤」合并为同一组步骤控制（开始朗读/暂停/上一步/下一步）；制定菜谱页头新增可见「生成菜谱」并修正空状态；健康总览把长句拆成 4 张指标卡；周报写清分母与日均口径并加图注；冰箱添加标题/按钮改名、日期改显式 YYYY-MM-DD 文本框。全站 12 页截图重拍；无障碍 272/272。
 - ✅ 2026-12-20（T-79 录屏备份收口）：新增可复现的 `e2e/demo_recording_smoke.py`，Playwright 录下 `/ui` → 菜谱 → 健康总览 → 冰箱 → 设置 → 返回首页的 33.7 秒 1280×800 静音演示（`docs/demo/fridgechef-walkthrough.webm`），并留一张菜谱页截图；加入 run_e2e 第 31 项，全量 E2E 31/31。
 - ✅ 2026-12-20（T-29 收口：真实本地语音 WS 端到端）：`e2e/voice_ws_real_smoke.py` 用 Windows 本机语音引擎转写 `tests/fixtures/voice_zh.wav` 为「今天吃什么」，经真实 `/ws/voice` 音频帧返回 transcript + recipe reply，无 stub；全量 E2E 30/30。
 - ✅ 2026-12-20（本地菜谱问答检索金标 / T-191）：`evaluation/retrieval_eval.py` 对 49 道内置菜谱 × 4 种问法检查 top1（196/196 命中），并验证 20 条无关/英文虚构查询全部拒答；结果 `evaluation/results/retrieval.json`，新增回归测试。不代表真实语音识别、LLM 生成或视觉质量。

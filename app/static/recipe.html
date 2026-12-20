@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>菜谱详情 · FridgeChef</title>
   <link rel="stylesheet" href="/static/shared.css">
+  <link rel="stylesheet" href="/static/app-nav.css">
   <link rel="stylesheet" href="/static/recipe.css">
 </head>
 <body>
@@ -59,22 +60,14 @@
             <h2 id="kitchenCueHeading">现在做</h2>
             <p id="kitchenCueLabel" class="kitchen-cue-label"></p>
             <p id="kitchenCueText" class="kitchen-cue-text"></p>
-            <div class="kitchen-cue-actions">
-              <button id="kitchenReadBtn" class="primary-button kitchen-cue-button" type="button">朗读这一步</button>
-              <button id="kitchenPrevBtn" class="ghost-button kitchen-cue-button" type="button">上一步</button>
-              <button id="kitchenNextBtn" class="ghost-button kitchen-cue-button" type="button">下一步</button>
-            </div>
-            <p class="kitchen-cue-hint">边切菜边听；要问就直接点下面的大按钮。</p>
-          </section>
-
-          <section class="tts-panel" aria-labelledby="ttsHeading">
-            <h2 id="ttsHeading">听步骤</h2>
-            <div class="tts-controls">
+            <div class="tts-controls kitchen-cue-actions" aria-label="步骤控制">
               <button id="startBtn" class="primary-button" type="button">开始朗读</button>
               <button id="pauseBtn" class="ghost-button" type="button" disabled>暂停</button>
+              <button id="kitchenPrevBtn" class="ghost-button" type="button">上一步</button>
               <button id="nextBtn" class="ghost-button" type="button" disabled>下一步</button>
             </div>
             <p id="ttsStatus" class="voice-status" role="status" aria-live="polite"></p>
+            <p class="kitchen-cue-hint">边切菜边听；要问就直接点下面的大按钮。</p>
           </section>
 
           <section class="cooking-panel" aria-labelledby="cookingHeading">
@@ -135,5 +128,6 @@
   <script src="/static/recipe-rating.js" defer></script>
   <script src="/static/recipe-shopping.js" defer></script>
   <script src="/static/cook-history.js" defer></script>
+  <script src="/static/app-nav.js" defer></script>
 </body>
 </html>

@@ -672,3 +672,44 @@
   margin-top: 0;
   padding: 8px 14px;
 }
+
+.progress-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 20px;
+}
+
+.progress-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #f8fbf8;
+}
+
+.progress-metric-label {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.progress-metric-value {
+  color: var(--ink);
+  font-size: 1.28rem;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.progress-metric-note {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+@media (max-width: 760px) {
+  .progress-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

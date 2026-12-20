@@ -15,6 +15,7 @@
   const servingsInput = $("servingsInput");
   const cuisineInput = $("cuisineInput");
   const generateBtn = $("generateBtn");
+  const generateTopBtn = $("generateTopBtn");
   const generateStatus = $("generateStatus");
   const previewEmpty = $("previewEmpty");
   const recipeEditor = $("recipeEditor");
@@ -385,6 +386,7 @@
     }
 
     generateBtn.disabled = true;
+    if (generateTopBtn) generateTopBtn.disabled = true;
     const originalLabel = generateBtn.textContent;
     generateBtn.textContent = "正在写菜谱…";
     setStatus(generateStatus, "正在按这些食材写一份菜谱，请稍等。", "");
@@ -406,6 +408,7 @@
       setStatus(generateStatus, error.message || "生成失败，请重试。", "error");
     } finally {
       generateBtn.disabled = false;
+      if (generateTopBtn) generateTopBtn.disabled = false;
       generateBtn.textContent = originalLabel;
     }
   });

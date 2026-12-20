@@ -207,6 +207,39 @@
       progressSummary.textContent = summary + "。";
     }
 
+    const metrics = $("progressMetrics");
+    if (metrics) {
+      const remaining = (value, unit) => value >= 0
+        ? formatNumber(value) + " " + unit
+        : "已超出 " + formatNumber(Math.abs(value)) + " " + unit;
+      const items = [
+        ["已摄入热量", formatNumber(calories.consumed) + " kcal",
+          hasCalorieTarget ? "目标 " + formatNumber(calories.target) + " kcal" : "还没有目标"],
+        ["还可摄入热量", hasCalorieTarget ? remaining(calories.remaining, "kcal") : "—",
+          hasCalorieTarget ? "剩余额度" : "先补健身档案"],
+        ["已摄入蛋白质", formatNumber(protein.consumed) + " g",
+          hasProteinTarget ? "目标 " + formatNumber(protein.target) + " g" : "还没有目标"],
+        ["还可摄入蛋白质", hasProteinTarget ? remaining(protein.remaining, "g") : "—",
+          hasProteinTarget ? "剩余额度" : "先补健身档案"],
+      ];
+      metrics.replaceChildren();
+      for (const [label, value, note] of items) {
+        const card = document.createElement("div");
+        card.className = "progress-metric";
+        const name = document.createElement("span");
+        name.className = "progress-metric-label";
+        name.textContent = label;
+        const number = document.createElement("strong");
+        number.className = "progress-metric-value";
+        number.textContent = value;
+        const hint = document.createElement("span");
+        hint.className = "progress-metric-note";
+        hint.textContent = note;
+        card.append(name, number, hint);
+        metrics.appendChild(card);
+      }
+    }
+
     setMeter({
       value: calories.consumed,
       target: calories.target,

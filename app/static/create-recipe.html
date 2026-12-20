@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>制定菜谱 · FridgeChef</title>
   <link rel="stylesheet" href="/static/shared.css">
+  <link rel="stylesheet" href="/static/app-nav.css">
   <link rel="stylesheet" href="/static/recipes.css">
 </head>
 <body>
@@ -28,6 +29,9 @@
       <p class="section-kicker">制定菜谱</p>
       <h1>把想吃的，写成一道菜</h1>
       <p class="recipe-lede">勾上冰箱里有的，再写下想吃的。生成后可以先改用料、步骤和营养，满意了再收进「我的菜谱」。</p>
+      <div class="recipe-top-action">
+        <button id="generateTopBtn" class="primary-button" type="submit" form="ingredientForm">生成菜谱</button>
+      </div>
     </header>
 
     <p id="createLoading" class="paper-card recipe-state" role="status">正在读取冰箱食材…</p>
@@ -108,7 +112,7 @@
           <p class="section-kicker">第二步 预览</p>
           <h2 id="previewEmptyTitle">生成后，菜谱会出现在这里</h2>
           <p>菜名、用料、步骤和每份营养估算都能改，保存之前会先让你看一遍。</p>
-          <p class="preview-empty-note">点左边的「生成菜谱」开始。</p>
+          <p class="preview-empty-note">填好左侧的食材和条件后，点上方或下方的「生成菜谱」开始。</p>
         </section>
 
         <section id="recipeEditor" class="paper-card editor-card" aria-labelledby="editorTitle" hidden>
@@ -224,5 +228,6 @@
   <script src="/static/auth-session.js" defer></script>
   <script src="/static/create-recipe.js" defer></script>
   <script src="/static/create-recipe-image.js" defer></script>
+  <script src="/static/app-nav.js" defer></script>
 </body>
 </html>

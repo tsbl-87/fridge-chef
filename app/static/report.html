@@ -5,11 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>周报 · FridgeChef</title>
   <link rel="stylesheet" href="/static/shared.css">
+  <link rel="stylesheet" href="/static/app-nav.css">
   <link rel="stylesheet" href="/static/progress.css">
   <style>
     .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 16px 0; }
     .report-stat { border: 1px solid var(--line, #d9ded5); border-radius: 12px; padding: 12px; }
     .report-stat strong { display: block; font-size: 1.4rem; margin-top: 4px; }
+    .report-stat-note { display: block; margin-top: 4px; color: var(--muted, #5a685e); font-size: 12px; line-height: 1.45; }
+    .report-chart-note { margin: 8px 0 0; color: var(--muted, #5a685e); font-size: 12px; line-height: 1.6; }
     .report-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
     .report-table th, .report-table td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--line, #e5e8e2); }
     .report-table td:not(:first-child), .report-table th:not(:first-child) { text-align: right; }
@@ -56,10 +59,10 @@
       <section class="paper-card" aria-labelledby="reportSummaryHeading">
         <h2 id="reportSummaryHeading">本周概览</h2>
         <div class="report-grid">
-          <div class="report-stat"><span>记录天数</span><strong id="reportDays">—</strong></div>
-          <div class="report-stat"><span>日均热量</span><strong id="reportCalories">—</strong></div>
-          <div class="report-stat"><span>日均蛋白质</span><strong id="reportProtein">—</strong></div>
-          <div class="report-stat"><span>体重变化</span><strong id="reportWeightChange">—</strong></div>
+          <div class="report-stat"><span>记录天数</span><strong id="reportDays">—</strong><small class="report-stat-note">本周共 7 天</small></div>
+          <div class="report-stat"><span>日均热量</span><strong id="reportCalories">—</strong><small class="report-stat-note">按有记录日均值</small></div>
+          <div class="report-stat"><span>日均蛋白质</span><strong id="reportProtein">—</strong><small class="report-stat-note">按有记录日均值</small></div>
+          <div class="report-stat"><span>体重变化</span><strong id="reportWeightChange">—</strong><small class="report-stat-note">本周首尾称重差</small></div>
         </div>
         <p id="reportTopDish"></p>
         <div id="reportWeightChartWrap" hidden>
@@ -79,6 +82,7 @@
             <g id="reportWeightPoints" aria-hidden="true"></g>
             <g id="reportWeightLabels" aria-hidden="true"></g>
           </svg>
+          <p class="report-chart-note">仅显示本周有称重记录的日期；未称重的日期没有数据点，不补造数值。</p>
         </div>
       </section>
 
@@ -116,5 +120,6 @@
   <script src="/static/online-gate.js" defer></script>
   <script src="/static/auth-session.js" defer></script>
   <script src="/static/report.js" defer></script>
+  <script src="/static/app-nav.js" defer></script>
 </body>
 </html>
