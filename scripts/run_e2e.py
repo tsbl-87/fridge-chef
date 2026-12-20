@@ -51,6 +51,7 @@ TESTS = [
     "voice_ws_ui_smoke.py",
     "step_images_smoke.py",
     "voice_ws_real_smoke.py",
+    "demo_recording_smoke.py",
 ]
 
 
