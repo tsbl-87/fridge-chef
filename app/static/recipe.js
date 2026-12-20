@@ -169,6 +169,7 @@
     }
 
     steps = Array.isArray(recipe.steps) ? recipe.steps : [];
+    const stepImages = Array.isArray(recipe.step_images) ? recipe.step_images : [];
     stepsList.textContent = "";
     stepEls = [];
     steps.forEach((step, index) => {
@@ -182,6 +183,19 @@
       text.textContent = step;
       li.appendChild(number);
       li.appendChild(text);
+      const imageUrl = typeof stepImages[index] === "string" ? stepImages[index].trim() : "";
+      if (imageUrl.startsWith("/static/") || imageUrl.startsWith("https://")) {
+        const figure = document.createElement("figure");
+        figure.className = "step-figure";
+        const image = document.createElement("img");
+        image.src = imageUrl;
+        image.alt = "第 " + (index + 1) + " 步图解";
+        image.loading = "lazy";
+        image.decoding = "async";
+        figure.appendChild(image);
+        li.classList.add("has-step-image");
+        li.appendChild(figure);
+      }
       stepsList.appendChild(li);
       stepEls.push(li);
     });

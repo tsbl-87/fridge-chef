@@ -170,6 +170,26 @@
   font-weight: 700;
 }
 
+.step-item.has-step-image {
+  flex-wrap: wrap;
+}
+
+.step-figure {
+  flex: 0 0 100%;
+  margin: 4px 0 0;
+  padding-left: 1.8em;
+}
+
+.step-figure img {
+  display: block;
+  width: 100%;
+  max-width: 460px;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+
 .tts-panel {
   margin-top: 26px;
   padding-top: 20px;

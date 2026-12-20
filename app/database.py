@@ -16,8 +16,13 @@ from app.config import settings
 
 # 与 migrations/versions/ 下的 revision 对应。
 ALEMBIC_BASELINE_REVISION = "0001_baseline"
-ALEMBIC_HEAD_REVISION = "0004_ai_quota_reservation"
-ALEMBIC_PRIOR_REVISIONS = {ALEMBIC_BASELINE_REVISION, "0002_audit_event", "0003_adaptive_tdee"}
+ALEMBIC_HEAD_REVISION = "0005_step_images"
+ALEMBIC_PRIOR_REVISIONS = {
+    ALEMBIC_BASELINE_REVISION,
+    "0002_audit_event",
+    "0003_adaptive_tdee",
+    "0004_ai_quota_reservation",
+}
 
 
 def normalize_database_url(url: str) -> str:
@@ -204,6 +209,13 @@ def _migrate_sqlite(target_engine: Engine) -> None:
         if "favorite_groups" not in columns:
             conn.exec_driver_sql(
                 "ALTER TABLE user ADD COLUMN favorite_groups JSON DEFAULT '[]'"
+            )
+        recipe_columns = {
+            row[1] for row in conn.exec_driver_sql("PRAGMA table_info(recipe)").fetchall()
+        }
+        if "step_images" not in recipe_columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE recipe ADD COLUMN step_images JSON DEFAULT '[]'"
             )
         rows = conn.execute(
             text(

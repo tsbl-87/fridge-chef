@@ -96,6 +96,7 @@ class RecipeDraft(BaseModel):
     description: str = Field(default="", max_length=200)
     ingredients: list[RecipeIngredientDraft] = Field(min_length=2, max_length=30)
     steps: list[str] = Field(min_length=3, max_length=30)
+    step_images: list[str] = Field(default_factory=list, max_length=30)
     time_minutes: int = Field(ge=5, le=180)
     difficulty: Literal["easy", "medium"]
     servings: int = Field(ge=1, le=10)
@@ -122,6 +123,22 @@ class RecipeDraft(BaseModel):
                 raise ValueError("步骤不能为空")
             if len(text) > 80:
                 raise ValueError("每步不超过 80 字")
+            cleaned.append(text)
+        return cleaned
+
+    @field_validator("step_images")
+    @classmethod
+    def clean_step_images(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for raw in value or []:
+            text = str(raw).strip()
+            if not text:
+                cleaned.append("")
+                continue
+            if not (text.startswith("/static/") or text.startswith("https://")):
+                raise ValueError("步骤图只能是 /static/ 路径或 https 链接")
+            if len(text) > 500:
+                raise ValueError("步骤图地址过长")
             cleaned.append(text)
         return cleaned
 

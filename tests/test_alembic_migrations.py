@@ -54,7 +54,8 @@ def test_single_head_and_baseline_chain() -> None:
     assert baseline.down_revision is None
     assert script.get_revision("0002_audit_event").down_revision == ALEMBIC_BASELINE_REVISION
     assert script.get_revision("0003_adaptive_tdee").down_revision == "0002_audit_event"
-    assert head.down_revision == "0003_adaptive_tdee"
+    assert script.get_revision("0004_ai_quota_reservation").down_revision == "0003_adaptive_tdee"
+    assert head.down_revision == "0004_ai_quota_reservation"
     revisions = [revision.revision for revision in script.walk_revisions("base", "heads")]
     assert revisions[-1] == ALEMBIC_BASELINE_REVISION
     assert ALEMBIC_HEAD_REVISION in revisions
@@ -165,6 +166,22 @@ def test_init_db_upgrades_0003_with_quota_tables(tmp_path, monkeypatch) -> None:
     init_db(engine)
     tables = set(inspect(engine).get_table_names())
     assert "ai_quota_reservation" in tables and "ai_quota_lock" in tables
+    assert "step_images" in {column["name"] for column in inspect(engine).get_columns("recipe")}
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
+            ALEMBIC_HEAD_REVISION
+        )
+    engine.dispose()
+
+
+def test_init_db_upgrades_0004_with_step_images(tmp_path, monkeypatch) -> None:
+    url = "sqlite:///" + (tmp_path / "old-step-images.db").as_posix()
+    monkeypatch.setenv("ALEMBIC_DATABASE_URL", url)
+    command.upgrade(_config(), "0004_ai_quota_reservation")
+    engine = make_engine(url)
+    assert "step_images" not in {column["name"] for column in inspect(engine).get_columns("recipe")}
+    init_db(engine)
+    assert "step_images" in {column["name"] for column in inspect(engine).get_columns("recipe")}
     with engine.connect() as conn:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
             ALEMBIC_HEAD_REVISION

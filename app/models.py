@@ -70,6 +70,8 @@ class Recipe(SQLModel, table=True):
     description: str = ""
     ingredients: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
     steps: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    # 与 steps 按下标对应的可选步骤图 URL（/static/ 或 https）；空字符串 = 该步无图。
+    step_images: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     time_minutes: int = 30
     difficulty: str = "easy"  # easy / medium
     tags: list[str] = Field(default_factory=list, sa_column=Column(JSON))

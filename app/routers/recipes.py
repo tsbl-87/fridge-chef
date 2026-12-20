@@ -760,7 +760,7 @@ def cooking_ask_endpoint(
 
 
 _DRAFT_FIELDS = (
-    "title", "description", "ingredients", "steps", "time_minutes", "difficulty",
+    "title", "description", "ingredients", "steps", "step_images", "time_minutes", "difficulty",
     "servings", "calories_kcal", "protein_g", "carbs_g", "fat_g", "goal_tags",
     "cuisine", "meal_scenes",
 )
