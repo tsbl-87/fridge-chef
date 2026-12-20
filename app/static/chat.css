@@ -3,7 +3,7 @@
   --surface: #f8faf7;
   --surface-strong: #eff4ef;
   --ink: #152219;
-  --muted: #5a685e;
+  --muted: #46574c;
   --line: #e3eae4;
   --control: #7e8f82;
   --green: #1d6b43;
@@ -489,7 +489,7 @@ p {
 .field-hint {
   margin: 0 0 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .form-message {
@@ -574,6 +574,9 @@ p {
   background: #fff;
   color: #17261b;
   box-shadow: 0 1px 3px rgba(19, 43, 26, 0.12);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .recommendation-rotator {
@@ -680,7 +683,7 @@ p {
 .message-role {
   margin-bottom: 3px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -1228,7 +1231,7 @@ p {
   }
 
   .disclaimer {
-    font-size: 12px;
+    font-size: 13px;
   }
 }
 
