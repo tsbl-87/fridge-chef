@@ -39,10 +39,11 @@ def test_profile_page_and_controls() -> None:
     assert client.get("/static/profile.css").status_code == 200
 
 
-def test_chat_links_to_profile_page() -> None:
+def test_chat_more_tools_profile_link_removed_but_page_still_served() -> None:
     html = client.get("/ui").text
-    assert 'href="/ui/profile"' in html
-    assert "健身档案" in html
+    assert 'href="/ui/profile"' not in html
+    assert "更多工具" not in html
+    assert client.get("/ui/profile").status_code == 200
     assert 'data-prompt="我要选择健身目标"' in html
     assert 'data-prompt="我要切换到医疗健康模式"' in html
 

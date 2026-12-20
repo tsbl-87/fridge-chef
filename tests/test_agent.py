@@ -335,3 +335,31 @@ def test_fallback_medical_health_mode() -> None:
     assert "已保存健身目标" in back["text"]
     assert user.profile_direction == "fitness"
     assert user.fitness_goals == ["gain_muscle", "body_recomp"]
+
+def test_fitness_mode_without_goal_appends_followup_only_at_end() -> None:
+    from app.services import fitness as fitness_service
+
+    session, user = _ctx()
+    fitness_service.apply_profile_direction(user, "fitness")
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    assert user.fitness_goals == [] and fitness_service.profile_direction(user) == "fitness"
+    llm = FakeLLM([FakeStream(texts=["番茄炒蛋是不错的选择。"])])
+    events = anyio.run(
+        lambda: _collect(run_agent("今天吃什么？", current_user=user, session=session, client=llm))
+    )
+    texts = [event["text"] for event in events if event["type"] == "text"]
+    assert texts[0] == "番茄炒蛋是不错的选择。"
+    assert texts[-1].strip() == agent_module.FITNESS_GOAL_FOLLOWUP
+    assert "健身模式" in texts[-1]
+
+    user.fitness_goals = ["lose_fat"]
+    user.goal = "lose_fat"
+    session.add(user)
+    session.commit()
+    llm2 = FakeLLM([FakeStream(texts=["好的。"])])
+    events2 = anyio.run(
+        lambda: _collect(run_agent("今天吃什么？", current_user=user, session=session, client=llm2))
+    )
+    assert all(agent_module.FITNESS_GOAL_FOLLOWUP not in e.get("text", "") for e in events2)

@@ -165,10 +165,12 @@ def selected_fitness_goals(user: User) -> list[str]:
 
 
 def profile_direction(user: User) -> str:
-    """医疗模式必须显式记住；健身 / 健康饮食可由已选目标推导。"""
+    """切换即可进入所选方向；健身模式允许先不选子目标，由后续对话再补。"""
     stored = getattr(user, "profile_direction", None)
     if stored == "medical":
         return "medical"
+    if stored == "fitness":
+        return "fitness"
     if selected_fitness_goals(user):
         return "fitness"
     return "healthy"
@@ -230,8 +232,6 @@ def apply_profile_direction(
         user.goal = "maintain"
     else:
         goals, primary = normalize_goal_choice(fitness_goals, primary_goal)
-        if not goals:
-            raise ValueError("健身模式至少要选一个健身目标")
         user.fitness_goals = goals
         user.goal = primary
     user.profile_direction = direction

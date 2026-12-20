@@ -69,19 +69,16 @@ def main() -> None:
 
         tab_to(page, ".mode-tab[data-direction='fitness']")
         page.keyboard.press("Enter")
-        page.wait_for_selector("#fitnessGoalDialog[open]")
-        page.locator("#fitnessGoalDialog input[value='lose_fat']").check()
-        page.select_option("#fitnessPrimaryGoal", "lose_fat")
-        page.focus("#fitnessGoalSave")
-        page.keyboard.press("Enter")
         wait_for_function(
             page,
             "document.querySelector('.mode-tab[data-direction=fitness]').getAttribute('aria-pressed') === 'true'",
         )
-        assert api("GET", "/api/profile/direction", token=token)["direction"] == "fitness"
+        state = api("GET", "/api/profile/direction", token=token)
+        assert state["direction"] == "fitness" and state["fitness_goals"] == []
         assert page.locator(".message-row").count() == 0
+        assert page.locator("dialog").count() == 0
         assert not errors, errors
-        print("PASS keyboard direction flow: fitness tab Enter -> goal dialog -> save -> active fitness, no chat message")
+        print("PASS keyboard direction flow: fitness tab Enter switches directly, no dialog or chat message")
         browser.close()
 
 

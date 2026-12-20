@@ -175,28 +175,6 @@
           <p id="chatStatus" class="sr-only" role="status"></p>
         </section>
 
-        <dialog id="fitnessGoalDialog" class="fitness-goal-dialog" aria-labelledby="fitnessGoalDialogTitle" aria-describedby="fitnessGoalDialogHint">
-          <form id="fitnessGoalForm" method="dialog">
-            <h2 id="fitnessGoalDialogTitle">选择健身目标</h2>
-            <p id="fitnessGoalDialogHint">可多选；主目标用来计算热量和蛋白质。</p>
-            <div class="fitness-goal-options" role="group" aria-label="健身子目标">
-              <label><input type="checkbox" name="fitnessGoal" value="gain_muscle"><span>增肌</span></label>
-              <label><input type="checkbox" name="fitnessGoal" value="gain_weight"><span>增重</span></label>
-              <label><input type="checkbox" name="fitnessGoal" value="lose_fat"><span>减脂</span></label>
-              <label><input type="checkbox" name="fitnessGoal" value="lose_weight"><span>减肥</span></label>
-              <label><input type="checkbox" name="fitnessGoal" value="body_recomp"><span>塑形</span></label>
-            </div>
-            <div class="fitness-goal-primary">
-              <label for="fitnessPrimaryGoal">主目标</label>
-              <select id="fitnessPrimaryGoal" name="primary_goal"></select>
-            </div>
-            <p id="fitnessGoalStatus" class="form-status" role="status" aria-live="polite"></p>
-            <div class="fitness-goal-actions">
-              <button id="fitnessGoalCancel" class="ghost-button" type="button">取消</button>
-              <button id="fitnessGoalSave" class="primary-button" type="submit">保存并切换</button>
-            </div>
-          </form>
-        </dialog>
       </main>
     </div>
   </div>

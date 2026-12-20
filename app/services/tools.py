@@ -590,7 +590,9 @@ def get_fitness_profile(
         return {
             "profile": None,
             "targets": None,
-            "message": "还没填健身档案。先在健身档案页填身体数据，或在对话里设置方向。",
+            "direction": fitness_service.profile_direction(current_user),
+            "fitness_goals": fitness_service.selected_fitness_goals(current_user),
+            "message": "还没填全身体档案，暂时算不出热量；方向以 direction 为准，健身模式可先不选子目标。",
         }
     return {"profile": profile, "targets": targets}
 

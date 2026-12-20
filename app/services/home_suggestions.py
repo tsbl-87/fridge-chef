@@ -24,7 +24,7 @@ from app.services.ai_usage import (
     release_ai_reservation_async,
     reserve_ai_token_budget,
 )
-from app.services.fitness import GOAL_LABELS
+from app.services.fitness import GOAL_LABELS, selected_fitness_goals
 from app.services.llm import LLMClient, LLMError, LLMNotConfigured
 
 
@@ -42,7 +42,7 @@ def build_home_suggestions(session: Session, user: User) -> dict[str, Any]:
     )
     direction = getattr(user, "profile_direction", "healthy") or "healthy"
     goal = getattr(user, "goal", None) or ""
-    goal_label = GOAL_LABELS.get(goal, "") if direction == "fitness" else ""
+    goal_label = GOAL_LABELS.get(goal, "") if direction == "fitness" and selected_fitness_goals(user) else ""
     protein_target = getattr(user, "protein_target_g", None) or 0
 
     if pantry_count:
@@ -151,7 +151,7 @@ def _personal_context(session: Session, user: User) -> dict[str, Any]:
     return {
         "direction": {"fitness": "健身", "healthy": "普通", "medical": "医疗健康"}.get(direction, "普通"),
         "fitness_goals": goals,
-        "primary_goal": GOAL_LABELS.get(getattr(user, "goal", "") or "", ""),
+        "primary_goal": GOAL_LABELS.get(getattr(user, "goal", "") or "", "") if goals else "",
         "taste_prefs": list(getattr(user, "taste_prefs", None) or [])[:8],
         "dietary_restrictions": list(getattr(user, "dietary_restrictions", None) or [])[:8],
         "allergens": list(getattr(user, "allergens", None) or [])[:8],

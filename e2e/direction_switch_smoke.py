@@ -37,7 +37,9 @@ def main() -> None:
         context = browser.new_context(viewport={"width": 1366, "height": 900})
         page = context.new_page()
         errors: list[str] = []
+        dialogs: list[str] = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.on("dialog", lambda dialog: (dialogs.append(dialog.message), dialog.dismiss()))
         page.add_init_script("localStorage.setItem('fridgechef_token', %r);" % token)
         page.goto(BASE + "/ui", wait_until="networkidle")
         page.wait_for_selector("#chatPanel:not([hidden])")
@@ -49,17 +51,13 @@ def main() -> None:
 
         page.locator(".mode-tab[data-direction='fitness']").focus()
         page.keyboard.press("Enter")
-        page.wait_for_selector("#fitnessGoalDialog[open]")
-        assert page.locator(".message-row").count() == 0
-        assert api("GET", "/api/profile/direction", token=token)["direction"] == "healthy"
-        page.locator("#fitnessGoalDialog input[value='lose_fat']").check()
-        page.select_option("#fitnessPrimaryGoal", "lose_fat")
-        page.click("#fitnessGoalSave")
         wait_for_function(page, "document.querySelector('.mode-tab[data-direction=fitness]').getAttribute('aria-pressed') === 'true'")
-        assert api("GET", "/api/profile/direction", token=token)["direction"] == "fitness"
+        state = api("GET", "/api/profile/direction", token=token)
+        assert state["direction"] == "fitness" and state["fitness_goals"] == []
         assert page.locator(".message-row").count() == 0
-        wait_for_function(page, "document.getElementById('quickPrompts').innerText.includes('减脂怎么吃')")
-        print("PASS fitness tab opens goal dialog; saving switches mode + dynamic quick prompts, no chat message")
+        assert page.locator("dialog").count() == 0 and not dialogs
+        wait_for_function(page, "document.getElementById('modeStatus').innerText.includes('已切换到健身模式')")
+        print("PASS fitness tab switches directly with no dialog and no chat message; goals stay empty for later")
 
         page.locator(".mode-tab[data-direction='healthy']").focus()
         page.keyboard.press("Space")
@@ -68,11 +66,11 @@ def main() -> None:
         assert page.locator(".message-row").count() == 0
         wait_for_function(page, "document.getElementById('quickPrompts').innerText.includes('营养建议')")
 
-        page.once("dialog", lambda dialog: dialog.accept())
         page.click(".mode-tab[data-direction='medical']")
         wait_for_function(page, "document.querySelector('.mode-tab[data-direction=medical]').getAttribute('aria-pressed') === 'true'")
         assert api("GET", "/api/profile/direction", token=token)["direction"] == "medical"
         assert page.locator(".message-row").count() == 0
+        assert not dialogs
         wait_for_function(page, "document.getElementById('quickPrompts').innerText.includes('清淡怎么吃')")
         assert not errors, errors
         print("PASS healthy/medical switch through API with keyboard activation; no chat messages; advice refreshes")

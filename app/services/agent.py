@@ -29,6 +29,21 @@ from app.services.recipe_engine import recommend_recipes
 from app.services.tools import TOOLS, execute_tool, tool_result_to_json
 
 MAX_TOOL_ROUNDS = 3
+FITNESS_GOAL_FOLLOWUP = (
+    "最后想确认一下：你已经在健身模式，想以增肌、增重、减脂、减肥还是塑形为目标？"
+    "可以多选，也告诉我哪个是主目标，我再帮你把每日热量和蛋白质目标算准。"
+)
+
+
+def _needs_fitness_goal_followup(engine: Any, user_id: int) -> bool:
+    """已切到健身模式但还没选子目标时，在正常回答最后补一句询问。"""
+    with Session(engine) as db:
+        user = db.get(User, user_id)
+        return (
+            user is not None
+            and fitness_service.profile_direction(user) == "fitness"
+            and not fitness_service.selected_fitness_goals(user)
+        )
 
 _WEB_TRIGGER_WORDS = (
     "联网", "搜索", "搜一下", "查一下", "查一查", "最新", "实时", "新闻",
@@ -163,6 +178,8 @@ def _fitness_goal_prompt(current_user: User) -> str:
             "现在选的是健身：" + "、".join(fitness_service.GOAL_LABELS[g] for g in goals)
             + "；主目标 " + fitness_service.GOAL_LABELS.get(current_user.goal or "maintain", "保持")
         )
+    elif direction == "fitness":
+        current = "现在是健身模式，还没选具体健身目标。"
     else:
         current = "现在是普通模式，按维持热量吃"
     return "\n".join([
@@ -677,6 +694,14 @@ async def run_agent(
         *((history or [])[-10:]),
         {"role": "user", "content": message},
     ]
+    if (
+        fitness_service.profile_direction(current_user) == "fitness"
+        and not fitness_service.selected_fitness_goals(current_user)
+    ):
+        messages[0]["content"] += (
+            "\n\n当前用户已经选择健身模式，但还没选健身子目标。先直接回答用户现在问的事，"
+            "不要在开头反问方向或目标；系统会在回答末尾追加一句目标询问。"
+        )
 
     try:
         for _round in range(MAX_TOOL_ROUNDS):
@@ -724,6 +749,8 @@ async def run_agent(
                     )
                 )
                 yield {"type": "text", "text": fallback["text"]}
+                if _needs_fitness_goal_followup(engine, user_id):
+                    yield {"type": "text", "text": "\n\n" + FITNESS_GOAL_FOLLOWUP}
                 yield {
                     "type": "done",
                     "finish_reason": "fallback",
@@ -804,6 +831,8 @@ async def run_agent(
                 and not "".join(text_parts).rstrip().endswith(exercise_engine.SCENE_PROMPT)
             ):
                 yield {"type": "text", "text": "\n\n" + exercise_engine.SCENE_PROMPT}
+            if _needs_fitness_goal_followup(engine, user_id):
+                yield {"type": "text", "text": "\n\n" + FITNESS_GOAL_FOLLOWUP}
             yield {"type": "done", "finish_reason": stream.finish_reason or "stop"}
             return
 

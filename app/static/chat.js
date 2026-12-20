@@ -39,16 +39,6 @@
   const appSidebar = $("appSidebar");
   const directionTabs = Array.from(document.querySelectorAll("[data-direction]"));
   const modeStatus = $("modeStatus");
-  const fitnessGoalDialog = $("fitnessGoalDialog");
-  const fitnessGoalForm = $("fitnessGoalForm");
-  const fitnessGoalStatus = $("fitnessGoalStatus");
-  const fitnessGoalCancel = $("fitnessGoalCancel");
-  const fitnessGoalSave = $("fitnessGoalSave");
-  const fitnessPrimaryGoal = $("fitnessPrimaryGoal");
-  const fitnessGoalCheckboxes = Array.from(document.querySelectorAll('input[name="fitnessGoal"]'));
-  const FITNESS_GOAL_LABELS = {
-    gain_muscle: "增肌", gain_weight: "增重", lose_fat: "减脂", lose_weight: "减肥", body_recomp: "塑形",
-  };
   const DIRECTION_LABELS = { fitness: "健身", healthy: "普通", medical: "医疗健康" };
 
   let mode = "login";
@@ -70,10 +60,6 @@
   let speakingUtterance = null;
   let speakingBubble = null;
   let currentDirection = "healthy";
-  let currentFitnessGoals = [];
-  let currentPrimaryGoal = null;
-  let lastFitnessGoals = [];
-  let lastPrimaryGoal = null;
   let directionSwitching = false;
   let suggestionState = "loading";
   let suggestionSets = { chat: [], plan: [] };
@@ -1421,61 +1407,23 @@
       if (!response.ok) return;
       const data = await response.json();
       if (data.direction) setDirectionTabs(data.direction);
-      currentFitnessGoals = Array.isArray(data.fitness_goals) ? data.fitness_goals : [];
-      currentPrimaryGoal = data.primary_goal || null;
     } catch (_error) {
       // 方向加载失败时保持默认，不打断聊天。
     }
   }
 
-  function updateFitnessPrimaryOptions() {
-    const previous = fitnessPrimaryGoal.value || lastPrimaryGoal;
-    const checked = fitnessGoalCheckboxes.filter((box) => box.checked);
-    fitnessPrimaryGoal.replaceChildren();
-    for (const box of checked) {
-      const option = document.createElement("option");
-      option.value = box.value;
-      option.textContent = FITNESS_GOAL_LABELS[box.value] || box.value;
-      fitnessPrimaryGoal.appendChild(option);
-    }
-    if (checked.some((box) => box.value === previous)) fitnessPrimaryGoal.value = previous;
-  }
-
-  function openFitnessGoalDialog() {
-    for (const box of fitnessGoalCheckboxes) {
-      box.checked = (currentFitnessGoals.length ? currentFitnessGoals : lastFitnessGoals).includes(box.value);
-    }
-    updateFitnessPrimaryOptions();
-    if (currentPrimaryGoal) fitnessPrimaryGoal.value = currentPrimaryGoal;
-    else if (lastPrimaryGoal) fitnessPrimaryGoal.value = lastPrimaryGoal;
-    fitnessGoalStatus.textContent = "";
-    if (typeof fitnessGoalDialog.showModal === "function") fitnessGoalDialog.showModal();
-    else fitnessGoalDialog.setAttribute("open", "");
-  }
-
-  async function changeDirection(direction, goals = null, primaryGoal = null) {
+  async function changeDirection(direction) {
     if (directionSwitching) return { ok: false, message: "正在切换，请稍等。" };
     directionSwitching = true;
-    const body = { direction };
-    if (direction === "fitness") {
-      body.fitness_goals = goals || [];
-      body.primary_goal = primaryGoal || (goals && goals[0]) || null;
-    }
     try {
       const response = await fetch("/api/profile/direction", {
         method: "POST",
         headers: { ...authHeaders(), "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ direction }),
       });
       const data = await readJson(response);
       if (!response.ok) throw new Error(errorText(data));
       setDirectionTabs(data.direction);
-      currentFitnessGoals = Array.isArray(data.fitness_goals) ? data.fitness_goals : [];
-      currentPrimaryGoal = data.primary_goal || null;
-      if (direction === "fitness") {
-        lastFitnessGoals = [...currentFitnessGoals];
-        lastPrimaryGoal = currentPrimaryGoal;
-      }
       if (modeStatus) modeStatus.textContent = "已切换到" + DIRECTION_LABELS[data.direction] + "模式。";
       void loadHomeSuggestions();
       return { ok: true };
@@ -1490,46 +1438,14 @@
 
   async function chooseDirection(nextDirection) {
     if (!DIRECTION_LABELS[nextDirection] || directionSwitching) return;
-    if (nextDirection === currentDirection) {
-      if (nextDirection === "fitness") openFitnessGoalDialog();
-      return;
-    }
-    if (nextDirection === "medical" && !window.confirm("切换到医疗健康模式？这里只做健康信息参考，不诊断、不开药。")) return;
-    if (nextDirection === "fitness") {
-      if (currentFitnessGoals.length) await changeDirection("fitness", currentFitnessGoals, currentPrimaryGoal || currentFitnessGoals[0]);
-      else openFitnessGoalDialog();
-      return;
-    }
+    if (nextDirection === currentDirection) return;
+    // 直接切换；不弹窗、不自动发聊天消息，健身目标等用户主动说时再补。
     await changeDirection(nextDirection);
   }
 
   for (const tab of directionTabs) {
     tab.addEventListener("click", () => void chooseDirection(tab.dataset.direction || ""));
   }
-  for (const box of fitnessGoalCheckboxes) {
-    box.addEventListener("change", updateFitnessPrimaryOptions);
-  }
-  fitnessGoalCancel.addEventListener("click", () => fitnessGoalDialog.close());
-  fitnessGoalForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const goals = fitnessGoalCheckboxes.filter((box) => box.checked).map((box) => box.value);
-    if (!goals.length) {
-      fitnessGoalStatus.textContent = "至少选一个健身目标。";
-      return;
-    }
-    if (!goals.includes(fitnessPrimaryGoal.value)) {
-      fitnessGoalStatus.textContent = "请选择主目标。";
-      return;
-    }
-    fitnessGoalSave.disabled = true;
-    try {
-      const result = await changeDirection("fitness", goals, fitnessPrimaryGoal.value);
-      if (result.ok) fitnessGoalDialog.close();
-      else fitnessGoalStatus.textContent = result.message;
-    } finally {
-      fitnessGoalSave.disabled = false;
-    }
-  });
 
   chatForm.addEventListener("submit", (event) => {
     event.preventDefault();

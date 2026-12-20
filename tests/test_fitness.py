@@ -478,8 +478,11 @@ def test_apply_profile_direction_rejects_invalid_combinations() -> None:
         apply_profile_direction(user, "medical", fitness_goals=["gain_muscle"])
     with pytest.raises(ValueError, match="只能是 maintain"):
         apply_profile_direction(user, "medical", primary_goal="gain_muscle")
-    with pytest.raises(ValueError, match="至少要选一个"):
-        apply_profile_direction(user, "fitness")
+    # 允许用户先直接切到健身模式，不弹窗强迫选目标；目标可在后续对话里再补。
+    assert apply_profile_direction(user, "fitness") is not None
+    assert user.fitness_goals == [] and user.goal == "maintain"
+    assert profile_direction(user) == "fitness"
+    assert apply_profile_direction(user, "healthy") is not None
     assert profile_direction(user) == "healthy"
 
 
@@ -530,7 +533,10 @@ def test_direction_endpoint_switches_without_chat_and_works_with_empty_profile(c
     assert client.get("/api/chat/history", headers=headers).json() == []
 
     assert client.post("/api/profile/direction", headers=headers, json={"direction": "healthy"}).status_code == 200
-    assert client.post("/api/profile/direction", headers=headers, json={"direction": "fitness"}).status_code == 422
+    empty_fitness = client.post("/api/profile/direction", headers=headers, json={"direction": "fitness"})
+    assert empty_fitness.status_code == 200
+    assert empty_fitness.json()["direction"] == "fitness"
+    assert empty_fitness.json()["fitness_goals"] == []
     medical = client.post("/api/profile/direction", headers=headers, json={"direction": "medical"})
     assert medical.status_code == 200 and medical.json()["direction"] == "medical"
     assert client.get("/api/chat/history", headers=headers).json() == []
