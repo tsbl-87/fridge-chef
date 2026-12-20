@@ -86,11 +86,9 @@ def main():
         page.wait_for_function("document.querySelector('.message-row.is-assistant p').innerText.includes('已收到快捷问法')")
         assert page.locator("#messageInput").input_value() == ""
         print("PASS: sidebar prompt click sends the message directly (not just filling the input)")
-        assert page.locator("#appSidebar details.sidebar-more summary").get_attribute("aria-expanded") is None
-        page.locator("#appSidebar details.sidebar-more summary").click()
-        assert page.locator("#appSidebar a[href='/ui/profile']").is_visible()
-        assert page.locator("#appSidebar a[href='/ui/recipe/1']").is_visible()
-        print("PASS: sidebar prompt and more-tools disclosure work")
+        assert page.locator("#appSidebar .sidebar-more").count() == 0
+        assert "更多工具" not in page.locator("#appSidebar").inner_text()
+        print("PASS: sidebar prompt works and 更多工具 entry is removed")
 
         page.set_viewport_size({"width": 375, "height": 850})
         page.reload(wait_until="networkidle")
