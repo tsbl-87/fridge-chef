@@ -52,8 +52,25 @@ def main():
         # Doubao-style reading order: the recommendation list sits before the composer.
         assert rects["chips"]["y"] < rects["composer"]["y"]
         assert page.locator("#chatPanel .quick-prompts .prompt-chip:visible").count() == 3
-        assert page.locator("#appSidebar a[href='/ui/progress']").is_visible()
-        assert page.locator("#appSidebar a[href='/ui/favorites']").is_visible()
+        expected_links = {
+            "/ui/progress": "健康总览",
+            "/ui/report": "周报",
+            "/ui/pantry": "我的冰箱",
+            "/ui/shopping": "购物清单",
+            "/ui/profile": "健身档案",
+            "/ui/recipes/new": "制定菜谱",
+            "/ui/my-recipes": "我的菜谱",
+            "/ui/recipe/1": "菜谱步骤朗读",
+            "/ui/favorites": "我的收藏",
+            "/ui/settings": "设置",
+        }
+        for href, label in expected_links.items():
+            link = page.locator(f"#appSidebar a.side-item[href='{href}']")
+            assert link.is_visible(), href
+            assert label in link.inner_text(), (href, link.inner_text())
+        assert page.locator("#appSidebar a.side-item").count() == len(expected_links)
+        assert page.locator("#appSidebar [data-prompt]").count() == 0
+        assert page.locator("#appSidebar #newChatBtn").is_visible()
         assert page.locator("#topbarNewChatBtn").is_visible()
         assert page.locator("#logoutBtn").is_visible()
 
@@ -82,9 +99,12 @@ def main():
             route.fulfill(status=200, content_type="text/event-stream", body=body)
 
         page.route("**/api/chat", fast_chat)
-        page.locator("#appSidebar [data-prompt='我的冰箱里现在有什么？']").click()
+        prompt_button = page.locator("#quickPrompts .prompt-chip").first
+        prompt_text = prompt_button.get_attribute("data-prompt") or ""
+        assert prompt_text
+        prompt_button.click()
         page.wait_for_selector(".message-row.is-user")
-        assert page.locator(".message-row.is-user").last.inner_text().endswith("我的冰箱里现在有什么？")
+        assert page.locator(".message-row.is-user").last.inner_text().endswith(prompt_text)
         page.wait_for_function("document.querySelector('.message-row.is-assistant p').innerText.includes('已收到快捷问法')")
         assert page.locator("#chatPanel").evaluate("(el) => el.classList.contains('is-chatting')")
         assert page.locator("#chatHeading").is_hidden()
@@ -95,10 +115,10 @@ def main():
         assert bubble_style == {"bg": "rgba(0, 0, 0, 0)", "border": "0px"}, bubble_style
         assert page.locator(".message-role").first.evaluate("(el) => getComputedStyle(el).display") == "none"
         assert page.locator("#messageInput").input_value() == ""
-        print("PASS: sidebar prompt click sends the message directly (not just filling the input)")
+        print("PASS: recommendation prompt click sends the message directly (not just filling the input)")
         assert page.locator("#appSidebar .sidebar-more").count() == 0
         assert "更多工具" not in page.locator("#appSidebar").inner_text()
-        print("PASS: sidebar prompt works and 更多工具 entry is removed")
+        print("PASS: sidebar is a list of real page links, with no prompt buttons or 更多工具")
 
         page.set_viewport_size({"width": 375, "height": 850})
         page.reload(wait_until="networkidle")

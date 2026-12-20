@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T10:54:27+00:00",
+  "generated_at": "2026-12-20T11:39:14+00:00",
   "routes_checked": 11,
   "checks": [
     "html[lang]",
@@ -31,8 +31,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 33,
-        "reached": 33,
+        "focusable": 37,
+        "reached": 37,
         "missing_focus_ring": []
       },
       "structure": {
@@ -50,8 +50,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 27,
-        "reached": 27,
+        "focusable": 33,
+        "reached": 33,
         "missing_focus_ring": []
       },
       "structure": {
@@ -69,8 +69,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 24,
-        "reached": 24,
+        "focusable": 30,
+        "reached": 30,
         "missing_focus_ring": []
       },
       "structure": {
@@ -88,8 +88,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 19,
-        "reached": 19,
+        "focusable": 25,
+        "reached": 25,
         "missing_focus_ring": []
       },
       "structure": {
@@ -107,8 +107,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 7,
-        "reached": 7,
+        "focusable": 13,
+        "reached": 13,
         "missing_focus_ring": []
       },
       "structure": {
@@ -126,8 +126,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 16,
-        "reached": 16,
+        "focusable": 22,
+        "reached": 22,
         "missing_focus_ring": []
       },
       "structure": {
@@ -145,8 +145,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 11,
-        "reached": 11,
+        "focusable": 17,
+        "reached": 17,
         "missing_focus_ring": []
       },
       "structure": {
@@ -164,8 +164,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 16,
-        "reached": 16,
+        "focusable": 22,
+        "reached": 22,
         "missing_focus_ring": []
       },
       "structure": {
@@ -183,8 +183,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 9,
-        "reached": 9,
+        "focusable": 15,
+        "reached": 15,
         "missing_focus_ring": []
       },
       "structure": {
@@ -202,8 +202,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 11,
-        "reached": 11,
+        "focusable": 17,
+        "reached": 17,
         "missing_focus_ring": []
       },
       "structure": {
@@ -221,8 +221,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 12,
-        "reached": 12,
+        "focusable": 18,
+        "reached": 18,
         "missing_focus_ring": []
       },
       "structure": {

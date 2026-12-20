@@ -105,12 +105,22 @@ def test_home_markup_has_state_containers_but_no_hardcoded_suggestions() -> None
         'id="quickPrompts"',
         'aria-busy="true"',
         "正在准备今天的建议…",
-        'id="sidebarPromptItems"',
         'id="recommendationRotator"',
         'id="recommendationCopy"',
         'id="recommendationDots"',
     ):
         assert token in html
+    assert 'id="sidebarPromptItems"' not in html
+    for href in (
+        "/ui/report",
+        "/ui/pantry",
+        "/ui/shopping",
+        "/ui/profile",
+        "/ui/recipes/new",
+        "/ui/my-recipes",
+        "/ui/recipe/1",
+    ):
+        assert f'href="{href}"' in html
     js = client.get("/static/chat.js").text
     for token in (
         "/api/chat/suggestions",

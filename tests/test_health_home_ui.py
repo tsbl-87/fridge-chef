@@ -48,6 +48,26 @@ def test_health_home_script_handles_modes_and_mobile_sidebar() -> None:
         assert token in js
 
 
+def test_shared_sidebar_links_every_function_page_instead_of_chat_prompts() -> None:
+    script = client.get("/static/app-nav.js").text
+    for href in (
+        "/ui/progress",
+        "/ui/report",
+        "/ui/pantry",
+        "/ui/shopping",
+        "/ui/profile",
+        "/ui/recipes/new",
+        "/ui/my-recipes",
+        "/ui/recipe/1",
+        "/ui/favorites",
+        "/ui/settings",
+    ):
+        assert f'link("{href}",' in script
+    assert 'link("/ui?prompt=' not in script
+    assert "减脂怎么办" not in script
+    assert "app-nav-more" not in script
+
+
 def test_health_home_css_has_sidebar_states_and_safe_mobile_layout() -> None:
     css = client.get("/static/chat.css").text
     for token in (

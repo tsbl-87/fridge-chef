@@ -110,9 +110,10 @@ def test_my_recipes_page_lists_views_and_deletes() -> None:
 
 def test_chat_header_links_to_recipe_pages_and_assets_are_served() -> None:
     chat = client.get("/ui").text
-    assert 'href="/ui/recipes/new"' not in chat
-    assert 'href="/ui/my-recipes"' not in chat
+    assert 'href="/ui/recipes/new"' in chat
+    assert 'href="/ui/my-recipes"' in chat
     assert 'href="/ui/favorites"' in chat
+    assert "更多工具" not in chat
     assert client.get("/ui/recipes/new").status_code == 200
     assert client.get("/ui/my-recipes").status_code == 200
     for path in (

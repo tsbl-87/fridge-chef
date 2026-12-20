@@ -22,11 +22,11 @@ def test_recipe_page_and_assets() -> None:
     assert client.get("/static/recipe.css").status_code == 200
 
 
-def test_chat_more_tools_recipe_link_removed_but_page_still_served() -> None:
+def test_chat_sidebar_links_to_recipe_page() -> None:
     html = client.get("/ui").text
-    assert 'href="/ui/recipe/1"' not in html
+    assert 'href="/ui/recipe/1"' in html
     assert "更多工具" not in html
-    assert client.get("/ui/recipe/1").status_code == 200
+    assert "菜谱步骤朗读" in html
 
 
 def test_tts_state_contract_in_script() -> None:

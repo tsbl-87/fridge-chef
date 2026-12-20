@@ -23,7 +23,6 @@
   const voiceStatus = $("voiceStatus");
   const stopSpeakBtn = $("stopSpeakBtn");
   const quickPrompts = $("quickPrompts");
-  const sidebarPromptItems = $("sidebarPromptItems");
   const recommendationRotator = $("recommendationRotator");
   const recommendationCopy = $("recommendationCopy");
   const recommendationDots = $("recommendationDots");
@@ -161,37 +160,6 @@
     }
   }
 
-  function renderSidebarPrompts() {
-    if (!sidebarPromptItems) return;
-    sidebarPromptItems.textContent = "";
-    sidebarPromptItems.setAttribute("aria-busy", String(suggestionState === "loading"));
-    if (suggestionState === "loading") {
-      const note = document.createElement("p");
-      note.className = "sidebar-prompt-state";
-      note.textContent = "正在准备今日建议…";
-      sidebarPromptItems.appendChild(note);
-      return;
-    }
-    const items = suggestionSets.chat || [];
-    if (!items.length) return;
-    for (const item of items) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "side-item";
-      button.dataset.prompt = item.prompt;
-      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      icon.setAttribute("class", "icon");
-      icon.setAttribute("aria-hidden", "true");
-      const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-      use.setAttribute("href", PROMPT_ICONS[item.icon]);
-      icon.appendChild(use);
-      const label = document.createElement("span");
-      label.textContent = item.label;
-      button.append(icon, label);
-      sidebarPromptItems.appendChild(button);
-    }
-  }
-
   function renderRotatingCopy() {
     if (!recommendationCopy || !rotatingCopy.length) return;
     recommendationCopy.textContent = rotatingCopy[copyIndex] || "";
@@ -266,7 +234,6 @@
     if (recommendationCopy) recommendationCopy.textContent = "";
     if (recommendationDots) recommendationDots.textContent = "";
     renderQuickPrompts();
-    renderSidebarPrompts();
   }
 
   async function loadHomeSuggestions() {
@@ -277,7 +244,6 @@
     rotatingCopy = [];
     if (recommendationRotator) recommendationRotator.hidden = true;
     renderQuickPrompts();
-    renderSidebarPrompts();
     try {
       const response = await fetch("/api/chat/suggestions", {
         headers: authHeaders(),
@@ -297,7 +263,6 @@
       };
       suggestionState = "ready";
       renderQuickPrompts();
-      renderSidebarPrompts();
       setRotatingCopy(data.rotating_copy);
       recommendationBroadcast = data.ai_generated && typeof data.broadcast === "string"
         ? data.broadcast.trim()
@@ -310,7 +275,6 @@
       rotatingCopy = [];
       if (recommendationRotator) recommendationRotator.hidden = true;
       renderQuickPrompts();
-      renderSidebarPrompts();
     }
   }
 
