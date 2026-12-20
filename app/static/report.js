@@ -55,10 +55,14 @@
     const xAt = (index) => left + ((width - left - right) * index) / (series.length - 1);
     const yAt = (value) => top + ((high - value) / (high - low)) * (height - top - bottom);
     const line = $("reportWeightLine");
+    const area = $("reportWeightArea");
     const points = $("reportWeightPoints");
     const labels = $("reportWeightLabels");
     const grid = $("reportWeightGrid");
-    line.setAttribute("points", series.map((point, index) => `${xAt(index)},${yAt(Number(point.weight_kg))}`).join(" "));
+    const linePoints = series.map((point, index) => `${xAt(index)},${yAt(Number(point.weight_kg))}`).join(" ");
+    line.setAttribute("points", linePoints);
+    const baseline = height - bottom;
+    area.setAttribute("points", `${xAt(0)},${baseline} ${linePoints} ${xAt(series.length - 1)},${baseline}`);
     points.replaceChildren();
     labels.replaceChildren();
     grid.replaceChildren();

@@ -67,8 +67,15 @@
           <svg id="reportWeightChart" viewBox="0 0 600 190" role="img" aria-labelledby="reportWeightChartTitle reportWeightChartDesc" preserveAspectRatio="xMidYMid meet">
             <title id="reportWeightChartTitle">最近七天体重趋势折线图</title>
             <desc id="reportWeightChartDesc"></desc>
+            <defs>
+              <linearGradient id="reportWeightAreaFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#2e7d5b" stop-opacity="0.24"></stop>
+                <stop offset="100%" stop-color="#2e7d5b" stop-opacity="0.01"></stop>
+              </linearGradient>
+            </defs>
             <g id="reportWeightGrid" aria-hidden="true"></g>
-            <polyline id="reportWeightLine" fill="none" stroke="#2e7d5b" stroke-width="2.5" points=""></polyline>
+            <polygon id="reportWeightArea" fill="url(#reportWeightAreaFill)" points=""></polygon>
+            <polyline id="reportWeightLine" fill="none" stroke="#2e7d5b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points=""></polyline>
             <g id="reportWeightPoints" aria-hidden="true"></g>
             <g id="reportWeightLabels" aria-hidden="true"></g>
           </svg>
