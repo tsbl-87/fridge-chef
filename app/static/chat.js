@@ -1594,9 +1594,16 @@
   document.addEventListener("click", (event) => {
     const chip = event.target instanceof Element ? event.target.closest("[data-prompt]") : null;
     if (!chip) return;
-    messageInput.value = chip.dataset.prompt || "";
-    messageInput.focus();
+    const prompt = (chip.dataset.prompt || "").trim();
+    if (!prompt) return;
     setSidebarOpen(false);
+    if (busy) {
+      setVoiceStatus("助手还在回复，请稍等一下再点。");
+      return;
+    }
+    messageInput.value = prompt;
+    // 快捷问法是行动按钮：点一下就直接发消息，而不是只把文字填进输入框。
+    void sendMessage(prompt);
   });
 
   async function startNewChat() {

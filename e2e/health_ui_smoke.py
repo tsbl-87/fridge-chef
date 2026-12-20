@@ -65,9 +65,27 @@ def main():
         assert page.locator(".quick-prompts .prompt-chip:visible").count() == 3
         print("PASS: direction switch shows 健身/普通/医疗健康 (default 普通)")
 
+        def fast_chat(route):
+            if route.request.method != "POST":
+                route.continue_()
+                return
+            reply = "已收到快捷问法，正在为你查看冰箱。"
+            body = "".join(
+                "data: " + json.dumps(item, ensure_ascii=False) + "\n\n"
+                for item in (
+                    {"type": "delta", "content": reply},
+                    {"type": "final", "content": reply, "message_id": None},
+                )
+            ) + "data: [DONE]\n\n"
+            route.fulfill(status=200, content_type="text/event-stream", body=body)
+
+        page.route("**/api/chat", fast_chat)
         page.locator("#appSidebar [data-prompt='我的冰箱里现在有什么？']").click()
-        assert page.locator("#messageInput").input_value() == "我的冰箱里现在有什么？"
-        page.fill("#messageInput", "")
+        page.wait_for_selector(".message-row.is-user")
+        assert page.locator(".message-row.is-user").last.inner_text().endswith("我的冰箱里现在有什么？")
+        page.wait_for_function("document.querySelector('.message-row.is-assistant p').innerText.includes('已收到快捷问法')")
+        assert page.locator("#messageInput").input_value() == ""
+        print("PASS: sidebar prompt click sends the message directly (not just filling the input)")
         assert page.locator("#appSidebar details.sidebar-more summary").get_attribute("aria-expanded") is None
         page.locator("#appSidebar details.sidebar-more summary").click()
         assert page.locator("#appSidebar a[href='/ui/profile']").is_visible()
