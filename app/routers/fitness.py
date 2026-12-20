@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy import asc, desc
@@ -11,25 +11,31 @@ from sqlmodel import Session, col, select
 
 from app.database import get_session
 from app.deps import get_current_user
-from app.models import MealLog, Recipe, User, WeightLog, utcnow
+from app.models import ExerciseLog, MealLog, Recipe, User, WeightLog, utcnow
 from app.schemas import (
     DailyProgressOut,
+    ExerciseLogCreate,
+    ExerciseLogOut,
     MealLogCreate,
     MealLogOut,
-    ProgressBucketOut,
+    MealLogUpdate,
     WeightHistoryOut,
     WeightLogCreate,
     WeightLogOut,
     WeightPoint,
 )
 from app.services.ai_usage import ai_quota_guard, record_ai_usage_async
-from app.services.fitness import targets_for_user
+from app.services.diet_stats import build_monthly_report, build_progress, local_day
+from app.services.fitness import targets_for_day_type
 from app.services.fitness_plan import (
     FitnessPlanError,
     build_fitness_meal_plan,
+    build_weekly_meal_plan,
     list_shopping_items,
     save_shopping_items,
 )
+from app.services.food_nutrition import estimate_dish_profile
+from app.services.medical_rules import day_totals, evaluate_meal, normalize_purine_level
 from app.services.vision import (
     MEAL_ESTIMATE_DISCLAIMER,
     MEAL_ESTIMATE_NOTICE,
@@ -68,16 +74,71 @@ def _day_logs(session: Session, user_id: int, day: date) -> list[MealLog]:
     return [log for log in _user_logs(session, user_id) if _local_date(log.eaten_at) == day]
 
 
-@router.post("/meals", response_model=MealLogOut, status_code=201, summary="记一餐（菜谱或手工）")
+def _enrich_meal(
+    session: Session,
+    user: User,
+    name: str,
+    *,
+    calories: float,
+    protein: float,
+    carbs: float | None = None,
+    fat: float | None = None,
+    weight_g: float | None = None,
+    fiber_g: float | None = None,
+    added_sugar_g: float | None = None,
+    sodium_mg: float | None = None,
+    gi_value: int | None = None,
+    purine_level: str | None = None,
+    food_groups: list[str] | None = None,
+    day: date,
+    exclude_id: int | None = None,
+) -> dict[str, Any]:
+    """补齐宏量 / 风险字段并按“当天已吃 + 这一餐”计算慢病风险提示。"""
+    profile = estimate_dish_profile(
+        session,
+        name,
+        calories_kcal=calories,
+        protein_g=protein,
+        carbs_g=carbs,
+        fat_g=fat,
+        fiber_g=fiber_g,
+        added_sugar_g=added_sugar_g,
+        sodium_mg=sodium_mg,
+        gi_value=gi_value,
+        purine_level=normalize_purine_level(purine_level),
+        food_groups=food_groups,
+    )
+    candidate = MealLog(
+        user_id=user.id or 0,
+        dish_name=name,
+        calories_kcal=int(round(calories)),
+        protein_g=round(float(protein), 1),
+        carbs_g=float(profile["carbs_g"]),
+        fat_g=float(profile["fat_g"]),
+        fiber_g=float(profile["fiber_g"]),
+        added_sugar_g=float(profile["added_sugar_g"]),
+        sodium_mg=float(profile["sodium_mg"]),
+        gi_value=profile["gi_value"],
+        purine_level=profile["purine_level"],
+    )
+    others = [row for row in _day_logs(session, user.id or 0, day) if row.id != exclude_id]
+    totals_after = day_totals([*others, candidate])
+    profile["risk_flags"] = evaluate_meal(user, {**profile, "calories_kcal": calories, "protein_g": protein}, totals_after)
+    profile["weight_g"] = weight_g
+    return profile
+
+
+@router.post("/meals", response_model=MealLogOut, status_code=201, summary="记一餐（菜谱 / 手工 / 拍照草稿 / 语音 / OCR）")
 def log_meal(
     payload: MealLogCreate,
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> MealLog:
     recipe: Recipe | None = None
-    source = "manual"
     if payload.recipe_id is not None and payload.estimated is not None:
         raise HTTPException(status_code=400, detail="菜谱和拍照估算不能同时提交")
+    carbs_input: float | None = payload.carbs_g
+    fat_input: float | None = payload.fat_g
     if payload.recipe_id is not None:
         recipe = session.get(Recipe, payload.recipe_id)
         if recipe is None or (recipe.owner_id is not None and recipe.owner_id != current_user.id):
@@ -92,16 +153,24 @@ def log_meal(
             if payload.protein_g is not None
             else round(recipe.protein_g * payload.servings, 1)
         )
+        if carbs_input is None and recipe.carbs_g is not None:
+            carbs_input = round(float(recipe.carbs_g) * payload.servings, 1)
+        if fat_input is None and recipe.fat_g is not None:
+            fat_input = round(float(recipe.fat_g) * payload.servings, 1)
         dish_name = (payload.dish_name or "").strip() or recipe.title
-        source = "recipe"
+        source = payload.source or "recipe"
     elif payload.estimated is not None:
         dish_name = payload.estimated.dish_name.strip()
         if not dish_name:
             raise HTTPException(status_code=400, detail="请填写菜名")
-        # T-65 拍照估算：只按份量缩放，不入账直到这一步确认。
+        # 拍照估算：只按份量缩放，不入账直到这一步确认。
         calories = round(payload.estimated.calories_kcal * payload.servings)
         protein = round(payload.estimated.protein_g * payload.servings, 1)
-        source = "photo"
+        if carbs_input is None and payload.estimated.carbs_g:
+            carbs_input = round(payload.estimated.carbs_g * payload.servings, 1)
+        if fat_input is None and payload.estimated.fat_g:
+            fat_input = round(payload.estimated.fat_g * payload.servings, 1)
+        source = payload.source or "photo"
     else:
         dish_name = (payload.dish_name or "").strip()
         if not dish_name:
@@ -110,8 +179,26 @@ def log_meal(
             raise HTTPException(status_code=400, detail="手工记餐需要填写热量")
         calories = payload.calories_kcal
         protein = payload.protein_g or 0.0
+        source = payload.source or "manual"
 
     eaten_at = _as_utc(payload.eaten_at) if payload.eaten_at is not None else utcnow()
+    profile = _enrich_meal(
+        session,
+        current_user,
+        dish_name,
+        calories=float(calories),
+        protein=float(protein),
+        carbs=carbs_input,
+        fat=fat_input,
+        weight_g=payload.weight_g,
+        fiber_g=payload.fiber_g,
+        added_sugar_g=payload.added_sugar_g,
+        sodium_mg=payload.sodium_mg,
+        gi_value=payload.gi_value,
+        purine_level=payload.purine_level,
+        food_groups=payload.food_groups,
+        day=local_day(eaten_at),
+    )
     log = MealLog(
         user_id=current_user.id or 0,
         recipe_id=recipe.id if recipe is not None else None,
@@ -120,9 +207,100 @@ def log_meal(
         meal_type=payload.meal_type,
         servings=payload.servings,
         eaten_at=eaten_at,
-        calories_kcal=int(calories),
+        calories_kcal=int(round(calories)),
         protein_g=float(protein),
+        weight_g=payload.weight_g,
+        carbs_g=profile["carbs_g"],
+        fat_g=profile["fat_g"],
+        fiber_g=profile["fiber_g"],
+        added_sugar_g=profile["added_sugar_g"],
+        sodium_mg=profile["sodium_mg"],
+        gi_value=profile["gi_value"],
+        purine_level=profile["purine_level"],
+        image_url=payload.image_url,
+        food_groups=profile["food_groups"],
+        risk_flags=profile["risk_flags"],
     )
+    session.add(log)
+    session.commit()
+    session.refresh(log)
+    return log
+
+
+@router.get("/meals/{meal_id}", response_model=MealLogOut, summary="读取一条饮食记录")
+def get_meal(
+    meal_id: int,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> MealLog:
+    log = session.get(MealLog, meal_id)
+    if log is None or log.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="饮食记录不存在")
+    return log
+
+
+@router.patch("/meals/{meal_id}", response_model=MealLogOut, summary="修改一条饮食记录并重算风险提示")
+def update_meal(
+    meal_id: int,
+    payload: MealLogUpdate,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> MealLog:
+    log = session.get(MealLog, meal_id)
+    if log is None or log.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="饮食记录不存在")
+    fields = payload.model_fields_set
+    old_servings = float(log.servings or 1)
+    if "servings" in fields and payload.servings is not None and old_servings > 0:
+        factor = float(payload.servings) / old_servings
+        log.servings = float(payload.servings)
+        for attr in ("calories_kcal", "protein_g", "carbs_g", "fat_g", "fiber_g", "added_sugar_g", "sodium_mg", "weight_g"):
+            current = getattr(log, attr, None)
+            if current is not None:
+                setattr(log, attr, float(current) * factor)
+    if "dish_name" in fields and payload.dish_name is not None:
+        log.dish_name = payload.dish_name.strip()
+    if "meal_type" in fields and payload.meal_type is not None:
+        log.meal_type = payload.meal_type
+    if "eaten_at" in fields and payload.eaten_at is not None:
+        log.eaten_at = _as_utc(payload.eaten_at)
+    if "image_url" in fields:
+        log.image_url = payload.image_url
+    if "food_groups" in fields:
+        log.food_groups = payload.food_groups
+    for attr in ("calories_kcal", "protein_g", "carbs_g", "fat_g", "fiber_g", "added_sugar_g", "sodium_mg", "weight_g", "gi_value", "purine_level"):
+        if attr in fields:
+            setattr(log, attr, getattr(payload, attr))
+    name = (log.dish_name or "").strip() or "未命名"
+    profile = _enrich_meal(
+        session,
+        current_user,
+        name,
+        calories=float(log.calories_kcal or 0),
+        protein=float(log.protein_g or 0),
+        carbs=log.carbs_g,
+        fat=log.fat_g,
+        weight_g=log.weight_g,
+        fiber_g=log.fiber_g,
+        added_sugar_g=log.added_sugar_g,
+        sodium_mg=log.sodium_mg,
+        gi_value=log.gi_value,
+        purine_level=log.purine_level,
+        food_groups=log.food_groups,
+        day=local_day(log.eaten_at),
+        exclude_id=log.id,
+    )
+    log.calories_kcal = int(round(float(log.calories_kcal or 0)))
+    log.protein_g = round(float(log.protein_g or 0), 1)
+    log.carbs_g = float(profile["carbs_g"])
+    log.fat_g = float(profile["fat_g"])
+    log.fiber_g = float(profile["fiber_g"])
+    log.added_sugar_g = float(profile["added_sugar_g"])
+    log.sodium_mg = float(profile["sodium_mg"])
+    log.gi_value = profile["gi_value"]
+    log.purine_level = profile["purine_level"]
+    log.food_groups = profile["food_groups"]
+    log.risk_flags = profile["risk_flags"]
     session.add(log)
     session.commit()
     session.refresh(log)
@@ -214,31 +392,15 @@ def delete_meal(
 @router.get("/progress", response_model=DailyProgressOut, summary="今日已摄入 / 目标 / 剩余")
 def daily_progress(
     day: date | None = Query(default=None, alias="date"),
+    day_type: Literal["training", "rest", "normal"] | None = Query(
+        default=None, description="健身训练日 / 休息日两套摄入标准；不传按基础目标"
+    ),
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> DailyProgressOut:
     target_day = day or _today()
-    meals = _day_logs(session, current_user.id or 0, target_day)
-    calories = round(sum(log.calories_kcal for log in meals), 1)
-    protein = round(sum(log.protein_g for log in meals), 1)
-    targets = targets_for_user(current_user)
-    calorie_target = targets["calorie_target_kcal"] if targets is not None else None
-    protein_target = targets["protein_target_g"] if targets is not None else None
-    return DailyProgressOut(
-        date=target_day,
-        calories=ProgressBucketOut(
-            consumed=calories,
-            target=calorie_target,
-            remaining=round(calorie_target - calories, 1) if calorie_target is not None else None,
-        ),
-        protein_g=ProgressBucketOut(
-            consumed=protein,
-            target=protein_target,
-            remaining=round(protein_target - protein, 1) if protein_target is not None else None,
-        ),
-        meal_count=len(meals),
-        meals=[MealLogOut.model_validate(log) for log in meals],
-    )
+    data = build_progress(session, current_user, target_day, day_type=day_type)
+    return DailyProgressOut.model_validate(data)
 
 
 @router.get("/report/weekly", summary="周报：最近 7 天体重/热量/蛋白/记录天数/建议")
@@ -250,16 +412,45 @@ def weekly_report(
     return build_weekly_report(session, current_user, end_day=day or _today())
 
 
-@router.get("/meal-plan", summary="健身餐单：单日或单餐搭配（收藏优先）")
-def fitness_meal_plan(
-    scope: str = Query(default="day"),
-    meal_type: str | None = Query(default=None),
+@router.get("/report/monthly", summary="月报：自然月热量/三大营养素日均、记录天数和建议")
+def monthly_report(
+    month: str | None = Query(default=None, description="YYYY-MM，默认本月"),
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict:
     try:
+        return build_monthly_report(session, current_user, month=month)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/day-targets", summary="训练日 / 休息日两套摄入标准与宏量参考")
+def day_targets(
+    day_type: Literal["training", "rest", "normal"] = Query(default="rest"),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    try:
+        targets = targets_for_day_type(current_user, day_type)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if targets is None:
+        raise HTTPException(status_code=400, detail="先完善身体档案（性别、年龄、身高、体重、活动量）")
+    return targets
+
+
+@router.get("/meal-plan", summary="餐单：单日 / 单餐 / 周度；训练日或休息日两套标准（收藏优先）")
+def fitness_meal_plan(
+    scope: str = Query(default="day"),
+    meal_type: str | None = Query(default=None),
+    day_type: Literal["training", "rest", "normal"] | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        if scope == "week":
+            return build_weekly_meal_plan(session, current_user, day_type=day_type)
         return build_fitness_meal_plan(
-            session, current_user, scope=scope, meal_type=meal_type
+            session, current_user, scope=scope, meal_type=meal_type, day_type=day_type
         )
     except FitnessPlanError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -269,12 +460,15 @@ def fitness_meal_plan(
 def save_fitness_plan_shopping_list(
     scope: str = Query(default="day"),
     meal_type: str | None = Query(default=None),
+    day_type: Literal["training", "rest", "normal"] | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict:
     try:
+        if scope == "week":
+            raise FitnessPlanError("周度餐单请先选单日后再保存采购清单")
         plan = build_fitness_meal_plan(
-            session, current_user, scope=scope, meal_type=meal_type
+            session, current_user, scope=scope, meal_type=meal_type, day_type=day_type
         )
     except FitnessPlanError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -350,3 +544,73 @@ def weight_history(
             else None
         ),
     )
+
+
+@router.post("/workouts", response_model=ExerciseLogOut, status_code=201, summary="记一次运动消耗（用于上调当日热量 / 蛋白质额度）")
+def log_workout(
+    payload: ExerciseLogCreate,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ExerciseLog:
+    name = (payload.exercise_name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="请填写运动名称")
+    logged_at = _as_utc(payload.logged_at) if payload.logged_at is not None else utcnow()
+    burned = payload.calories_burned
+    if burned is None:
+        met = {"low": 2.8, "medium": 4.5, "high": 7.0}[payload.intensity]
+        weight = float(current_user.weight_kg or 60)
+        burned = round(met * 3.5 * weight / 200.0 * float(payload.duration_minutes or 0), 1)
+    row = ExerciseLog(
+        user_id=current_user.id or 0,
+        exercise_name=name,
+        duration_minutes=round(float(payload.duration_minutes or 0), 1),
+        intensity=payload.intensity,
+        calories_burned=round(float(burned), 1),
+        note=(payload.note or "").strip() or None,
+        logged_at=logged_at,
+    )
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+@router.get("/workouts", summary="运动消耗记录与当日合计")
+def list_workouts(
+    day: date | None = Query(default=None, alias="date"),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    rows = list(
+        session.exec(
+            select(ExerciseLog)
+            .where(ExerciseLog.user_id == current_user.id)
+            .order_by(asc(col(ExerciseLog.logged_at)), asc(col(ExerciseLog.id)))
+        ).all()
+    )
+    if day is not None:
+        rows = [row for row in rows if local_day(row.logged_at) == day]
+    total = round(sum(float(row.calories_burned or 0) for row in rows), 1)
+    return {
+        "date": day.isoformat() if day is not None else None,
+        "count": len(rows),
+        "total_burned_kcal": total,
+        "protein_target_bonus_g": round(total * 3.0 / 100.0, 1),
+        "workouts": [ExerciseLogOut.model_validate(row).model_dump(mode="json") for row in rows],
+        "note": "运动消耗按记录值加到当日热量额度，并按每 100 kcal 约 3 g 蛋白质上调蛋白额度（估算）；仅作参考。",
+    }
+
+
+@router.delete("/workouts/{workout_id}", status_code=204, summary="删除一条运动消耗记录")
+def delete_workout(
+    workout_id: int,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Response:
+    row = session.get(ExerciseLog, workout_id)
+    if row is None or row.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="运动记录不存在")
+    session.delete(row)
+    session.commit()
+    return Response(status_code=204)

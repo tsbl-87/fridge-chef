@@ -55,7 +55,8 @@ def test_single_head_and_baseline_chain() -> None:
     assert script.get_revision("0002_audit_event").down_revision == ALEMBIC_BASELINE_REVISION
     assert script.get_revision("0003_adaptive_tdee").down_revision == "0002_audit_event"
     assert script.get_revision("0004_ai_quota_reservation").down_revision == "0003_adaptive_tdee"
-    assert head.down_revision == "0004_ai_quota_reservation"
+    assert script.get_revision("0005_step_images").down_revision == "0004_ai_quota_reservation"
+    assert head.down_revision == "0005_step_images"
     revisions = [revision.revision for revision in script.walk_revisions("base", "heads")]
     assert revisions[-1] == ALEMBIC_BASELINE_REVISION
     assert ALEMBIC_HEAD_REVISION in revisions
@@ -210,5 +211,6 @@ def test_model_metadata_drives_autogenerate() -> None:
         "cook_history", "chat_message", "meal_log", "weight_log", "recipe_rating",
         "revoked_token", "refresh_token", "rate_limit_bucket", "ai_usage_record",
         "audit_event", "ai_quota_reservation", "ai_quota_lock",
+        "food_nutrition", "exercise_log",
     }
     assert set(SQLModel.metadata.tables) == expected

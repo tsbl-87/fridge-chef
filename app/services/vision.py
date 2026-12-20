@@ -253,3 +253,143 @@ def recommend_from_image(
         "favorite_match_count": sum(1 for item in recommendations if item["is_favorite"]),
         "disclaimer": "营养数字是估算，仅供参考，不构成医疗建议。",
     }
+
+
+# ---------------------------------------------------------------------------
+# SDD V1.0 增加的视觉能力：营养标签 OCR、食材新鲜度、视频整餐在独立服务中。
+# ---------------------------------------------------------------------------
+NUTRITION_LABEL_NOTICE = "没能看清营养成分表，请把标签拍正、拍全并保证光线充足，或手动输入。"
+NUTRITION_LABEL_PROMPT = """你是预包装食品营养成分表 OCR 助手。只读取照片里的营养成分表，忽略包装上的广告和品牌宣称。
+如果看不清或不是营养成分表，返回 {"is_label": false}。只返回 JSON，不要解释：
+{"is_label": true, "food_name": "食品名（有就填，没有留空）", "serving_description": "标签上的每份规格，如 每100克 / 每份30克",
+ "calories_kcal": 每100克能量（千卡）, "protein_g": 每100克蛋白质克数, "carbs_g": 每100克碳水克数, "fat_g": 每100克脂肪克数,
+ "fiber_g": 每100克膳食纤维克数（没有填 null）, "sodium_mg": 每100克钠毫克数, "added_sugar_g": 每100克添加糖或糖克数（没有填 null）,
+ "energy_kj_per_100g": 每100克能量（千焦，没有填 null）}
+数值必须是每 100 克的数字；只有千焦时用 calories_kcal = 千焦 / 4.184 换算并保留 1 位小数。没有标示的营养素填 null，不要猜。"""
+
+
+class NutritionLabel(BaseModel):
+    is_label: bool = True
+    food_name: str = Field(default="", max_length=80)
+    serving_description: str = Field(default="", max_length=80)
+    calories_kcal: float | None = Field(default=None, ge=0, le=5000)
+    protein_g: float | None = Field(default=None, ge=0, le=500)
+    carbs_g: float | None = Field(default=None, ge=0, le=1000)
+    fat_g: float | None = Field(default=None, ge=0, le=1000)
+    fiber_g: float | None = Field(default=None, ge=0, le=300)
+    sodium_mg: float | None = Field(default=None, ge=0, le=20000)
+    added_sugar_g: float | None = Field(default=None, ge=0, le=1000)
+    energy_kj_per_100g: float | None = Field(default=None, ge=0, le=20000)
+
+
+async def _vision_json(
+    prompt: str,
+    image_bytes: bytes,
+    mime_type: str,
+    model_cls: type[Any],
+    *,
+    on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
+    timeout: float = 60.0,
+) -> Any | None:
+    """把图片和结构化 Prompt 发给视觉模型，解析 JSON 成 model_cls；失败返回 None。"""
+    if not settings.vision_api_key:
+        return None
+    try:
+        encoded = base64.b64encode(image_bytes).decode("ascii")
+        payload = {
+            "model": settings.vision_model,
+            "temperature": 0,
+            "messages": [{
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{encoded}"}},
+                ],
+            }],
+        }
+        headers = {"Authorization": "Bearer " + settings.vision_api_key}
+        url = settings.vision_base_url.rstrip("/") + "/chat/completions"
+        shared_client = get_shared_http_client()
+        if shared_client is not None:
+            response = await shared_client.post(url, json=payload, headers=headers, timeout=timeout)
+        else:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                response = await client.post(url, json=payload, headers=headers)
+        if response.status_code >= 400:
+            return None
+        data = response.json()
+        if isinstance(data, dict):
+            usage = data.get("usage")
+            usage_dict = usage if isinstance(usage, dict) else None
+            metrics.record_llm_usage(settings.vision_model, usage_dict)
+            if on_usage is not None:
+                on_usage(settings.vision_model, usage_dict)
+        content = data["choices"][0]["message"]["content"]
+        if isinstance(content, list):
+            content = " ".join(str(part.get("text", "")) for part in content if isinstance(part, dict))
+        obj = model_cls.model_validate(_extract_json(content))
+        return obj
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+        return None
+
+
+async def parse_nutrition_label(
+    image_bytes: bytes,
+    mime_type: str,
+    *,
+    on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
+) -> NutritionLabel | None:
+    """营养表 OCR：模型只解析标签，折算由服务端按克数做。"""
+    result = await _vision_json(
+        NUTRITION_LABEL_PROMPT, image_bytes, mime_type, NutritionLabel, on_usage=on_usage
+    )
+    if not isinstance(result, NutritionLabel) or not result.is_label:
+        return None
+    if result.calories_kcal is None and result.energy_kj_per_100g is not None:
+        result.calories_kcal = round(result.energy_kj_per_100g / 4.184, 1)
+    if all(
+        getattr(result, field) is None
+        for field in ("calories_kcal", "protein_g", "carbs_g", "fat_g", "sodium_mg")
+    ):
+        return None
+    return result
+
+
+FRESHNESS_NOTICE = "没看清食材，请重拍或手动判断；AI 新鲜度仅供参考。"
+FRESHNESS_PROMPT = """你是食材新鲜度识别助手。观察照片里的蔬菜或肉类，只判断可见外观，不保证食品安全，也不替代人的闻味、触摸和保质期检查。
+只返回 JSON，不要解释：
+{"is_food": true, "food_name": "食材名", "freshness_level": "fresh 或 slightly_stale 或 stale 或 spoiled 或 uncertain",
+ "score": 0 到 100 的整数, "safe_to_eat": true 或 false, "remaining_days_min": 整数或 null, "remaining_days_max": 整数或 null,
+ "advice": "一句食用建议", "storage_tip": "一句保存建议", "confidence": "low 或 medium 或 high"}
+如果照片不是食材或看不清，返回 is_food=false。发现霉斑、腐烂、黏滑、严重变色等明显问题要判为 spoiled 并建议不要食用；有疑问时降低 confidence。"""
+
+
+class FreshnessResult(BaseModel):
+    is_food: bool = True
+    food_name: str = Field(default="", max_length=60)
+    freshness_level: Literal["fresh", "slightly_stale", "stale", "spoiled", "uncertain"] = "uncertain"
+    score: int | None = Field(default=None, ge=0, le=100)
+    safe_to_eat: bool | None = None
+    remaining_days_min: int | None = Field(default=None, ge=0, le=365)
+    remaining_days_max: int | None = Field(default=None, ge=0, le=365)
+    advice: str = Field(default="", max_length=300)
+    storage_tip: str = Field(default="", max_length=300)
+    confidence: Literal["low", "medium", "high"] = "medium"
+
+
+async def inspect_freshness(
+    image_bytes: bytes,
+    mime_type: str,
+    *,
+    on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
+) -> FreshnessResult | None:
+    result = await _vision_json(
+        FRESHNESS_PROMPT, image_bytes, mime_type, FreshnessResult, on_usage=on_usage
+    )
+    if not isinstance(result, FreshnessResult) or not result.is_food or not result.food_name.strip():
+        return None
+    if result.safe_to_eat is None:
+        result.safe_to_eat = result.freshness_level in {"fresh", "slightly_stale"}
+    if result.freshness_level == "spoiled" and result.safe_to_eat:
+        result.safe_to_eat = False
+    return result

@@ -16,12 +16,13 @@ from app.config import settings
 
 # 与 migrations/versions/ 下的 revision 对应。
 ALEMBIC_BASELINE_REVISION = "0001_baseline"
-ALEMBIC_HEAD_REVISION = "0005_step_images"
+ALEMBIC_HEAD_REVISION = "0006_sdd_full_coverage"
 ALEMBIC_PRIOR_REVISIONS = {
     ALEMBIC_BASELINE_REVISION,
     "0002_audit_event",
     "0003_adaptive_tdee",
     "0004_ai_quota_reservation",
+    "0005_step_images",
 }
 
 
@@ -210,6 +211,14 @@ def _migrate_sqlite(target_engine: Engine) -> None:
             conn.exec_driver_sql(
                 "ALTER TABLE user ADD COLUMN favorite_groups JSON DEFAULT '[]'"
             )
+        if "chronic_tags" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE user ADD COLUMN chronic_tags JSON DEFAULT '[]'"
+            )
+        if "training_days_per_week" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE user ADD COLUMN training_days_per_week INTEGER"
+            )
         recipe_columns = {
             row[1] for row in conn.exec_driver_sql("PRAGMA table_info(recipe)").fetchall()
         }
@@ -248,6 +257,27 @@ def _migrate_sqlite(target_engine: Engine) -> None:
             conn.exec_driver_sql("ALTER TABLE recipe ADD COLUMN cuisine VARCHAR DEFAULT ''")
         if "meal_scenes" not in recipe_columns:
             conn.exec_driver_sql("ALTER TABLE recipe ADD COLUMN meal_scenes JSON DEFAULT '[]'")
+        meal_columns = {
+            row[1] for row in conn.exec_driver_sql("PRAGMA table_info(meal_log)").fetchall()
+        }
+        meal_additions = {
+            "weight_g": "REAL",
+            "carbs_g": "REAL DEFAULT 0",
+            "fat_g": "REAL DEFAULT 0",
+            "fiber_g": "REAL DEFAULT 0",
+            "added_sugar_g": "REAL DEFAULT 0",
+            "sodium_mg": "REAL",
+            "gi_value": "INTEGER",
+            "purine_level": "VARCHAR",
+            "image_url": "TEXT",
+            "food_groups": "JSON DEFAULT '[]'",
+            "risk_flags": "JSON DEFAULT '[]'",
+        }
+        for name, ddl_type in meal_additions.items():
+            if name not in meal_columns:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE meal_log ADD COLUMN {name} {ddl_type}"
+                )
 
 
 def get_session() -> Generator[Session, None, None]:

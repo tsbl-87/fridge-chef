@@ -62,6 +62,25 @@ PROFILE_DIRECTION_LABELS = {
 }
 
 DISCLAIMER = "按 Mifflin-St Jeor 估算，仅供参考，不构成医疗建议。"
+DAY_TYPE_LABELS = {"training": "训练日", "rest": "休息日", "normal": "普通日"}
+TRAINING_DAY_CALORIE_BONUS = 150
+TRAINING_DAY_FAT_RATIO = 0.22
+DAY_FAT_RATIO = 0.25
+FIBER_TARGET_G = 25
+
+
+def _with_macros(targets: dict[str, Any], *, fat_ratio: float = DAY_FAT_RATIO) -> dict[str, Any]:
+    """在热量 / 蛋白质目标上补出脂肪、碳水与纤维参考值。"""
+    kcal = int(targets["calorie_target_kcal"])
+    protein = int(targets["protein_target_g"])
+    fat = max(0, round(kcal * fat_ratio / 9))
+    carbs = max(0, round((kcal - protein * 4 - fat * 9) / 4))
+    return {
+        **targets,
+        "carbs_target_g": int(carbs),
+        "fat_target_g": int(fat),
+        "fiber_target_g": FIBER_TARGET_G,
+    }
 
 
 def calculate_bmr(sex: str, age: int, height_cm: float, weight_kg: float) -> float:
@@ -118,7 +137,7 @@ def calculate_targets(
         notes.append("已按安全下限调整，建议咨询专业人士。")
     if age < 18:
         notes.append("未成年人请在监护人和专业人士指导下参考，不把本结果当作饮食方案。")
-    return {
+    return _with_macros({
         "bmr": round(bmr, 2),
         "tdee": round(tdee, 2),
         "formula_tdee": round(formula_tdee, 2),
@@ -131,7 +150,7 @@ def calculate_targets(
         "mode_adjust_kcal": adjust,
         "adjusted_to_safety_floor": adjusted,
         "notes": notes,
-    }
+    })
 
 
 def targets_for_user(user: User) -> dict[str, Any] | None:
@@ -157,6 +176,39 @@ def targets_for_user(user: User) -> dict[str, Any] | None:
         )
     except (ValueError, TypeError):
         return None
+
+
+def targets_for_day_type(user: User, day_type: str | None = None) -> dict[str, Any] | None:
+    """健身方向的两套摄入标准：训练日 vs 休息日（非健身按普通日）。
+
+    训练日估算在目标热量上 +150 kcal，并把脂肪供能比从 25% 降到 22%
+    （碳水相应增加、蛋白质不变），用于训练后的加餐安排；这是估算口径，
+    不是医学处方。
+    """
+    base = targets_for_user(user)
+    if base is None:
+        return None
+    kind = (day_type or "rest").strip().lower()
+    if kind not in {"training", "rest", "normal"}:
+        raise ValueError("day_type 只能是 training、rest 或 normal")
+    if profile_direction(user) != "fitness":
+        kind = "normal"
+    if kind == "training":
+        bonus = TRAINING_DAY_CALORIE_BONUS
+        adjusted = base["calorie_target_kcal"] + bonus
+        with_bonus = {
+            **base,
+            "calorie_target_kcal": int(adjusted),
+            "notes": [*base["notes"], f"训练日：目标热量 +{bonus} kcal，脂肪供能比约 22%，碳水相应增加（估算）。"],
+        }
+        result = _with_macros(with_bonus, fat_ratio=TRAINING_DAY_FAT_RATIO)
+        result["day_type"] = "training"
+        result["day_type_label"] = DAY_TYPE_LABELS["training"]
+        return result
+    result = dict(base)
+    result["day_type"] = kind
+    result["day_type_label"] = DAY_TYPE_LABELS[kind]
+    return result
 
 
 def selected_fitness_goals(user: User) -> list[str]:
@@ -262,4 +314,6 @@ def profile_dict(user: User) -> dict[str, Any] | None:
         "allergens": user.allergens or [],
         "dietary_restrictions": user.dietary_restrictions or [],
         "medical_notes": user.medical_notes or None,
+        "chronic_tags": list(getattr(user, "chronic_tags", None) or []),
+        "training_days_per_week": getattr(user, "training_days_per_week", None),
     }

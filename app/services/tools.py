@@ -608,52 +608,45 @@ def _meal_dict(log: MealLog) -> dict[str, Any]:
         "id": log.id,
         "recipe_id": log.recipe_id,
         "dish_name": log.dish_name,
+        "source": log.source,
         "meal_type": log.meal_type,
         "servings": log.servings,
         "eaten_at": log.eaten_at.isoformat() if log.eaten_at else None,
         "calories_kcal": log.calories_kcal,
         "protein_g": log.protein_g,
+        "carbs_g": getattr(log, "carbs_g", 0.0) or 0.0,
+        "fat_g": getattr(log, "fat_g", 0.0) or 0.0,
+        "fiber_g": getattr(log, "fiber_g", 0.0) or 0.0,
+        "added_sugar_g": getattr(log, "added_sugar_g", 0.0) or 0.0,
+        "sodium_mg": getattr(log, "sodium_mg", None),
+        "gi_value": getattr(log, "gi_value", None),
+        "purine_level": getattr(log, "purine_level", None),
+        "food_groups": getattr(log, "food_groups", None) or [],
+        "risk_flags": getattr(log, "risk_flags", None) or [],
     }
 
 
 def _daily_progress_data(
     current_user: User, session: Session, target_day: date
 ) -> dict[str, Any]:
-    rows = list(
-        session.exec(
-            select(MealLog)
-            .where(MealLog.user_id == current_user.id)
-            .order_by(desc(col(MealLog.eaten_at)), desc(col(MealLog.id)))
-        ).all()
-    )
-    meals = [log for log in rows if _local_day(log.eaten_at) == target_day]
-    consumed = round(sum(log.calories_kcal for log in meals), 1)
-    protein = round(sum(log.protein_g for log in meals), 1)
+    from app.services.diet_stats import build_progress
+
+    progress = build_progress(session, current_user, target_day)
     targets = fitness_service.targets_for_user(current_user)
-    calorie_target = targets["calorie_target_kcal"] if targets is not None else None
-    protein_target = targets["protein_target_g"] if targets is not None else None
     result: dict[str, Any] = {
-        "date": target_day.isoformat(),
-        "calories": {
-            "consumed": consumed,
-            "target": calorie_target,
-            "remaining": (
-                round(calorie_target - consumed, 1)
-                if calorie_target is not None
-                else None
-            ),
-        },
-        "protein_g": {
-            "consumed": protein,
-            "target": protein_target,
-            "remaining": (
-                round(protein_target - protein, 1)
-                if protein_target is not None
-                else None
-            ),
-        },
-        "meal_count": len(meals),
-        "meals": [_meal_dict(log) for log in meals],
+        "date": progress["date"].isoformat(),
+        "calories": progress["calories"],
+        "protein_g": progress["protein_g"],
+        "carbs_g": progress["carbs_g"],
+        "fat_g": progress["fat_g"],
+        "fiber_g": progress["fiber_g"],
+        "meal_count": progress["meal_count"],
+        "meals": [_meal_dict(log) for log in progress["meals"]],
+        "balance": progress["balance"],
+        "warnings": progress["warnings"],
+        "burned_kcal": progress["burned_kcal"],
+        "day_type": progress.get("day_type"),
+        "day_type_label": progress.get("day_type_label"),
     }
     if targets is None:
         result["message"] = (
@@ -674,10 +667,20 @@ def log_meal(
     eaten_at: str | datetime | None = None,
     calories_kcal: int | None = None,
     protein_g: float | None = None,
+    weight_g: float | None = None,
+    carbs_g: float | None = None,
+    fat_g: float | None = None,
+    fiber_g: float | None = None,
+    added_sugar_g: float | None = None,
+    sodium_mg: float | None = None,
+    gi_value: int | None = None,
+    purine_level: str | None = None,
+    food_groups: list[str] | None = None,
+    image_url: str | None = None,
+    source: str | None = None,
 ) -> dict[str, Any]:
-    """记一餐：优先用菜谱 id 和份数计算，也支持手工给菜名与热量。"""
+    """记一餐：统一走 HTTP 入口同一套估算、风险校验与入库逻辑。"""
     try:
-        # 工具参数来自模型 JSON：交给 pydantic 做和 HTTP 入口一致的解析/校验。
         payload = MealLogCreate.model_validate(
             {
                 "recipe_id": recipe_id,
@@ -687,61 +690,32 @@ def log_meal(
                 "eaten_at": eaten_at,
                 "calories_kcal": calories_kcal,
                 "protein_g": protein_g,
+                "weight_g": weight_g,
+                "carbs_g": carbs_g,
+                "fat_g": fat_g,
+                "fiber_g": fiber_g,
+                "added_sugar_g": added_sugar_g,
+                "sodium_mg": sodium_mg,
+                "gi_value": gi_value,
+                "purine_level": purine_level,
+                "food_groups": food_groups,
+                "image_url": image_url,
+                "source": source,
             }
         )
     except ValidationError as exc:
         raise ToolError(f"记餐参数不对：{exc.errors()[0].get('msg', '参数错误')}") from exc
+    from fastapi import HTTPException
 
-    recipe: Recipe | None = None
-    if payload.recipe_id is not None:
-        recipe = session.get(Recipe, payload.recipe_id)
-        if recipe is None or (
-            recipe.owner_id is not None and recipe.owner_id != current_user.id
-        ):
-            raise ToolError("菜谱不存在，或者不属于你")
-        calories = (
-            payload.calories_kcal
-            if payload.calories_kcal is not None
-            else round(recipe.calories_kcal * payload.servings)
-        )
-        protein = (
-            payload.protein_g
-            if payload.protein_g is not None
-            else round(recipe.protein_g * payload.servings, 1)
-        )
-        name = (payload.dish_name or "").strip() or recipe.title
-        source = "recipe"
-    else:
-        name = (payload.dish_name or "").strip()
-        if not name:
-            raise ToolError("请提供菜谱 recipe_id 或菜名 dish_name")
-        if payload.calories_kcal is None:
-            raise ToolError("手工记餐需要 calories_kcal")
-        calories = payload.calories_kcal
-        protein = payload.protein_g or 0.0
-        source = "manual"
+    from app.routers.fitness import log_meal as create_meal
 
-    eaten = payload.eaten_at if payload.eaten_at is not None else utcnow()
-    if eaten.tzinfo is None:
-        eaten = eaten.replace(tzinfo=datetime.now().astimezone().tzinfo)
-    eaten = eaten.astimezone(dt.UTC)
-    log = MealLog(
-        user_id=current_user.id or 0,
-        recipe_id=recipe.id if recipe is not None else None,
-        dish_name=name,
-        source=source,
-        meal_type=payload.meal_type,
-        servings=payload.servings,
-        eaten_at=eaten,
-        calories_kcal=int(calories),
-        protein_g=float(protein),
-    )
-    session.add(log)
-    session.commit()
-    session.refresh(log)
+    try:
+        log = create_meal(payload, current_user=current_user, session=session)
+    except HTTPException as exc:
+        raise ToolError(str(exc.detail)) from exc
     result = _meal_dict(log)
-    result["progress"] = _daily_progress_data(current_user, session, _local_day(eaten))
-    result["message"] = f"已记录这一餐：{name}（{payload.servings:g} 份）。"
+    result["progress"] = _daily_progress_data(current_user, session, _local_day(log.eaten_at))
+    result["message"] = f"已记录这一餐：{log.dish_name}（{log.servings:g} 份）。"
     return result
 
 
@@ -856,6 +830,278 @@ def set_health_mode(
     }
 
 
+def query_nutrition(
+    *,
+    current_user: User,
+    session: Session,
+    food_name: str,
+    weight_g: float = 100,
+) -> dict[str, Any]:
+    """查本地食物营养库（每 100g 与按克数折算），用于营养数值问答与记录前估算。"""
+    del current_user
+    from app.services.food_nutrition import lookup_nutrition
+
+    if not str(food_name or "").strip():
+        raise ToolError("food_name 不能为空，例如：鸡胸肉")
+    try:
+        grams = float(weight_g)
+    except (TypeError, ValueError) as exc:
+        raise ToolError("weight_g 必须是数字（克）") from exc
+    if not 1 <= grams <= 5000:
+        raise ToolError("weight_g 应在 1 到 5000 克之间")
+    result = lookup_nutrition(session, str(food_name), grams)
+    if result.get("found"):
+        result["message"] = f"已按 {grams:g} 克折算；数值来自本地食物营养估计表，仅供参考。"
+    return result
+
+
+def get_monthly_report(
+    *,
+    current_user: User,
+    session: Session,
+    month: str | None = None,
+) -> dict[str, Any]:
+    """自然语言月度统计：热量与三大营养素日均、记录天数、达标与建议。"""
+    from app.services.diet_stats import build_monthly_report
+
+    try:
+        report = build_monthly_report(session, current_user, month=month)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    return {
+        key: report[key]
+        for key in (
+            "month", "start_date", "end_date", "recorded_days", "elapsed_days", "data_sufficient",
+            "meal_count", "totals", "daily_average", "targets", "top_dish", "suggestions", "disclaimer",
+        )
+    }
+
+
+def get_weekly_report(
+    *,
+    current_user: User,
+    session: Session,
+    date: str | None = None,
+) -> dict[str, Any]:
+    """周报 / 周趋势：最近 7 天平均热量、蛋白、碳水和脂肪、体重、记录天数与建议。"""
+    from app.services.weekly_report import build_weekly_report
+
+    end = None
+    if date:
+        try:
+            end = dt.date.fromisoformat(date)
+        except ValueError as exc:
+            raise ToolError("date 要写成 YYYY-MM-DD") from exc
+    report = build_weekly_report(session, current_user, end_day=end)
+    return report
+
+
+def set_chronic_tags(
+    *,
+    current_user: User,
+    session: Session,
+    tags: list[str],
+) -> dict[str, Any]:
+    """设置 / 清空慢病标签（type2_diabetes、hypertension、gout、hyperlipidemia，也接受中文）。"""
+    from app.services.medical_rules import (
+        MEDICAL_DISCLAIMER,
+        chronic_labels,
+        day_limits,
+        normalize_chronic_tags,
+    )
+
+    try:
+        normalized = normalize_chronic_tags(tags)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    current_user.chronic_tags = normalized
+    session.add(current_user)
+    session.commit()
+    session.refresh(current_user)
+    return {
+        "chronic_tags": normalized,
+        "labels": chronic_labels(normalized),
+        "limits": day_limits(current_user),
+        "message": "已保存慢病标签；之后记录饮食和推荐时会按对应通用规则提醒。" if normalized else "已清空慢病标签。",
+        "disclaimer": MEDICAL_DISCLAIMER,
+    }
+
+
+def get_health_rules(
+    *,
+    current_user: User,
+    session: Session,
+) -> dict[str, Any]:
+    """读取慢病规则、上限、进餐顺序建议，以及该用户的食材红榜 / 黑榜。"""
+    from app.services.medical_rules import (
+        CHRONIC_TAGS,
+        MEDICAL_DISCLAIMER,
+        build_red_black_lists,
+        chronic_labels,
+        day_limits,
+        meal_order_advice,
+    )
+
+    tags = [tag for tag in (current_user.chronic_tags or []) if tag in CHRONIC_TAGS]
+    return {
+        "chronic_tags": tags,
+        "labels": chronic_labels(tags),
+        "limits": day_limits(current_user),
+        "meal_order_advice": meal_order_advice(current_user),
+        "red_black_lists": build_red_black_lists(session, current_user),
+        "message": "没有慢病标签时，请先在档案里选择，或告诉我具体标签（2型糖尿病 / 高血压 / 痛风 / 高血脂）。"
+        if not tags else "已按你的慢病标签读取通用规则与红黑榜；仅作饮食参考，不替代医生。",
+        "disclaimer": MEDICAL_DISCLAIMER,
+    }
+
+
+def get_risk_review(
+    *,
+    current_user: User,
+    session: Session,
+    date: str | None = None,
+) -> dict[str, Any]:
+    """周度慢病风险复盘：高盐 / 高糖 / 高嘌呤 / 高脂超限天数与建议。"""
+    from app.services.medical_rules import build_risk_review
+
+    end = None
+    if date:
+        try:
+            end = dt.date.fromisoformat(date)
+        except ValueError as exc:
+            raise ToolError("date 要写成 YYYY-MM-DD") from exc
+    return build_risk_review(session, current_user, end_day=end)
+
+
+def get_day_targets(
+    *,
+    current_user: User,
+    session: Session,
+    day_type: str = "rest",
+) -> dict[str, Any]:
+    """健身训练日 / 休息日两套摄入标准（热量、蛋白质、碳水、脂肪）。"""
+    del session
+    try:
+        targets = fitness_service.targets_for_day_type(current_user, day_type)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    if targets is None:
+        raise ToolError("先完善身体档案（性别、年龄、身高、体重、活动量），才能算训练日 / 休息日食谱。")
+    return {
+        "day_type": targets.get("day_type"),
+        "day_type_label": targets.get("day_type_label"),
+        "targets": targets,
+        "message": f"{targets.get('day_type_label', day_type)}：热量 {targets['calorie_target_kcal']} kcal，蛋白质 {targets['protein_target_g']} g。",
+    }
+
+
+def log_exercise(
+    *,
+    current_user: User,
+    session: Session,
+    exercise_name: str,
+    duration_minutes: float = 0,
+    intensity: str = "medium",
+    calories_burned: float | None = None,
+) -> dict[str, Any]:
+    """记录一次运动消耗，当日热量与蛋白质额度会自动上调（估算）。"""
+    from app.models import ExerciseLog
+    from app.services.diet_stats import local_day
+
+    name = str(exercise_name or "").strip()
+    if not name:
+        raise ToolError("请填写运动名称，例如：快走、跑步、力量训练")
+    if intensity not in {"low", "medium", "high"}:
+        raise ToolError("intensity 只能是 low / medium / high")
+    if calories_burned is None:
+        try:
+            minutes = float(duration_minutes)
+        except (TypeError, ValueError) as exc:
+            raise ToolError("duration_minutes 必须是数字（分钟）") from exc
+        if minutes <= 0:
+            raise ToolError("需要提供运动时长（分钟）或 calories_burned")
+        met = {"low": 2.8, "medium": 4.5, "high": 7.0}[intensity]
+        weight = float(current_user.weight_kg or 60)
+        burned = round(met * 3.5 * weight / 200.0 * minutes, 1)
+    else:
+        burned = round(float(calories_burned), 1)
+    row = ExerciseLog(
+        user_id=current_user.id or 0,
+        exercise_name=name,
+        duration_minutes=round(float(duration_minutes or 0), 1),
+        intensity=intensity,
+        calories_burned=burned,
+        logged_at=utcnow(),
+    )
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    today = local_day(row.logged_at)
+    return {
+        "id": row.id,
+        "exercise_name": row.exercise_name,
+        "duration_minutes": row.duration_minutes,
+        "intensity": row.intensity,
+        "calories_burned": row.calories_burned,
+        "logged_at": row.logged_at.isoformat(),
+        "progress": _daily_progress_data(current_user, session, today),
+        "message": f"已记录运动消耗 {burned:g} kcal；今日热量与蛋白质额度已上调（蛋白质按每 100 kcal 约 3 g 估算）。",
+    }
+
+
+def replace_recipe_ingredient(
+    *,
+    current_user: User,
+    session: Session,
+    recipe_id: int,
+    ingredient: str,
+    replacement: str | None = None,
+) -> dict[str, Any]:
+    """菜谱食材替换：换成同营养量级的同类食材并重算每份营养（预览，不直接保存）。"""
+    from app.services.recipe_replace import RecipeReplaceError, replace_ingredient_preview
+
+    recipe = session.get(Recipe, recipe_id)
+    if recipe is None or (recipe.owner_id is not None and recipe.owner_id != current_user.id):
+        raise ToolError("菜谱不存在，或者不属于你")
+    context = build_nutrition_context(current_user)
+    try:
+        result = replace_ingredient_preview(
+            session, recipe, ingredient, replacement, exclude_terms=context.avoid_terms
+        )
+    except RecipeReplaceError as exc:
+        raise ToolError(str(exc)) from exc
+    result["message"] = (
+        f"可以把「{result['replaced']}」换成「{result['replacement']}」（约 {result['grams_after']:g} 克）；"
+        f"每份热量变化 {result['calorie_change_pct']}%，每份 {result['new_per_serving']['calories_kcal']} kcal。"
+    )
+    return result
+
+
+def build_meal_plan(
+    *,
+    current_user: User,
+    session: Session,
+    scope: str = "day",
+    meal_type: str | None = None,
+    day_type: str | None = None,
+) -> dict[str, Any]:
+    """生成单日 / 单餐 / 周度食谱（训练日或休息日标准；收藏优先）。"""
+    from app.services.fitness_plan import (
+        FitnessPlanError,
+        build_fitness_meal_plan,
+        build_weekly_meal_plan,
+    )
+
+    try:
+        if scope == "week":
+            return build_weekly_meal_plan(session, current_user, day_type=day_type)
+        return build_fitness_meal_plan(
+            session, current_user, scope=scope, meal_type=meal_type, day_type=day_type
+        )
+    except FitnessPlanError as exc:
+        raise ToolError(str(exc)) from exc
+
+
 TOOL_FUNCTIONS: dict[str, Callable[..., Any]] = {
     "get_pantry": get_pantry,
     "add_pantry_items": add_pantry_items,
@@ -879,6 +1125,16 @@ TOOL_FUNCTIONS: dict[str, Callable[..., Any]] = {
     "log_weight": log_weight,
     "set_fitness_goals": set_fitness_goals,
     "set_health_mode": set_health_mode,
+    "query_nutrition": query_nutrition,
+    "get_monthly_report": get_monthly_report,
+    "get_weekly_report": get_weekly_report,
+    "set_chronic_tags": set_chronic_tags,
+    "get_health_rules": get_health_rules,
+    "get_risk_review": get_risk_review,
+    "get_day_targets": get_day_targets,
+    "log_exercise": log_exercise,
+    "replace_recipe_ingredient": replace_recipe_ingredient,
+    "build_meal_plan": build_meal_plan,
 }
 
 
@@ -1112,6 +1368,15 @@ TOOLS = [
             "eaten_at": {"type": "string", "description": "可选的 ISO 日期时间，默认现在"},
             "calories_kcal": {"type": "integer", "description": "仅手工记餐：这餐热量（kcal）", "minimum": 0},
             "protein_g": {"type": "number", "description": "仅手工记餐：蛋白质（g）", "minimum": 0},
+            "weight_g": {"type": "number", "description": "这一餐的重量（g，可空）", "minimum": 0, "maximum": 5000},
+            "carbs_g": {"type": "number", "description": "碳水（g，可空；手工记餐可不填，会自动估算）", "minimum": 0, "maximum": 1000},
+            "fat_g": {"type": "number", "description": "脂肪（g，可空）", "minimum": 0, "maximum": 1000},
+            "fiber_g": {"type": "number", "description": "膳食纤维（g，可空）", "minimum": 0, "maximum": 300},
+            "added_sugar_g": {"type": "number", "description": "添加糖（g，可空）", "minimum": 0, "maximum": 1000},
+            "sodium_mg": {"type": "number", "description": "钠（mg，可空；来自营养标签或用户告知时必填）", "minimum": 0, "maximum": 20000},
+            "gi_value": {"type": "integer", "description": "血糖生成指数 GI（0-150，可空）", "minimum": 0, "maximum": 150},
+            "purine_level": {"type": "string", "enum": ["low", "medium", "high"], "description": "嘌呤等级（可空）"},
+            "source": {"type": "string", "enum": ["manual", "voice", "ocr", "photo", "video", "recipe"], "description": "录入来源（可空）"},
         },
     ),
     _tool(
@@ -1165,6 +1430,91 @@ TOOLS = [
             },
         },
         ["mode"],
+    ),
+    _tool(
+        "query_nutrition",
+        "查本地食物营养库（每 100g 及按克数折算的热量、蛋白、碳水、脂肪、纤维、钠、GI、嘌呤）。用户问「100 克鸡胸肉有多少蛋白质」或需要营养数值时必须调用，不要把估算当精确值。",
+        {
+            "food_name": {"type": "string", "description": "食物或食材名，如 鸡胸肉、米饭、苹果"},
+            "weight_g": {"type": "number", "description": "克数，默认 100", "minimum": 1, "maximum": 5000},
+        },
+        ["food_name"],
+    ),
+    _tool(
+        "get_monthly_report",
+        "自然语言月度营养统计：按月汇总热量、蛋白质、碳水、脂肪、纤维的日均值和记录天数、建议。用户问「上个月平均每天吃多少蛋白质 / 这个月怎么样」时调用。",
+        {
+            "month": {"type": "string", "description": "YYYY-MM，可选；默认本月"},
+        },
+    ),
+    _tool(
+        "get_weekly_report",
+        "最近 7 天周报：日均热量、三大营养素、体重变化、记录天数、建议与风险复盘。用户问「这周吃得怎么样 / 本周趋势」时调用。",
+        {
+            "date": {"type": "string", "description": "结束日 YYYY-MM-DD，可选；默认今天"},
+        },
+    ),
+    _tool(
+        "set_chronic_tags",
+        "设置 / 清空慢病标签，供慢病规则校验。tags 可传 type2_diabetes、hypertension、gout、hyperlipidemia，或中文：2型糖尿病、高血压、痛风、高血脂；清空传 []。",
+        {
+            "tags": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "慢病标签列表，可多选；清空传 []",
+            },
+        },
+        ["tags"],
+    ),
+    _tool(
+        "get_health_rules",
+        "读取当前用户的慢病规则：每日上限、进餐顺序建议、食材红榜 / 黑榜。用户问「糖尿病能吃什么 / 高血压怎么吃 / 痛风红黑榜」时调用。",
+        {},
+    ),
+    _tool(
+        "get_risk_review",
+        "周度慢病风险复盘：最近 7 天高盐 / 高糖 / 高嘌呤 / 高脂超限天数与建议。用户问「这周有没有超标 / 控糖复盘」时调用。",
+        {
+            "date": {"type": "string", "description": "结束日 YYYY-MM-DD，可选"},
+        },
+    ),
+    _tool(
+        "get_day_targets",
+        "读取健身训练日 / 休息日两套摄入标准（热量、蛋白质、碳水、脂肪参考）。用户问「今天训练日该吃多少 / 休息日目标」时调用。",
+        {
+            "day_type": {"type": "string", "enum": ["training", "rest", "normal"], "description": "训练日 / 休息日 / 普通日"},
+        },
+        ["day_type"],
+    ),
+    _tool(
+        "log_exercise",
+        "记录一次运动消耗；当日热量与蛋白质额度会自动上调（估算）。用户说「跑了 30 分钟 / 快走 40 分钟 / 力量训练消耗 200 千卡」时调用。",
+        {
+            "exercise_name": {"type": "string", "description": "运动名，如 快走、跑步、力量训练"},
+            "duration_minutes": {"type": "number", "description": "时长（分钟），可空；热量明确时可为 0", "minimum": 0, "maximum": 1440},
+            "intensity": {"type": "string", "enum": ["low", "medium", "high"], "description": "强度，默认 medium"},
+            "calories_burned": {"type": "number", "description": "消耗热量 kcal，可空（空则按时长、强度和体重估算）", "minimum": 0, "maximum": 5000},
+        },
+        ["exercise_name"],
+    ),
+    _tool(
+        "replace_recipe_ingredient",
+        "菜品 / 食材替换：把菜谱里的某个食材换成同营养量级的同类食材并重算每份热量与三大营养素（仅预览）。用户说「不想吃西兰花，换成别的蔬菜」时使用。",
+        {
+            "recipe_id": {"type": "integer", "description": "菜谱 id"},
+            "ingredient": {"type": "string", "description": "要替换的食材名，如 西兰花"},
+            "replacement": {"type": "string", "description": "可选的指定替代食材；不传则从营养接近的同类中自动选"},
+        },
+        ["recipe_id", "ingredient"],
+    ),
+    _tool(
+        "build_meal_plan",
+        "生成食谱餐单：scope=day 单日三餐、meal 单餐、week 周度 7 天；day_type=training 训练日（热量 +150 kcal、碳水提高、带练后加餐）或 rest 休息日。用户说「生成明天训练日的三餐 / 给我一份减脂餐单 / 一周食谱」时调用。返回每餐菜名、份量、热量蛋白与理由，营养为估算。",
+        {
+            "scope": {"type": "string", "enum": ["day", "meal", "week"], "description": "day 单日 / meal 单餐 / week 周度"},
+            "meal_type": {"type": "string", "description": "scope=meal 时用：breakfast / lunch / dinner / snack / pre_workout / post_workout / regular"},
+            "day_type": {"type": "string", "enum": ["training", "rest", "normal"], "description": "训练日 / 休息日 / 普通日；不传按基础目标"},
+        },
     ),
 ]
 

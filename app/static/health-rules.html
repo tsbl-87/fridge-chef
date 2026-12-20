@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>慢病饮食规则 · FridgeChef</title>
+  <link rel="stylesheet" href="/static/shared.css">
+  <link rel="stylesheet" href="/static/app-nav.css">
+  <link rel="stylesheet" href="/static/sdd.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">FC</span>
+        <p class="sdd-brand-title">FridgeChef <span>健康饮食管家</span></p>
+      </div>
+      <nav class="sdd-top-nav" aria-label="页面导航">
+        <a class="ghost-button" href="/ui">返回聊天</a>
+        <a class="ghost-button" href="/ui/progress">健康总览</a>
+        <a class="ghost-button" href="/ui/report">周报</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-shell sdd-page">
+    <header class="sdd-intro">
+      <p class="section-kicker">慢病饮食规则</p>
+      <h1>把你的忌口，变成每餐的提醒</h1>
+      <p class="sdd-lede">勾选你的慢病标签后，记录饮食、制定食谱和餐前校验都会按每日上限提醒。这是通用饮食参考，不替代医生，不调整药物。</p>
+    </header>
+
+    <div id="rulesLoading" class="paper-card sdd-card" role="status">正在读取你的规则…</div>
+    <div id="rulesError" class="paper-card sdd-card is-error" role="alert" hidden>
+      <p id="rulesErrorText"></p>
+      <button id="rulesRetryBtn" class="ghost-button" type="button">重新加载</button>
+    </div>
+
+    <div id="rulesPage" hidden>
+      <section class="paper-card sdd-card" aria-labelledby="tagsHeading">
+        <p class="section-kicker">我的慢病标签</p>
+        <h2 id="tagsHeading">选择适用的情况（可多选）</h2>
+        <div id="chronicOptions" class="sdd-options"></div>
+        <div class="sdd-actions">
+          <button id="saveTagsBtn" class="primary-button" type="button">保存慢病标签</button>
+        </div>
+        <p id="tagsStatus" class="form-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <div class="sdd-grid">
+        <section class="paper-card sdd-card" aria-labelledby="limitsHeading">
+          <p class="section-kicker">每日上限</p>
+          <h2 id="limitsHeading">你的参考上限</h2>
+          <ul id="limitsList" class="sdd-list"></ul>
+          <p class="field-hint">上限为通用参考，会随你的档案与标签变化；嘌呤和部分风险值是估算。</p>
+        </section>
+        <section class="paper-card sdd-card" aria-labelledby="orderHeading">
+          <p class="section-kicker">怎么吃</p>
+          <h2 id="orderHeading">进餐顺序与原则</h2>
+          <ul id="orderAdvice" class="sdd-list"></ul>
+        </section>
+      </div>
+
+      <section class="paper-card sdd-card" aria-labelledby="listsHeading">
+        <p class="section-kicker">食材红黑榜</p>
+        <h2 id="listsHeading">红榜优先，黑榜少碰</h2>
+        <p class="field-hint">按每 100g 的本地估计值筛选常见食材；红黑榜不是“能吃 / 不能吃”的绝对清单，仍要结合份量、做法和医嘱。</p>
+        <div id="redBlackLists"></div>
+      </section>
+
+      <section class="paper-card sdd-card" aria-labelledby="reviewHeading">
+        <p class="section-kicker">最近 7 天</p>
+        <h2 id="reviewHeading">周度风险复盘</h2>
+        <div id="riskReviewSummary" class="sdd-numbers"></div>
+        <ul id="riskReviewAdvice" class="sdd-list"></ul>
+        <div id="riskReviewDays" class="sdd-table-wrap"></div>
+      </section>
+    </div>
+    <p id="rulesDisclaimer" class="page-disclaimer"></p>
+  </main>
+
+  <footer class="site-footer">FridgeChef · 通用饮食提醒，不替代医生</footer>
+  <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
+    <div class="offline-card">
+      <p class="offline-kicker">当前离线</p>
+      <h2 id="offlineTitle">页面已打开，但暂时无法使用 FridgeChef</h2>
+      <p id="offlineDesc">FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。</p>
+      <button id="offlineRetryBtn" class="primary-button" type="button">重新检测</button>
+      <p id="offlineRetryStatus" class="offline-retry-status" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+  <script src="/static/locales.js" defer></script>
+  <script src="/static/i18n.js" defer></script>
+  <script src="/static/online-gate.js" defer></script>
+  <script src="/static/auth-session.js" defer></script>
+  <script src="/static/health-rules.js" defer></script>
+  <script src="/static/app-nav.js" defer></script>
+</body>
+</html>

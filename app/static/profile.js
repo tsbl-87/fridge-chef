@@ -33,6 +33,7 @@
     weight_kg: $("weight_kg"),
     activity_level: $("activity_level"),
     target_weight_kg: $("target_weight_kg"),
+    training_days_per_week: $("training_days_per_week"),
     allergens: $("allergens"),
     dietaryRestrictions: $("dietary_restrictions"),
     medicalNotes: $("medical_notes"),
@@ -127,6 +128,7 @@
     fields.weight_kg.value = profile.weight_kg ?? "";
     fields.activity_level.value = profile.activity_level || "";
     fields.target_weight_kg.value = profile.target_weight_kg ?? "";
+    fields.training_days_per_week.value = profile.training_days_per_week ?? "";
     fields.allergens.value = (profile.allergens || []).join("、");
     fields.dietaryRestrictions.value = (profile.dietary_restrictions || []).join("、");
     fields.medicalNotes.value = profile.medical_notes || "";
@@ -232,6 +234,8 @@
       weight_kg: Number(fields.weight_kg.value),
       activity_level: fields.activity_level.value,
       target_weight_kg: targetWeightRaw ? Number(targetWeightRaw) : null,
+      training_days_per_week: fields.training_days_per_week && fields.training_days_per_week.value.trim()
+        ? Number(fields.training_days_per_week.value) : null,
       allergens: splitList(fields.allergens.value),
       dietary_restrictions: splitList(fields.dietaryRestrictions.value),
       medical_notes: fields.medicalNotes.value.trim() || null,

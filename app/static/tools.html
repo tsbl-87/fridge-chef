@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>拍照识别与录入 · FridgeChef</title>
+  <link rel="stylesheet" href="/static/shared.css">
+  <link rel="stylesheet" href="/static/app-nav.css">
+  <link rel="stylesheet" href="/static/sdd.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">FC</span>
+        <p class="sdd-brand-title">FridgeChef <span>健康饮食管家</span></p>
+      </div>
+      <nav class="sdd-top-nav" aria-label="页面导航">
+        <a class="ghost-button" href="/ui">返回聊天</a>
+        <a class="ghost-button" href="/ui/progress">健康总览</a>
+        <a class="ghost-button" href="/ui/settings">设置</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-shell sdd-page">
+    <header class="sdd-intro">
+      <p class="section-kicker">拍照识别与录入</p>
+      <h1>拍下来，交给小胜</h1>
+      <p class="sdd-lede">营养标签、食材新鲜度、餐盘照片与 10 秒内的用餐短视频都可以在这里识别。识别结果是估算，保存前请核对；疑似变质的食材不要食用。</p>
+    </header>
+
+    <div class="sdd-grid">
+      <section class="paper-card sdd-card" aria-labelledby="ocrTitle">
+        <p class="section-kicker">营养标签 OCR</p>
+        <h2 id="ocrTitle">预包装食品营养表</h2>
+        <p class="field-hint">拍营养成分表，按每 100g 解析，再按你实际吃的克数折算。缺失的营养素会用菜名估算补齐。</p>
+        <label for="ocrPhoto">营养成分表照片（JPG / PNG / WebP）</label>
+        <input id="ocrPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+        <div class="sdd-row">
+          <label for="ocrServing">食用量（克）<input id="ocrServing" type="number" min="1" max="5000" step="1" value="100" inputmode="decimal"></label>
+          <label for="ocrMealType">餐次
+            <select id="ocrMealType">
+              <option value="snack">加餐</option>
+              <option value="breakfast">早餐</option>
+              <option value="lunch">午餐</option>
+              <option value="dinner">晚餐</option>
+            </select>
+          </label>
+        </div>
+        <label for="ocrName">食品名称（可空，识别不出时自己填）<input id="ocrName" type="text" maxlength="80" placeholder="例如：无糖酸奶"></label>
+        <div class="sdd-actions">
+          <button id="ocrBtn" class="primary-button" type="button">识别营养表</button>
+        </div>
+        <p id="ocrStatus" class="form-status" role="status" aria-live="polite"></p>
+        <div id="ocrResult" class="sdd-result" hidden>
+          <h3 id="ocrResultTitle"></h3>
+          <div id="ocrNumbers" class="sdd-numbers"></div>
+          <div id="ocrRisks" class="sdd-risks"></div>
+          <button id="ocrSaveBtn" class="primary-button" type="button">确认并记入饮食记录</button>
+        </div>
+      </section>
+
+      <section class="paper-card sdd-card" aria-labelledby="freshTitle">
+        <p class="section-kicker">食材新鲜度</p>
+        <h2 id="freshTitle">看看食材还新不新鲜</h2>
+        <p class="field-hint">只根据照片外观给出分级、食用与保存建议和大致剩余天数；不能替代闻气味、摸质地和核对保质期。</p>
+        <label for="freshPhoto">食材照片（蔬菜 / 肉类）</label>
+        <input id="freshPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+        <div class="sdd-row">
+          <label for="freshQty">数量<input id="freshQty" type="number" min="0.1" step="0.1" value="1" inputmode="decimal"></label>
+          <label for="freshUnit">单位<input id="freshUnit" type="text" maxlength="20" value="份"></label>
+        </div>
+        <div class="sdd-actions">
+          <button id="freshBtn" class="primary-button" type="button">识别新鲜度</button>
+        </div>
+        <p id="freshStatus" class="form-status" role="status" aria-live="polite"></p>
+        <div id="freshResult" class="sdd-result" hidden>
+          <h3 id="freshResultTitle"></h3>
+          <div id="freshNumbers" class="sdd-numbers"></div>
+          <div id="freshAdvice"></div>
+          <button id="freshSaveBtn" class="primary-button" type="button">一键加入我的冰箱</button>
+        </div>
+      </section>
+
+      <section class="paper-card sdd-card" aria-labelledby="videoTitle">
+        <p class="section-kicker">短视频整餐</p>
+        <h2 id="videoTitle">10 秒内的用餐视频</h2>
+        <p class="field-hint">最多抽 5 个关键帧并去重，再识别整餐；同名菜品取平均，不同菜品求和。需要本机有 ffmpeg。</p>
+        <label for="videoFile">用餐短视频（MP4 / WebM / MOV，≤10 秒，≤40MB）</label>
+        <input id="videoFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska">
+        <label for="videoMealType">餐次
+          <select id="videoMealType">
+            <option value="lunch">午餐</option>
+            <option value="breakfast">早餐</option>
+            <option value="dinner">晚餐</option>
+            <option value="snack">加餐</option>
+          </select>
+        </label>
+        <div class="sdd-actions">
+          <button id="videoBtn" class="primary-button" type="button">识别整餐</button>
+        </div>
+        <p id="videoStatus" class="form-status" role="status" aria-live="polite"></p>
+        <div id="videoResult" class="sdd-result" hidden>
+          <h3 id="videoResultTitle"></h3>
+          <div id="videoNumbers" class="sdd-numbers"></div>
+          <ul id="videoDishes" class="sdd-list"></ul>
+          <div id="videoRisks" class="sdd-risks"></div>
+          <button id="videoSaveBtn" class="primary-button" type="button">保存为这一餐</button>
+        </div>
+      </section>
+
+      <section class="paper-card sdd-card" aria-labelledby="photoTitle">
+        <p class="section-kicker">餐盘照片记一餐</p>
+        <h2 id="photoTitle">拍一张，先估算再入账</h2>
+        <p class="field-hint">识别菜名、份量与营养，营养值标注 AI 估算 ±20%；你可以保存后再到健康总览核对或修改。</p>
+        <label for="mealPhoto">餐盘照片（JPG / PNG / WebP，≤10MB）</label>
+        <input id="mealPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+        <label for="mealPhotoType">餐次
+          <select id="mealPhotoType">
+            <option value="lunch">午餐</option>
+            <option value="breakfast">早餐</option>
+            <option value="dinner">晚餐</option>
+            <option value="snack">加餐</option>
+          </select>
+        </label>
+        <div class="sdd-actions">
+          <button id="mealPhotoBtn" class="primary-button" type="button">识别并估算</button>
+        </div>
+        <p id="mealPhotoStatus" class="form-status" role="status" aria-live="polite"></p>
+        <div id="mealPhotoResult" class="sdd-result" hidden>
+          <h3 id="mealPhotoTitle"></h3>
+          <div id="mealPhotoNumbers" class="sdd-numbers"></div>
+          <div id="mealPhotoRisks" class="sdd-risks"></div>
+          <button id="mealPhotoSaveBtn" class="primary-button" type="button">保存到饮食记录</button>
+        </div>
+      </section>
+    </div>
+    <p class="page-disclaimer">营养数字为估算，仅供参考，不构成医疗建议；新鲜度识别不保证食品安全。</p>
+  </main>
+
+  <footer class="site-footer">FridgeChef · 先识别，再确认</footer>
+  <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
+    <div class="offline-card">
+      <p class="offline-kicker">当前离线</p>
+      <h2 id="offlineTitle">页面已打开，但暂时无法使用 FridgeChef</h2>
+      <p id="offlineDesc">FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。</p>
+      <button id="offlineRetryBtn" class="primary-button" type="button">重新检测</button>
+      <p id="offlineRetryStatus" class="offline-retry-status" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+  <script src="/static/locales.js" defer></script>
+  <script src="/static/i18n.js" defer></script>
+  <script src="/static/online-gate.js" defer></script>
+  <script src="/static/auth-session.js" defer></script>
+  <script src="/static/tools.js" defer></script>
+  <script src="/static/app-nav.js" defer></script>
+</body>
+</html>

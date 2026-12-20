@@ -184,6 +184,8 @@ class ProfileUpdate(BaseModel):
     allergens: list[str] | None = Field(default=None, max_length=20)
     dietary_restrictions: list[str] | None = Field(default=None, max_length=20)
     medical_notes: str | None = Field(default=None, max_length=500)
+    chronic_tags: list[str] | None = Field(default=None, max_length=4)
+    training_days_per_week: int | None = Field(default=None, ge=1, le=7)
 
 
 class NutritionTargets(BaseModel):
@@ -199,6 +201,11 @@ class NutritionTargets(BaseModel):
     mode_adjust_kcal: int
     adjusted_to_safety_floor: bool
     notes: list[str]
+    carbs_target_g: int = 0
+    fat_target_g: int = 0
+    fiber_target_g: int = 0
+    day_type: str | None = None
+    day_type_label: str | None = None
 
 
 class ProfileOut(ProfileUpdate):
@@ -212,6 +219,8 @@ class ProfileOut(ProfileUpdate):
     daily_calorie_target: int | None = None
     protein_target_g: int | None = None
     fitness_scene: Literal["home", "gym"] | None = None
+    chronic_tags: list[str] | None = Field(default_factory=list)
+    training_days_per_week: int | None = None
 
 
 class ProfileResponse(BaseModel):
@@ -228,6 +237,8 @@ class MealEstimateDraft(BaseModel):
     dish_name: str = Field(min_length=1, max_length=80)
     calories_kcal: float = Field(ge=0, le=5000)
     protein_g: float = Field(default=0, ge=0, le=500)
+    carbs_g: float = Field(default=0, ge=0, le=1000)
+    fat_g: float = Field(default=0, ge=0, le=1000)
 
 
 class MealLogCreate(BaseModel):
@@ -239,6 +250,38 @@ class MealLogCreate(BaseModel):
     eaten_at: datetime | None = None
     calories_kcal: int | None = Field(default=None, ge=0, le=5000)
     protein_g: float | None = Field(default=None, ge=0, le=500)
+    weight_g: float | None = Field(default=None, ge=0, le=5000)
+    carbs_g: float | None = Field(default=None, ge=0, le=1000)
+    fat_g: float | None = Field(default=None, ge=0, le=1000)
+    fiber_g: float | None = Field(default=None, ge=0, le=300)
+    added_sugar_g: float | None = Field(default=None, ge=0, le=1000)
+    sodium_mg: float | None = Field(default=None, ge=0, le=20000)
+    gi_value: int | None = Field(default=None, ge=0, le=150)
+    purine_level: Literal["low", "medium", "high"] | None = None
+    image_url: str | None = Field(default=None, max_length=500)
+    food_groups: list[str] | None = Field(default=None, max_length=12)
+    source: Literal["manual", "voice", "ocr", "photo", "video", "recipe"] | None = None
+
+
+class MealLogUpdate(BaseModel):
+    """PATCH 一条饮食记录：只传要改的字段，服务端重算风险提示。"""
+
+    dish_name: str | None = Field(default=None, min_length=1, max_length=80)
+    meal_type: MealType | None = None
+    servings: float | None = Field(default=None, gt=0, le=20)
+    eaten_at: datetime | None = None
+    calories_kcal: int | None = Field(default=None, ge=0, le=5000)
+    protein_g: float | None = Field(default=None, ge=0, le=500)
+    weight_g: float | None = Field(default=None, ge=0, le=5000)
+    carbs_g: float | None = Field(default=None, ge=0, le=1000)
+    fat_g: float | None = Field(default=None, ge=0, le=1000)
+    fiber_g: float | None = Field(default=None, ge=0, le=300)
+    added_sugar_g: float | None = Field(default=None, ge=0, le=1000)
+    sodium_mg: float | None = Field(default=None, ge=0, le=20000)
+    gi_value: int | None = Field(default=None, ge=0, le=150)
+    purine_level: Literal["low", "medium", "high"] | None = None
+    image_url: str | None = Field(default=None, max_length=500)
+    food_groups: list[str] | None = Field(default=None, max_length=12)
 
 
 class MealLogOut(BaseModel):
@@ -253,6 +296,17 @@ class MealLogOut(BaseModel):
     eaten_at: datetime
     calories_kcal: int
     protein_g: float
+    weight_g: float | None = None
+    carbs_g: float = 0.0
+    fat_g: float = 0.0
+    fiber_g: float = 0.0
+    added_sugar_g: float = 0.0
+    sodium_mg: float | None = None
+    gi_value: int | None = None
+    purine_level: str | None = None
+    image_url: str | None = None
+    food_groups: list[str] = Field(default_factory=list)
+    risk_flags: list[dict] = Field(default_factory=list)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -262,7 +316,7 @@ class MealLogOut(BaseModel):
 
 class ProgressBucketOut(BaseModel):
     consumed: float
-    target: int | None = None
+    target: float | None = None
     remaining: float | None = None
 
 
@@ -272,6 +326,40 @@ class DailyProgressOut(BaseModel):
     protein_g: ProgressBucketOut
     meal_count: int
     meals: list[MealLogOut] = Field(default_factory=list)
+    carbs_g: ProgressBucketOut | None = None
+    fat_g: ProgressBucketOut | None = None
+    fiber_g: ProgressBucketOut | None = None
+    balance: dict | None = None
+    warnings: list[dict] = Field(default_factory=list)
+    burned_kcal: float = 0.0
+    adjusted_calories: ProgressBucketOut | None = None
+    adjusted_protein_g: ProgressBucketOut | None = None
+    day_type: str | None = None
+    day_type_label: str | None = None
+    chronic_tags: list[str] = Field(default_factory=list)
+    limits: dict | None = None
+    medical_disclaimer: str | None = None
+
+
+class ExerciseLogCreate(BaseModel):
+    exercise_name: str = Field(min_length=1, max_length=80)
+    duration_minutes: float = Field(default=0, ge=0, le=1440)
+    intensity: Literal["low", "medium", "high"] = "medium"
+    calories_burned: float | None = Field(default=None, ge=0, le=5000)
+    note: str | None = Field(default=None, max_length=200)
+    logged_at: datetime | None = None
+
+
+class ExerciseLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    exercise_name: str
+    duration_minutes: float
+    intensity: str
+    calories_burned: float
+    note: str | None = None
+    logged_at: datetime
 
 
 class WeightLogCreate(BaseModel):

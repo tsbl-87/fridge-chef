@@ -1,0 +1,58 @@
+/* SDD V1.0 新页面共用样式（拍照识别 / 慢病规则）；沿用 shared.css 的配色变量。 */
+.sdd-brand-title { margin: 0; font-weight: 700; color: var(--ink); }
+.sdd-brand-title span { font-weight: 400; color: var(--muted); font-size: 0.9em; }
+.sdd-top-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.sdd-page { max-width: 1120px; margin: 0 auto; padding-top: 24px; padding-bottom: 40px; }
+.sdd-intro { margin: 8px 0 20px; }
+.sdd-intro h1 { margin: 4px 0 8px; font-size: clamp(26px, 3vw, 36px); line-height: 1.25; color: var(--ink); }
+.sdd-lede { color: var(--muted); max-width: 72ch; margin: 0; }
+.sdd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; align-items: start; }
+.sdd-card { padding: 22px; margin-bottom: 18px; }
+.sdd-card.is-error { border: 1px solid var(--danger); }
+.sdd-card h2 { margin: 4px 0 8px; font-size: 1.25rem; }
+.sdd-card h3 { margin: 16px 0 8px; font-size: 1.05rem; }
+.sdd-page label { display: block; font-size: 0.92rem; font-weight: 600; margin-top: 12px; color: var(--ink); }
+.sdd-page input[type="text"], .sdd-page input[type="number"], .sdd-page input[type="file"], .sdd-page select {
+  display: block; width: 100%; margin-top: 5px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid #9aa99e; background: #fff; color: var(--ink); font-weight: 400;
+}
+.sdd-page input[type="file"] { background: #f6faf7; }
+.sdd-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.sdd-row > label { flex: 1 1 130px; }
+.sdd-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 4px; }
+.sdd-result { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 6px; }
+.sdd-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 10px 0; }
+.sdd-number { background: var(--green-soft); border-radius: 12px; padding: 10px 12px; }
+.sdd-number strong { display: block; font-size: 1.05rem; }
+.sdd-number span { display: block; color: var(--muted); font-size: 0.84rem; }
+.sdd-risks { display: grid; gap: 8px; margin: 10px 0; }
+.sdd-risk { border-radius: 12px; padding: 10px 12px; border: 1px solid #e0c78f; background: #fff8e8; color: #603b00; font-size: 0.92rem; }
+.sdd-risk[data-level="danger"] { border-color: #dfa59f; background: #fff1ef; color: #6e1d16; }
+.sdd-risk strong { display: block; }
+.sdd-list { padding-left: 1.2em; margin: 8px 0; color: var(--ink); }
+.sdd-list li { margin-bottom: 5px; }
+.sdd-options { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 8px; }
+.sdd-options label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 500; }
+.sdd-options input { width: 18px; height: 18px; accent-color: var(--green); }
+.sdd-tag-block { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.sdd-tag-block h3 { margin-top: 0; }
+.sdd-chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; padding: 0; list-style: none; }
+.sdd-chip { border-radius: 999px; padding: 4px 10px; font-size: 0.86rem; background: var(--green-soft); color: #154b30; }
+.sdd-chip.is-black { background: #fbebe7; color: #7d2b20; }
+.sdd-table-wrap { overflow-x: auto; margin-top: 10px; }
+.sdd-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.sdd-table-wrap th, .sdd-table-wrap td { border-bottom: 1px solid var(--line); padding: 7px 6px; text-align: left; white-space: nowrap; }
+.sdd-table-wrap th { color: var(--muted); font-weight: 600; }
+.sdd-page .form-status { min-height: 1.2em; color: var(--muted); font-size: 0.92rem; }
+.sdd-page .form-status.is-error { color: var(--danger); }
+.sdd-page .form-status.is-success { color: var(--green); }
+.sdd-page input:focus-visible, .sdd-page select:focus-visible, .sdd-page textarea:focus-visible,
+#monthlyMonth:focus, #monthlyMonth:focus-visible {
+  outline: 3px solid var(--green) !important;
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .sdd-page { padding-left: 14px; padding-right: 14px; }
+  .sdd-card { padding: 16px; }
+  .sdd-top-nav { gap: 4px; }
+}

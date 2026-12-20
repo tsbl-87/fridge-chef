@@ -26,6 +26,7 @@ from app.routers.fitness import router as fitness_router
 from app.routers.food_data import router as food_data_router
 from app.routers.health_diet import router as health_diet_router
 from app.routers.me import router as me_router
+from app.routers.medical import router as medical_router
 from app.routers.metrics import router as metrics_router
 from app.routers.pantry import router as pantry_router
 from app.routers.profile import router as profile_router
@@ -33,12 +34,14 @@ from app.routers.recipe_rag import router as recipe_rag_router
 from app.routers.recipes import router as recipes_router
 from app.routers.reminders import router as reminders_router
 from app.routers.shopping import router as shopping_router
+from app.routers.vision import router as vision_router
 from app.routers.voice import router as voice_router
 from app.routers.web import router as web_router
 from app.routers.ws import router as ws_router
 from app.services import tracing
 from app.services.adaptive_tdee import calibrate_due_users
 from app.services.connectivity import is_online
+from app.services.food_nutrition import seed_food_nutrition
 from app.services.llm import create_shared_http_client, set_shared_http_client
 from app.services.logging_setup import configure_logging
 from app.services.scheduler import mark_due_reminders
@@ -94,6 +97,11 @@ async def lifespan(_: FastAPI):
     configure_logging(settings.log_json)
     tracer_provider = tracing.setup_tracing()
     init_db()
+    try:
+        with Session(engine) as seed_session:
+            seed_food_nutrition(seed_session)
+    except Exception:  # noqa: BLE001
+        logger.exception("食物营养库初始化失败")
     try:
         _cleanup_tokens_once()
     except Exception:  # noqa: BLE001
@@ -169,9 +177,11 @@ app.include_router(feedback_router)
 app.include_router(health_diet_router)
 app.include_router(me_router)
 app.include_router(metrics_router)
+app.include_router(medical_router)
 app.include_router(profile_router)
 app.include_router(reminders_router)
 app.include_router(voice_router)
+app.include_router(vision_router)
 app.include_router(ws_router)
 
 
@@ -257,6 +267,18 @@ def favorites_ui() -> FileResponse:
 def settings_ui() -> FileResponse:
     """设置页：语言 / 语言播报 / 当前模式。"""
     return FileResponse(STATIC_DIR / "settings.html")
+
+
+@app.get("/ui/tools", include_in_schema=False)
+def recognition_tools_ui() -> FileResponse:
+    """SDD V1.0：营养标签 OCR、食材新鲜度、短视频整餐与餐盘照片记一餐。"""
+    return FileResponse(STATIC_DIR / "tools.html")
+
+
+@app.get("/ui/health-rules", include_in_schema=False)
+def health_rules_ui() -> FileResponse:
+    """SDD V1.0：慢病标签、每日上限、红黑榜与周度风险复盘。"""
+    return FileResponse(STATIC_DIR / "health-rules.html")
 
 
 @app.get("/", include_in_schema=False)

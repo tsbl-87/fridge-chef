@@ -14,6 +14,16 @@
 
 **也照顾健身的人**：填一次身体数据 + 目标（增重 / 增肌 / 减肥 / 减脂 / 塑形 / 保持）→ 给你每日热量和蛋白质目标 → 每道推荐菜标「热量 kcal · 蛋白质 g」并按目标排序 → 记一餐 / 记体重看进度。
 
+## SDD V1.0 全量功能补齐（feat/sdd-full-coverage）
+
+> 依据桌面《健康饮食管家智能体_软件设计说明书SDD.docx》V1.0 的需求清单逐项补齐；详细对照见 [docs/23-SDD-V1.0-全量功能补齐记录](docs/23-SDD-V1.0-全量功能补齐记录.md)。
+
+- 新页面：`/ui/tools`（营养标签 OCR、食材新鲜度、短视频整餐识别、餐盘照片记一餐，均可保存 / 加入冰箱 / 修正）、`/ui/health-rules`（慢病标签、每日上限、红黑榜、进餐顺序、周度风险复盘）；聊天与共享侧栏已加入口。
+- 新能力：慢病标签（2型糖尿病 / 高血压 / 痛风 / 高血脂）与上限校验、餐食风险提示与食材红黑榜；饮食记录字段扩展为三大营养素 + 纤维 / 钠 / GI / 嘌呤 / 添加糖等并支持 GET / PATCH 手动修正；月报与均衡度；训练日 / 休息日两套摄入标准、练后加餐与周度食谱；运动消耗记录与额度上调；同营养量级食材替换 / 整道菜替换；语音口述记餐、读早餐 / 下一道 / 重复一遍与近音确认。
+- 数据：Alembic 新 head `0006_sdd_full_coverage`（`food_nutrition`、`exercise_log`、`user.chronic_tags / training_days_per_week`、`meal_log` 扩展列）；本地 60 条食物营养估计表 `data/food_nutrition.json`。
+- 工具：32 个 Function Calling 工具（新增 `query_nutrition`、`get_monthly_report`、`get_weekly_report`、`set_chronic_tags`、`get_health_rules`、`get_risk_review`、`get_day_targets`、`log_exercise`、`replace_recipe_ingredient`、`build_meal_plan`）。
+- 测试：核心与新增用例见 `tests/test_sdd_core.py`、`test_sdd_vision.py`、`test_sdd_recipes_voice.py`、`test_sdd_ui.py`；全量 `.venv` pytest 为 **481 passed / 8 skipped**（未启用可选 Postgres / Redis 环境时）；ruff / mypy / node --check 通过；E2E 结果见 docs/23 与本轮日志。
+
 ## SDD 三件套
 
 | 文档 | 内容 | 对应评分点 |
@@ -32,7 +42,7 @@
 - 后端：Python 3.11+ · FastAPI · Uvicorn · Pydantic v2
 - 数据：SQLModel · SQLite
 - 大模型：OpenAI 兼容接口（对话 + 多模态视觉），流式 SSE
-- 智能体：Function Calling（22 个工具，含公开营养数据库查询 / 通用网页兜底 / 读网页；以 `app/services/tools.py` 的 TOOLS 为准）
+- 智能体：Function Calling（32 个工具，含营养库 / 公共营养数据库查询、联网搜索 / 读网页、慢病规则、周 / 月统计、餐单与运动消耗；以 `app/services/tools.py` 的 TOOLS 为准）
 - 语音：浏览器 MediaRecorder 录音 → 本机 Windows System.Speech 离线转写；speechSynthesis（TTS 朗读，优先本地语音）
 - 前端：原生 HTML / CSS / JS（无构建）
 

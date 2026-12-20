@@ -112,6 +112,7 @@ class RecipeDraft(BaseModel):
     personalization_note: str = Field(default="", max_length=400)
     research_note: str = Field(default="", max_length=200)
     references: list[RecipeReference] = Field(default_factory=list, max_length=6)
+    health_warnings: list[dict[str, str]] = Field(default_factory=list, max_length=10)
 
     @field_validator("steps")
     @classmethod

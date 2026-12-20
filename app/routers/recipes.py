@@ -3,6 +3,7 @@
 import base64
 import binascii
 from datetime import date
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, ValidationError
@@ -27,6 +28,7 @@ from app.services.ai_usage import ai_quota_guard, record_ai_usage_async
 from app.services.cooking_companion import answer_cooking_question, build_cooking_guide
 from app.services.favorite_profile import build_favorite_profile
 from app.services.fitness import GOAL_LABELS
+from app.services.medical_rules import recipe_risk_flags
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes
 from app.services.recipe_gen import (
@@ -39,6 +41,11 @@ from app.services.recipe_gen import (
     has_main_ingredient,
 )
 from app.services.recipe_helper import scale_recipe, substitution_advice
+from app.services.recipe_replace import (
+    RecipeReplaceError,
+    replace_ingredient_preview,
+    suggest_replacements,
+)
 from app.services.recipe_research import search_recipe_references
 from app.services.vision import (
     RECOGNITION_FAILURE_MESSAGE,
@@ -348,6 +355,9 @@ def recommend(
         favorite_profile=favorite_profile,
     )
     result: dict = {"recommendations": rows, "engine": "rule"}
+    if current_user.chronic_tags:
+        for row in rows:
+            row["health_warnings"] = recipe_risk_flags(session, current_user, row["recipe"])
     if payload.craving:
         result["remaining_kcal"] = remaining_kcal
     return result
@@ -400,9 +410,10 @@ async def generate_recipe(
             if references
             else "这次没有检索到可用的网络参考，已按食材和你的个人情况生成。"
         )
-        updates = {"research_note": research_note}
+        updates: dict[str, Any] = {"research_note": research_note}
         if payload.cuisine:
             updates["cuisine"] = payload.cuisine.strip()[:30]
+        updates["health_warnings"] = recipe_risk_flags(session, current_user, draft)
         return draft.model_copy(update=updates)
     except RecipeGenerationError as exc:
         message = str(exc)
@@ -757,6 +768,129 @@ def cooking_ask_endpoint(
     if recipe is None or not _visible(recipe, current_user):
         raise HTTPException(status_code=404, detail="菜谱不存在")
     return answer_cooking_question(recipe, payload.question, payload.step_index)
+
+
+class ReplaceIngredientRequest(BaseModel):
+    ingredient: str = Field(min_length=1, max_length=40)
+    replacement: str | None = Field(default=None, max_length=40)
+    save: bool = False
+
+
+@router.post("/{recipe_id}/replace-ingredient", summary="菜品替换：同营养量级换食材并重算每份营养（预览，可保存为新菜谱）")
+def replace_ingredient_endpoint(
+    recipe_id: int,
+    payload: ReplaceIngredientRequest,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    recipe = session.get(Recipe, recipe_id)
+    if recipe is None or not _visible(recipe, current_user):
+        raise HTTPException(status_code=404, detail="菜谱不存在")
+    context = build_nutrition_context(current_user)
+    try:
+        result = replace_ingredient_preview(
+            session,
+            recipe,
+            payload.ingredient,
+            payload.replacement,
+            exclude_terms=context.avoid_terms,
+        )
+    except RecipeReplaceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    result["saved"] = False
+    result["saved_recipe_id"] = None
+    if payload.save:
+        new_data = result["new_per_serving"]
+        new_recipe = Recipe(
+            title=(recipe.title + "（替换版）")[:60],
+            description=recipe.description,
+            ingredients=result["ingredients"],
+            steps=result["steps"],
+            time_minutes=recipe.time_minutes,
+            difficulty=recipe.difficulty,
+            servings=recipe.servings,
+            calories_kcal=int(round(new_data["calories_kcal"])),
+            protein_g=round(new_data["protein_g"], 1),
+            carbs_g=round(new_data["carbs_g"], 1),
+            fat_g=round(new_data["fat_g"], 1),
+            goal_tags=list(recipe.goal_tags or []),
+            flavor_tags=list(recipe.flavor_tags or []),
+            tasty_score=recipe.tasty_score,
+            allergens=list(recipe.allergens or []),
+            owner_id=current_user.id,
+            cuisine=recipe.cuisine,
+            meal_scenes=list(recipe.meal_scenes or []),
+            tags=[*list(recipe.tags or []), "替换版"],
+            is_custom=True,
+            source="ai",
+        )
+        session.add(new_recipe)
+        session.commit()
+        session.refresh(new_recipe)
+        result["saved"] = True
+        result["saved_recipe_id"] = new_recipe.id
+    return result
+
+
+@router.get("/{recipe_id}/replace-options", summary="可替换的同营养量级食材候选")
+def replace_options_endpoint(
+    recipe_id: int,
+    ingredient: str = Query(min_length=1, max_length=40),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    recipe = session.get(Recipe, recipe_id)
+    if recipe is None or not _visible(recipe, current_user):
+        raise HTTPException(status_code=404, detail="菜谱不存在")
+    context = build_nutrition_context(current_user)
+    return suggest_replacements(session, ingredient, exclude_terms=context.avoid_terms)
+
+
+@router.get("/{recipe_id}/alternatives", summary="整道菜替换：每份热量接近 5% 以内的其他菜")
+def recipe_alternatives_endpoint(
+    recipe_id: int,
+    limit: int = Query(default=3, ge=1, le=10),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    recipe = session.get(Recipe, recipe_id)
+    if recipe is None or not _visible(recipe, current_user):
+        raise HTTPException(status_code=404, detail="菜谱不存在")
+    rows = list(
+        session.exec(
+            select(Recipe).where(or_(col(Recipe.owner_id).is_(None), col(Recipe.owner_id) == current_user.id))
+        ).all()
+    )
+    base = float(recipe.calories_kcal or 0)
+    candidates = []
+    for row in rows:
+        if row.id == recipe.id or base <= 0:
+            continue
+        diff = float(row.calories_kcal or 0) - base
+        if abs(diff) / base > 0.05:
+            continue
+        shared_scenes = len(set(row.meal_scenes or []) & set(recipe.meal_scenes or []))
+        candidates.append((shared_scenes, -abs(float(row.protein_g or 0) - float(recipe.protein_g or 0)), row))
+    candidates.sort(key=lambda item: (-item[0], -item[1], -(item[2].tasty_score or 0), item[2].title))
+    return {
+        "recipe_id": recipe.id,
+        "title": recipe.title,
+        "base_calories_per_serving": recipe.calories_kcal,
+        "alternatives": [
+            {
+                "recipe_id": row.id,
+                "title": row.title,
+                "calories_kcal": row.calories_kcal,
+                "protein_g": row.protein_g,
+                "carbs_g": row.carbs_g,
+                "fat_g": row.fat_g,
+                "calorie_change_pct": round(abs(float(row.calories_kcal or 0) - base) / base * 100, 2),
+                "shared_scenes": len(set(row.meal_scenes or []) & set(recipe.meal_scenes or [])),
+            }
+            for _, _, row in candidates[:limit]
+        ],
+        "note": "整道菜替换候选的每份热量与原菜相差不超过 5%；仍需自行确认过敏原与忌口。",
+    }
 
 
 _DRAFT_FIELDS = (
