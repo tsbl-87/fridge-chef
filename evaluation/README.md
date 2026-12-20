@@ -11,7 +11,7 @@
 
 结果写入 `evaluation/results/latest.json`，`tests/test_evaluation.py` 会校验提交结果和当前代码一致。
 
-## 评分与结果（2026-12-19）
+## 评分与结果（2026-12-20）
 
 - **推荐金标**：18 条固定用例全部通过，通过率 18/18；有明确 top1 预期的 16 条全部命中。
 - **硬约束**：六种目标 `gain_muscle` / `gain_weight` / `lose_fat` / `lose_weight` / `body_recomp` / `maintain`
@@ -25,7 +25,7 @@
 
 ## Prompt 版本（T-149）
 
-- 当前系统提示词：`app/prompts/system.v1.md`，`prompt_registry.PROMPT_ID="system.v1"`。
+- 当前系统提示词：`app/prompts/system.v3.md`，`prompt_registry.PROMPT_ID="system.v3"`。
 - `evaluation/results/latest.json` 记录 `prompt`（id/version/file/sha256）；`tests/test_evaluation.py` 会比对当前 prompt 的 hash。
 - 改 prompt 的流程：复制成 `system.vN+1.md` → 改 `app/services/prompt_registry.py` 的 `PROMPT_VERSION` → 跑 `.venv\Scripts\python.exe evaluation\run_eval.py --write` → 跑 pytest。**不重跑评测，hash 对不上会红。**
 
