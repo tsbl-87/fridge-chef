@@ -11,6 +11,14 @@
 
 结果写入 `evaluation/results/latest.json`，`tests/test_evaluation.py` 会校验提交结果和当前代码一致。
 
+## 本地菜谱问答检索金标（T-191）
+
+```powershell
+.\.venv\Scripts\python.exe evaluation\retrieval_eval.py --write
+```
+
+`retrieval_cases.json` 用 49 道内置菜谱 × 4 种问法（「怎么做 / 的做法 / 要多久 / 用什么食材」）检查 `answer_recipe_question` 的 top1 是否返回该菜，另用 20 条明显无关的虚构/英文查询检查 `matched=false, sources=[]`。结果保存 `evaluation/results/retrieval.json`，测试与提交结果一致：**196/196 top1、20/20 拒答**。该金标是检索回归，不代表真实语音识别、LLM 生成或视觉识别质量。
+
 ## 评分与结果（2026-12-20）
 
 - **推荐金标**：18 条固定用例全部通过，通过率 18/18；有明确 top1 预期的 16 条全部命中。

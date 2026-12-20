@@ -1,0 +1,25 @@
+{
+  "variants": ["怎么做", "的做法", "要多久", "用什么食材"],
+  "negative_queries": [
+    "火星炖石头怎么做",
+    "月球奶茶的做法",
+    "量子烤面包要多久",
+    "Xylophone souffle 怎么做",
+    "岩浆煮钻石",
+    "玻璃炒木头",
+    "太空烤陨石",
+    "银河拌星星",
+    "电子冷面",
+    "核聚变饭团",
+    "会发光的汤",
+    "quantum foam recipe",
+    "asdfghjkl 的食物",
+    "Zxcvbnm 的晚餐",
+    "会飞的煎蛋",
+    "黑洞宽粉",
+    "Pterodactyl smoothie",
+    "用彩虹做的冰淇淋",
+    "独角兽三明治",
+    "Void soup 怎么做"
+  ]
+}

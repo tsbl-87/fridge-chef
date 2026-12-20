@@ -1,0 +1,123 @@
+{
+  "generated_at": "2026-12-20T07:18:38+00:00",
+  "scope": [
+    "本地菜谱检索：49 道内置菜 × 4 种问法，top1 必须命中菜名",
+    "20 条未知菜/虚构菜查询必须 matched=false 且 sources=[]",
+    "不覆盖真实语音识别、LLM 生成质量、视觉识别、营养准确性"
+  ],
+  "variants": [
+    "怎么做",
+    "的做法",
+    "要多久",
+    "用什么食材"
+  ],
+  "positive_total": 196,
+  "top1_hits": 196,
+  "top1_accuracy": 1.0,
+  "negative_total": 20,
+  "negatives_rejected": 20,
+  "passed": true,
+  "failures": [],
+  "negative_cases": [
+    {
+      "query": "火星炖石头怎么做",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "月球奶茶的做法",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "量子烤面包要多久",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "Xylophone souffle 怎么做",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "岩浆煮钻石",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "玻璃炒木头",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "太空烤陨石",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "银河拌星星",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "电子冷面",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "核聚变饭团",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "会发光的汤",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "quantum foam recipe",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "asdfghjkl 的食物",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "Zxcvbnm 的晚餐",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "会飞的煎蛋",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "黑洞宽粉",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "Pterodactyl smoothie",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "用彩虹做的冰淇淋",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "独角兽三明治",
+      "matched": false,
+      "passed": true
+    },
+    {
+      "query": "Void soup 怎么做",
+      "matched": false,
+      "passed": true
+    }
+  ]
+}
