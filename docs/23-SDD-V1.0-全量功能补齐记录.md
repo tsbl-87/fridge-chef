@@ -66,13 +66,18 @@
 
 ## 5. 测试与验证
 
-- 新增测试：`tests/test_sdd_core.py`（5）、`tests/test_sdd_vision.py`（5）、`tests/test_sdd_recipes_voice.py`（4）、`tests/test_sdd_ui.py`（4）。
-- 2026-12-20 全量 `.venv` pytest（`--ignore=tests/test_local_speech.py`）：**481 passed, 8 skipped**（本机未设置可选 Postgres / Redis 测试环境，相关 skip；所有用例 0 fail）。
+- 新增测试：`tests/test_sdd_core.py`（6）、`tests/test_sdd_vision.py`（5）、`tests/test_sdd_recipes_voice.py`（5）、`tests/test_sdd_ui.py`（4）。
+- 2026-12-20 全量 `.venv` pytest（`--ignore=tests/test_local_speech.py`）：**483 passed, 8 skipped**（本机未设置可选 Postgres / Redis 测试环境，相关 skip；所有用例 0 fail；日志在工作区 `fc-pytest-sdd-final.log`）。
 - `ruff check app tests evaluation scripts`：通过；`mypy`：通过（73 source files）。
 - `node --check` 所有改动 JS：通过。
 -  Alembic 往返、init_db 对等：`tests/test_alembic_migrations.py` 10 passed。
-- 全量 E2E：见下方补充（运行中 / 结果）；新增页面与扩展 UI 的契约测试见 `tests/test_sdd_ui.py`。
-- 边界：视觉新能力（OCR、新鲜度、视频、餐盘估算）走 `VISION_BASE_URL/MODEL/API_KEY` 的 OpenAI 兼容多模态模型；单元测试对模型响应使用 mock，**未用真实豆包模型对新的 OCR / 新鲜度 / 视频 Prompt 做真实质量验收**。真实摄像头 / 真实餐盘图 / 10 秒视频均需人工现场演示确认；营养库数值为近似估计，不构成医疗建议。离线时新页面同样被现有 `online-gate.js` 门禁锁定。
+- 全量隔离 E2E：**31/31 通过**（最终全量重跑；日志在工作区 `fc-e2e-sdd-final.log`）。无障碍审计 `evaluation/results/accessibility-audit.json`：11 路由、0 issues、0 page errors、Tab 287/287 可达且可见描边；新增页面与扩展 UI 的契约测试见 `tests/test_sdd_ui.py`。
+- 真实豆包视觉补充验收（2026-12-20，本机 `.env` 的 `doubao-seed-2-1-pro-260915`，模型输出只是抽样）：
+  - OCR：合成「原味燕麦片」营养标签图 → 识别 `原味燕麦片`，每 100g：377 kcal / 13.2g 蛋白 / 67.7g 碳水 / 6.5g 脂肪 / 10.1g 纤维 / 3mg 钠 / 0.8g 糖；50g 折算 188.5 kcal；HTTP 200。
+  - 餐盘照片：既有 `evaluation/fixtures/tomato-scrambled-eggs.jpg` → `番茄炒鸡蛋（西红柿炒鸡蛋）`，约 330 kcal / 蛋白 16g / 碳水 13g / 脂肪 24g，confidence=high；HTTP 200。
+  - 新鲜度：同一张番茄炒蛋图 → `番茄炒蛋`、`fresh`、「新鲜」、safe_to_eat=true；HTTP 200（只是链路 / 格式验证，图片不是生鲜食材）。
+  - 短视频：把同一张图循环成 2 秒 MP4，抽 5 帧、去重剩 1 帧 → `视频整餐：番茄炒蛋`，320 kcal / 蛋白 15g / 碳水 11g / 脂肪 24g，20.7s；HTTP 200。首次实测因视觉调用 30s 超时返回未识别，已把 `VISION_TIMEOUT_SECONDS` 默认改成 90s（`.env.example` 同步）。
+- 边界：视觉新能力（OCR、新鲜度、视频、餐盘估算）走 `VISION_BASE_URL/MODEL/API_KEY` 的 OpenAI 兼容多模态模型；以上真实调用只验证了链路与格式，**不是识别准确率或营养准确率的固定评测**。真实摄像头、复杂背景餐盘、多种食材新鲜度、多人多菜视频仍需现场演示确认；营养库数值为近似估计，不构成医疗建议。离线时新页面同样被现有 `online-gate.js` 门禁锁定。
 
 ## 6. 常用入口
 

@@ -77,10 +77,10 @@ async def recognize_dish(
         shared_client = get_shared_http_client()
         if shared_client is not None:
             response = await shared_client.post(
-                url, json=payload, headers=headers, timeout=30
+                url, json=payload, headers=headers, timeout=settings.vision_timeout_seconds
             )
         else:
-            async with httpx.AsyncClient(timeout=30) as client:
+            async with httpx.AsyncClient(timeout=settings.vision_timeout_seconds) as client:
                 response = await client.post(url, json=payload, headers=headers)
         if response.status_code >= 400:
             return None
@@ -148,9 +148,9 @@ async def estimate_meal_from_image(
         url = settings.vision_base_url.rstrip("/") + "/chat/completions"
         shared_client = get_shared_http_client()
         if shared_client is not None:
-            response = await shared_client.post(url, json=payload, headers=headers, timeout=30)
+            response = await shared_client.post(url, json=payload, headers=headers, timeout=settings.vision_timeout_seconds)
         else:
-            async with httpx.AsyncClient(timeout=30) as client:
+            async with httpx.AsyncClient(timeout=settings.vision_timeout_seconds) as client:
                 response = await client.post(url, json=payload, headers=headers)
         if response.status_code >= 400:
             return None
@@ -289,7 +289,7 @@ async def _vision_json(
     model_cls: type[Any],
     *,
     on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
-    timeout: float = 60.0,
+    timeout: float = 90.0,
 ) -> Any | None:
     """把图片和结构化 Prompt 发给视觉模型，解析 JSON 成 model_cls；失败返回 None。"""
     if not settings.vision_api_key:
