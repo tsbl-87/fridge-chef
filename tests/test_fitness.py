@@ -510,3 +510,27 @@ def test_apply_goal_choice_updates_direction_and_goal_but_not_unknown_fields() -
     assert apply_profile_direction(healthy, "healthy") is None
     assert healthy.fitness_goals == [] and healthy.goal == "maintain"
     assert profile_direction(healthy) == "healthy"
+
+def test_direction_endpoint_switches_without_chat_and_works_with_empty_profile(client_ctx) -> None:
+    client, _engine = client_ctx
+    registered = client.post("/api/auth/register", json={"username": "方向小王", "password": "secret123"})
+    headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+    state = client.get("/api/profile/direction", headers=headers)
+    assert state.status_code == 200
+    assert state.json()["direction"] == "healthy"
+
+    fitness = client.post(
+        "/api/profile/direction", headers=headers,
+        json={"direction": "fitness", "fitness_goals": ["lose_fat"], "primary_goal": "lose_fat"},
+    )
+    assert fitness.status_code == 200
+    assert fitness.json()["direction"] == "fitness"
+    assert fitness.json()["fitness_goals"] == ["lose_fat"]
+    assert client.get("/api/profile/direction", headers=headers).json()["direction"] == "fitness"
+    assert client.get("/api/chat/history", headers=headers).json() == []
+
+    assert client.post("/api/profile/direction", headers=headers, json={"direction": "healthy"}).status_code == 200
+    assert client.post("/api/profile/direction", headers=headers, json={"direction": "fitness"}).status_code == 422
+    medical = client.post("/api/profile/direction", headers=headers, json={"direction": "medical"})
+    assert medical.status_code == 200 and medical.json()["direction"] == "medical"
+    assert client.get("/api/chat/history", headers=headers).json() == []

@@ -1244,3 +1244,30 @@ p {
     scroll-behavior: auto !important;
   }
 }
+
+.mode-status {
+  min-height: 1.4em;
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.fitness-goal-dialog {
+  width: min(92vw, 440px);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: var(--ink);
+  box-shadow: 0 22px 60px rgba(18, 46, 30, 0.22);
+}
+
+.fitness-goal-dialog::backdrop { background: rgba(10, 29, 19, 0.32); }
+.fitness-goal-dialog h2 { margin: 0 0 6px; font-size: 1.3rem; }
+.fitness-goal-dialog p { margin: 0 0 14px; color: var(--muted); }
+.fitness-goal-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.fitness-goal-options label { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.fitness-goal-options label:has(input:checked) { border-color: var(--green); background: var(--green-soft); font-weight: 700; }
+.fitness-goal-primary { display: grid; gap: 6px; margin: 16px 0 8px; }
+.fitness-goal-primary select { min-height: 44px; padding: 8px 10px; border: 1px solid var(--control); border-radius: 10px; background: #fff; }
+.fitness-goal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }

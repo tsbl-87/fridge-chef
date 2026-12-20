@@ -38,6 +38,18 @@
   const sidebarBackdrop = $("sidebarBackdrop");
   const appSidebar = $("appSidebar");
   const directionTabs = Array.from(document.querySelectorAll("[data-direction]"));
+  const modeStatus = $("modeStatus");
+  const fitnessGoalDialog = $("fitnessGoalDialog");
+  const fitnessGoalForm = $("fitnessGoalForm");
+  const fitnessGoalStatus = $("fitnessGoalStatus");
+  const fitnessGoalCancel = $("fitnessGoalCancel");
+  const fitnessGoalSave = $("fitnessGoalSave");
+  const fitnessPrimaryGoal = $("fitnessPrimaryGoal");
+  const fitnessGoalCheckboxes = Array.from(document.querySelectorAll('input[name="fitnessGoal"]'));
+  const FITNESS_GOAL_LABELS = {
+    gain_muscle: "增肌", gain_weight: "增重", lose_fat: "减脂", lose_weight: "减肥", body_recomp: "塑形",
+  };
+  const DIRECTION_LABELS = { fitness: "健身", healthy: "普通", medical: "医疗健康" };
 
   let mode = "login";
   let busy = false;
@@ -58,6 +70,11 @@
   let speakingUtterance = null;
   let speakingBubble = null;
   let currentDirection = "healthy";
+  let currentFitnessGoals = [];
+  let currentPrimaryGoal = null;
+  let lastFitnessGoals = [];
+  let lastPrimaryGoal = null;
+  let directionSwitching = false;
   let suggestionState = "loading";
   let suggestionSets = { chat: [], plan: [] };
   let suggestionRequestId = 0;
@@ -997,6 +1014,46 @@
     bubble.appendChild(wrap);
   }
 
+  const TOOL_LABELS = {
+    get_pantry: "查看冰箱",
+    add_pantry_items: "添加食材",
+    remove_pantry_item: "删除食材",
+    recommend_recipes: "推荐菜谱",
+    get_recipe: "读取菜谱",
+    generate_recipe: "生成菜谱",
+    save_custom_recipe: "保存我的菜谱",
+    list_my_recipes: "查看我的菜谱",
+    add_shopping_items: "加入购物清单",
+    create_reminder: "设置提醒",
+    search_food_data: "查询营养数据",
+    web_search: "联网搜索",
+    fetch_webpage: "读取网页",
+    recommend_exercises: "推荐运动",
+    get_daily_fitness_advice: "查看今日健身建议",
+    get_fitness_profile: "读取健身档案",
+    set_fitness_scene: "记录健身场景",
+    log_meal: "记录一餐",
+    get_daily_progress: "查看今日进度",
+    log_weight: "记录体重",
+    set_fitness_goals: "设置健身目标",
+    set_health_mode: "切换饮食模式",
+  };
+  const TERM_LABELS = {
+    gain_muscle: "增肌", gain_weight: "增重", lose_fat: "减脂", lose_weight: "减肥",
+    body_recomp: "塑形", maintain: "维持", fitness_goals: "健身目标", profile_direction: "饮食方向",
+    fitness: "健身", healthy: "普通", medical: "医疗健康",
+    ...TOOL_LABELS,
+  };
+
+  function plainAssistantText(text) {
+    let out = String(text || "");
+    out = out.replace(/\*\*|__|`/g, "").replace(/\*/g, "");
+    out = out.replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (word) => TERM_LABELS[word] || "");
+    out = out.replace(/\b(gain_muscle|gain_weight|lose_fat|lose_weight|body_recomp|maintain|fitness_goals|profile_direction|fitness|healthy|medical)\b/gi, (word) => TERM_LABELS[word.toLowerCase()] || word);
+    out = out.replace(/[（(]\s*[)）]/g, "").replace(/[ \t]+([，。；：])/g, "$1");
+    return out;
+  }
+
   function addMessage(role, text, messageId) {
     removeEmptyNotes();
     messagesBox.hidden = false;
@@ -1010,7 +1067,7 @@
     const bubble = document.createElement("div");
     bubble.className = "message-bubble";
     const content = document.createElement("p");
-    content.textContent = text;
+    content.textContent = role === "assistant" ? plainAssistantText(text) : text;
     bubble.appendChild(content);
 
     if (role === "assistant" && messageId) attachFeedbackControls(bubble, messageId);
@@ -1040,14 +1097,9 @@
   function addToolChip(bubble, name, summary, args) {
     const chip = document.createElement("span");
     chip.className = "tool-chip";
-    chip.textContent = "工具 " + name + "：" + summary;
-    let detail = "";
-    try {
-      detail = JSON.stringify(args || {});
-    } catch (_error) {
-      detail = "{}";
-    }
-    chip.title = "参数：" + detail;
+    const label = TOOL_LABELS[name] || "系统操作";
+    chip.textContent = summary && summary !== "已完成" ? label + "：" + summary : label + "：已完成";
+    chip.title = "系统已执行的操作";
     bubble.insertBefore(chip, bubble.firstChild);
     scrollMessages();
   }
@@ -1172,7 +1224,9 @@
     }
     const contentParagraph = bubble.querySelector("p");
     if (data.type === "delta") {
-      contentParagraph.textContent += data.content || "";
+      const raw = (bubble.dataset.rawAnswer || "") + (data.content || "");
+      bubble.dataset.rawAnswer = raw;
+      contentParagraph.textContent = plainAssistantText(raw);
       scrollMessages();
     } else if (data.type === "tool_call") {
       addToolChip(bubble, data.name, data.summary || "", data.args);
@@ -1183,7 +1237,10 @@
       bubble.appendChild(errorLine);
     } else if (data.type === "final") {
       finalText = data.content || finalText;
-      if (finalText) contentParagraph.textContent = finalText;
+      if (finalText) {
+        bubble.dataset.rawAnswer = finalText;
+        contentParagraph.textContent = plainAssistantText(finalText);
+      }
       if (data.message_id) attachFeedbackControls(bubble, data.message_id);
     }
     scrollMessages();
@@ -1295,9 +1352,10 @@
       const text = data.recognized
         ? imageAnswerText(data)
         : data.message || "没能准确识别出照片里的食材或菜品，你可以直接告诉我手边有什么食材，我来帮你推荐～";
-      bubble.querySelector("p").textContent = text;
+      const displayText = plainAssistantText(text);
+      bubble.querySelector("p").textContent = displayText;
       scrollMessages();
-      speakReply(text, bubble);
+      speakReply(displayText, bubble);
     } catch (_error) {
       bubble.querySelector("p").textContent = "图片没有发出去，请稍后再试。";
     } finally {
@@ -1350,12 +1408,6 @@
     }
   });
 
-  const DIRECTION_PROMPTS = {
-    fitness: "选择健身目标",
-    healthy: "切换到普通模式",
-    medical: "切换到医疗健康模式",
-  };
-
   function setDirectionTabs(nextDirection) {
     currentDirection = nextDirection;
     for (const tab of directionTabs) {
@@ -1367,27 +1419,119 @@
 
   async function loadDirection() {
     try {
-      const response = await fetch("/api/profile", { headers: authHeaders(), cache: "no-store" });
+      const response = await fetch("/api/profile/direction", { headers: authHeaders(), cache: "no-store" });
       if (!response.ok) return;
       const data = await response.json();
-      const direction = data.profile && data.profile.direction;
-      if (direction) setDirectionTabs(direction);
+      if (data.direction) setDirectionTabs(data.direction);
+      currentFitnessGoals = Array.isArray(data.fitness_goals) ? data.fitness_goals : [];
+      currentPrimaryGoal = data.primary_goal || null;
     } catch (_error) {
       // 方向加载失败时保持默认，不打断聊天。
     }
   }
 
+  function updateFitnessPrimaryOptions() {
+    const previous = fitnessPrimaryGoal.value || lastPrimaryGoal;
+    const checked = fitnessGoalCheckboxes.filter((box) => box.checked);
+    fitnessPrimaryGoal.replaceChildren();
+    for (const box of checked) {
+      const option = document.createElement("option");
+      option.value = box.value;
+      option.textContent = FITNESS_GOAL_LABELS[box.value] || box.value;
+      fitnessPrimaryGoal.appendChild(option);
+    }
+    if (checked.some((box) => box.value === previous)) fitnessPrimaryGoal.value = previous;
+  }
+
+  function openFitnessGoalDialog() {
+    for (const box of fitnessGoalCheckboxes) {
+      box.checked = (currentFitnessGoals.length ? currentFitnessGoals : lastFitnessGoals).includes(box.value);
+    }
+    updateFitnessPrimaryOptions();
+    if (currentPrimaryGoal) fitnessPrimaryGoal.value = currentPrimaryGoal;
+    else if (lastPrimaryGoal) fitnessPrimaryGoal.value = lastPrimaryGoal;
+    fitnessGoalStatus.textContent = "";
+    if (typeof fitnessGoalDialog.showModal === "function") fitnessGoalDialog.showModal();
+    else fitnessGoalDialog.setAttribute("open", "");
+  }
+
+  async function changeDirection(direction, goals = null, primaryGoal = null) {
+    if (directionSwitching) return { ok: false, message: "正在切换，请稍等。" };
+    directionSwitching = true;
+    const body = { direction };
+    if (direction === "fitness") {
+      body.fitness_goals = goals || [];
+      body.primary_goal = primaryGoal || (goals && goals[0]) || null;
+    }
+    try {
+      const response = await fetch("/api/profile/direction", {
+        method: "POST",
+        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(errorText(data));
+      setDirectionTabs(data.direction);
+      currentFitnessGoals = Array.isArray(data.fitness_goals) ? data.fitness_goals : [];
+      currentPrimaryGoal = data.primary_goal || null;
+      if (direction === "fitness") {
+        lastFitnessGoals = [...currentFitnessGoals];
+        lastPrimaryGoal = currentPrimaryGoal;
+      }
+      if (modeStatus) modeStatus.textContent = "已切换到" + DIRECTION_LABELS[data.direction] + "模式。";
+      void loadHomeSuggestions();
+      return { ok: true };
+    } catch (error) {
+      const message = (error && error.message) || "切换失败，请稍后重试。";
+      if (modeStatus) modeStatus.textContent = message;
+      return { ok: false, message };
+    } finally {
+      directionSwitching = false;
+    }
+  }
+
   async function chooseDirection(nextDirection) {
-    if (busy || !DIRECTION_PROMPTS[nextDirection]) return;
-    if (nextDirection === currentDirection && nextDirection !== "fitness") return;
+    if (!DIRECTION_LABELS[nextDirection] || directionSwitching) return;
+    if (nextDirection === currentDirection) {
+      if (nextDirection === "fitness") openFitnessGoalDialog();
+      return;
+    }
     if (nextDirection === "medical" && !window.confirm("切换到医疗健康模式？这里只做健康信息参考，不诊断、不开药。")) return;
-    await sendMessage(DIRECTION_PROMPTS[nextDirection]);
-    await loadDirection();
+    if (nextDirection === "fitness") {
+      if (currentFitnessGoals.length) await changeDirection("fitness", currentFitnessGoals, currentPrimaryGoal || currentFitnessGoals[0]);
+      else openFitnessGoalDialog();
+      return;
+    }
+    await changeDirection(nextDirection);
   }
 
   for (const tab of directionTabs) {
     tab.addEventListener("click", () => void chooseDirection(tab.dataset.direction || ""));
   }
+  for (const box of fitnessGoalCheckboxes) {
+    box.addEventListener("change", updateFitnessPrimaryOptions);
+  }
+  fitnessGoalCancel.addEventListener("click", () => fitnessGoalDialog.close());
+  fitnessGoalForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const goals = fitnessGoalCheckboxes.filter((box) => box.checked).map((box) => box.value);
+    if (!goals.length) {
+      fitnessGoalStatus.textContent = "至少选一个健身目标。";
+      return;
+    }
+    if (!goals.includes(fitnessPrimaryGoal.value)) {
+      fitnessGoalStatus.textContent = "请选择主目标。";
+      return;
+    }
+    fitnessGoalSave.disabled = true;
+    try {
+      const result = await changeDirection("fitness", goals, fitnessPrimaryGoal.value);
+      if (result.ok) fitnessGoalDialog.close();
+      else fitnessGoalStatus.textContent = result.message;
+    } finally {
+      fitnessGoalSave.disabled = false;
+    }
+  });
 
   chatForm.addEventListener("submit", (event) => {
     event.preventDefault();
