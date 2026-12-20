@@ -187,6 +187,7 @@ def recommend_recipes(
             )
         ).all()
     )
+    context = build_nutrition_context(current_user, goal_override=goal or current_user.goal)
     rows = _engine_recommend(
         recipes,
         pantry_names,
@@ -196,6 +197,7 @@ def recommend_recipes(
         extra_ingredients=extra,
         taste_prefs=taste if taste is not None else (current_user.taste_prefs or []),
         exclude_allergens=current_user.allergens or [],
+        exclude_ingredient_terms=context.avoid_terms,
     )
     recommendations = []
     for row in rows:
@@ -350,6 +352,26 @@ def save_custom_recipe(
         payload = RecipeDraft.model_validate(draft)
     except ValidationError as exc:
         raise ToolError(f"菜谱草稿校验失败：{exc.errors()[0].get('msg', '格式不对')}") from exc
+    from types import SimpleNamespace
+
+    from app.services.medical_rules import recipe_risk_flags
+    from app.services.recipe_engine import _has_avoid_term
+
+    context = build_nutrition_context(current_user)
+    candidate = SimpleNamespace(
+        title=payload.title,
+        ingredients=[item.model_dump() for item in payload.ingredients],
+        calories_kcal=payload.calories_kcal,
+        protein_g=payload.protein_g,
+        carbs_g=payload.carbs_g,
+        fat_g=payload.fat_g,
+    )
+    if _has_avoid_term(candidate, context.avoid_terms):  # type: ignore[arg-type]
+        raise ToolError("这份草稿含有你的过敏原或忌口食材，未保存；请先替换或重新生成。")
+    risk_flags = recipe_risk_flags(session, current_user, candidate)  # type: ignore[arg-type]
+    if risk_flags:
+        titles = "；".join(str(flag.get("title") or flag.get("code")) for flag in risk_flags[:3])
+        raise ToolError(f"这份草稿触发你的慢病饮食提醒（{titles}），未保存；请先调整食材或份量。")
     values = payload.model_dump(include=set(_DRAFT_RECIPE_FIELDS))
     recipe = Recipe(**values, source="ai", owner_id=current_user.id, is_custom=True)
     session.add(recipe)
@@ -1013,18 +1035,27 @@ def log_exercise(
         raise ToolError("请填写运动名称，例如：快走、跑步、力量训练")
     if intensity not in {"low", "medium", "high"}:
         raise ToolError("intensity 只能是 low / medium / high")
+    try:
+        minutes_input = float(duration_minutes or 0)
+    except (TypeError, ValueError) as exc:
+        raise ToolError("duration_minutes 必须是数字（分钟）") from exc
+    if not (0 <= minutes_input <= 1440):
+        raise ToolError("运动时长需要在 0 到 1440 分钟之间")
     if calories_burned is None:
-        try:
-            minutes = float(duration_minutes)
-        except (TypeError, ValueError) as exc:
-            raise ToolError("duration_minutes 必须是数字（分钟）") from exc
+        minutes = minutes_input
         if minutes <= 0:
             raise ToolError("需要提供运动时长（分钟）或 calories_burned")
         met = {"low": 2.8, "medium": 4.5, "high": 7.0}[intensity]
         weight = float(current_user.weight_kg or 60)
         burned = round(met * 3.5 * weight / 200.0 * minutes, 1)
     else:
-        burned = round(float(calories_burned), 1)
+        try:
+            burned_value = float(calories_burned)
+        except (TypeError, ValueError) as exc:
+            raise ToolError("calories_burned 必须是数字") from exc
+        if not (0 <= burned_value <= 2500):
+            raise ToolError("calories_burned 需要在 0 到 2500 kcal 之间；异常数值不能记入")
+        burned = round(burned_value, 1)
     row = ExerciseLog(
         user_id=current_user.id or 0,
         exercise_name=name,
@@ -1066,7 +1097,8 @@ def replace_recipe_ingredient(
     context = build_nutrition_context(current_user)
     try:
         result = replace_ingredient_preview(
-            session, recipe, ingredient, replacement, exclude_terms=context.avoid_terms
+            session, recipe, ingredient, replacement, exclude_terms=context.avoid_terms,
+            user=current_user,
         )
     except RecipeReplaceError as exc:
         raise ToolError(str(exc)) from exc
@@ -1149,6 +1181,9 @@ def execute_tool(
         arguments = {}
     if not isinstance(arguments, dict):
         return {"error": "工具参数必须是 JSON 对象"}
+    validation_error = _validate_tool_arguments(name, arguments)
+    if validation_error:
+        return {"error": validation_error}
     try:
         return fn(current_user=current_user, session=session, **arguments)
     except ToolError as exc:
@@ -1157,6 +1192,67 @@ def execute_tool(
         return {"error": f"工具参数不对：{exc}"}
     except Exception as exc:  # noqa: BLE001 - 工具错误要作为数据回给模型
         return {"error": f"工具执行失败：{exc}"}
+
+
+def _schema_type_ok(value: Any, expected: str | list[str]) -> bool:
+    if isinstance(expected, list):
+        return any(_schema_type_ok(value, item) for item in expected)
+    if expected == "null":
+        return value is None
+    if expected == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if expected == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if expected == "string":
+        return isinstance(value, str)
+    if expected == "boolean":
+        return isinstance(value, bool)
+    if expected == "array":
+        return isinstance(value, list)
+    if expected == "object":
+        return isinstance(value, dict)
+    return True
+
+
+def _validate_tool_value(value: Any, schema: dict[str, Any], path: str) -> str | None:
+    expected = schema.get("type")
+    if expected and not _schema_type_ok(value, expected):
+        return f"工具参数 {path} 类型不对，应为 {expected}"
+    if "enum" in schema and value not in schema["enum"]:
+        return f"工具参数 {path} 只能是 {schema['enum']} 之一"
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and value < schema["minimum"]:
+            return f"工具参数 {path} 不能小于 {schema['minimum']}"
+        if "maximum" in schema and value > schema["maximum"]:
+            return f"工具参数 {path} 不能大于 {schema['maximum']}"
+    if isinstance(value, str):
+        if "minLength" in schema and len(value) < schema["minLength"]:
+            return f"工具参数 {path} 太短"
+        if "maxLength" in schema and len(value) > schema["maxLength"]:
+            return f"工具参数 {path} 太长"
+    if isinstance(value, list) and isinstance(schema.get("items"), dict):
+        for index, item in enumerate(value):
+            error = _validate_tool_value(item, schema["items"], f"{path}[{index}]")
+            if error:
+                return error
+    if isinstance(value, dict):
+        for key in schema.get("required", []):
+            if key not in value:
+                return f"工具参数缺少必填项 {key}"
+        for key, sub_schema in schema.get("properties", {}).items():
+            if key in value and isinstance(sub_schema, dict):
+                error = _validate_tool_value(value[key], sub_schema, f"{path}.{key}" if path else key)
+                if error:
+                    return error
+    return None
+
+
+def _validate_tool_arguments(name: str, arguments: dict[str, Any]) -> str | None:
+    spec = next((tool for tool in TOOLS if tool["function"]["name"] == name), None)
+    if spec is None:
+        return None
+    schema = spec["function"]["parameters"]
+    return _validate_tool_value(arguments, schema, "")
 
 
 def _tool(
@@ -1347,7 +1443,7 @@ TOOLS = [
         {
             "scene": {
                 "type": "string",
-                "enum": ["home", "gym"],
+                "enum": ["home", "gym", "居家健身", "健身房健身"],
                 "description": "home=居家健身，gym=健身房健身",
             },
         },

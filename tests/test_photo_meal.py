@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Generator
+from io import BytesIO
 
 import anyio
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -70,7 +72,9 @@ def test_estimate_returns_draft_without_writing_then_confirm_and_scale(api, monk
             confidence="medium",
         ),
     )
-    files = {"photo": ("plate.jpg", b"\xff\xd8\xff fake-jpeg", "image/jpeg")}
+    buf = BytesIO()
+    Image.new("RGB", (64, 64), "white").save(buf, format="JPEG")
+    files = {"photo": ("plate.jpg", buf.getvalue(), "image/jpeg")}
     draft = client.post("/api/fitness/meals/estimate", headers=headers, files=files)
     assert draft.status_code == 200, draft.text
     body = draft.json()
@@ -115,10 +119,12 @@ def test_non_food_photo_returns_notice_and_writes_nothing(api, monkeypatch) -> N
     client, _ = api
     headers = _register(client, "拍照非食物用户")
     _fake_estimate(monkeypatch, MealEstimate(is_food=False))
+    buf = BytesIO()
+    Image.new("RGB", (64, 64), "white").save(buf, format="JPEG")
     response = client.post(
         "/api/fitness/meals/estimate",
         headers=headers,
-        files={"photo": ("cat.jpg", b"not-food", "image/jpeg")},
+        files={"photo": ("cat.jpg", buf.getvalue(), "image/jpeg")},
     )
     assert response.status_code == 200
     assert response.json()["recognized"] is False

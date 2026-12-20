@@ -272,5 +272,14 @@ def test_sdd_diabetic_plan_only_uses_low_gi_options(client_ctx) -> None:
         assert meal["title"] not in {"葱油拌面", "蛋炒饭"}
     day_plan = client.get("/api/fitness/meal-plan?scope=day&day_type=rest", headers=headers)
     assert day_plan.status_code == 200, day_plan.text
-    assert day_plan.json()["meals"]
-    assert all(not meal["chronic_flags"] for meal in day_plan.json()["meals"])
+    day_body = day_plan.json()
+    assert day_body["meals"]
+    assert day_body["plan_checks"]["target_achieved"] is True
+    assert day_body["plan_checks"]["protein_within_5pct"] is True
+    assert abs(day_body["totals"]["calories_kcal"] - day_body["targets"]["daily_calories_kcal"]) <= day_body["targets"]["daily_calories_kcal"] * 0.10
+    # GL 不是越低越好，但必须是有限的、被提醒的高 GL 值不能超过单餐上限；GL≥20 会给出高 GL 提醒（仅 warning）。
+    for meal in day_body["meals"]:
+        assert meal["estimated_gl"] is not None and meal["estimated_gl"] <= 40
+        codes = {flag["code"] for flag in meal["chronic_flags"]}
+        assert not (codes & {"high_gi", "high_sugar", "high_sodium", "high_purine", "high_fat"})
+        assert all(flag["level"] == "warning" for flag in meal["chronic_flags"])

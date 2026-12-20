@@ -13,7 +13,7 @@ from typing import Any
 
 from sqlmodel import Session, select
 
-from app.models import ExerciseLog, FoodNutrition, MealLog, User
+from app.models import ExerciseLog, MealLog, User
 from app.services.fitness import targets_for_user
 
 CHRONIC_TAGS: dict[str, dict[str, Any]] = {
@@ -96,11 +96,14 @@ def day_limits(user: User) -> dict[str, float | None]:
     }
     if "hyperlipidemia" in tags:
         targets = targets_for_user(user)
-        limits["fat_g"] = round(targets["calorie_target_kcal"] * 0.30 / 9, 1) if targets else 60.0
+        # 与《成人高脂血症食养指南（2023）》的脂肪供能 20%–25% 上限对齐，不再放宽到 30%。
+        limits["fat_g"] = round(targets["calorie_target_kcal"] * 0.25 / 9, 1) if targets else 60.0
     return limits
 
 
 def log_purine_mg(log: MealLog) -> float:
+    if log.purine_mg is not None:
+        return max(0.0, float(log.purine_mg))
     level = normalize_purine_level(log.purine_level) or "low"
     return float(PURINE_LEVEL_MG.get(level, 30.0))
 
@@ -155,6 +158,15 @@ def evaluate_meal(user: User, metrics: dict[str, Any], totals: dict[str, float])
         if sugar >= 10:
             flags.append(_flag("high_sugar", "warning", "type2_diabetes", "添加糖提醒",
                                f"该餐添加糖约 {sugar:.0f} g，偏多；含糖饮料、甜点和糖醋类尽量少选。"))
+        meal_carbs = float(totals.get("carbs_g") or 0)
+        if gi is not None:
+            # 这里只对当前这一餐估算 GL；整日 GL 不作为诊断指标。
+            # 调用方在“餐后累计”场景传入的 totals 是当天总量，因此用指标碳水估算本餐。
+            meal_carbs = float(metrics.get("carbs_g") or meal_carbs)
+            meal_gl = round(meal_carbs * float(gi) / 100.0, 1)
+            if meal_gl >= 20:
+                flags.append(_flag("high_gl", "warning", "type2_diabetes", "高血糖负荷提醒",
+                                   f"该餐估算 GL 约 {meal_gl:.0f}（碳水 {meal_carbs:.0f} g × GI {round(float(gi))}），份量偏大；控糖时优先减少主食份量并搭配蔬菜和蛋白质。"))
         if totals.get("added_sugar_g", 0) > float(limits["added_sugar_g"] or 25):
             flags.append(_flag("daily_sugar_exceeded", "danger", "type2_diabetes", "今日添加糖超上限",
                                f"今日添加糖约 {totals.get('added_sugar_g', 0):.0f} g，超过每日 {limits['added_sugar_g']:.0f} g 建议上限；后续尽量选无糖 / 低糖食物。"))
@@ -203,8 +215,10 @@ def build_risk_review(session: Session, user: User, end_day: date | None = None)
     tags = [tag for tag in (user.chronic_tags or []) if tag in CHRONIC_TAGS]
     end = end_day or datetime.now().astimezone().date()
     start = end - timedelta(days=6)
+    from app.services.diet_stats import meal_logs_for_range
+
     logs = [
-        log for log in session.exec(select(MealLog).where(MealLog.user_id == user.id)).all()
+        log for log in meal_logs_for_range(session, user.id or 0, start, end)
         if start <= _normalize_day(log.eaten_at) <= end
     ]
     limits = day_limits(user)
@@ -278,34 +292,40 @@ def build_red_black_lists(session: Session, user: User) -> dict[str, Any]:
     tags = [tag for tag in (user.chronic_tags or []) if tag in CHRONIC_TAGS]
     if not tags:
         return {"enabled": False, "tags": [], "message": "先在档案里选择慢病标签，再查看红黑榜。"}
-    from app.services.food_nutrition import ensure_food_nutrition
+    from app.services.food_nutrition import catalog_rows
 
-    ensure_food_nutrition(session)
-    foods = list(session.exec(select(FoodNutrition)).all())
+    foods = catalog_rows(session)
     result: list[dict[str, Any]] = []
     for tag in tags:
         red: list[dict[str, str]] = []
         black: list[dict[str, str]] = []
         for food in foods:
+            # “相对更适合”不等于“随便吃”：高钠加工品、高脂、高嘌呤、高糖一律不做红榜。
+            red_safe = (
+                float(food.sodium_mg or 0) < 600
+                and float(food.fat_g or 0) < 20
+                and food.purine_level != "high"
+                and float(food.added_sugar_g or 0) < 15
+            )
             if tag == "type2_diabetes":
                 if food.added_sugar_g >= 15 or (food.gi_value or 0) >= 70:
                     black.append({"name": food.food_name, "reason": f"添加糖 {food.added_sugar_g:g} g/100g，GI {food.gi_value}"})
-                elif food.added_sugar_g <= 5 and food.gi_value and 0 < food.gi_value <= 55:
+                elif red_safe and food.added_sugar_g <= 5 and food.gi_value and 0 < food.gi_value <= 55:
                     red.append({"name": food.food_name, "reason": f"GI {food.gi_value}，添加糖 {food.added_sugar_g:g} g/100g"})
             elif tag == "hypertension":
                 if food.sodium_mg >= 600:
                     black.append({"name": food.food_name, "reason": f"钠 {food.sodium_mg:g} mg/100g，偏高"})
-                elif food.sodium_mg <= 120 and food.food_group in {"vegetable", "fruit", "whole_grain", "dairy", "protein"}:
+                elif red_safe and food.sodium_mg <= 120 and food.food_group in {"vegetable", "fruit", "whole_grain", "dairy", "protein"}:
                     red.append({"name": food.food_name, "reason": f"钠 {food.sodium_mg:g} mg/100g，偏低"})
             elif tag == "gout":
                 if food.purine_level == "high":
                     black.append({"name": food.food_name, "reason": f"嘌呤 {food.purine_mg:g} mg/100g（高）"})
-                elif food.purine_level == "low" and (food.protein_g >= 5 or food.food_group in {"vegetable", "fruit", "dairy", "whole_grain"}):
+                elif red_safe and food.purine_level == "low" and (food.protein_g >= 5 or food.food_group in {"vegetable", "fruit", "dairy", "whole_grain"}):
                     red.append({"name": food.food_name, "reason": f"嘌呤 {food.purine_mg:g} mg/100g（低）"})
             elif tag == "hyperlipidemia":
                 if food.fat_g >= 20:
                     black.append({"name": food.food_name, "reason": f"脂肪 {food.fat_g:g} g/100g，偏高"})
-                elif food.fat_g <= 5 and food.food_group in {"vegetable", "fruit", "whole_grain", "dairy", "protein"}:
+                elif red_safe and food.fat_g <= 5 and food.food_group in {"vegetable", "fruit", "whole_grain", "dairy", "protein"}:
                     red.append({"name": food.food_name, "reason": f"脂肪 {food.fat_g:g} g/100g，偏低"})
         # 每类控制到可读数量（保留营养库中的前若干项，按名称稳定排序）
         red.sort(key=lambda row: row["name"])
@@ -317,6 +337,10 @@ def build_red_black_lists(session: Session, user: User) -> dict[str, Any]:
             "red": red[:20],
             "black": black[:20],
         })
+    # 多病共存：任一标签判黑的食物不得同时出现在任何标签的“红榜”。
+    black_names = {item["name"] for group in result for item in group["black"]}
+    for group in result:
+        group["red"] = [item for item in group["red"] if item["name"] not in black_names]
     return {
         "enabled": True,
         "tags": tags,
@@ -351,7 +375,9 @@ def extreme_diet_warnings(session: Session, user: User, day: date) -> list[dict[
     bmr = float(targets.get("bmr") or 0)
     if bmr <= 0:
         return []
-    logs = session.exec(select(MealLog).where(MealLog.user_id == user.id)).all()
+    from app.services.diet_stats import meal_logs_for_range
+
+    logs = meal_logs_for_range(session, user.id or 0, day - timedelta(days=2), day)
     for offset in range(3):
         current = day - timedelta(days=offset)
         total = sum(float(log.calories_kcal or 0) for log in logs if _normalize_day(log.eaten_at) == current)
@@ -367,24 +393,56 @@ def extreme_diet_warnings(session: Session, user: User, day: date) -> list[dict[
 
 def exercise_burn_for_day(session: Session, user: User, day: date) -> float:
     """当日运动消耗（kcal），仅统计有记录的；目前用于额度调整。"""
-    logs = session.exec(select(ExerciseLog).where(ExerciseLog.user_id == user.id)).all()
-    return round(sum(float(row.calories_burned or 0) for row in logs if _normalize_day(row.logged_at) == day), 1)
+    from app.services.diet_stats import day_bounds_utc
+
+    start_utc, end_utc = day_bounds_utc(day)
+    logs = session.exec(
+        select(ExerciseLog).where(
+            ExerciseLog.user_id == user.id,
+            ExerciseLog.logged_at >= start_utc,
+            ExerciseLog.logged_at < end_utc,
+        )
+    ).all()
+    return round(sum(float(row.calories_burned or 0) for row in logs), 1)
 
 
-def recipe_risk_flags(session: Session, user: User, recipe: Any) -> list[dict[str, str]]:
+def evaluate_day_totals(user: User, totals: dict[str, float]) -> list[dict[str, str]]:
+    """只评估整日上限（不重复评估单餐阈值）；餐单生成/日志共用。"""
+    tags = [tag for tag in (user.chronic_tags or []) if tag in CHRONIC_TAGS]
+    if not tags:
+        return []
+    limits = day_limits(user)
+    flags: list[dict[str, str]] = []
+    if "type2_diabetes" in tags and float(totals.get("added_sugar_g", 0)) > float(limits["added_sugar_g"] or 25):
+        flags.append(_flag("daily_sugar_exceeded", "danger", "type2_diabetes", "今日添加糖超上限",
+                           f"今日添加糖约 {totals.get('added_sugar_g', 0):.0f} g，超过每日 {limits['added_sugar_g']:.0f} g 建议上限；后续尽量选无糖 / 低糖食物。"))
+    if "hypertension" in tags and float(totals.get("sodium_mg", 0)) > float(limits["sodium_mg"] or 2000):
+        flags.append(_flag("daily_sodium_exceeded", "danger", "hypertension", "今日钠超上限",
+                           f"今日钠约 {totals.get('sodium_mg', 0):.0f} mg，超过每日 {limits['sodium_mg']:.0f} mg 建议上限；后续尽量清淡。"))
+    if "gout" in tags and float(totals.get("purine_mg", 0)) > float(limits["purine_mg"] or 400):
+        flags.append(_flag("daily_purine_exceeded", "danger", "gout", "今日嘌呤超上限",
+                           f"今日嘌呤估算约 {totals.get('purine_mg', 0):.0f} mg，超过每日 {limits['purine_mg']:.0f} mg 建议上限；后续选低嘌呤食物并咨询专业意见。"))
+    if "hyperlipidemia" in tags and float(totals.get("fat_g", 0)) > float(limits["fat_g"] or 60):
+        flags.append(_flag("daily_fat_exceeded", "danger", "hyperlipidemia", "今日脂肪超上限",
+                           f"今日脂肪约 {totals.get('fat_g', 0):.1f} g，超过按目标热量估算的 {limits['fat_g']:.0f} g 参考上限；后续注意控油。"))
+    return flags
+
+
+def recipe_risk_flags(session: Session, user: User, recipe: Any, *, profile: dict[str, Any] | None = None) -> list[dict[str, str]]:
     """按菜谱的估算营养给慢病用户打风险提示（生成 / 推荐 / 餐单共用）。"""
     if not (user.chronic_tags or []):
         return []
     from app.services.food_nutrition import estimate_dish_profile
 
-    profile = estimate_dish_profile(
-        session,
-        str(getattr(recipe, "title", "") or ""),
-        calories_kcal=float(getattr(recipe, "calories_kcal", 0) or 0),
-        protein_g=float(getattr(recipe, "protein_g", 0) or 0),
-        carbs_g=getattr(recipe, "carbs_g", None),
-        fat_g=getattr(recipe, "fat_g", None),
-    )
+    if profile is None:
+        profile = estimate_dish_profile(
+            session,
+            str(getattr(recipe, "title", "") or ""),
+            calories_kcal=float(getattr(recipe, "calories_kcal", 0) or 0),
+            protein_g=float(getattr(recipe, "protein_g", 0) or 0),
+            carbs_g=getattr(recipe, "carbs_g", None),
+            fat_g=getattr(recipe, "fat_g", None),
+        )
     totals = {
         "calories_kcal": float(getattr(recipe, "calories_kcal", 0) or 0),
         "protein_g": float(getattr(recipe, "protein_g", 0) or 0),
@@ -393,7 +451,7 @@ def recipe_risk_flags(session: Session, user: User, recipe: Any) -> list[dict[st
         "fiber_g": float(profile["fiber_g"]),
         "added_sugar_g": float(profile["added_sugar_g"]),
         "sodium_mg": float(profile["sodium_mg"]),
-        "purine_mg": float(PURINE_LEVEL_MG.get(str(profile["purine_level"]), 30.0)),
+        "purine_mg": float(profile.get("purine_mg") or PURINE_LEVEL_MG.get(str(profile["purine_level"]), 30.0)),
     }
     return evaluate_meal(
         user,

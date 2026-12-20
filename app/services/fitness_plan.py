@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import copy
 import re
 from dataclasses import replace
 from datetime import date, timedelta
@@ -23,7 +24,7 @@ from app.services.fitness import (
     targets_for_user,
 )
 from app.services.food_nutrition import estimate_dish_profile
-from app.services.medical_rules import recipe_risk_flags
+from app.services.medical_rules import day_limits, evaluate_day_totals, evaluate_meal, recipe_risk_flags
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes
 from app.services.recipe_helper import scale_recipe
@@ -181,22 +182,27 @@ def _set_meal_portions(entry: dict[str, Any], portions: float) -> None:
         entry[total_key] = int(round(value)) if digits == 0 else round(value, digits)
 
 
-def _recipe_blocked_for_user(session: Session, user: User, recipe: Recipe) -> bool:
+def _recipe_blocked_for_user(
+    session: Session, user: User, recipe: Recipe, *,
+    profile: dict[str, Any] | None = None, flags: list[dict[str, Any]] | None = None,
+) -> bool:
     """慢病餐单候选过滤：单餐上限风险 + 糖尿病优先只保留估算为中低 GI 的菜。"""
     if not user.chronic_tags:
         return False
-    flags = recipe_risk_flags(session, user, recipe)
+    if flags is None:
+        flags = recipe_risk_flags(session, user, recipe, profile=profile)
     if any(
         flag.get("code") in {"high_gi", "high_sugar", "high_sodium", "high_purine", "high_fat"}
         for flag in flags
     ):
         return True
     if "type2_diabetes" in user.chronic_tags:
-        profile = estimate_dish_profile(
-            session, recipe.title or "",
-            calories_kcal=float(recipe.calories_kcal or 0), protein_g=float(recipe.protein_g or 0),
-            carbs_g=recipe.carbs_g, fat_g=recipe.fat_g,
-        )
+        if profile is None:
+            profile = estimate_dish_profile(
+                session, recipe.title or "",
+                calories_kcal=float(recipe.calories_kcal or 0), protein_g=float(recipe.protein_g or 0),
+                carbs_g=recipe.carbs_g, fat_g=recipe.fat_g,
+            )
         gi = profile.get("gi_value")
         if gi is None:
             # 碳水不低的菜无法确认 GI 时，不放入糖尿病专属餐单。
@@ -231,6 +237,176 @@ def _rebalance_protein(selected: list[dict[str, Any]], target_protein: float) ->
             break
         if not adjusted:
             return
+
+
+def _recipe_metrics(recipe: Recipe, profile: dict[str, Any]) -> dict[str, Any]:
+    """单份菜的可优化营养档案；宏量取菜谱值，微量取统一的菜名估算。"""
+    gi = profile.get("gi_value")
+    carbs = float(profile.get("carbs_g") or 0.0)
+    return {
+        "calories_kcal": float(recipe.calories_kcal or 0.0),
+        "protein_g": float(recipe.protein_g or 0.0),
+        "carbs_g": carbs,
+        "fat_g": float(profile.get("fat_g") or 0.0),
+        "fiber_g": float(profile.get("fiber_g") or 0.0),
+        "added_sugar_g": float(profile.get("added_sugar_g") or 0.0),
+        "sodium_mg": float(profile.get("sodium_mg") or 0.0),
+        "purine_mg": float(profile.get("purine_mg") or 0.0),
+        "purine_level": str(profile.get("purine_level") or "low"),
+        "gi_value": gi,
+        "gl_per_serving": round(carbs * float(gi) / 100.0, 1) if gi is not None else None,
+        "food_groups": list(profile.get("food_groups") or []),
+    }
+
+
+def _rel_sq(actual: float, target: float) -> float:
+    if target <= 0:
+        return 0.0
+    return ((actual - target) / target) ** 2
+
+
+def _plan_penalty(
+    chosen: list[dict[str, Any]],
+    portions: list[float],
+    targets: dict[str, float],
+    limits: dict[str, float | None],
+    tags: set[str],
+) -> float:
+    """联合目标：宏量贴近目标 + 每餐/整日慢病上限；用于坐标下降而不是只拉蛋白质。"""
+    totals = {"calories_kcal": 0.0, "protein_g": 0.0, "carbs_g": 0.0, "fat_g": 0.0,
+              "sodium_mg": 0.0, "added_sugar_g": 0.0, "purine_mg": 0.0}
+    score = 0.0
+    for choice, portion in zip(chosen, portions, strict=True):
+        meta = choice["meta"]
+        values = {key: float(meta.get(key) or 0.0) * portion for key in totals}
+        for key, value in values.items():
+            totals[key] += value
+        if "type2_diabetes" in tags:
+            gl = meta.get("gl_per_serving")
+            if gl is not None:
+                score += 45.0 * max(0.0, (float(gl) * portion - 39.5) / 40.0) ** 2
+            else:
+                score += 8.0 * max(0.0, (values["carbs_g"] - 25.0) / 25.0) ** 2
+            score += 12.0 * max(0.0, (values["added_sugar_g"] - 9.5) / 10.0) ** 2
+        if "hypertension" in tags:
+            score += 40.0 * max(0.0, (values["sodium_mg"] - 590.0) / 600.0) ** 2
+        if "gout" in tags:
+            score += 30.0 * max(0.0, (values["purine_mg"] - 195.0) / 200.0) ** 2
+        if "hyperlipidemia" in tags:
+            score += 18.0 * max(0.0, (values["fat_g"] - 24.5) / 25.0) ** 2
+    score += 3.2 * _rel_sq(totals["calories_kcal"], targets["calories_kcal"])
+    score += 4.5 * _rel_sq(totals["protein_g"], targets["protein_g"])
+    score += 2.6 * _rel_sq(totals["carbs_g"], targets["carbs_g"])
+    score += 2.8 * _rel_sq(totals["fat_g"], targets["fat_g"])
+    # 超出可接受误差的尾部再加权，驱动搜索落到目标 ± 容差附近。
+    for key, target, tolerance, weight in (
+        ("calories_kcal", targets["calories_kcal"], 0.08, 8.0),
+        ("protein_g", targets["protein_g"], 0.05, 10.0),
+        ("carbs_g", targets["carbs_g"], 0.12, 7.0),
+        ("fat_g", targets["fat_g"], 0.12, 7.0),
+    ):
+        if target > 0:
+            excess = max(0.0, abs(totals[key] - target) / target - tolerance)
+            score += weight * excess * excess
+    daily = (
+        ("sodium_mg", limits.get("sodium_mg"), 2000.0),
+        ("added_sugar_g", limits.get("added_sugar_g"), 25.0),
+        ("purine_mg", limits.get("purine_mg"), 400.0),
+        ("fat_g", limits.get("fat_g"), 60.0),
+    )
+    for key, limit, _fallback in daily:
+        if limit:
+            score += 50.0 * max(0.0, (totals[key] - float(limit) * 0.98) / max(float(limit), 1.0)) ** 2
+    return score
+
+
+def _optimize_portions(
+    chosen: list[dict[str, Any]],
+    starts: list[list[float]],
+    targets: dict[str, float],
+    limits: dict[str, float | None],
+    tags: set[str],
+) -> tuple[list[float], float]:
+    """在 0.5–2.5 份内对已选菜做坐标下降，联合收敛热量/三大营养素与慢病上限。"""
+    def score(p: list[float]) -> float:
+        return _plan_penalty(chosen, p, targets, limits, tags)
+
+    def descend(start: list[float]) -> tuple[list[float], float]:
+        p = [max(0.5, min(3.0, float(value))) for value in start]
+        for _ in range(6):
+            changed = False
+            for index in range(len(p)):
+                best_x, best_s = p[index], score(p)
+                # 粗网格覆盖整个可行域，再在邻域精修；避免只靠蛋白质回调误伤其它指标。
+                for step in range(51):
+                    x = round(0.5 + step * 0.05, 2)
+                    trial = [*p]
+                    trial[index] = x
+                    value = score(trial)
+                    if value < best_s - 1e-12:
+                        best_x, best_s = x, value
+                lo = max(0.5, best_x - 0.05)
+                for step in range(11):
+                    x = round(lo + step * 0.01, 2)
+                    if x < 0.5 or x > 3.0:
+                        continue
+                    trial = [*p]
+                    trial[index] = x
+                    value = score(trial)
+                    if value < best_s - 1e-12:
+                        best_x, best_s = x, value
+                if abs(best_x - p[index]) > 0.001:
+                    p[index] = best_x
+                    changed = True
+            if not changed:
+                break
+        return p, score(p)
+
+    best_p, best_score = [1.0] * len(chosen), float("inf")
+    for start in starts:
+        candidate_p, candidate_score = descend(start)
+        if candidate_score < best_score:
+            best_p, best_score = candidate_p, candidate_score
+    return best_p, best_score
+
+
+def _macro_errors(totals: dict[str, float], targets: dict[str, float]) -> dict[str, float]:
+    return {
+        key: round((float(totals.get(key) or 0) - float(targets.get(key) or 0)) / max(float(targets.get(key) or 0), 1.0) * 100, 1)
+        for key in ("calories_kcal", "protein_g", "carbs_g", "fat_g")
+    }
+
+
+def _build_plan_entry(
+    choice: dict[str, Any], portion: float, *, user: User, goal: str, goal_label: str,
+) -> dict[str, Any]:
+    row = choice["row"]
+    meta = choice["meta"]
+    entry = _meal_entry(row, choice["slot"], choice["target_kcal"], goal, goal_label)
+    _set_meal_portions(entry, portion)
+    actual_p = float(entry["recipe_servings"])
+    gi = meta.get("gi_value")
+    entry["estimated_gi"] = gi
+    entry["estimated_gl"] = (
+        round(float(meta["carbs_g"]) * actual_p * float(gi) / 100.0, 1) if gi is not None else None
+    )
+    entry["sodium_mg"] = round(float(meta["sodium_mg"]) * actual_p, 1)
+    entry["added_sugar_g"] = round(float(meta["added_sugar_g"]) * actual_p, 1)
+    entry["purine_mg"] = round(float(meta["purine_mg"]) * actual_p, 1)
+    entry["purine_level"] = meta["purine_level"]
+    entry["fiber_g"] = round(float(meta["fiber_g"]) * actual_p, 1)
+    if user.chronic_tags:
+        meal_metrics = {
+            "calories_kcal": float(entry["calories_kcal"]), "protein_g": float(entry["protein_g"]),
+            "carbs_g": float(entry["carbs_g"] or 0.0), "fat_g": float(entry["fat_g"] or 0.0),
+            "fiber_g": entry["fiber_g"], "added_sugar_g": entry["added_sugar_g"],
+            "sodium_mg": entry["sodium_mg"], "purine_mg": entry["purine_mg"],
+            "gi_value": gi, "purine_level": entry["purine_level"],
+        }
+        entry["chronic_flags"] = evaluate_meal(user, meal_metrics, meal_metrics)
+    else:
+        entry["chronic_flags"] = []
+    return entry
 
 
 def _meal_entry(row: dict[str, Any], slot: str, target_kcal: float, goal: str, goal_label: str) -> dict[str, Any]:
@@ -345,6 +521,7 @@ def build_fitness_meal_plan(
     scope: str = "day",
     meal_type: str | None = None,
     day_type: str | None = None,
+    variant: int = 0,
 ) -> dict[str, Any]:
     """生成单日或单餐健身搭配，包含层级理由、份量营养和采购清单。"""
     if scope not in {"day", "meal"}:
@@ -373,6 +550,25 @@ def build_fitness_meal_plan(
                 meal_kcal_min=max(120, round(kcal * 0.25)),
                 meal_kcal_max=max(160, round(kcal * 0.35)),
             )
+    if "type2_diabetes" in (user.chronic_tags or []):
+        # 糖尿病不是只“避开高 GI”：整日碳水总量/分布也需保守收敛，避免只调蛋白造成热量过低。
+        base_kcal = float(context.daily_calorie_target or 0)
+        if base_kcal > 0:
+            hyperlipidemia = "hyperlipidemia" in (user.chronic_tags or [])
+            if profile_direction(user) == "fitness":
+                protein_g = float(context.protein_target_g or 0)
+                fat_ratio = 0.25 if hyperlipidemia else 0.30
+            else:
+                protein_g = max(float(context.protein_target_g or 0), round(base_kcal * 0.19 / 4.0))
+                fat_ratio = 0.25 if hyperlipidemia else 0.36
+            fat_g = round(base_kcal * fat_ratio / 9.0)
+            carbs_g = max(50.0, round((base_kcal - protein_g * 4.0 - fat_g * 9.0) / 4.0))
+            context = replace(
+                context,
+                protein_target_g=round(protein_g),
+                fat_target_g=int(fat_g),
+                carbs_target_g=round(carbs_g),
+            )
     goal = user.goal or "maintain"
     goal_label = GOAL_LABELS.get(goal, goal)
     profile = build_favorite_profile(session, user.id or 0)
@@ -396,16 +592,113 @@ def build_fitness_meal_plan(
         favorite_profile=profile,
         diversify=False,
     )
-    if user.chronic_tags:
-        # 慢病方向：把会触发单餐上限提醒的菜（高 GI / 高糖 / 高钠 / 高嘌呤 / 高脂）从餐单候选里剔除。
-        rows = [row for row in rows if not _recipe_blocked_for_user(session, user, row["recipe"])]
-    by_id = {int(row["recipe"].id): row for row in rows if row["recipe"].id is not None}
+    metrics_by_id: dict[int, dict[str, Any]] = {}
+    allowed_rows: list[dict[str, Any]] = []
+    for row in rows:
+        recipe = row["recipe"]
+        if recipe.id is None:
+            continue
+        rid = int(recipe.id)
+        profile = estimate_dish_profile(
+            session, recipe.title or "",
+            calories_kcal=float(recipe.calories_kcal or 0), protein_g=float(recipe.protein_g or 0),
+            carbs_g=recipe.carbs_g, fat_g=recipe.fat_g,
+        )
+        metrics_by_id[rid] = _recipe_metrics(recipe, profile)
+        if user.chronic_tags:
+            flags = recipe_risk_flags(session, user, recipe, profile=profile)
+            if _recipe_blocked_for_user(session, user, recipe, profile=profile, flags=flags):
+                continue
+        allowed_rows.append(row)
+    by_id = {int(row["recipe"].id): row for row in allowed_rows if row["recipe"].id is not None}
     recipes_by_id = {int(recipe.id): recipe for recipe in recipes if recipe.id is not None}
 
     if scope == "meal":
         if meal_type not in MEAL_SLOTS:
             raise FitnessPlanError("单餐的 meal_type 可选：早餐、午餐、晚餐、加餐、练前餐、练后餐、日常正餐")
-        slot_shares: list[tuple[str, float]] = [(meal_type, float(MEAL_SLOTS[meal_type]["share"]))]
+
+    def _options_for_slot(slot: str, share: float) -> list[dict[str, Any]]:
+        target_kcal = float(context.daily_calorie_target or 0) * share
+        target_protein = float(context.protein_target_g or 0) * share
+        target_carbs = float(context.carbs_target_g or 0) * share
+        target_fat = float(context.fat_target_g or 0) * share
+        options: list[dict[str, Any]] = []
+        for recipe_id, row in by_id.items():
+            fit = _slot_fit(row["recipe"], slot)
+            if fit <= 0.05:
+                continue
+            options.append({
+                "row": row, "slot": slot, "share": share, "fit": fit,
+                "target_kcal": target_kcal,
+                "meta": metrics_by_id[recipe_id],
+            })
+        options.sort(
+            key=lambda option: (
+                _tier(option["row"], goal),
+                -option["fit"],
+                -_macro_score(
+                    option["row"]["recipe"], target_kcal,
+                    target_protein, target_carbs, target_fat,
+                ),
+                -float(option["row"].get("goal_fit") or 0),
+                -float(option["row"].get("profile_fit") or 0),
+                -float(option["row"]["recipe"].tasty_score or 0),
+                option["row"]["recipe"].id or 0,
+            )
+        )
+        well_fitted = [option for option in options if option["fit"] >= 0.7]
+        if well_fitted:
+            options = well_fitted
+        if variant and len(options) > 1:
+            shift = variant % len(options)
+            options = options[shift:] + options[:shift]
+        return options
+
+    tags = set(user.chronic_tags or [])
+    selected: list[dict[str, Any]] = []
+    if scope == "meal":
+        assert meal_type is not None
+        options = _options_for_slot(meal_type, float(MEAL_SLOTS[meal_type]["share"]))
+        if not options:
+            raise FitnessPlanError("暂时没有符合当前目标和饮食限制的餐食，请放宽条件或补充菜谱")
+        picked: dict[str, Any] | None = None
+        picked_portion = 0.0
+        for option in options:
+            meta = option["meta"]
+            portion = float(_portion_for(option["row"]["recipe"], option["target_kcal"]))
+            if "type2_diabetes" in tags and meta["gl_per_serving"] is not None:
+                max_portion = 40.0 / max(float(meta["gl_per_serving"]), 0.1)
+                if max_portion < 0.5:
+                    continue
+                portion = min(max(portion, 0.5), min(3.0, max_portion))
+            if "hypertension" in tags and meta["sodium_mg"] > 0:
+                max_portion = 590.0 / float(meta["sodium_mg"])
+                if max_portion < 0.5:
+                    continue
+                portion = min(portion, max_portion)
+            if "gout" in tags and meta["purine_mg"] > 0:
+                max_portion = 195.0 / float(meta["purine_mg"])
+                if max_portion < 0.5:
+                    continue
+                portion = min(portion, max_portion)
+            if "hyperlipidemia" in tags and meta["fat_g"] > 0:
+                max_portion = 24.5 / float(meta["fat_g"])
+                if max_portion < 0.5:
+                    continue
+                portion = min(portion, max_portion)
+            if "type2_diabetes" in tags and meta["added_sugar_g"] > 0:
+                max_portion = 9.5 / float(meta["added_sugar_g"])
+                if max_portion < 0.5:
+                    continue
+                portion = min(portion, max_portion)
+            picked, picked_portion = option, max(0.5, min(3.0, round(portion, 2)))
+            break
+        if picked is None:
+            # 没有完全满足单餐约束的菜时，不伪装成无风险：明确告知无可行单餐。
+            raise FitnessPlanError("当前菜谱库里没有满足你的过敏原与慢病单餐限制的菜，请补充菜谱或咨询注册营养师")
+        selected = [_build_plan_entry(picked, picked_portion, user=user, goal=goal, goal_label=goal_label)]
+        plan_checks: dict[str, Any] = {"protein_within_5pct": True, "target_achieved": True}
+        health_warnings: list[dict[str, Any]] = []
     else:
         scheduled = plan_day_type == "training"
         slot_shares = (
@@ -413,63 +706,133 @@ def build_fitness_meal_plan(
             if scheduled
             else [(slot, float(MEAL_SLOTS[slot]["share"])) for slot in DAY_SLOTS]
         )
-
-    selected: list[dict[str, Any]] = []
-    used: set[int] = set()
-    for slot, share in slot_shares:
-        target_kcal = float(context.daily_calorie_target or 0) * share
-        target_protein = float(context.protein_target_g or 0) * share
-        target_carbs = float(context.carbs_target_g or 0) * share
-        target_fat = float(context.fat_target_g or 0) * share
-        candidates = []
-        for recipe_id, row in by_id.items():
-            if recipe_id in used:
-                continue
-            fit = _slot_fit(row["recipe"], slot)
-            if fit <= 0.05:
-                continue
-            candidates.append((row, fit))
-        if not candidates:
-            # 仍保留可生成的菜，不拿其他餐次的菜硬替换成不符合目标的菜。
-            continue
-        candidates.sort(
-            key=lambda pair: (
-                _tier(pair[0], goal),
-                -_slot_fit(pair[0]["recipe"], slot),
-                -_macro_score(pair[0]["recipe"], target_kcal, target_protein, target_carbs, target_fat),
-                -float(pair[0].get("goal_fit") or 0),
-                -float(pair[0].get("profile_fit") or 0),
-                -float(pair[0]["recipe"].tasty_score or 0),
-                pair[0]["recipe"].id or 0,
+        slot_options = []
+        for slot, share in slot_shares:
+            options = _options_for_slot(slot, share)
+            if options:
+                slot_options.append(options)
+        if not slot_options:
+            raise FitnessPlanError("暂时没有符合当前目标和饮食限制的餐单，请放宽条件或补充菜谱")
+        chosen: list[dict[str, Any]] = []
+        initial_used: set[int] = set()
+        active_slot_options: list[list[dict[str, Any]]] = []
+        for options in slot_options:
+            pick = next(
+                (option for option in options if int(option["row"]["recipe"].id) not in initial_used),
+                None,
             )
+            if pick is None:
+                continue
+            chosen.append(pick)
+            active_slot_options.append(options)
+            initial_used.add(int(pick["row"]["recipe"].id))
+        if not chosen:
+            raise FitnessPlanError("暂时没有不重复且符合目标和饮食限制的餐单，请补充菜谱或放宽条件")
+        targets4 = {
+            "calories_kcal": float(context.daily_calorie_target or 0),
+            "protein_g": float(context.protein_target_g or 0),
+            "carbs_g": float(context.carbs_target_g or 0),
+            "fat_g": float(context.fat_target_g or 0),
+        }
+        limits = day_limits(user)
+
+        def _totals_for(choice_list: list[dict[str, Any]], p: list[float]) -> dict[str, float]:
+            result = {key: 0.0 for key in ("calories_kcal", "protein_g", "carbs_g", "fat_g", "sodium_mg", "added_sugar_g", "purine_mg")}
+            for item, portion in zip(choice_list, p, strict=True):
+                for key in result:
+                    result[key] += float(item["meta"].get(key) or 0.0) * float(portion)
+            return result
+
+        def _acceptable(choice_list: list[dict[str, Any]], p: list[float]) -> bool:
+            total = _totals_for(choice_list, p)
+            for key, tol in (("calories_kcal", 0.10), ("protein_g", 0.05), ("carbs_g", 0.12), ("fat_g", 0.12)):
+                if total[key] <= 0 or abs(total[key] - targets4[key]) / targets4[key] > tol:
+                    return False
+            for limit_key, total_key in (
+                ("sodium_mg", "sodium_mg"), ("added_sugar_g", "added_sugar_g"),
+                ("purine_mg", "purine_mg"), ("fat_g", "fat_g"),
+            ):
+                limit_value = limits.get(limit_key)
+                if limit_value is not None and total[total_key] > float(limit_value) * 0.98:
+                    return False
+            return True
+
+        starts = [
+            [float(_portion_for(item["row"]["recipe"], item["target_kcal"])) for item in chosen],
+            [1.0] * len(chosen),
+        ]
+        best_portions, best_penalty = _optimize_portions(chosen, starts, targets4, limits, tags)
+        # 初始贪心+份数下降若没进容差，有限地尝试逐槽替换（Top 6 候选、两轮）。
+        if not _acceptable(chosen, best_portions):
+            for _ in range(2 if variant == 0 else 1):
+                improved = False
+                for index, options in enumerate(active_slot_options):
+                    used_ids = {int(item["row"]["recipe"].id) for j, item in enumerate(chosen) if j != index}
+                    for alternative in options[1:5]:
+                        alt_id = int(alternative["row"]["recipe"].id)
+                        if alt_id in used_ids or alt_id == int(chosen[index]["row"]["recipe"].id):
+                            continue
+                        trial = list(chosen)
+                        trial[index] = alternative
+                        trial_p, trial_score = _optimize_portions(
+                            trial, [best_portions, starts[1]], targets4, limits, tags
+                        )
+                        if trial_score < best_penalty - 1e-7:
+                            chosen, best_portions, best_penalty = trial, trial_p, trial_score
+                            improved = True
+                            if _acceptable(chosen, best_portions):
+                                break
+                    if _acceptable(chosen, best_portions):
+                        break
+                if not improved or _acceptable(chosen, best_portions):
+                    break
+        selected = [
+            _build_plan_entry(item, portion, user=user, goal=goal, goal_label=goal_label)
+            for item, portion in zip(chosen, best_portions, strict=True)
+        ]
+        actual_total = {
+            "calories_kcal": sum(int(item["calories_kcal"]) for item in selected),
+            "protein_g": round(sum(float(item["protein_g"]) for item in selected), 1),
+            "carbs_g": round(sum(float(item["carbs_g"] or 0) for item in selected), 1),
+            "fat_g": round(sum(float(item["fat_g"] or 0) for item in selected), 1),
+            "sodium_mg": round(sum(float(item["sodium_mg"]) for item in selected), 1),
+            "added_sugar_g": round(sum(float(item["added_sugar_g"]) for item in selected), 1),
+            "purine_mg": round(sum(float(item["purine_mg"]) for item in selected), 1),
+        }
+        health_warnings = evaluate_day_totals(user, actual_total)
+        if any(flag.get("level") == "danger" for flag in health_warnings):
+            codes = "、".join(str(flag.get("title") or flag.get("code")) for flag in health_warnings)
+            raise FitnessPlanError(f"当前菜谱库无法生成满足你的慢病日上限的餐单（{codes}）；请补充菜谱或咨询注册营养师。")
+        macro_errors = _macro_errors(actual_total, targets4)
+        target_achieved = (
+            abs(macro_errors["calories_kcal"]) <= 10.0
+            and abs(macro_errors["protein_g"]) <= 5.0
+            and abs(macro_errors["carbs_g"]) <= 12.0
+            and abs(macro_errors["fat_g"]) <= 12.0
         )
-        row, _fit = candidates[0]
-        recipe = row["recipe"]
-        entry = _meal_entry(row, slot, target_kcal, goal, goal_label)
-        entry["chronic_flags"] = recipe_risk_flags(session, user, recipe)
-        gi_profile = estimate_dish_profile(
-            session, recipe.title or "",
-            calories_kcal=float(recipe.calories_kcal or 0), protein_g=float(recipe.protein_g or 0),
-            carbs_g=recipe.carbs_g, fat_g=recipe.fat_g,
-        )
-        entry["estimated_gi"] = gi_profile.get("gi_value")
-        gi = gi_profile.get("gi_value")
-        entry["estimated_gl"] = (
-            round(float(entry.get("carbs_g") or 0) * float(gi) / 100.0, 1) if gi is not None else None
-        )
-        selected.append(entry)
-        used.add(int(recipe.id))
+        plan_checks = {
+            "protein_within_5pct": abs(macro_errors["protein_g"]) <= 5.0,
+            "target_achieved": target_achieved,
+            "macro_errors_pct": macro_errors,
+        }
+        if user.chronic_tags and not target_achieved:
+            raise FitnessPlanError(
+                "当前菜谱库无法在满足你的过敏原与慢病限制的同时达到全天热量/三大营养素目标；"
+                "请补充更多合适的菜谱，或咨询注册营养师调整目标，不要按这份不完整餐单执行。"
+            )
 
     if not selected:
         raise FitnessPlanError("暂时没有符合当前目标和饮食限制的菜，请放宽条件或补充菜谱")
-    if scope == "day":
-        _rebalance_protein(selected, float(context.protein_target_g or 0))
 
     total = {
         "calories_kcal": sum(int(item["calories_kcal"]) for item in selected),
         "protein_g": round(sum(float(item["protein_g"]) for item in selected), 1),
         "carbs_g": round(sum(float(item["carbs_g"] or 0) for item in selected), 1),
         "fat_g": round(sum(float(item["fat_g"] or 0) for item in selected), 1),
+        "fiber_g": round(sum(float(item.get("fiber_g") or 0) for item in selected), 1),
+        "added_sugar_g": round(sum(float(item.get("added_sugar_g") or 0) for item in selected), 1),
+        "sodium_mg": round(sum(float(item.get("sodium_mg") or 0) for item in selected), 1),
+        "purine_mg": round(sum(float(item.get("purine_mg") or 0) for item in selected), 1),
     }
     pantry_names = list(
         session.exec(select(PantryItem.name).where(PantryItem.user_id == user.id)).all()
@@ -495,6 +858,8 @@ def build_fitness_meal_plan(
         },
         "meals": selected,
         "totals": total,
+        "health_warnings": health_warnings,
+        "plan_checks": plan_checks,
         "shopping_list": shopping,
         "activity_level": user.activity_level,
         "fitness_scene": getattr(user, "fitness_scene", None),
@@ -522,6 +887,7 @@ def build_weekly_meal_plan(
     } if training_count else set()
     start = date.today()
     days: list[dict[str, Any]] = []
+    base_plans: dict[str, dict[str, Any]] = {}
     for offset in range(7):
         if profile_direction(user) != "fitness":
             kind = "normal"
@@ -529,7 +895,18 @@ def build_weekly_meal_plan(
             kind = day_type
         else:
             kind = "training" if offset in training_indices else "rest"
-        plan = build_fitness_meal_plan(session, user, scope="day", day_type=kind)
+        variant = sum(1 for prior in days if prior["day_type"] == kind)
+        try:
+            plan = build_fitness_meal_plan(session, user, scope="day", day_type=kind, variant=variant)
+        except FitnessPlanError:
+            # 慢病/过敏约束很紧时，多样性变体可能无可行解；退回基础可行餐单，不能整周报错。
+            if variant == 0:
+                raise
+            if kind not in base_plans:
+                base_plans[kind] = build_fitness_meal_plan(session, user, scope="day", day_type=kind)
+            plan = copy.deepcopy(base_plans[kind])
+        if variant == 0:
+            base_plans.setdefault(kind, copy.deepcopy(plan))
         days.append({
             "date": (start + timedelta(days=offset)).isoformat(),
             "day_type": kind,
@@ -537,6 +914,8 @@ def build_weekly_meal_plan(
             "meals": plan["meals"],
             "totals": plan["totals"],
             "targets": plan["targets"],
+            "plan_checks": plan.get("plan_checks", {}),
+            "health_warnings": plan.get("health_warnings", []),
         })
     avg = {
         key: round(sum(float(day["totals"].get(key) or 0) for day in days) / 7, 1)

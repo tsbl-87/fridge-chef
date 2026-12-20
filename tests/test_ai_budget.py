@@ -7,10 +7,12 @@ import copy
 import logging
 from collections.abc import Generator
 from datetime import UTC, datetime
+from io import BytesIO
 
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
@@ -29,7 +31,9 @@ from app.services.llm import ToolCall
 from app.services.recipe_gen import RecipeDraft
 from data.seed import seed_recipes
 
-IMAGE_B64 = base64.b64encode(b"fake-image-bytes").decode("ascii")
+_buf = BytesIO()
+Image.new("RGB", (64, 64), "white").save(_buf, format="JPEG")
+IMAGE_B64 = base64.b64encode(_buf.getvalue()).decode("ascii")
 
 
 class FakeStream:

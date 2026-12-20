@@ -16,13 +16,14 @@ from app.config import settings
 
 # 与 migrations/versions/ 下的 revision 对应。
 ALEMBIC_BASELINE_REVISION = "0001_baseline"
-ALEMBIC_HEAD_REVISION = "0006_sdd_full_coverage"
+ALEMBIC_HEAD_REVISION = "0007_hardening"
 ALEMBIC_PRIOR_REVISIONS = {
     ALEMBIC_BASELINE_REVISION,
     "0002_audit_event",
     "0003_adaptive_tdee",
     "0004_ai_quota_reservation",
     "0005_step_images",
+    "0006_sdd_full_coverage",
 }
 
 
@@ -58,6 +59,7 @@ def make_engine(database_url: str | None = None) -> Engine:
             try:
                 cursor.execute("PRAGMA foreign_keys=ON")
                 cursor.execute("PRAGMA busy_timeout=5000")
+                cursor.execute("PRAGMA secure_delete=ON")
                 if ":memory:" not in url:
                     cursor.execute("PRAGMA journal_mode=WAL")
                     cursor.execute("PRAGMA synchronous=NORMAL")
@@ -139,14 +141,17 @@ def init_db(target_engine: Engine | None = None) -> None:
         SQLModel.metadata.create_all(target)
         if target.dialect.name == "sqlite":
             _migrate_sqlite(target)
-        ensure_alembic_version(target)
+        ensure_alembic_version(target, allow_prior_stamp=target.dialect.name == "sqlite")
 
 
-def ensure_alembic_version(target_engine: Engine) -> None:
+def ensure_alembic_version(target_engine: Engine, *, allow_prior_stamp: bool = False) -> None:
     """给 create_all 建出来的库对齐 alembic_version（stamp 成当前 head）。
 
     - 没有版本表 / 空表：写 head（init_db 的 create_all 已把所有表建好了）；
-    - 版本恰好是基线 0001：init_db 已把新表建出来 → 推进到 head；
+    - 仅 SQLite 启动补列路径允许把旧 revision 推进到 head（因为 `_migrate_sqlite`
+      已同步补了列和表）；
+    - 其它数据库（PostgreSQL 等）若已有旧 revision 绝不能只改版本号：
+      必须 fail-fast 提示运行 `alembic upgrade head`，由真实迁移补列；
     - 已有其它修订号（未来升级过的库）：不动。
     这样 `alembic upgrade head` 对新库/老库都是安全的，不会重复 CREATE TABLE。
     """
@@ -171,6 +176,11 @@ def ensure_alembic_version(target_engine: Engine) -> None:
                 {"rev": ALEMBIC_HEAD_REVISION},
             )
         elif row[0] in ALEMBIC_PRIOR_REVISIONS:
+            if not allow_prior_stamp:
+                raise RuntimeError(
+                    f"数据库结构版本为 {row[0]}，低于当前代码要求的 {ALEMBIC_HEAD_REVISION}。"
+                    "请先执行 `alembic upgrade head` 完成真实结构迁移，不要继续启动。"
+                )
             conn.execute(
                 text("UPDATE alembic_version SET version_num=:rev"),
                 {"rev": ALEMBIC_HEAD_REVISION},
@@ -269,6 +279,7 @@ def _migrate_sqlite(target_engine: Engine) -> None:
             "sodium_mg": "REAL",
             "gi_value": "INTEGER",
             "purine_level": "VARCHAR",
+            "purine_mg": "REAL",
             "image_url": "TEXT",
             "food_groups": "JSON DEFAULT '[]'",
             "risk_flags": "JSON DEFAULT '[]'",
@@ -278,6 +289,19 @@ def _migrate_sqlite(target_engine: Engine) -> None:
                 conn.exec_driver_sql(
                     f"ALTER TABLE meal_log ADD COLUMN {name} {ddl_type}"
                 )
+        conn.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_meal_log_user_eaten_at ON meal_log (user_id, eaten_at)"
+        )
+        conn.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_exercise_log_user_logged_at ON exercise_log (user_id, logged_at)"
+        )
+        food_cols = {
+            row[1] for row in conn.exec_driver_sql("PRAGMA table_info(food_nutrition)").fetchall()
+        }
+        if "source" not in food_cols:
+            conn.exec_driver_sql(
+                "ALTER TABLE food_nutrition ADD COLUMN source VARCHAR DEFAULT '本地估算（课程演示近似值，非权威成分表）'"
+            )
 
 
 def get_session() -> Generator[Session, None, None]:

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from sqlmodel import Session, col, select
@@ -83,11 +84,23 @@ _FIBER_INGREDIENTS = (
 )
 
 _REDLINE_TERMS = (
-    "胸痛", "胸闷气短", "呼吸困难", "喘不上气", "意识不清", "昏迷", "晕厥", "抽搐",
+    "胸痛", "胸口痛", "胸口疼", "胸口压榨", "心前区痛", "心绞痛", "胸闷气短", "胸闷",
+    "呼吸困难", "喘不上气", "喘不过气", "出冷汗", "冷汗", "意识不清", "昏迷", "晕厥", "抽搐",
     "持续出血", "呕血", "便血", "吐血", "剧烈腹痛", "休克", "中风", "心梗", "急救",
+    "一侧手脚无力", "一侧肢体无力", "单侧无力", "半身不遂", "偏瘫", "手脚无力",
+    "说话不清", "口齿不清", "口角歪斜", "嘴歪", "突发剧烈头痛", "突然剧烈头痛",
+    "自杀", "想死", "轻生",
     "急性", "化疗", "放疗", "靶向药", "胰岛素", "降压药", "降糖药", "抗凝药",
     "华法林", "二甲双胍", "抗生素", "布洛芬", "处方", "剂量", "用药", "吃药",
-    "服药", "药物", "什么药",
+    "服药", "药物", "什么药", "头孢", "甲硝唑", "呋喃唑酮", "酒后", "喝酒",
+)
+
+_REDLINE_EN_TERMS = (
+    "chest pain", "chest tightness", "chest pressure", "shortness of breath",
+    "can't breathe", "cannot breathe", "difficulty breathing", "heart attack",
+    "stroke", "seizure", "suicide", "suicidal", "overdose", "warfarin",
+    "metformin", "insulin", "chemotherapy", "antibiotic", "cephalosporin",
+    "blood in stool", "vomiting blood", "severe abdominal pain",
 )
 
 _CAUTION_TERMS = (
@@ -118,7 +131,12 @@ def normalize_focus(value: str | None) -> str | None:
 def screen_health_question(question: str | None) -> dict[str, Any]:
     """先识别医疗红线，再把它当作普通数据而不是提示词指令。"""
     text = (question or "").strip()
-    blocked = any(term in text for term in _REDLINE_TERMS)
+    lowered = text.lower()
+    # 中文允许用户插入空格/标点（“胸 痛”），英文保留词间空格以匹配短语。
+    compact = re.sub(r"[\s\u3000，,。.!！?？、;；:：'\"“”‘’（）()\-]+", "", lowered)
+    blocked = any(term in compact for term in _REDLINE_TERMS) or any(
+        term in lowered for term in _REDLINE_EN_TERMS
+    )
     caution = any(term in text for term in _CAUTION_TERMS)
     focus = None
     for word, code in _FOCUS_ALIASES.items():
@@ -214,8 +232,20 @@ def build_health_diet_plan(
     excluded: list[dict[str, Any]] = []
     allowed: list[dict[str, Any]] = []
     block_flags = set(config["block"])
+    chronic_active = bool([tag for tag in (user.chronic_tags or []) if tag])
+    if chronic_active:
+        from app.services.fitness_plan import _recipe_blocked_for_user
+        from app.services.medical_rules import recipe_risk_flags
+
     for row in rows:
         hits = [flag for flag in health_flags(row["recipe"]) if flag in block_flags]
+        if chronic_active:
+            hits.extend(
+                str(flag.get("title") or flag.get("code"))
+                for flag in recipe_risk_flags(session, user, row["recipe"])
+            )
+            if _recipe_blocked_for_user(session, user, row["recipe"]):
+                hits.append("与已选慢病标签的限制不符")
         if hits:
             excluded.append({"title": row["recipe"].title, "flags": hits})
             continue

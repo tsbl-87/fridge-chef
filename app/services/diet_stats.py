@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import calendar
 from collections import Counter
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import desc
@@ -31,12 +31,32 @@ def local_day(value: datetime) -> date:
     return value.astimezone(UTC).astimezone().date()
 
 
+def day_bounds_utc(day: date) -> tuple[datetime, datetime]:
+    """把本地自然日转成 UTC [start, end) 半开区间，供 SQL 下推（不拉全表）。"""
+    local_tz = datetime.now().astimezone().tzinfo
+    start_local = datetime.combine(day, time.min, tzinfo=local_tz)
+    return start_local.astimezone(UTC), (start_local + timedelta(days=1)).astimezone(UTC)
+
+
+def meal_logs_for_range(session: Session, user_id: int, start: date, end: date) -> list[MealLog]:
+    """查询含首尾两天的本地日期区间；在 SQL 层按 UTC 边界过滤。"""
+    start_utc, _ = day_bounds_utc(start)
+    _, end_utc = day_bounds_utc(end + timedelta(days=1))
+    return list(
+        session.exec(
+            select(MealLog)
+            .where(
+                MealLog.user_id == user_id,
+                col(MealLog.eaten_at) >= start_utc,
+                col(MealLog.eaten_at) < end_utc,
+            )
+            .order_by(desc(col(MealLog.eaten_at)), desc(col(MealLog.id)))
+        ).all()
+    )
+
+
 def meal_logs_for_day(session: Session, user_id: int, day: date) -> list[MealLog]:
-    rows = session.exec(
-        select(MealLog)
-        .where(MealLog.user_id == user_id)
-        .order_by(desc(col(MealLog.eaten_at)), desc(col(MealLog.id)))
-    ).all()
+    rows = meal_logs_for_range(session, user_id, day, day)
     return [row for row in rows if local_day(row.eaten_at) == day]
 
 
@@ -195,8 +215,9 @@ def build_monthly_report(
     today = datetime.now().astimezone().date()
     upper = min(end, today)
     user_id = user.id or 0
+    logs = meal_logs_for_range(session, user_id, start, min(end, today))
     logs = [
-        row for row in session.exec(select(MealLog).where(MealLog.user_id == user_id)).all()
+        row for row in logs
         if start <= local_day(row.eaten_at) <= end and local_day(row.eaten_at) <= today
     ]
     by_day: dict[date, list[MealLog]] = {}

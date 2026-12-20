@@ -59,6 +59,7 @@ def seed_food_nutrition(session: Session, rows: list[dict[str, Any]] | None = No
         created += 1
     if created:
         session.commit()
+    session.info.pop("food_nutrition_catalog", None)
     return created
 
 
@@ -66,6 +67,17 @@ def ensure_food_nutrition(session: Session) -> None:
     """表为空时自动种子（供工具 / API 在不重启的情况下也能用）。"""
     if session.exec(select(FoodNutrition)).first() is None:
         seed_food_nutrition(session)
+
+
+def catalog_rows(session: Session) -> list[FoodNutrition]:
+    """请求内缓存整张食物表：慢病餐单/估算高频调用不再反复全表加载。"""
+    cached = session.info.get("food_nutrition_catalog")
+    if cached is None:
+        ensure_food_nutrition(session)
+        cached = list(session.exec(select(FoodNutrition)).all())
+        if cached:
+            session.info["food_nutrition_catalog"] = cached
+    return cached
 
 
 def food_to_dict(row: FoodNutrition, *, grams: float | None = None) -> dict[str, Any]:
@@ -87,7 +99,7 @@ def food_to_dict(row: FoodNutrition, *, grams: float | None = None) -> dict[str,
             "purine_level": row.purine_level,
             "purine_level_label": PURINE_LABELS.get(row.purine_level, row.purine_level),
         },
-        "source": "本地食物营养估计表（data/food_nutrition.json），仅供参考",
+        "source": row.source or "本地食物营养估计表（data/food_nutrition.json），仅供参考",
     }
     if grams is not None:
         factor = float(grams) / 100.0
@@ -107,12 +119,11 @@ def food_to_dict(row: FoodNutrition, *, grams: float | None = None) -> dict[str,
 
 def match_foods(session: Session, query: str) -> list[FoodNutrition]:
     """按食材 / 菜品名查找可能的食物条目，最长匹配优先。"""
-    ensure_food_nutrition(session)
     text = _normalize(query)
     if not text:
         return []
-    rows = list(session.exec(select(FoodNutrition)).all())
-    contained: list[tuple[int, FoodNutrition]] = []
+    rows = catalog_rows(session)
+    contained: list[tuple[int, FoodNutrition, str]] = []
     for row in rows:
         names = [row.food_name, *(row.aliases or [])]
         for name in names:
@@ -122,15 +133,20 @@ def match_foods(session: Session, query: str) -> list[FoodNutrition]:
             if text == key:
                 return [row]
             if key in text:
-                contained.append((len(key), row))
+                contained.append((len(key), row, key))
     contained.sort(key=lambda pair: (-pair[0], pair[1].food_name))
     seen: set[int] = set()
+    kept_keys: list[str] = []
     result: list[FoodNutrition] = []
-    for _, row in contained:
+    for _, row, key in contained:
+        # 长词已覆盖短词（如“无糖酸奶”覆盖“酸奶”），避免同一食材被重复估算。
+        if any(key in longer and len(longer) > len(key) for longer in kept_keys):
+            continue
         ident = int(row.id or id(row))
         if ident not in seen:
             seen.add(ident)
             result.append(row)
+            kept_keys.append(key)
     return result
 
 
@@ -147,7 +163,7 @@ def search_foods(session: Session, query: str, limit: int = 5) -> list[FoodNutri
     if exact:
         return exact[:limit]
     text = _normalize(query)
-    rows = list(session.exec(select(FoodNutrition)).all())
+    rows = catalog_rows(session)
     scored: list[tuple[int, FoodNutrition]] = []
     for row in rows:
         hay = _normalize(" ".join([row.food_name, *(row.aliases or [])]))
@@ -211,6 +227,7 @@ def estimate_dish_profile(
     sodium_mg: float | None = None,
     gi_value: int | None = None,
     purine_level: str | None = None,
+    purine_mg: float | None = None,
     food_groups: list[str] | None = None,
 ) -> dict[str, Any]:
     """补齐缺失字段；用户 / OCR 明确给出的值优先，不由估算覆盖。"""
@@ -285,36 +302,58 @@ def estimate_dish_profile(
             sugar += 12.0
         sugar = round(min(80.0, sugar), 1)
 
-    # 血糖生成指数（取菜名里已知食材的最高值作为偏保守的“可能影响”）
+    # 混合餐 GI 只作粗估：按匹配食材的碳水贡献加权，而不是取最高食材 GI 冒充整餐 GI。
     if gi_value is not None:
         gi: int | None = int(gi_value)
     else:
-        known = [int(row.gi_value) for row in matched if row.gi_value is not None and row.gi_value > 0]
-        gi = max(known) if known else None
+        weighted = [
+            (int(row.gi_value), max(0.0, float(row.carbs_g or 0)) * max(1.0, float(row.serving_grams or 100)) / 100.0)
+            for row in matched
+            if row.gi_value is not None and row.gi_value > 0
+        ]
+        total_weight = sum(weight for _, weight in weighted)
+        gi = round(sum(value * weight for value, weight in weighted) / total_weight) if total_weight > 0 else None
         if _has_any(_HIGH_GI_WORDS):
             gi = max(gi or 0, 78)
     if gi is not None and gi > 110:
         gi = 110
 
-    # 嘌呤等级
+    # 嘌呤：优先用实际 mg（用户/OCR 给定，或按匹配食材每100g × 估计份量）；等级只作派生标签。
+    assumed_mg = {"low": 30.0, "medium": 110.0, "high": 250.0}
+    matched_mg = sum(
+        float(row.purine_mg or 0.0) * max(0.3, float(row.serving_grams or 100) / 100.0)
+        for row in matched[:6]
+    )
+    explicit_level = None
     if purine_level:
-        level = purine_level.strip().lower()
-        level = {"低": "low", "中": "medium", "高": "high"}.get(level, level)
-        if level not in {"low", "medium", "high"}:
-            level = "medium"
+        explicit_level = {"低": "low", "中": "medium", "高": "high"}.get(
+            str(purine_level).strip().lower(), str(purine_level).strip().lower()
+        )
+        if explicit_level not in {"low", "medium", "high"}:
+            explicit_level = "medium"
+    if purine_mg is not None:
+        purine_value = max(0.0, float(purine_mg))
     else:
-        level = ""
+        purine_value = matched_mg
+    if explicit_level is not None:
+        level = explicit_level
+        if purine_mg is None:
+            purine_value = max(purine_value, assumed_mg[level])
+    else:
         matched_levels = [row.purine_level for row in matched if row.purine_level in {"low", "medium", "high"}]
         if "high" in matched_levels or _has_any(_HIGH_PURINE_WORDS):
             level = "high"
         elif "medium" in matched_levels or protein >= 20:
             level = "medium"
-        elif matched_levels:
-            level = "low"
-        elif protein >= 10:
-            level = "low"
         else:
             level = "low"
+        if purine_value <= 0:
+            purine_value = assumed_mg[level]
+        if purine_value >= 200 or level == "high":
+            level = "high"
+        elif purine_value >= 100 and level == "low":
+            level = "medium"
+    purine_value = round(min(3000.0, purine_value), 1)
 
     # 钠：本地营养库粗略估算 + 烹饪盐 / 高盐关键词。
     if sodium_mg is not None:
@@ -338,6 +377,7 @@ def estimate_dish_profile(
         "added_sugar_g": round(sugar, 1),
         "gi_value": gi,
         "purine_level": level,
+        "purine_mg": purine_value,
         "sodium_mg": round(sodium, 1),
         "food_groups": groups,
         "estimated": True,

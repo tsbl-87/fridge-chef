@@ -49,6 +49,17 @@ _ALLERGEN_ALIASES = {
     "鸡肉": ["鸡肉", "鸡胸肉", "鸡腿肉", "鸡翅", "鸡翅中"],
 }
 
+
+def detect_allergens(texts: list[str] | tuple[str, ...]) -> list[str]:
+    """从食材/菜名中保守检测常见过敏原标签（用于替换版重新打标）。"""
+    joined = " ".join(str(text or "") for text in texts).lower()
+    tags: list[str] = []
+    for tag in ("peanut", "egg", "milk", "dairy", "seafood", "soy", "gluten"):
+        terms = [tag, *_ALLERGEN_ALIASES.get(tag, [])]
+        if any(str(term).lower() in joined for term in terms if str(term).strip()):
+            tags.append(tag)
+    return tags
+
 GOAL_FOCUS = {
     "gain_muscle": "增肌：以均衡为基础，蛋白质优先，搭配复合碳水和蔬菜，支持训练恢复。",
     "gain_weight": "增重：在均衡前提下适度提高能量和碳水，少量多餐，不靠高油高糖硬凑热量。",

@@ -25,7 +25,7 @@ from app.schemas import (
     WeightPoint,
 )
 from app.services.ai_usage import ai_quota_guard, record_ai_usage_async
-from app.services.diet_stats import build_monthly_report, build_progress, local_day
+from app.services.diet_stats import build_monthly_report, build_progress, local_day, meal_logs_for_day
 from app.services.fitness import targets_for_day_type
 from app.services.fitness_plan import (
     FitnessPlanError,
@@ -71,7 +71,7 @@ def _user_logs(session: Session, user_id: int) -> list[MealLog]:
 
 
 def _day_logs(session: Session, user_id: int, day: date) -> list[MealLog]:
-    return [log for log in _user_logs(session, user_id) if _local_date(log.eaten_at) == day]
+    return meal_logs_for_day(session, user_id, day)
 
 
 def _enrich_meal(
@@ -89,6 +89,7 @@ def _enrich_meal(
     sodium_mg: float | None = None,
     gi_value: int | None = None,
     purine_level: str | None = None,
+    purine_mg: float | None = None,
     food_groups: list[str] | None = None,
     day: date,
     exclude_id: int | None = None,
@@ -106,6 +107,7 @@ def _enrich_meal(
         sodium_mg=sodium_mg,
         gi_value=gi_value,
         purine_level=normalize_purine_level(purine_level),
+        purine_mg=purine_mg,
         food_groups=food_groups,
     )
     candidate = MealLog(
@@ -120,6 +122,7 @@ def _enrich_meal(
         sodium_mg=float(profile["sodium_mg"]),
         gi_value=profile["gi_value"],
         purine_level=profile["purine_level"],
+        purine_mg=profile["purine_mg"],
     )
     others = [row for row in _day_logs(session, user.id or 0, day) if row.id != exclude_id]
     totals_after = day_totals([*others, candidate])
@@ -196,6 +199,7 @@ def log_meal(
         sodium_mg=payload.sodium_mg,
         gi_value=payload.gi_value,
         purine_level=payload.purine_level,
+        purine_mg=payload.purine_mg,
         food_groups=payload.food_groups,
         day=local_day(eaten_at),
     )
@@ -217,6 +221,7 @@ def log_meal(
         sodium_mg=profile["sodium_mg"],
         gi_value=profile["gi_value"],
         purine_level=profile["purine_level"],
+        purine_mg=profile["purine_mg"],
         image_url=payload.image_url,
         food_groups=profile["food_groups"],
         risk_flags=profile["risk_flags"],
@@ -254,7 +259,7 @@ def update_meal(
     if "servings" in fields and payload.servings is not None and old_servings > 0:
         factor = float(payload.servings) / old_servings
         log.servings = float(payload.servings)
-        for attr in ("calories_kcal", "protein_g", "carbs_g", "fat_g", "fiber_g", "added_sugar_g", "sodium_mg", "weight_g"):
+        for attr in ("calories_kcal", "protein_g", "carbs_g", "fat_g", "fiber_g", "added_sugar_g", "sodium_mg", "weight_g", "purine_mg"):
             current = getattr(log, attr, None)
             if current is not None:
                 setattr(log, attr, float(current) * factor)
@@ -268,9 +273,12 @@ def update_meal(
         log.image_url = payload.image_url
     if "food_groups" in fields:
         log.food_groups = payload.food_groups
-    for attr in ("calories_kcal", "protein_g", "carbs_g", "fat_g", "fiber_g", "added_sugar_g", "sodium_mg", "weight_g", "gi_value", "purine_level"):
+    for attr in ("calories_kcal", "protein_g", "carbs_g", "fat_g", "fiber_g", "added_sugar_g", "sodium_mg", "weight_g", "gi_value", "purine_level", "purine_mg"):
         if attr in fields:
             setattr(log, attr, getattr(payload, attr))
+    if "purine_level" in fields and "purine_mg" not in fields:
+        # 用户重设嘌呤等级但未填 mg 时，旧 mg 不能残留（否则“低”会带着 500mg 触发高嘌呤提醒）。
+        log.purine_mg = None
     name = (log.dish_name or "").strip() or "未命名"
     profile = _enrich_meal(
         session,
@@ -286,6 +294,7 @@ def update_meal(
         sodium_mg=log.sodium_mg,
         gi_value=log.gi_value,
         purine_level=log.purine_level,
+        purine_mg=log.purine_mg,
         food_groups=log.food_groups,
         day=local_day(log.eaten_at),
         exclude_id=log.id,
@@ -299,6 +308,7 @@ def update_meal(
     log.sodium_mg = float(profile["sodium_mg"])
     log.gi_value = profile["gi_value"]
     log.purine_level = profile["purine_level"]
+    log.purine_mg = profile["purine_mg"]
     log.food_groups = profile["food_groups"]
     log.risk_flags = profile["risk_flags"]
     session.add(log)
@@ -325,6 +335,11 @@ async def estimate_meal(
         raise HTTPException(status_code=400, detail="图片不能为空")
     if len(image_bytes) > 10 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="图片不能超过 10 MB。")
+    from starlette.concurrency import run_in_threadpool
+
+    from app.routers.vision import _sanitize_image
+
+    image_bytes, mime_type = await run_in_threadpool(_sanitize_image, image_bytes, mime_type)
 
     usages: list[tuple[str, dict | None]] = []
 

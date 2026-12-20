@@ -184,3 +184,11 @@ def delete_my_account(
     clear_auth_cookies(response)
     # 该用户的审计事件已随账号删除；再留一条无 user_id 的匿名「账号已删除」记录。
     record_audit(session, action="privacy.account_deleted", request=request)
+    if session.get_bind().dialect.name == "sqlite":
+        try:
+            sqlite_bind = cast(Any, session.get_bind())
+            with sqlite_bind.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+                conn.exec_driver_sql("VACUUM")
+                conn.exec_driver_sql("PRAGMA wal_checkpoint(TRUNCATE)")
+        except Exception:  # noqa: BLE001 - 清理是尽力而为，不应让 204 失败重试产生不一致
+            pass

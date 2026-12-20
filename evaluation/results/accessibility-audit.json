@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-20T13:29:23+00:00",
-  "routes_checked": 11,
+  "generated_at": "2026-12-20T14:46:46+00:00",
+  "routes_checked": 13,
   "checks": [
     "html[lang]",
     "title",
@@ -50,8 +50,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 38,
-        "reached": 38,
+        "focusable": 39,
+        "reached": 39,
         "missing_focus_ring": []
       },
       "structure": {
@@ -69,8 +69,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 33,
-        "reached": 33,
+        "focusable": 34,
+        "reached": 34,
         "missing_focus_ring": []
       },
       "structure": {
@@ -107,8 +107,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 17,
-        "reached": 17,
+        "focusable": 18,
+        "reached": 18,
         "missing_focus_ring": []
       },
       "structure": {
@@ -126,8 +126,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 24,
-        "reached": 24,
+        "focusable": 25,
+        "reached": 25,
         "missing_focus_ring": []
       },
       "structure": {
@@ -145,8 +145,8 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 19,
-        "reached": 19,
+        "focusable": 20,
+        "reached": 20,
         "missing_focus_ring": []
       },
       "structure": {
@@ -221,8 +221,46 @@
       "mobile_320_overflow": false,
       "contrast_issues": [],
       "keyboard": {
-        "focusable": 20,
-        "reached": 20,
+        "focusable": 21,
+        "reached": 21,
+        "missing_focus_ring": []
+      },
+      "structure": {
+        "skips": [],
+        "duplicates": [],
+        "badAriaRefs": []
+      }
+    },
+    {
+      "route": "/ui/tools",
+      "title": "拍照识别与录入 · FridgeChef",
+      "issues": [],
+      "mobile_overflow": false,
+      "text_200_overflow": false,
+      "mobile_320_overflow": false,
+      "contrast_issues": [],
+      "keyboard": {
+        "focusable": 31,
+        "reached": 31,
+        "missing_focus_ring": []
+      },
+      "structure": {
+        "skips": [],
+        "duplicates": [],
+        "badAriaRefs": []
+      }
+    },
+    {
+      "route": "/ui/health-rules",
+      "title": "慢病饮食规则 · FridgeChef",
+      "issues": [],
+      "mobile_overflow": false,
+      "text_200_overflow": false,
+      "mobile_320_overflow": false,
+      "contrast_issues": [],
+      "keyboard": {
+        "focusable": 16,
+        "reached": 16,
         "missing_focus_ring": []
       },
       "structure": {

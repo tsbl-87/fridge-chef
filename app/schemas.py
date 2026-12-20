@@ -258,6 +258,7 @@ class MealLogCreate(BaseModel):
     sodium_mg: float | None = Field(default=None, ge=0, le=20000)
     gi_value: int | None = Field(default=None, ge=0, le=150)
     purine_level: Literal["low", "medium", "high"] | None = None
+    purine_mg: float | None = Field(default=None, ge=0, le=20000)
     image_url: str | None = Field(default=None, max_length=500)
     food_groups: list[str] | None = Field(default=None, max_length=12)
     source: Literal["manual", "voice", "ocr", "photo", "video", "recipe"] | None = None
@@ -280,6 +281,7 @@ class MealLogUpdate(BaseModel):
     sodium_mg: float | None = Field(default=None, ge=0, le=20000)
     gi_value: int | None = Field(default=None, ge=0, le=150)
     purine_level: Literal["low", "medium", "high"] | None = None
+    purine_mg: float | None = Field(default=None, ge=0, le=20000)
     image_url: str | None = Field(default=None, max_length=500)
     food_groups: list[str] | None = Field(default=None, max_length=12)
 
@@ -304,6 +306,7 @@ class MealLogOut(BaseModel):
     sodium_mg: float | None = None
     gi_value: int | None = None
     purine_level: str | None = None
+    purine_mg: float | None = None
     image_url: str | None = None
     food_groups: list[str] = Field(default_factory=list)
     risk_flags: list[dict] = Field(default_factory=list)

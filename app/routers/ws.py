@@ -11,6 +11,8 @@ import binascii
 import difflib
 import re
 import tempfile
+import time
+from collections import deque
 from fnmatch import fnmatch
 from pathlib import Path
 from urllib.parse import urlparse
@@ -34,6 +36,10 @@ router = APIRouter(tags=["voice-ws"])
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
 VOICE_READ_STATE: dict[int, dict] = {}
 VOICE_PENDING: dict[int, dict] = {}
+VOICE_WS_ACTIVE: dict[int, int] = {}
+MAX_WS_PER_USER = 4
+MAX_WS_MESSAGES_PER_MINUTE = 30
+MAX_WS_TEXT_CHARS = 800
 _VOICE_KNOWN_PHRASES = (
     "我今天蛋白质吃够了吗",
     "我今天热量吃够了吗",
@@ -47,7 +53,7 @@ _VOICE_KNOWN_PHRASES = (
 
 
 def _origin_allowed(origin: str | None) -> bool:
-    """浏览器 Cookie 鉴权时校验 Origin；无 Origin 的非浏览器客户端不受影响。"""
+    """兼容旧调用的主机名校验（不用于 Cookie 鉴权；Cookie 必须走完整同源校验）。"""
     if not origin:
         return True
     try:
@@ -56,6 +62,19 @@ def _origin_allowed(origin: str | None) -> bool:
         return False
     hosts = [item.strip().strip("[]").lower() for item in settings.trusted_hosts.split(",") if item.strip()]
     return bool(hostname) and any(fnmatch(hostname, allowed) for allowed in hosts)
+
+
+def _origin_matches_host(origin: str | None, host: str | None) -> bool:
+    """Cookie 鉴权只接受与当前 WebSocket Host 完全同源（scheme+host+port）的 Origin。"""
+    if not origin or not host:
+        return False
+    try:
+        parsed = urlparse(origin)
+    except ValueError:
+        return False
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return False
+    return parsed.netloc.lower() == str(host).strip().lower()
 
 
 def _user_from_token(token: str) -> User | None:
@@ -77,7 +96,19 @@ def _user_from_token(token: str) -> User | None:
 
 
 def _answer_for_user(question: str, user_id: int) -> dict:
+    from app.services.health_diet import MEDICAL_REDLINE, screen_health_question
     from app.services.voice_commands import read_request_meal_type
+
+    screening = screen_health_question(question)
+    if screening.get("blocked"):
+        # 急症/用药红线必须先于菜谱 RAG、语音记餐与任何工具调用。
+        return {
+            "matched": True,
+            "answer": MEDICAL_REDLINE,
+            "speak_text": MEDICAL_REDLINE,
+            "sources": [],
+            "mode": "medical-redline",
+        }
 
     with Session(engine) as session:
         pre_route = bool(
@@ -247,7 +278,7 @@ async def voice_ws(websocket: WebSocket) -> None:
     user = _user_from_token(token) if token else None
     if user is None and not token and settings.auth_cookie_enabled:
         origin = websocket.headers.get("origin")
-        if _origin_allowed(origin):
+        if _origin_matches_host(origin, websocket.headers.get("host")):
             user = _user_from_token(websocket.cookies.get(ACCESS_COOKIE, ""))
     if user is None:
         await websocket.send_json(
@@ -256,6 +287,12 @@ async def voice_ws(websocket: WebSocket) -> None:
         await websocket.close(code=4401)
         return
     user_id = user.id or 0
+    if VOICE_WS_ACTIVE.get(user_id, 0) >= MAX_WS_PER_USER:
+        await websocket.send_json({"type": "error", "code": "too_many_connections", "message": "语音连接过多，请先关闭其他页面。"})
+        await websocket.close(code=4429)
+        return
+    VOICE_WS_ACTIVE[user_id] = VOICE_WS_ACTIVE.get(user_id, 0) + 1
+    message_times: deque[float] = deque()
     try:
         while True:
             try:
@@ -269,6 +306,14 @@ async def voice_ws(websocket: WebSocket) -> None:
                 await websocket.send_json({"type": "error", "message": "消息需要是 JSON 对象"})
                 continue
             kind = message.get("type")
+            if kind != "ping":
+                now = time.monotonic()
+                message_times.append(now)
+                while message_times and now - message_times[0] > 60.0:
+                    message_times.popleft()
+                if len(message_times) > MAX_WS_MESSAGES_PER_MINUTE:
+                    await websocket.send_json({"type": "error", "code": "rate_limited", "message": "语音请求太频繁了，请稍后再试。"})
+                    continue
             if kind == "ping":
                 await websocket.send_json({"type": "pong"})
                 continue
@@ -277,14 +322,21 @@ async def voice_ws(websocket: WebSocket) -> None:
                 if not text:
                     await websocket.send_json({"type": "error", "message": "请先输入问题"})
                     continue
+                if len(text) > MAX_WS_TEXT_CHARS:
+                    await websocket.send_json({"type": "error", "message": "这段话太长了，请缩短到 800 字以内。"})
+                    continue
                 await websocket.send_json({"type": "transcript", "text": text})
-                reply = _answer_for_user(text, user_id)
+                reply = await run_in_threadpool(_answer_for_user, text, user_id)
                 await websocket.send_json({"type": "reply", **reply})
                 continue
             if kind == "audio":
+                raw_audio = str(message.get("audio_base64") or "")
+                if len(raw_audio) > (MAX_AUDIO_BYTES * 4 // 3 + 200):
+                    await websocket.send_json({"type": "error", "message": "录音太长了，请说短一点"})
+                    continue
                 try:
                     transcript = await _transcribe_audio(
-                        str(message.get("audio_base64") or ""),
+                        raw_audio,
                         str(message.get("mime_type") or "audio/wav"),
                     )
                 except RuntimeError as exc:
@@ -296,7 +348,7 @@ async def voice_ws(websocket: WebSocket) -> None:
                     await websocket.send_json({"type": "error", "message": str(exc)})
                     continue
                 await websocket.send_json({"type": "transcript", "text": transcript})
-                reply = _answer_for_user(transcript, user_id)
+                reply = await run_in_threadpool(_answer_for_user, transcript, user_id)
                 await websocket.send_json({"type": "reply", **reply})
                 continue
             await websocket.send_json(
@@ -304,3 +356,9 @@ async def voice_ws(websocket: WebSocket) -> None:
             )
     except WebSocketDisconnect:
         return
+    finally:
+        remaining = VOICE_WS_ACTIVE.get(user_id, 1) - 1
+        if remaining > 0:
+            VOICE_WS_ACTIVE[user_id] = remaining
+        else:
+            VOICE_WS_ACTIVE.pop(user_id, None)

@@ -2,19 +2,25 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import shutil
 import subprocess
 import tempfile
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from starlette.concurrency import run_in_threadpool
 
+from app.config import settings
 from app.services import vision
 
 MAX_VIDEO_SECONDS = 10.5
 MAX_KEYFRAMES = 5
+VIDEO_VISION_BUDGET_SECONDS = 120.0
+MAX_VIDEO_PIXELS = 3840 * 2160
 VIDEO_NOTICE = "没从视频里认出食物，请重拍或手动记一餐。"
 VIDEO_DISCLAIMER = "AI 视频估算 ±20%，仅供参考；关键帧去重后汇总，不代表精确营养检测。"
 
@@ -32,13 +38,13 @@ def _binary(name: str) -> str:
 
 def _probe_duration(path: Path) -> float:
     ffprobe = _binary("ffprobe")
-    proc = subprocess.run(
-        [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(path)],
-        capture_output=True,
-        text=True,
-        timeout=20,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(path)],
+            capture_output=True, text=True, timeout=20, check=False,
+        )
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        raise VideoMealError("读取视频信息超时或失败，请换一个更短的视频。") from exc
     if proc.returncode != 0:
         raise VideoMealError("无法读取这个视频，请换一个 10 秒以内的 MP4 / WebM / MOV 文件。")
     try:
@@ -47,15 +53,39 @@ def _probe_duration(path: Path) -> float:
         raise VideoMealError("无法读取视频时长，请换一个视频文件。") from exc
 
 
+def _check_video_size(path: Path) -> None:
+    ffprobe = _binary("ffprobe")
+    try:
+        proc = subprocess.run(
+            [ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+             "-of", "json", str(path)],
+            capture_output=True, text=True, timeout=20, check=False,
+        )
+        data = json.loads(proc.stdout or "{}") if proc.returncode == 0 else {}
+        streams = data.get("streams") or []
+        if not streams:
+            raise VideoMealError("没有找到可用的视频画面，请换一个视频。")
+        width = int(streams[0].get("width") or 0)
+        height = int(streams[0].get("height") or 0)
+        if width * height > MAX_VIDEO_PIXELS:
+            raise VideoMealError("视频分辨率过高，请压缩到 1080p 或更低后再试。")
+    except VideoMealError:
+        raise
+    except (subprocess.TimeoutExpired, OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        raise VideoMealError("视频格式无法解析，请换一个短视频。") from exc
+
+
 def _average_hash(path: Path) -> int:
     """用 ffmpeg 缩成 8×8 灰度图，计算 64 位均值哈希；不依赖 Pillow。"""
     ffmpeg = _binary("ffmpeg")
-    proc = subprocess.run(
-        [ffmpeg, "-v", "error", "-i", str(path), "-vf", "scale=8:8,format=gray", "-frames:v", "1", "-f", "rawvideo", "pipe:1"],
-        capture_output=True,
-        timeout=20,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            [ffmpeg, "-nostdin", "-threads", "1", "-v", "error", "-i", str(path), "-vf", "scale=8:8,format=gray",
+             "-frames:v", "1", "-f", "rawvideo", "pipe:1"],
+            capture_output=True, timeout=20, check=False,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return 0
     data = proc.stdout
     if proc.returncode != 0 or len(data) < 64:
         return 0
@@ -87,6 +117,7 @@ def extract_keyframes(video_bytes: bytes, filename: str = "meal.mp4") -> dict[st
             raise VideoMealError("视频太短了，请上传 1-10 秒的用餐短视频。")
         if duration > MAX_VIDEO_SECONDS:
             raise VideoMealError(f"视频超过 10 秒（当前 {duration:.1f} 秒），请剪短到 10 秒以内再试。")
+        _check_video_size(source)
         frames: list[bytes] = []
         timestamps: list[float] = []
         hashes: list[int] = []
@@ -95,12 +126,14 @@ def extract_keyframes(video_bytes: bytes, filename: str = "meal.mp4") -> dict[st
         for index in range(MAX_KEYFRAMES):
             moment = duration * (index + 0.5) / MAX_KEYFRAMES
             frame_path = temp / f"frame_{index}.jpg"
-            proc = subprocess.run(
-                [ffmpeg, "-v", "error", "-ss", f"{moment:.3f}", "-i", str(source), "-frames:v", "1", "-q:v", "3", "-y", str(frame_path)],
-                capture_output=True,
-                timeout=30,
-                check=False,
-            )
+            try:
+                proc = subprocess.run(
+                    [ffmpeg, "-nostdin", "-threads", "1", "-v", "error", "-ss", f"{moment:.3f}", "-i", str(source),
+                     "-frames:v", "1", "-vf", "scale='min(1600,iw)':-2", "-q:v", "3", "-y", str(frame_path)],
+                    capture_output=True, timeout=30, check=False,
+                )
+            except (subprocess.TimeoutExpired, OSError):
+                continue
             if proc.returncode != 0 or not frame_path.exists():
                 continue
             data = frame_path.read_bytes()
@@ -137,8 +170,18 @@ async def process_video_meal(
     extraction = await run_in_threadpool(extract_keyframes, video_bytes, filename)
     items: list[dict[str, Any]] = []
     frames_used = 0
+    deadline = time.monotonic() + VIDEO_VISION_BUDGET_SECONDS
     for frame in extraction["frames"]:
-        estimate = await vision.estimate_meal_from_image(frame, "image/jpeg", on_usage=on_usage)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0.5:
+            break
+        try:
+            estimate = await asyncio.wait_for(
+                vision.estimate_meal_from_image(frame, "image/jpeg", on_usage=on_usage),
+                timeout=min(float(settings.vision_timeout_seconds), remaining),
+            )
+        except TimeoutError:
+            continue
         if estimate is None or not estimate.is_food or not estimate.dish_name.strip():
             continue
         frames_used += 1
@@ -158,6 +201,7 @@ async def process_video_meal(
         "duplicates_removed": extraction["duplicates_removed"],
         "frames_analyzed": frames_used,
         "timestamps": extraction["timestamps"],
+        "partial": frames_used < extraction["kept_count"],
     }
     if not items:
         return {"recognized": False, "notice": VIDEO_NOTICE, "disclaimer": VIDEO_DISCLAIMER, "keyframes": meta, "dishes": [], "totals": {}}
@@ -189,6 +233,7 @@ async def process_video_meal(
         "notice": "",
         "disclaimer": VIDEO_DISCLAIMER,
         "keyframes": meta,
+        "partial": meta["partial"],
         "dishes": dishes,
         "totals": {key: round(value, 1) for key, value in totals.items()},
         "dish_name": "视频整餐：" + "、".join(item["dish_name"] for item in dishes),

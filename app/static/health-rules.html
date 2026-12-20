@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/static/sdd.css">
 </head>
 <body>
+  <a class="skip-link" href="#mainContent">跳到主要内容</a>
   <header class="site-header">
     <div class="header-inner">
       <div class="brand-block">
@@ -23,7 +24,7 @@
     </div>
   </header>
 
-  <main class="page-shell sdd-page">
+  <main id="mainContent" class="page-shell sdd-page" tabindex="-1">
     <header class="sdd-intro">
       <p class="section-kicker">慢病饮食规则</p>
       <h1>把你的忌口，变成每餐的提醒</h1>
@@ -73,7 +74,8 @@
         <h2 id="reviewHeading">周度风险复盘</h2>
         <div id="riskReviewSummary" class="sdd-numbers"></div>
         <ul id="riskReviewAdvice" class="sdd-list"></ul>
-        <div id="riskReviewDays" class="sdd-table-wrap"></div>
+        <p id="riskReviewScrollHint" class="sdd-scroll-hint">表格较宽时，可左右滑动查看；键盘聚焦表格区域后可用方向键横向滚动。</p>
+        <div id="riskReviewDays" class="sdd-table-wrap" role="region" tabindex="0" aria-label="最近 7 天慢病风险明细" aria-describedby="riskReviewScrollHint"></div>
       </section>
     </div>
     <p id="rulesDisclaimer" class="page-disclaimer"></p>

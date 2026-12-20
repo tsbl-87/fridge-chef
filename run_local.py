@@ -54,9 +54,11 @@ def main() -> None:
 
     import uvicorn
 
-    print(f"FridgeChef 本地离线服务：http://127.0.0.1:{args.port}/ui")
-    print("仅监听本机回环地址 127.0.0.1；不调用外部大模型、联网搜索或在线资源。")
-    uvicorn.run("app.main:app", host="127.0.0.1", port=args.port, reload=False)
+    print(f"FridgeChef 本地服务：http://127.0.0.1:{args.port}/ui")
+    print("仅监听本机回环地址 127.0.0.1；页面需要联网，且按 .env 配置可能调用外部大模型/联网搜索/第三方视觉模型。")
+    print("照片、视频、健康档案与医嘱等数据的外发范围以隐私告知和实际配置为准；未配置模型 Key 时不会自动外发。")
+    # 默认 Uvicorn access log 会记录完整 query（含 ?token=），改用应用自己的脱敏访问日志。
+    uvicorn.run("app.main:app", host="127.0.0.1", port=args.port, reload=False, access_log=False)
 
 
 if __name__ == "__main__":

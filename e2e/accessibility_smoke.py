@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""T-152 无障碍/375px 自动审计：8 个页面标题/lang/地标/控件名称/图片 alt/横向溢出。"""
+"""T-152 无障碍/375px 自动审计：全量页面标题/lang/地标/控件名称/图片 alt/横向溢出。"""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ REPORT = ROOT / "evaluation" / "results" / "accessibility-audit.json"
 ROUTES = [
     "/ui", "/ui/recipe/1", "/ui/profile", "/ui/progress", "/ui/report", "/ui/pantry",
     "/ui/shopping", "/ui/recipes/new", "/ui/my-recipes", "/ui/favorites", "/ui/settings",
+    "/ui/tools", "/ui/health-rules",
 ]
 
 AUDIT_JS = r"""
@@ -252,6 +253,22 @@ def main() -> None:
         token,
     )
     api("POST", "/api/pantry/items", {"name": "鸡蛋", "quantity": 3, "unit": "个"}, token)
+    api("POST", "/api/medical/chronic-tags", {"tags": ["type2_diabetes", "hypertension"]}, token)
+    api(
+        "POST",
+        "/api/fitness/meals",
+        {
+            "dish_name": "无障碍测试餐",
+            "meal_type": "lunch",
+            "calories_kcal": 520,
+            "protein_g": 24,
+            "carbs_g": 58,
+            "fat_g": 20,
+            "added_sugar_g": 12,
+            "sodium_mg": 850,
+        },
+        token,
+    )
 
     results = []
     issues_total: list[str] = []

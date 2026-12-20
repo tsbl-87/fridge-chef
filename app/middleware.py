@@ -9,6 +9,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 
 from fastapi import Request, Response
+from fastapi.responses import JSONResponse
 
 from app.services import tracing
 from app.services.logging_setup import access_event_fields
@@ -25,6 +26,21 @@ access_log.setLevel(logging.INFO)
 access_log.propagate = False
 
 _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+class _BodyTooLarge(Exception):
+    pass
+
+
+def _max_body_bytes(path: str) -> int:
+    """在解析请求体/表单和鉴权依赖之前就拒绝超大请求（含 chunked 无 Content-Length）。"""
+    if path == "/api/vision/video-meal":
+        return 41 * 1024 * 1024
+    if path.startswith("/api/vision/"):
+        return 11 * 1024 * 1024
+    if path.startswith("/api/voice/"):
+        return 6 * 1024 * 1024
+    return 16 * 1024 * 1024
 _APP_CSP = (
     "default-src 'self'; "
     "script-src 'self'; "
@@ -63,6 +79,28 @@ async def security_and_request_log_middleware(
 ) -> Response:
     request_id = _request_id(request)
     request.state.request_id = request_id
+    limit = _max_body_bytes(request.url.path)
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            declared = int(content_length)
+        except ValueError:
+            declared = 0
+        if declared > limit:
+            return JSONResponse(status_code=413, content={"detail": "请求体过大，已拒绝。"})
+    received = 0
+    original_receive = request._receive
+
+    async def _limited_receive():
+        nonlocal received
+        message = await original_receive()
+        if message.get("type") == "http.request":
+            received += len(message.get("body", b""))
+            if received > limit:
+                raise _BodyTooLarge()
+        return message
+
+    request._receive = _limited_receive
     started = time.perf_counter()
     carrier = tracing.carrier_from_headers(request.headers)
     with tracing.start_span(
@@ -79,6 +117,8 @@ async def security_and_request_log_middleware(
         request.state.trace_id = trace_id
         try:
             response = await call_next(request)
+        except _BodyTooLarge:
+            return JSONResponse(status_code=413, content={"detail": "请求体过大，已拒绝。"})
         except Exception:
             tracing.mark_error(span, "unhandled_exception")
             error_extra: dict = {

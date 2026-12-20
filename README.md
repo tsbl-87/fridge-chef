@@ -20,9 +20,11 @@
 
 - 新页面：`/ui/tools`（营养标签 OCR、食材新鲜度、短视频整餐识别、餐盘照片记一餐，均可保存 / 加入冰箱 / 修正）、`/ui/health-rules`（慢病标签、每日上限、红黑榜、进餐顺序、周度风险复盘）；聊天与共享侧栏已加入口。
 - 新能力：慢病标签（2型糖尿病 / 高血压 / 痛风 / 高血脂）与上限校验、餐食风险提示与食材红黑榜；饮食记录字段扩展为三大营养素 + 纤维 / 钠 / GI / 嘌呤 / 添加糖等并支持 GET / PATCH 手动修正；月报与均衡度；训练日 / 休息日两套摄入标准、练后加餐与周度食谱；运动消耗记录与额度上调；同营养量级食材替换 / 整道菜替换；语音口述记餐、读早餐 / 下一道 / 重复一遍与近音确认。
-- 数据：Alembic 新 head `0006_sdd_full_coverage`（`food_nutrition`、`exercise_log`、`user.chronic_tags / training_days_per_week`、`meal_log` 扩展列）；本地 60 条食物营养估计表 `data/food_nutrition.json`。
+- 数据：Alembic 新 head `0007_hardening`（`0006_sdd_full_coverage` + 加固迁移 0007 的嘌呤 mg、来源与组合索引）（`food_nutrition`、`exercise_log`、`user.chronic_tags / training_days_per_week`、`meal_log` 扩展列）；本地 69 条食物营养估计表 `data/food_nutrition.json`。
 - 工具：32 个 Function Calling 工具（新增 `query_nutrition`、`get_monthly_report`、`get_weekly_report`、`set_chronic_tags`、`get_health_rules`、`get_risk_review`、`get_day_targets`、`log_exercise`、`replace_recipe_ingredient`、`build_meal_plan`）。
-- 测试：核心与新增用例见 `tests/test_sdd_core.py`、`test_sdd_vision.py`、`test_sdd_recipes_voice.py`、`test_sdd_ui.py`；全量 `.venv` pytest 为 **483 passed / 8 skipped**（未启用可选 Postgres / Redis 环境时）；ruff / mypy / node --check 通过；全量隔离 E2E **31/31**；真实豆包 OCR / 餐盘 / 新鲜度 / 短视频链路复验结果与边界见 docs/23。
+- 测试：核心与新增用例见 `tests/test_sdd_core.py`、`test_sdd_vision.py`、`test_sdd_recipes_voice.py`、`test_sdd_ui.py`、`test_top_standard_fixes.py`、`test_remediation_coverage.py`；整改后全量 `.venv` pytest 为 **502 passed / 8 skipped**（未启用可选 Postgres / Redis 环境时）；覆盖率 **语句 90.65% / 分支 80.17% / 综合 87.99%**；ruff / mypy / node --check 通过；无障碍审计 13 路由 340/340 Tab、0 issue；全量隔离 E2E **31/31**。
+
+> 2026-12-20 行业顶尖复评（5.2/10）后的 P0/P1 整改与真实测试数字见 [docs/24-行业顶尖复评整改记录](docs/24-行业顶尖复评整改记录-2026-12-20.md)。该轮修复了过敏原/医疗红线、糖尿病/高血压/健身餐单约束、PostgreSQL stamp、删号令牌复用、上传边界、EXIF/同意、查询放大、语音单位、工具校验与前端 UX/a11y；外部用户/临床/第三方审计仍明确列为未完成。
 
 ## SDD 三件套
 

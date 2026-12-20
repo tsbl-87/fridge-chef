@@ -6,9 +6,11 @@ import shutil
 import subprocess
 from collections.abc import Generator
 from datetime import date, timedelta
+from io import BytesIO
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -18,6 +20,11 @@ from app.routers import vision as vision_router
 from app.services import vision as vision_service
 from app.services.video_meal import extract_keyframes
 from app.services.vision import FreshnessResult, MealEstimate, NutritionLabel
+
+
+@pytest.fixture(autouse=True)
+def vision_configured(monkeypatch) -> None:
+    monkeypatch.setattr(vision_service.settings, "vision_api_key", "test-key")
 
 
 @pytest.fixture()
@@ -45,8 +52,14 @@ def _register(client: TestClient, username: str) -> dict[str, str]:
     return {"Authorization": "Bearer " + res.json()["access_token"]}
 
 
+def _image_bytes() -> bytes:
+    buf = BytesIO()
+    Image.new("RGB", (64, 64), (230, 220, 200)).save(buf, format="JPEG")
+    return buf.getvalue()
+
+
 def _picture(name: str = "label.jpg") -> dict:
-    return {"photo": (name, b"\xff\xd8\xff fake-jpeg", "image/jpeg")}
+    return {"photo": (name, _image_bytes(), "image/jpeg")}
 
 
 def test_sdd_ocr_scales_by_serving_saves_and_checks_chronic_rules(client_ctx, monkeypatch) -> None:
