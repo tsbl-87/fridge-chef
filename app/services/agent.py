@@ -519,14 +519,171 @@ def _tracking_fallback(
     return None
 
 
+def _sdd_fallback(message: str, *, current_user: User, session: Session) -> dict[str, Any] | None:
+    """SDD V1.0 新功能在无大模型时也能用的本地意图：统计、营养查询、慢病、运动、口述记餐。"""
+    from app.services import voice_commands
+    from app.services.medical_rules import normalize_chronic_tags
+
+    text = (message or "").strip()
+    if not text:
+        return None
+    answer = voice_commands.parse_progress_question(text, current_user=current_user, session=session)
+    if answer:
+        return {"text": answer, "engine": "rule", "recommendations": []}
+
+    # 口述 / 打字「晚上吃了一个苹果和 250 毫升纯牛奶」：本地食物库解析后直接记账。
+    if any(word in text for word in ("吃了", "喝了")) and not any(word in text for word in ("怎么做", "做法", "多少", "热量", "能做什么", "能用")):
+        parsed = voice_commands.parse_meal_text(text, session=session, user=current_user, source="manual")
+        if parsed is not None:
+            result = voice_commands.log_parse_result(current_user=current_user, session=session, parsed=parsed)
+            if result.get("matched"):
+                return {"text": result["answer"], "engine": "rule", "recommendations": [], "meal_logs": result.get("logs", [])}
+
+    # 自然语言月度统计（"我上个月平均每天吃多少蛋白质"）
+    if "月" in text and any(word in text for word in ("平均", "统计", "月报", "日均", "每天", "吃了多少", "蛋白质", "热量", "怎么样")):
+        month = None
+        match = re.search(r"(\d{4})\s*[-年]\s*(\d{1,2})", text)
+        if match:
+            month = f"{int(match.group(1)):04d}-{int(match.group(2)):02d}"
+        elif "上个月" in text or "上月" in text:
+            previous_day = date.today().replace(day=1) - timedelta(days=1)
+            month = f"{previous_day.year:04d}-{previous_day.month:02d}"
+        result = execute_tool("get_monthly_report", {"month": month} if month else {}, current_user=current_user, session=session)
+        if isinstance(result, dict) and not result.get("error"):
+            avg = result["daily_average"]
+            due = result["recorded_days"]
+            if "蛋白" in text:
+                head = f"{result['month']} 日均蛋白质 {avg['protein_g']} g（有记录的 {due} 天平均；每日目标 {result['targets'].get('protein_target_g')} g）。"
+            elif "热量" in text:
+                head = f"{result['month']} 日均热量 {avg['calories_kcal']} kcal（有记录的 {due} 天平均；每日目标 {result['targets'].get('calorie_target_kcal')} kcal）。"
+            else:
+                head = (
+                    f"{result['month']} 日均：热量 {avg['calories_kcal']} kcal、蛋白质 {avg['protein_g']} g、"
+                    f"碳水 {avg['carbs_g']} g、脂肪 {avg['fat_g']} g；本月记录 {due} 天。"
+                )
+            tail = result.get("suggestion") or " ".join(result.get("suggestions") or [])
+            return {"text": head + (tail if tail else ""), "engine": "rule", "recommendations": []}
+
+    if any(word in text for word in ("这周", "本周", "最近7天", "最近七天", "周报", "这一周")):
+        result = execute_tool("get_weekly_report", {}, current_user=current_user, session=session)
+        if isinstance(result, dict) and not result.get("error"):
+            meals = result.get("meals", {})
+            lines = [
+                f"最近 7 天（{result['start_date']} 至 {result['end_date']}）记录了 {result['recorded_days']} 天："
+                f"日均热量 {meals.get('avg_calories_kcal', 0)} kcal、蛋白质 {meals.get('avg_protein_g', 0)} g、"
+                f"碳水 {meals.get('avg_carbs_g', 0)} g、脂肪 {meals.get('avg_fat_g', 0)} g。",
+            ]
+            if result.get("suggestion"):
+                lines.append(result["suggestion"])
+            return {"text": "\n".join(lines), "engine": "rule", "recommendations": []}
+
+    # 营养数值查询：先走本地食物营养库，不编造。
+    grams_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:克|g|G)\s*([^\s，。？?]+)", text)
+    if grams_match and any(word in text for word in ("多少", "热量", "蛋白", "碳水", "脂肪", "营养", "GI", "gi", "嘌呤", "钠")):
+        name = re.sub(r"(的|里|中|有多少|多少)$", "", grams_match.group(2))
+        result = execute_tool("query_nutrition", {"food_name": name, "weight_g": float(grams_match.group(1))}, current_user=current_user, session=session)
+        if isinstance(result, dict) and result.get("found"):
+            n = result["nutrition"]
+            return {
+                "text": (
+                    f"{grams_match.group(1)} g {result['food_name']}：热量 {n['calories_kcal']} kcal、蛋白质 {n['protein_g']} g、"
+                    f"碳水 {n['carbs_g']} g、脂肪 {n['fat_g']} g；GI {result['per_100g']['gi_value']}，"
+                    f"嘌呤 {result['per_100g']['purine_level_label']}。数值来自本地营养估计表，仅供参考。"
+                ),
+                "engine": "rule", "recommendations": [],
+            }
+        if isinstance(result, dict) and result.get("found") is False:
+            return {"text": result.get("message", "本地营养库没有找到这个食物。"), "engine": "rule", "recommendations": []}
+
+    # 慢病标签设置 / 查询 / 周度复盘
+    detected: list[str] = []
+    for word, code in (("2型糖尿病", "type2_diabetes"), ("糖尿病", "type2_diabetes"), ("高血压", "hypertension"), ("痛风", "gout"), ("高血脂", "hyperlipidemia"), ("高脂血症", "hyperlipidemia")):
+        if word in text and code not in detected:
+            detected.append(code)
+    if detected and any(word in text for word in ("我有", "慢病标签", "设置", "标记", "勾选", "我的慢病")):
+        try:
+            tags = normalize_chronic_tags(detected)
+        except ValueError:
+            tags = detected
+        result = execute_tool("set_chronic_tags", {"tags": tags}, current_user=current_user, session=session)
+        if isinstance(result, dict) and not result.get("error"):
+            limits = result.get("limits", {})
+            parts = [f"已设置慢病标签：{'、'.join(result.get('labels') or [])}。"]
+            if limits.get("added_sugar_g"):
+                parts.append(f"添加糖上限约 {limits['added_sugar_g']:g} g/天。")
+            if limits.get("sodium_mg"):
+                parts.append(f"钠上限约 {limits['sodium_mg']:g} mg/天。")
+            if limits.get("purine_mg"):
+                parts.append(f"嘌呤上限约 {limits['purine_mg']:g} mg/天（估算）。")
+            if limits.get("fat_g"):
+                parts.append(f"脂肪参考上限约 {limits['fat_g']:g} g/天。")
+            parts.append("这些是通用饮食参考，不替代医生。")
+            return {"text": "".join(parts), "engine": "rule", "recommendations": []}
+
+    if any(word in text for word in ("风险复盘", "有没有超标", "超标天数", "周度风险", "控糖复盘", "控盐复盘")):
+        result = execute_tool("get_risk_review", {}, current_user=current_user, session=session)
+        if isinstance(result, dict) and not result.get("error"):
+            exceeded = result.get("exceeded_days", {})
+            if not result.get("enabled"):
+                return {"text": "你还没有设置慢病标签；先在档案里勾选，再来看周度风险复盘。", "engine": "rule", "recommendations": []}
+            names = {"added_sugar_g": "添加糖", "sodium_mg": "钠", "purine_mg": "嘌呤", "fat_g": "脂肪"}
+            detail = "、".join(f"{names[key]}超限 {count} 天" for key, count in exceeded.items() if count) or "本周没有超限"
+            return {"text": f"最近 7 天慢病风险复盘：{detail}。" + " ".join(result.get("advice", [])[:3]), "engine": "rule", "recommendations": []}
+
+    if any(word in text for word in ("红黑榜", "能吃什么", "不能吃什么", "饮食原则", "怎么吃")) and (detected or any(word in text for word in ("糖尿病", "高血压", "痛风", "高血脂", "控糖", "控盐", "控脂", "降压"))):
+        result = execute_tool("get_health_rules", {}, current_user=current_user, session=session)
+        if isinstance(result, dict) and not result.get("error"):
+            if not result.get("chronic_tags"):
+                return {"text": "你还没有设置慢病标签；先在档案里勾选（或对我说“我有高血压 / 痛风 / 糖尿病”），我再给对应的红黑榜与上限。", "engine": "rule", "recommendations": []}
+            return {"text": "；".join(result.get("meal_order_advice", [])[:3]) + " 红黑榜可在「健康规则」里查看；仅作饮食参考。", "engine": "rule", "recommendations": []}
+
+    # 运动消耗记录
+    if any(word in text for word in ("跑步", "快走", "慢跑", "游泳", "骑行", "跳绳", "力量训练", "健身", "瑜伽", "散步")) and any(word in text for word in ("分钟", "消耗", "千卡", "kcal")) and any(word in text for word in ("记", "打卡", "跑了", "走了", "练了", "消耗")):
+        name = next(word for word in ("力量训练", "跑步", "快走", "慢跑", "游泳", "骑行", "跳绳", "健身", "瑜伽", "散步") if word in text)
+        duration_match = re.search(r"(\d+(?:\.\d+)?)\s*分钟", text)
+        kcal_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:千卡|大卡|kcal|KCAL)", text)
+        args: dict[str, Any] = {"exercise_name": name}
+        if duration_match:
+            args["duration_minutes"] = float(duration_match.group(1))
+        if kcal_match:
+            args["calories_burned"] = float(kcal_match.group(1))
+        if not duration_match and not kcal_match:
+            return None
+        result = execute_tool("log_exercise", args, current_user=current_user, session=session)
+        if isinstance(result, dict) and not result.get("error"):
+            return {"text": f"已记录{name}：" + str(result.get("message", "")), "engine": "rule", "recommendations": []}
+
+    if any(word in text for word in ("训练日", "休息日")) and any(word in text for word in ("多少", "目标", "热量", "蛋白", "吃多少")):
+        day_type = "training" if "训练日" in text else "rest"
+        result = execute_tool("get_day_targets", {"day_type": day_type}, current_user=current_user, session=session)
+        if isinstance(result, dict) and not result.get("error"):
+            t = result["targets"]
+            return {
+                "text": (
+                    f"{result['day_type_label']}参考：{t['calorie_target_kcal']} kcal，蛋白质 {t['protein_target_g']} g，"
+                    f"碳水 {t.get('carbs_target_g')} g，脂肪 {t.get('fat_target_g')} g。训练日含练后加餐安排；仅为估算。"
+                ),
+                "engine": "rule", "recommendations": [],
+            }
+    return None
+
+
 def fallback_chat(message: str, *, current_user: User, session: Session) -> dict[str, Any]:
     """大模型不可用时的兜底：本地优先；找不到就自动联网，不提示用户自己去搜。"""
     message = (message or "").strip()
+    from app.services.health_diet import screen_health_question
+
+    screening = screen_health_question(message)
+    if screening.get("blocked"):
+        return {"text": str(screening["message"]), "engine": "rule", "recommendations": []}
     goal_answer = _fitness_goal_selection_fallback(
         message, current_user=current_user, session=session
     )
     if goal_answer is not None:
         return goal_answer
+    sdd_answer = _sdd_fallback(message, current_user=current_user, session=session)
+    if sdd_answer is not None:
+        return sdd_answer
     exercise_answer = _exercise_fallback(message, current_user, session)
     if exercise_answer is not None:
         return exercise_answer
@@ -684,6 +841,14 @@ async def run_agent(
           {"type": "tool_call", "id", "name", "arguments", "result"}
           {"type": "done", "finish_reason", "engine"?}
     """
+    from app.services.health_diet import screen_health_question
+
+    screening = screen_health_question(message)
+    if screening.get("blocked"):
+        # 医疗安全红线在调用模型前原样拦截：不把用药 / 诊断问题交给模型自由发挥。
+        yield {"type": "text", "text": str(screening["message"])}
+        yield {"type": "done", "finish_reason": "stop", "engine": "rule"}
+        return
     owns_client = client is None
     llm = client or LLMClient()
     engine = session.get_bind()

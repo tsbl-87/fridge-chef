@@ -39,6 +39,9 @@ class User(SQLModel, table=True):
     allergens: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     dietary_restrictions: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     medical_notes: str | None = None
+    # 慢病标签（type2_diabetes / hypertension / gout / hyperlipidemia）与每周训练频次。
+    chronic_tags: list[str] | None = Field(default_factory=list, sa_column=Column(JSON, nullable=True))
+    training_days_per_week: int | None = None
     favorite_groups: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     adaptive_tdee_kcal: float | None = None
     tdee_confidence: str | None = None
@@ -167,6 +170,18 @@ class MealLog(SQLModel, table=True):
     eaten_at: datetime = Field(default_factory=utcnow)
     calories_kcal: int = 0
     protein_g: float = 0.0
+    # SDD V1.0 的完整饮食记录字段：三大营养素、钠/GI/嘌呤、重量、来源图片与风险提示。
+    weight_g: float | None = None
+    carbs_g: float = 0.0
+    fat_g: float = 0.0
+    fiber_g: float = 0.0
+    added_sugar_g: float = 0.0
+    sodium_mg: float | None = None
+    gi_value: int | None = None
+    purine_level: str | None = None
+    image_url: str | None = None
+    food_groups: list[str] | None = Field(default_factory=list, sa_column=Column(JSON, nullable=True))
+    risk_flags: list[dict[str, Any]] | None = Field(default_factory=list, sa_column=Column(JSON, nullable=True))
 
 
 class WeightLog(SQLModel, table=True):
@@ -276,6 +291,44 @@ class AuditEvent(SQLModel, table=True):
     request_id: str | None = Field(default=None, max_length=64)
     client_ip: str | None = Field(default=None, max_length=64)
     detail: str | None = Field(default=None, max_length=500)
+
+
+class FoodNutrition(SQLModel, table=True):
+    """本地食物营养库（每 100g 估值）——支持营养查询工具与慢病规则校验。"""
+
+    __tablename__ = "food_nutrition"
+
+    id: int | None = Field(default=None, primary_key=True)
+    food_name: str = Field(index=True, unique=True, max_length=80)
+    aliases: list[str] | None = Field(default_factory=list, sa_column=Column(JSON, nullable=True))
+    food_group: str = Field(default="other", max_length=30)
+    calories_kcal: float = 0.0
+    protein_g: float = 0.0
+    carbs_g: float = 0.0
+    fat_g: float = 0.0
+    fiber_g: float = 0.0
+    sodium_mg: float = 0.0
+    added_sugar_g: float = 0.0
+    gi_value: int | None = None
+    purine_mg: float = 0.0
+    purine_level: str = "low"
+    serving_grams: float = 100.0
+
+
+class ExerciseLog(SQLModel, table=True):
+    """运动消耗记录：用于当日热量/蛋白质额度调整。"""
+
+    __tablename__ = "exercise_log"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    exercise_name: str = Field(max_length=80)
+    duration_minutes: float = 0.0
+    intensity: str = "medium"
+    calories_burned: float = 0.0
+    note: str | None = Field(default=None, max_length=200)
+    logged_at: datetime = Field(default_factory=utcnow, index=True)
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 ALL_TABLES = [

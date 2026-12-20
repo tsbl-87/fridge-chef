@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/static/shared.css">
   <link rel="stylesheet" href="/static/app-nav.css">
   <link rel="stylesheet" href="/static/recipe.css">
+  <link rel="stylesheet" href="/static/sdd.css">
 </head>
 <body>
   <header class="site-header">
@@ -106,6 +107,25 @@
         </div>
         <p id="ratingStatus" class="form-status" role="status" aria-live="polite"></p>
       </section>
+
+      <section class="rating-panel" id="replacePanel" aria-labelledby="replaceHeading">
+        <h2 id="replaceHeading">不吃某样？换成别的</h2>
+        <p class="field-hint">从同类、热量接近的食材里挑替代，按克数重算每份营养；只做估算，仍需确认过敏原与忌口。</p>
+        <label for="replaceIngredient">要替换的食材
+          <select id="replaceIngredient"></select>
+        </label>
+        <label for="replaceWith">替代食材（可空，自动从同类里选）
+          <input id="replaceWith" type="text" maxlength="40" placeholder="例如：菜花">
+        </label>
+        <div class="sdd-actions">
+          <button id="replacePreviewBtn" class="primary-button" type="button">预览替换</button>
+        </div>
+        <p id="replaceStatus" class="form-status" role="status" aria-live="polite"></p>
+        <div id="replaceResult" hidden>
+          <p id="replaceSummary"></p>
+          <button id="replaceSaveBtn" class="ghost-button" type="button">保存为我的新菜谱</button>
+        </div>
+      </section>
     </article>
     <p class="page-disclaimer">营养数据为估算，仅供参考，不构成医疗建议。</p>
   </main>
@@ -129,6 +149,7 @@
   <script src="/static/recipe-rating.js" defer></script>
   <script src="/static/recipe-shopping.js" defer></script>
   <script src="/static/cook-history.js" defer></script>
+  <script src="/static/recipe-replace.js" defer></script>
   <script src="/static/app-nav.js" defer></script>
 </body>
 </html>

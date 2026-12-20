@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     vision_api_key: str = ""
     vision_model: str = "qwen-vl-plus"
     mock_vision: bool = False
+    # 多模态模型（尤其推理型视觉模型）单次响应可能超过 30 秒；可用环境变量覆盖。
+    vision_timeout_seconds: float = 90.0
 
     app_env: str = "development"
     # 逗号分隔；生产必须换成真实域名（不能含 localhost / *），本地默认只放行本机。

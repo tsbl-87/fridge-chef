@@ -42,6 +42,9 @@ def test_tool_schemas() -> None:
         "get_fitness_profile", "log_meal", "get_daily_progress", "log_weight",
         "set_fitness_scene", "set_fitness_goals", "set_health_mode",
         "generate_recipe", "save_custom_recipe", "list_my_recipes",
+        "query_nutrition", "get_monthly_report", "get_weekly_report",
+        "set_chronic_tags", "get_health_rules", "get_risk_review", "get_day_targets",
+        "log_exercise", "replace_recipe_ingredient", "build_meal_plan",
     }
     assert all(t["function"]["parameters"]["type"] == "object" for t in TOOLS)
     assert all("user_id" not in t["function"]["parameters"]["properties"] for t in TOOLS)

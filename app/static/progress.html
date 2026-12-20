@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/static/shared.css">
   <link rel="stylesheet" href="/static/app-nav.css">
   <link rel="stylesheet" href="/static/progress.css">
+  <link rel="stylesheet" href="/static/sdd.css">
 </head>
 <body>
   <header class="site-header">
@@ -75,6 +76,51 @@
         </div>
 
         <p id="targetMissing" class="target-missing" hidden>还没有完整的热量和蛋白质目标。先到「健身档案」补全身体数据，再回来这里看剩余量。</p>
+      </section>
+
+      <section class="paper-card sdd-card" id="sddProgressCard" aria-labelledby="sddProgressHeading">
+        <p class="section-kicker">更细一点的今日记录</p>
+        <h2 id="sddProgressHeading">营养素、均衡度、慢病提醒与运动消耗</h2>
+        <div class="sdd-actions" role="group" aria-label="选择今天的摄入标准">
+          <span class="field-hint">摄入标准：</span>
+          <button class="ghost-button" type="button" data-day-type="rest">休息日 / 基础</button>
+          <button class="ghost-button" type="button" data-day-type="training">训练日（含练后加餐）</button>
+        </div>
+        <p id="sddProgressStatus" class="form-status" role="status" aria-live="polite">正在读取更细的今日数据…</p>
+        <div id="sddMacros" class="sdd-numbers" aria-label="三大营养素与纤维"></div>
+        <div id="sddWarnings" class="sdd-risks"></div>
+        <p id="sddBalance"></p>
+        <div class="sdd-row">
+          <label for="workoutName">运动名称<input id="workoutName" type="text" maxlength="80" placeholder="例如：快走"></label>
+          <label for="workoutMinutes">时长（分钟）<input id="workoutMinutes" type="number" min="0" max="1440" step="1" placeholder="30" inputmode="decimal"></label>
+          <label for="workoutIntensity">强度
+            <select id="workoutIntensity">
+              <option value="low">低</option>
+              <option value="medium" selected>中</option>
+              <option value="high">高</option>
+            </select>
+          </label>
+          <label for="workoutCalories">消耗千卡（可空，自动估算）<input id="workoutCalories" type="number" min="0" max="5000" step="1" inputmode="decimal"></label>
+        </div>
+        <div class="sdd-actions">
+          <button id="workoutSubmit" class="primary-button" type="button">记下这次运动</button>
+        </div>
+        <p id="workoutStatus" class="form-status" role="status" aria-live="polite"></p>
+        <ul id="workoutList" class="sdd-list"></ul>
+        <p class="field-hint">营养下限和慢病提醒是通用参考；不构成医学建议，也不替代医生或营养师。</p>
+      </section>
+
+      <section class="paper-card sdd-card" id="mealPlanCard" aria-labelledby="mealPlanHeading">
+        <p class="section-kicker">按目标搭配</p>
+        <h2 id="mealPlanHeading">今天 / 这周的餐单</h2>
+        <p class="field-hint">按你的目标、口味、收藏与慢病标签选菜；训练日参考热量 +150 kcal、碳水占比提高，并安排练后加餐。只为估算参考。</p>
+        <div class="sdd-actions">
+          <button id="planRestBtn" class="ghost-button" type="button">休息日单日餐单</button>
+          <button id="planTrainingBtn" class="ghost-button" type="button">训练日单日餐单</button>
+          <button id="planWeekBtn" class="ghost-button" type="button">一周 7 天食谱</button>
+        </div>
+        <p id="mealPlanStatus" class="form-status" role="status" aria-live="polite"></p>
+        <div id="mealPlanResult"></div>
       </section>
 
       <section id="reminderCard" class="paper-card reminder-card" aria-labelledby="reminderHeading" hidden>
@@ -275,6 +321,7 @@
   <script src="/static/online-gate.js" defer></script>
   <script src="/static/auth-session.js" defer></script>
   <script src="/static/progress.js" defer></script>
+  <script src="/static/sdd-progress.js" defer></script>
   <script src="/static/photo-meal.js" defer></script>
   <script src="/static/app-nav.js" defer></script>
 </body>

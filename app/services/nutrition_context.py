@@ -204,6 +204,30 @@ def build_nutrition_context(user: User, goal_override: str | None = None) -> Nut
         if avoid:
             prompt += "\n必须完全避开这些过敏原和忌口食材：" + "、".join(avoid) + "。"
 
+    chronic_tags = [tag for tag in (getattr(user, "chronic_tags", None) or [])]
+    if chronic_tags:
+        from app.services.medical_rules import CHRONIC_TAGS, day_limits
+
+        active = [tag for tag in chronic_tags if tag in CHRONIC_TAGS]
+        if active:
+            limits = day_limits(user)
+            names = "、".join(CHRONIC_TAGS[tag]["label"] for tag in active)
+            limit_parts: list[str] = []
+            if limits.get("sodium_mg"):
+                limit_parts.append(f"每日钠不超过约 {limits['sodium_mg']:g} mg")
+            if limits.get("added_sugar_g"):
+                limit_parts.append(f"每日添加糖不超过约 {limits['added_sugar_g']:g} g")
+            if limits.get("purine_mg"):
+                limit_parts.append(f"每日嘌呤不超过约 {limits['purine_mg']:g} mg（估算）")
+            if limits.get("fat_g"):
+                limit_parts.append(f"每日脂肪参考上限约 {limits['fat_g']:g} g")
+            prompt += (
+                f"\n慢病饮食标签（通用参考，不是诊断）：{names}。"
+                + ("；".join(limit_parts) + "。" if limit_parts else "")
+                + "生成菜谱时尽量避开高 GI、添加糖多、腌制加工、高嘌呤（动物内脏 / 浓汤 / 部分海鲜）和高脂油炸的菜式；"
+                "如果无法确认是否适合，明确提醒用户咨询医生或注册营养师，不承诺治疗或用药效果。"
+            )
+
     return NutritionContext(
         direction=direction,
         summary=summary,

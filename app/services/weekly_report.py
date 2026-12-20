@@ -57,17 +57,28 @@ def build_weekly_report(
     for offset in range(7):
         day = start + timedelta(days=offset)
         logs = by_day.get(day, [])
+        from app.services.diet_stats import compute_balance
+
         daily.append(
             {
                 "date": day.isoformat(),
                 "calories_kcal": round(sum(log.calories_kcal for log in logs), 1),
                 "protein_g": round(sum(log.protein_g for log in logs), 1),
+                "carbs_g": round(sum(float(log.carbs_g or 0) for log in logs), 1),
+                "fat_g": round(sum(float(log.fat_g or 0) for log in logs), 1),
+                "fiber_g": round(sum(float(log.fiber_g or 0) for log in logs), 1),
+                "added_sugar_g": round(sum(float(log.added_sugar_g or 0) for log in logs), 1),
+                "sodium_mg": round(sum(float(log.sodium_mg or 0) for log in logs), 1),
+                "balance_score": compute_balance(logs)["score"] if logs else None,
                 "meal_count": len(logs),
             }
         )
     recorded_days = sum(1 for row in daily if row["meal_count"] > 0)
     total_calories = sum(row["calories_kcal"] for row in daily)
     total_protein = sum(row["protein_g"] for row in daily)
+    total_carbs = sum(row["carbs_g"] for row in daily)
+    total_fat = sum(row["fat_g"] for row in daily)
+    total_fiber = sum(row["fiber_g"] for row in daily)
 
     weight_rows = [
         row
@@ -90,6 +101,9 @@ def build_weekly_report(
     protein_target = targets.get("protein_target_g")
     avg_calories = round(total_calories / recorded_days, 1) if recorded_days else 0.0
     avg_protein = round(total_protein / recorded_days, 1) if recorded_days else 0.0
+    avg_carbs = round(total_carbs / recorded_days, 1) if recorded_days else 0.0
+    avg_fat = round(total_fat / recorded_days, 1) if recorded_days else 0.0
+    avg_fiber = round(total_fiber / recorded_days, 1) if recorded_days else 0.0
 
     data_sufficient = recorded_days >= MIN_RECORD_DAYS
     suggestions: list[str] = []
@@ -119,6 +133,9 @@ def build_weekly_report(
             direction = "下降" if weight_change < 0 else "上升"
             suggestions.append(f"本周体重{direction} {abs(weight_change)} kg。")
 
+    from app.services.medical_rules import build_risk_review, extreme_diet_warnings
+
+    scored_days = [row["balance_score"] for row in daily if row["balance_score"] is not None]
     return {
         "start_date": start.isoformat(),
         "end_date": end.isoformat(),
@@ -129,6 +146,12 @@ def build_weekly_report(
             "count": len(meal_logs),
             "avg_calories_kcal": avg_calories,
             "avg_protein_g": avg_protein,
+            "avg_carbs_g": avg_carbs,
+            "avg_fat_g": avg_fat,
+            "avg_fiber_g": avg_fiber,
+            "total_carbs_g": round(total_carbs, 1),
+            "total_fat_g": round(total_fat, 1),
+            "total_fiber_g": round(total_fiber, 1),
             "daily": daily,
         },
         "weight": {
@@ -148,7 +171,13 @@ def build_weekly_report(
         "targets": {
             "calorie_target_kcal": calorie_target,
             "protein_target_g": protein_target,
+            "carbs_target_g": targets.get("carbs_target_g"),
+            "fat_target_g": targets.get("fat_target_g"),
+            "fiber_target_g": targets.get("fiber_target_g"),
         },
+        "balance_average": round(sum(scored_days) / len(scored_days), 1) if scored_days else None,
+        "risk_review": build_risk_review(session, user, end_day=end),
+        "health_warnings": extreme_diet_warnings(session, user, end),
         "suggestions": suggestions,
         "suggestion": " ".join(suggestions),
     }

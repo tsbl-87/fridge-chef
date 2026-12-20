@@ -19,6 +19,7 @@ from app.services.fitness import (
     selected_fitness_goals,
     targets_for_user,
 )
+from app.services.medical_rules import normalize_chronic_tags
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
 
@@ -46,6 +47,8 @@ def _response(user: User) -> ProfileResponse:
         **profile_data,
         "daily_calorie_target": user.daily_calorie_target,
         "protein_target_g": user.protein_target_g,
+        "chronic_tags": list(user.chronic_tags or []),
+        "training_days_per_week": user.training_days_per_week,
     }
     return ProfileResponse(
         profile=ProfileOut.model_validate(profile_data),
@@ -110,6 +113,13 @@ def put_profile(
         ))
     if payload.medical_notes is not None:
         current_user.medical_notes = payload.medical_notes.strip() or None
+    if payload.chronic_tags is not None:
+        try:
+            current_user.chronic_tags = normalize_chronic_tags(payload.chronic_tags)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if "training_days_per_week" in payload.model_fields_set:
+        current_user.training_days_per_week = payload.training_days_per_week
 
     session.add(current_user)
     session.commit()

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import base64
 import binascii
+import difflib
+import re
 import tempfile
 from fnmatch import fnmatch
 from pathlib import Path
@@ -30,6 +32,18 @@ from app.services.recipe_rag import answer_recipe_question
 router = APIRouter(tags=["voice-ws"])
 
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
+VOICE_READ_STATE: dict[int, dict] = {}
+VOICE_PENDING: dict[int, dict] = {}
+_VOICE_KNOWN_PHRASES = (
+    "我今天蛋白质吃够了吗",
+    "我今天热量吃够了吗",
+    "今天还能吃多少",
+    "把今天的早餐读给我听",
+    "把今天的午餐读给我听",
+    "把今天的晚餐读给我听",
+    "下一道",
+    "重复一遍",
+)
 
 
 def _origin_allowed(origin: str | None) -> bool:
@@ -63,7 +77,24 @@ def _user_from_token(token: str) -> User | None:
 
 
 def _answer_for_user(question: str, user_id: int) -> dict:
+    from app.services.voice_commands import read_request_meal_type
+
     with Session(engine) as session:
+        pre_route = bool(
+            read_request_meal_type(question)
+            or any(
+                word in question
+                for word in (
+                    "下一道", "下一个", "继续读", "重复一遍", "再说一遍", "再读一遍",
+                    "吃够", "我今天蛋白", "我今天热量", "今天还能吃多少", "今日进度",
+                    "吃了", "喝了", "今天蛋自质", "蛋白质吃够了吗",
+                )
+            )
+        )
+        if pre_route:
+            command_reply = _voice_command_reply(question, user_id, session)
+            if command_reply is not None:
+                return command_reply
         recipes = list(
             session.exec(
                 select(Recipe).where(
@@ -71,7 +102,116 @@ def _answer_for_user(question: str, user_id: int) -> dict:
                 )
             ).all()
         )
-    return answer_recipe_question(question, recipes, top_k=3)
+        recipe_reply = answer_recipe_question(question, recipes, top_k=3)
+        if recipe_reply.get("matched"):
+            return recipe_reply
+        return _voice_command_reply(question, user_id, session) or recipe_reply
+
+
+def _voice_reply(answer: str, **extra) -> dict:
+    return {
+        "matched": True,
+        "answer": answer,
+        "sources": [],
+        "mode": "voice-command",
+        **extra,
+    }
+
+
+def _voice_command_reply(question: str, user_id: int, session: Session) -> dict | None:
+    """WS 语音问答优先走菜谱 RAG；没命中时处理口述记餐、进度、朗读脚本与近音确认。"""
+    from app.services import agent as agent_service
+    from app.services import voice_commands as vc
+
+    text = (question or "").strip()
+    if not text:
+        return None
+    user = session.get(User, user_id)
+    if user is None:
+        return None
+    # 1) 待确认的近音意图
+    pending = VOICE_PENDING.get(user_id)
+    if pending:
+        if text in {"是的", "是", "对", "确认", "嗯", "好", "好的"}:
+            VOICE_PENDING.pop(user_id, None)
+            confirmed = str(pending.get("text") or "")
+            return _voice_command_reply(confirmed, user_id, session) or _voice_reply(f"已确认：{confirmed}")
+        if any(word in text for word in ("不是", "不", "取消", "算了")):
+            VOICE_PENDING.pop(user_id, None)
+            return _voice_reply("好的，已取消。请再说一遍或直接打字。")
+        VOICE_PENDING.pop(user_id, None)
+
+    # 2) 朗读队列的「下一道 / 重复一遍」
+    state = VOICE_READ_STATE.get(user_id)
+    if any(word in text for word in ("下一道", "下一个", "继续读")):
+        if not state or not state.get("items"):
+            return _voice_reply("现在没有正在朗读的食谱；可以说「把今天的早餐读给我听」。")
+        index = min(int(state.get("index", 0)) + 1, len(state["items"]) - 1)
+        state["index"] = index
+        item = state["items"][index]
+        return _voice_reply(item, speak_text=item, read_position=f"{index + 1}/{len(state['items'])}", read_title=state.get("title", ""))
+    if any(word in text for word in ("重复一遍", "再说一遍", "重复", "再读一遍")):
+        if not state or not state.get("items"):
+            return _voice_reply("现在没有正在朗读的内容；可以先说「把今天的早餐读给我听」。")
+        index = min(int(state.get("index", 0)), len(state["items"]) - 1)
+        item = state["items"][index]
+        return _voice_reply(item, speak_text=item, read_position=f"{index + 1}/{len(state['items'])}", read_title=state.get("title", ""))
+
+    # 3) 朗读今日某餐
+    meal_type = vc.read_request_meal_type(text)
+    if meal_type:
+        script = vc.build_read_script(current_user=user, session=session, meal_type=meal_type)
+        items = script.get("items") or []
+        if not items:
+            return _voice_reply(script["answer"])
+        VOICE_READ_STATE[user_id] = {
+            "items": items, "index": 0, "title": script.get("title", ""), "source": script.get("source", ""),
+        }
+        answer = script["title"] + "：" + "\n".join(items) + "\n说「下一道」继续，说「重复一遍」再听一次。"
+        return _voice_reply(answer, speak_text=items[0], read_position=f"1/{len(items)}", read_title=script["title"], read_items=items)
+
+    # 4) 口述记一餐
+    parsed = vc.parse_meal_text(text, session=session, user=user, source="voice")
+    if parsed is not None:
+        result = vc.log_parse_result(current_user=user, session=session, parsed=parsed)
+        if result.get("matched"):
+            return _voice_reply(result["answer"], mode="voice-meal", meal_logs=[_meal_brief(item) for item in result.get("logs", [])])
+        return _voice_reply(result.get("answer") or "没有识别出可以记录的食物，请直接打字告诉我。")
+
+    # 5) 热量 / 蛋白质进度
+    answer = vc.parse_progress_question(text, current_user=user, session=session)
+    if answer:
+        return _voice_reply(answer)
+
+    # 6) 近音容错：只有在明显像某个常见指令时才询问确认，不执行模糊猜测。
+    normalized = re.sub(r"[\s，。？！,.?!]", "", text)
+    best = ""
+    best_ratio = 0.0
+    for phrase in _VOICE_KNOWN_PHRASES:
+        ratio = difflib.SequenceMatcher(None, normalized, phrase).ratio()
+        if ratio > best_ratio:
+            best, best_ratio = phrase, ratio
+    if best_ratio >= 0.62:
+        VOICE_PENDING[user_id] = {"text": best}
+        return _voice_reply(
+            f"我没太听清，你是不是想说「{best}」？说「是的」我就照这个做，说「不是」就取消；也可以直接打字。",
+            voice_confirmation_required=True, candidate_intent=best,
+        )
+    # 7) 其余走本地规则兜底（月度 / 周度 / 慢病 / 替换等），不再外网搜时也返回文字
+    fallback = agent_service.fallback_chat(text, current_user=user, session=session)
+    if isinstance(fallback, dict) and fallback.get("text"):
+        return _voice_reply(str(fallback["text"]), mode="rule", recommendations=fallback.get("recommendations", []))
+    return None
+
+
+def _meal_brief(log: dict) -> dict:
+    return {
+        "id": log.get("id"),
+        "dish_name": log.get("dish_name"),
+        "meal_type": log.get("meal_type"),
+        "calories_kcal": log.get("calories_kcal"),
+        "protein_g": log.get("protein_g"),
+    }
 
 
 async def _transcribe_audio(audio_base64: str, mime_type: str = "audio/wav") -> str:

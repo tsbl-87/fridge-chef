@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/static/shared.css">
   <link rel="stylesheet" href="/static/app-nav.css">
   <link rel="stylesheet" href="/static/progress.css">
+  <link rel="stylesheet" href="/static/sdd.css">
   <style>
     .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 16px 0; }
     .report-stat { border: 1px solid var(--line, #d9ded5); border-radius: 12px; padding: 12px; }
@@ -101,6 +102,20 @@
         <ul id="reportSuggestions"></ul>
         <p><a class="ghost-button" href="/ui/progress">去记录今天的一餐</a></p>
       </section>
+
+      <section class="paper-card sdd-card" id="monthlyReportSection" aria-labelledby="monthlyReportHeading">
+        <p class="section-kicker">月报</p>
+        <h2 id="monthlyReportHeading">自然月日均统计</h2>
+        <div class="sdd-actions">
+          <label for="monthlyMonth">选择月份 <input id="monthlyMonth" type="text" inputmode="numeric" maxlength="7" placeholder="YYYY-MM"></label>
+          <button id="monthlyBtn" class="ghost-button" type="button">查看月报</button>
+        </div>
+        <p id="monthlyStatus" class="form-status" role="status" aria-live="polite">正在读取本月统计…</p>
+        <div id="monthlyNumbers" class="sdd-numbers"></div>
+        <p id="monthlySummary"></p>
+        <ul id="monthlySuggestions" class="sdd-list"></ul>
+        <p id="monthlyRisk" class="field-hint"></p>
+      </section>
       <p class="page-disclaimer">营养数据为估算，仅供参考，不构成医疗建议。</p>
     </div>
   </main>
@@ -120,6 +135,7 @@
   <script src="/static/online-gate.js" defer></script>
   <script src="/static/auth-session.js" defer></script>
   <script src="/static/report.js" defer></script>
+  <script src="/static/report-plus.js" defer></script>
   <script src="/static/app-nav.js" defer></script>
 </body>
 </html>

@@ -742,7 +742,7 @@
       updateVoiceWsUi();
       addMessage("user", reply.transcript || "语音提问");
       const bubble = addMessage("assistant", reply.answer || "菜谱库里暂时没有找到相关做法。");
-      speakReply(reply.answer || "", bubble);
+      speakReply(reply.speak_text || reply.answer || "", bubble);
       setVoiceStatus("已回答（语音快问不写入聊天记录）。");
     } catch (error) {
       if (requestId !== wsVoiceRequestId) return;
