@@ -250,7 +250,7 @@ def test_sdd_plan_macro_targets_chronic_limits_and_week_diversity(ctx) -> None:
         assert not [w for w in hplan.get("health_warnings", []) if w.get("code") == "daily_sodium_exceeded"]
         hweek = build_weekly_meal_plan(session, hypertension)
         assert len(hweek["days"]) == 7 and hweek["average_totals"]["protein_g"] > 0
-        assert hweek["variety_limited"] is True and hweek["variety_note"]
+        assert hweek["variety_limited"] is False
 
         week = build_weekly_meal_plan(session, fitness)
         train_signatures = {

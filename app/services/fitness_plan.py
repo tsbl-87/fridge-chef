@@ -514,7 +514,7 @@ def _collect_shopping(meals: list[dict[str, Any]], recipes_by_id: dict[int, Reci
     }
 
 
-def build_fitness_meal_plan(
+def _build_fitness_meal_plan_core(
     session: Session,
     user: User,
     *,
@@ -814,14 +814,23 @@ def build_fitness_meal_plan(
             "protein_within_5pct": abs(macro_errors["protein_g"]) <= 5.0,
             "target_achieved": target_achieved,
             "macro_errors_pct": macro_errors,
+            "partial": bool(user.chronic_tags and not target_achieved),
         }
         if user.chronic_tags and not target_achieved:
-            raise FitnessPlanError(
-                "当前菜谱库无法在满足你的过敏原与慢病限制的同时达到全天热量/三大营养素目标"
-                f"（实际约 {actual_total['calories_kcal']} kcal、蛋白 {actual_total['protein_g']} g，"
-                f"目标 {round(targets4['calories_kcal'])} kcal、蛋白 {round(targets4['protein_g'])} g）；"
-                "请补充更多合适的菜谱，或咨询注册营养师调整目标，不要按这份不完整餐单执行。"
-            )
+            # 安全上限已全部通过，但宏量目标未落在容差内：保留为带明确 partial 标记的安全基线参考，
+            # 不把部分方案当达标，避免高能量健身+慢病用户完全没有可用参考。
+            health_warnings.append({
+                "code": "target_not_achieved",
+                "level": "warning",
+                "tag": "general",
+                "title": "未完全达到全天目标（安全基线参考）",
+                "message": (
+                    f"在满足过敏原与慢病上限的前提下，实际约 {actual_total['calories_kcal']} kcal、"
+                    f"蛋白 {actual_total['protein_g']} g，目标 {round(targets4['calories_kcal'])} kcal、"
+                    f"蛋白 {round(targets4['protein_g'])} g；这是安全的部分方案，不是完整达标餐单，"
+                    "请补充更多合适菜谱或咨询注册营养师。"
+                ),
+            })
 
     if not selected:
         raise FitnessPlanError("暂时没有符合当前目标和饮食限制的菜，请放宽条件或补充菜谱")
@@ -942,6 +951,38 @@ def build_weekly_meal_plan(
         "note": "周度食谱是 7 天参考搭配，不是必须照吃的处方；同一天可替换为收藏或手头食材。",
         "disclaimer": "营养数字为估算，仅供参考；不构成医疗诊断、治疗方案或专业处方。",
     }
+
+
+def build_fitness_meal_plan(
+    session: Session,
+    user: User,
+    *,
+    scope: str = "day",
+    meal_type: str | None = None,
+    day_type: str | None = None,
+    variant: int = 0,
+) -> dict[str, Any]:
+    """公开入口：慢病训练日若安全上限不可达，回退到同目标休息日安全基线并明确标记 partial。"""
+    try:
+        return _build_fitness_meal_plan_core(
+            session, user, scope=scope, meal_type=meal_type, day_type=day_type, variant=variant
+        )
+    except FitnessPlanError as exc:
+        if scope != "day" or day_type != "training" or not user.chronic_tags or "慢病日上限" not in str(exc):
+            raise
+        plan = _build_fitness_meal_plan_core(
+            session, user, scope=scope, meal_type=meal_type, day_type="rest", variant=variant
+        )
+        plan["plan_checks"]["partial"] = True
+        plan["requested_day_type"] = "training"
+        plan.setdefault("health_warnings", []).append({
+            "code": "training_day_fallback",
+            "level": "warning",
+            "tag": "general",
+            "title": "训练日目标无法在安全上限内达到",
+            "message": "已改提供休息日安全基线参考，未按训练日加餐/加碳水目标达标；请咨询注册营养师调整目标。",
+        })
+        return plan
 
 
 def save_shopping_items(session: Session, user: User, plan: dict[str, Any]) -> list[dict[str, Any]]:
