@@ -45,6 +45,12 @@
   const weightChartLabels = $("weightChartLabels");
   const weightHistory = $("weightHistory");
   const weightHistoryEmpty = $("weightHistoryEmpty");
+  const reminderCard = $("reminderCard");
+  const reminderDueWrap = $("reminderDueWrap");
+  const reminderDueList = $("reminderDueList");
+  const reminderExpiringWrap = $("reminderExpiringWrap");
+  const reminderExpiringList = $("reminderExpiringList");
+  const reminderStatus = $("reminderStatus");
 
   const MEAL_LABELS = {
     breakfast: "早餐",
@@ -535,6 +541,94 @@
       " kg 到 " + formatNumber(last.weight_kg) + " kg，趋势" + directionText + "。";
   }
 
+  function reminderWhen(iso) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleString("zh-CN", {
+      month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
+    });
+  }
+
+  function expiringWhen(daysLeft) {
+    const days = Number(daysLeft);
+    if (!Number.isFinite(days)) return "快过期";
+    if (days < 0) return "已过期 " + Math.abs(days) + " 天";
+    if (days === 0) return "今天到期";
+    return days + " 天后到期";
+  }
+
+  async function dismissReminder(reminderId, button) {
+    button.disabled = true;
+    button.textContent = "正在标记…";
+    try {
+      await api("/api/reminders/" + encodeURIComponent(reminderId) + "/done", { method: "POST" });
+      await loadReminders();
+      setStatus(reminderStatus, "已标记为已读。", "success");
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = "知道了";
+      setStatus(reminderStatus, error.message || "提醒没有标记成功，请稍后再试。", "error");
+    }
+  }
+
+  function renderReminders(data) {
+    const due = Array.isArray(data && data.due) ? data.due : [];
+    const expiring = Array.isArray(data && data.expiring) ? data.expiring : [];
+    reminderDueList.textContent = "";
+    reminderExpiringList.textContent = "";
+    reminderCard.hidden = due.length === 0 && expiring.length === 0;
+    reminderDueWrap.hidden = due.length === 0;
+    reminderExpiringWrap.hidden = expiring.length === 0;
+    for (const item of due) {
+      const li = document.createElement("li");
+      li.className = "reminder-item";
+      const copy = document.createElement("div");
+      copy.className = "reminder-copy";
+      const text = document.createElement("p");
+      text.className = "reminder-text";
+      text.textContent = item.text || "到点提醒";
+      const meta = document.createElement("span");
+      meta.className = "reminder-meta";
+      const when = reminderWhen(item.remind_at);
+      meta.textContent = when ? when + " 到点" : "已到点";
+      copy.append(text, meta);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ghost-button reminder-done-button";
+      button.textContent = "知道了";
+      button.setAttribute("aria-label", "把提醒标记为已读：" + (item.text || "到点提醒"));
+      button.addEventListener("click", () => { void dismissReminder(item.id, button); });
+      li.append(copy, button);
+      reminderDueList.appendChild(li);
+    }
+    for (const item of expiring) {
+      const li = document.createElement("li");
+      li.className = "reminder-item";
+      const copy = document.createElement("div");
+      copy.className = "reminder-copy";
+      const text = document.createElement("p");
+      text.className = "reminder-text";
+      const quantity = Number(item.quantity);
+      const amount = Number.isFinite(quantity) ? quantity + (item.unit || "") : "";
+      text.textContent = [item.name || "食材", amount].filter(Boolean).join(" · ");
+      const meta = document.createElement("span");
+      meta.className = "reminder-meta";
+      meta.textContent = expiringWhen(item.days_left);
+      copy.append(text, meta);
+      li.appendChild(copy);
+      reminderExpiringList.appendChild(li);
+    }
+  }
+
+  async function loadReminders() {
+    try {
+      renderReminders(await api("/api/reminders?limit=20"));
+    } catch (error) {
+      reminderCard.hidden = false;
+      setStatus(reminderStatus, error.message || "提醒暂时没加载出来。", "error");
+    }
+  }
+
   async function loadDay() {
     const progress = await api("/api/fitness/progress");
     const meals = await api(
@@ -569,6 +663,7 @@
       renderWeight(weight);
       fillRecipeOptions();
       showPage();
+      void loadReminders();
       const requested = new URLSearchParams(window.location.search).get("recipe");
       if (requested) {
         const formCard = recipeSelect.closest(".meal-form-card");

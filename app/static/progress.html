@@ -75,6 +75,25 @@
         <p id="targetMissing" class="target-missing" hidden>还没有完整的热量和蛋白质目标。先到「健身档案」补全身体数据，再回来这里看剩余量。</p>
       </section>
 
+      <section id="reminderCard" class="paper-card reminder-card" aria-labelledby="reminderHeading" hidden>
+        <div class="detail-head">
+          <div>
+            <p class="section-kicker">别放坏了</p>
+            <h2 id="reminderHeading">该看看冰箱了</h2>
+          </div>
+          <a class="ghost-button" href="/ui/pantry">去我的冰箱</a>
+        </div>
+        <div id="reminderDueWrap" hidden>
+          <h3 class="reminder-subhead">到点提醒</h3>
+          <ul id="reminderDueList" class="reminder-list"></ul>
+        </div>
+        <div id="reminderExpiringWrap" hidden>
+          <h3 class="reminder-subhead">快过期食材</h3>
+          <ul id="reminderExpiringList" class="reminder-list"></ul>
+        </div>
+        <p id="reminderStatus" class="form-status" role="status" aria-live="polite"></p>
+      </section>
+
       <section class="paper-card recommend-card" aria-labelledby="recommendTitle">
         <div class="detail-head">
           <div>

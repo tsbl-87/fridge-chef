@@ -615,3 +615,60 @@
     text-align: left;
   }
 }
+
+.reminder-card {
+  margin-top: 18px;
+}
+
+.reminder-card[hidden] {
+  display: none;
+}
+
+.reminder-subhead {
+  margin: 14px 0 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.reminder-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reminder-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f7faf7;
+}
+
+.reminder-copy {
+  min-width: 0;
+}
+
+.reminder-text {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.reminder-meta {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.reminder-done-button {
+  min-height: 44px;
+  margin-top: 0;
+  padding: 8px 14px;
+}
