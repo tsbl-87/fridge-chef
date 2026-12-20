@@ -359,6 +359,10 @@ async def estimate_meal(
             )
 
     if estimate is None or not estimate.is_food or not estimate.dish_name.strip():
+        from app.services.vision import consume_vision_error
+
+        if estimate is None and consume_vision_error("meal_estimate"):
+            raise HTTPException(status_code=502, detail="视觉估算服务暂时不可用，请稍后重试或手动记一餐。")
         return {
             "recognized": False,
             "notice": MEAL_ESTIMATE_NOTICE,

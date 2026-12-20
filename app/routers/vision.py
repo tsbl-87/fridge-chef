@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import date, datetime, timedelta
 from io import BytesIO
 from typing import Any
@@ -17,13 +18,14 @@ from app.deps import get_current_user
 from app.models import MealLog, PantryItem, User, utcnow
 from app.schemas import MealType
 from app.services import vision as vision_service
-from app.services.ai_usage import ai_quota_guard, record_ai_usage_async
+from app.services.ai_usage import ai_quota_guard, record_ai_usage_async, record_ai_usage_isolated
 from app.services.diet_stats import local_day, meal_logs_for_day
 from app.services.food_nutrition import estimate_dish_profile
 from app.services.medical_rules import day_totals, evaluate_meal
 from app.services.video_meal import VideoMealError, process_video_meal
 
 router = APIRouter(prefix="/api/vision", tags=["vision"])
+logger = logging.getLogger(__name__)
 
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 FRESHNESS_LABELS = {
@@ -212,6 +214,8 @@ async def nutrition_label_ocr(
     finally:
         await _record_usages(session, user_id, "vision_ocr", usages)
     if label is None or not label.is_label:
+        if vision_service.consume_vision_error("ocr"):
+            raise HTTPException(status_code=502, detail="视觉识别服务暂时不可用，请稍后重试或手动录入营养表。")
         return {"recognized": False, "notice": vision_service.NUTRITION_LABEL_NOTICE}
 
     def _value(name: str) -> float | None:
@@ -318,6 +322,8 @@ async def freshness_check(
     finally:
         await _record_usages(session, user_id, "vision_freshness", usages)
     if result is None:
+        if vision_service.consume_vision_error("freshness"):
+            raise HTTPException(status_code=502, detail="视觉识别服务暂时不可用，请稍后重试或手动判断新鲜度。")
         return {"recognized": False, "notice": vision_service.FRESHNESS_NOTICE}
     today = datetime.now().astimezone().date()
     suggested_expiry: str | None = None
@@ -397,15 +403,23 @@ async def video_meal(
     if len(data) > max_bytes:
         raise HTTPException(status_code=413, detail="视频不能超过 40 MB，请剪短到 10 秒内。")
     user_id = current_user.id or 0
-    usages: list[tuple[str, dict | None]] = []
+    engine = session.get_bind()
+
+    def _record_frame_usage(model: str, usage: dict | None) -> None:
+        """每帧完成就独立落账：后续帧超时/进程异常不丢已发生的 token 消耗。"""
+        try:
+            record_ai_usage_isolated(
+                engine, user_id=user_id, operation="vision_video_meal", model=model, usage=usage
+            )
+        except Exception:  # noqa: BLE001
+            logger.exception("逐帧视觉 usage 记账失败 user=%s", user_id)
+
     try:
         result = await process_video_meal(
-            data, filename, on_usage=lambda model, usage: usages.append((model, usage))
+            data, filename, on_usage=_record_frame_usage
         )
     except VideoMealError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    finally:
-        await _record_usages(session, user_id, "vision_video_meal", usages)
     if not result.get("recognized"):
         notice = result.get("notice", "")
         if (result.get("keyframes") or {}).get("partial"):

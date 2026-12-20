@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import secrets
+import time
 from collections.abc import Callable
 from datetime import date, datetime
 from functools import partial
@@ -48,6 +50,8 @@ from app.services.recipe_gen import (
     has_main_ingredient,
 )
 from app.services.recipe_research import search_recipe_references
+
+_RECIPE_SAVE_CONFIRMATIONS: dict[str, dict[str, Any]] = {}
 
 
 class ToolError(Exception):
@@ -345,7 +349,8 @@ _DRAFT_RECIPE_FIELDS = (
 
 
 def save_custom_recipe(
-    *, current_user: User, session: Session, draft: dict[str, Any]
+    *, current_user: User, session: Session, draft: dict[str, Any],
+    require_confirmation: bool = False, confirmation_token: str | None = None,
 ) -> dict[str, Any]:
     """T-151 agent 工具：把 generate_recipe 的草稿保存为当前用户的「我的菜谱」。"""
     try:
@@ -372,6 +377,31 @@ def save_custom_recipe(
     if risk_flags:
         titles = "；".join(str(flag.get("title") or flag.get("code")) for flag in risk_flags[:3])
         raise ToolError(f"这份草稿触发你的慢病饮食提醒（{titles}），未保存；请先调整食材或份量。")
+    if require_confirmation:
+        fingerprint = json.dumps(draft, sort_keys=True, ensure_ascii=False, default=str)
+        now = time.monotonic()
+        for key, value in list(_RECIPE_SAVE_CONFIRMATIONS.items()):
+            if now - value["created"] > 900:
+                _RECIPE_SAVE_CONFIRMATIONS.pop(key, None)
+        if not confirmation_token:
+            token = secrets.token_urlsafe(18)
+            _RECIPE_SAVE_CONFIRMATIONS[token] = {
+                "user_id": current_user.id, "fingerprint": fingerprint, "created": now,
+            }
+            return {
+                "needs_confirmation": True,
+                "confirmation_token": token,
+                "saved": False,
+                "message": "还没有保存。请先把菜名、用料和营养估算给用户看，得到用户明确同意后，再带 confirmation_token 调用 save_custom_recipe。",
+            }
+        saved_confirm = _RECIPE_SAVE_CONFIRMATIONS.get(str(confirmation_token))
+        if (
+            saved_confirm is None
+            or saved_confirm["user_id"] != current_user.id
+            or saved_confirm["fingerprint"] != fingerprint
+        ):
+            raise ToolError("保存确认已失效或菜谱草稿已变化；请重新提交给用户确认。")
+        _RECIPE_SAVE_CONFIRMATIONS.pop(str(confirmation_token), None)
     values = payload.model_dump(include=set(_DRAFT_RECIPE_FIELDS))
     recipe = Recipe(**values, source="ai", owner_id=current_user.id, is_custom=True)
     session.add(recipe)
@@ -1185,7 +1215,10 @@ def execute_tool(
     if validation_error:
         return {"error": validation_error}
     try:
-        return fn(current_user=current_user, session=session, **arguments)
+        call_arguments = dict(arguments)
+        if name == "save_custom_recipe":
+            call_arguments["require_confirmation"] = True
+        return fn(current_user=current_user, session=session, **call_arguments)
     except ToolError as exc:
         return {"error": str(exc)}
     except TypeError as exc:
@@ -1342,8 +1375,11 @@ TOOLS = [
     ),
     _tool(
         "save_custom_recipe",
-        "把 generate_recipe 的草稿保存为当前用户的「我的菜谱」。用户明确说要保存时才调用；draft 原样传入。",
-        {"draft": {"type": "object", "description": "generate_recipe 返回的 draft 对象"}},
+        "把 generate_recipe 的草稿保存为「我的菜谱」。必须先把草稿展示给用户并得到明确同意。第一次调用不传 confirmation_token，会返回 needs_confirmation + confirmation_token；用户确认后，带确认 token 和原样 draft 再调用才会落库。",
+        {
+            "draft": {"type": "object", "description": "generate_recipe 返回的 draft 对象"},
+            "confirmation_token": {"type": "string", "description": "首次调用返回的确认 token；必须在用户确认后才传"},
+        },
         ["draft"],
     ),
     _tool(

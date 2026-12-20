@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import time
 from collections.abc import Callable
+from contextvars import ContextVar
 from typing import Any, Literal
 
 import httpx
@@ -18,6 +21,17 @@ from app.services.metrics import metrics
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes
 from app.services.recipe_gen import _extract_json
+
+_LAST_VISION_ERROR: ContextVar[tuple[str, str] | None] = ContextVar("fridgechef_last_vision_error", default=None)
+
+
+def consume_vision_error(operation: str) -> str | None:
+    """本请求是否因上游/配置/解析失败返回 None（用于区分“不是食物”与“服务失败”）。"""
+    value = _LAST_VISION_ERROR.get()
+    _LAST_VISION_ERROR.set(None)
+    if value is not None and value[0] == operation:
+        return value[1]
+    return None
 
 RECOGNITION_FAILURE_MESSAGE = (
     "没能准确识别出照片里的食材或菜品，你可以直接告诉我手边有什么食材，我来帮你推荐～"
@@ -53,50 +67,12 @@ async def recognize_dish(
     *,
     on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
 ) -> DishRecognition | None:
-    """调用视觉模型识别。没有 Key、网络失败或无法解析时返回 None，页面使用固定话术。"""
-    if not settings.vision_api_key:
-        return None
-    try:
-        encoded = base64.b64encode(image_bytes).decode("ascii")
-        payload = {
-            "model": settings.vision_model,
-            "temperature": 0,
-            "messages": [{
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": RECOGNITION_PROMPT},
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": f"data:{mime_type};base64,{encoded}"},
-                    },
-                ],
-            }],
-        }
-        headers = {"Authorization": "Bearer " + settings.vision_api_key}
-        url = settings.vision_base_url.rstrip("/") + "/chat/completions"
-        shared_client = get_shared_http_client()
-        if shared_client is not None:
-            response = await shared_client.post(
-                url, json=payload, headers=headers, timeout=settings.vision_timeout_seconds
-            )
-        else:
-            async with httpx.AsyncClient(timeout=settings.vision_timeout_seconds) as client:
-                response = await client.post(url, json=payload, headers=headers)
-        if response.status_code >= 400:
-            return None
-        data = response.json()
-        if isinstance(data, dict):
-            usage = data.get("usage")
-            usage_dict = usage if isinstance(usage, dict) else None
-            metrics.record_llm_usage(settings.vision_model, usage_dict)
-            if on_usage is not None:
-                on_usage(settings.vision_model, usage_dict)
-        content = data["choices"][0]["message"]["content"]
-        if isinstance(content, list):
-            content = " ".join(str(part.get("text", "")) for part in content if isinstance(part, dict))
-        return DishRecognition.model_validate(_extract_json(content))
-    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
-        return None
+    """调用视觉模型识别菜品/食材；失败返回 None，并统一走重试/指标/错误分类。"""
+    result = await _vision_json(
+        RECOGNITION_PROMPT, image_bytes, mime_type, DishRecognition,
+        on_usage=on_usage, operation="recognize",
+    )
+    return result if isinstance(result, DishRecognition) else None
 
 
 MEAL_ESTIMATE_NOTICE = "没认出食物，请重拍或手动输入"
@@ -125,50 +101,12 @@ async def estimate_meal_from_image(
     *,
     on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
 ) -> MealEstimate | None:
-    """T-65 拍照记餐估算：没有 Key、网络失败或解析失败返回 None。"""
-    if not settings.vision_api_key:
-        return None
-    try:
-        encoded = base64.b64encode(image_bytes).decode("ascii")
-        payload = {
-            "model": settings.vision_model,
-            "temperature": 0,
-            "messages": [{
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": MEAL_ESTIMATE_PROMPT},
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": f"data:{mime_type};base64,{encoded}"},
-                    },
-                ],
-            }],
-        }
-        headers = {"Authorization": "Bearer " + settings.vision_api_key}
-        url = settings.vision_base_url.rstrip("/") + "/chat/completions"
-        shared_client = get_shared_http_client()
-        if shared_client is not None:
-            response = await shared_client.post(url, json=payload, headers=headers, timeout=settings.vision_timeout_seconds)
-        else:
-            async with httpx.AsyncClient(timeout=settings.vision_timeout_seconds) as client:
-                response = await client.post(url, json=payload, headers=headers)
-        if response.status_code >= 400:
-            return None
-        data = response.json()
-        if isinstance(data, dict):
-            usage = data.get("usage")
-            usage_dict = usage if isinstance(usage, dict) else None
-            metrics.record_llm_usage(settings.vision_model, usage_dict)
-            if on_usage is not None:
-                on_usage(settings.vision_model, usage_dict)
-        content = data["choices"][0]["message"]["content"]
-        if isinstance(content, list):
-            content = " ".join(
-                str(part.get("text", "")) for part in content if isinstance(part, dict)
-            )
-        return MealEstimate.model_validate(_extract_json(content))
-    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
-        return None
+    """T-65 拍照记餐估算：没有 Key、网络失败或解析失败返回 None；统一走重试/指标。"""
+    result = await _vision_json(
+        MEAL_ESTIMATE_PROMPT, image_bytes, mime_type, MealEstimate,
+        on_usage=on_usage, operation="meal_estimate",
+    )
+    return result if isinstance(result, MealEstimate) else None
 
 
 def recommend_from_image(
@@ -290,10 +228,20 @@ async def _vision_json(
     *,
     on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
     timeout: float | None = None,
+    operation: str = "vision",
 ) -> Any | None:
-    """把图片和结构化 Prompt 发给视觉模型，解析 JSON 成 model_cls；失败返回 None。"""
+    """把图片和结构化 Prompt 发给视觉模型；429/5xx/网络错误有限重试一次，记录结果指标。"""
+    started = time.monotonic()
+
+    def _record(outcome: str, cause: str = "") -> None:
+        metrics.record_vision(operation, outcome, (time.monotonic() - started) * 1000.0, failure_cause=cause)
+        if outcome != "ok":
+            _LAST_VISION_ERROR.set((operation, cause or outcome))
+
     if not settings.vision_api_key:
+        _record("not_configured", "missing_key")
         return None
+    _LAST_VISION_ERROR.set(None)
     timeout = settings.vision_timeout_seconds if timeout is None else timeout
     try:
         encoded = base64.b64encode(image_bytes).decode("ascii")
@@ -311,26 +259,53 @@ async def _vision_json(
         headers = {"Authorization": "Bearer " + settings.vision_api_key}
         url = settings.vision_base_url.rstrip("/") + "/chat/completions"
         shared_client = get_shared_http_client()
-        if shared_client is not None:
-            response = await shared_client.post(url, json=payload, headers=headers, timeout=timeout)
-        else:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                response = await client.post(url, json=payload, headers=headers)
-        if response.status_code >= 400:
+        response = None
+        last_error = ""
+        for attempt in range(2):
+            try:
+                if shared_client is not None:
+                    response = await shared_client.post(url, json=payload, headers=headers, timeout=timeout)
+                else:
+                    async with httpx.AsyncClient(timeout=timeout) as client:
+                        response = await client.post(url, json=payload, headers=headers)
+            except httpx.HTTPError as exc:
+                last_error = type(exc).__name__
+                if attempt == 0:
+                    await asyncio.sleep(0.1)
+                    continue
+                _record("upstream_error", last_error)
+                return None
+            if response.status_code in {408, 409, 425, 429, 500, 502, 503, 504} and attempt == 0:
+                await asyncio.sleep(0.1)
+                continue
+            break
+        if response is None:
+            _record("upstream_error", last_error or "no_response")
             return None
-        data = response.json()
-        if isinstance(data, dict):
-            usage = data.get("usage")
-            usage_dict = usage if isinstance(usage, dict) else None
-            metrics.record_llm_usage(settings.vision_model, usage_dict)
-            if on_usage is not None:
-                on_usage(settings.vision_model, usage_dict)
+        if response.status_code >= 400:
+            _record("upstream_error", f"http_{response.status_code}")
+            return None
+        try:
+            data = response.json()
+        except ValueError:
+            _record("parse_error", "bad_json")
+            return None
+        if not isinstance(data, dict):
+            _record("parse_error", "non_object")
+            return None
+        usage = data.get("usage")
+        usage_dict = usage if isinstance(usage, dict) else None
+        metrics.record_llm_usage(settings.vision_model, usage_dict)
+        if on_usage is not None:
+            on_usage(settings.vision_model, usage_dict)
         content = data["choices"][0]["message"]["content"]
         if isinstance(content, list):
             content = " ".join(str(part.get("text", "")) for part in content if isinstance(part, dict))
         obj = model_cls.model_validate(_extract_json(content))
+        _record("ok")
         return obj
-    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+        _record("parse_error", type(exc).__name__)
         return None
 
 
@@ -342,7 +317,7 @@ async def parse_nutrition_label(
 ) -> NutritionLabel | None:
     """营养表 OCR：模型只解析标签，折算由服务端按克数做。"""
     result = await _vision_json(
-        NUTRITION_LABEL_PROMPT, image_bytes, mime_type, NutritionLabel, on_usage=on_usage
+        NUTRITION_LABEL_PROMPT, image_bytes, mime_type, NutritionLabel, on_usage=on_usage, operation="ocr"
     )
     if not isinstance(result, NutritionLabel) or not result.is_label:
         return None
@@ -385,7 +360,7 @@ async def inspect_freshness(
     on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
 ) -> FreshnessResult | None:
     result = await _vision_json(
-        FRESHNESS_PROMPT, image_bytes, mime_type, FreshnessResult, on_usage=on_usage
+        FRESHNESS_PROMPT, image_bytes, mime_type, FreshnessResult, on_usage=on_usage, operation="freshness"
     )
     if not isinstance(result, FreshnessResult) or not result.is_food or not result.food_name.strip():
         return None

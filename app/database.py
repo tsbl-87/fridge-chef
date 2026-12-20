@@ -2,6 +2,7 @@
 
 import json
 import os
+import sqlite3
 import time
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -141,6 +142,7 @@ def init_db(target_engine: Engine | None = None) -> None:
         SQLModel.metadata.create_all(target)
         if target.dialect.name == "sqlite":
             _migrate_sqlite(target)
+            _rebuild_sqlite_user_autoincrement(target)
         ensure_alembic_version(target, allow_prior_stamp=target.dialect.name == "sqlite")
 
 
@@ -302,6 +304,74 @@ def _migrate_sqlite(target_engine: Engine) -> None:
             conn.exec_driver_sql(
                 "ALTER TABLE food_nutrition ADD COLUMN source VARCHAR DEFAULT '本地估算（课程演示近似值，非权威成分表）'"
             )
+
+
+def _rebuild_sqlite_user_autoincrement(target_engine: Engine) -> None:
+    """旧 SQLite 的 user 表没有 AUTOINCREMENT 时原地重建，防止删号后主键/旧令牌错配。
+
+    历史已删除的最大 id 无法从旧表得知，重建后把序列下限抬到 1000 万；已有账号 id 不变。
+    """
+    db_path = target_engine.url.database
+    if not db_path or db_path == ":memory:":
+        return
+    conn = sqlite3.connect(db_path, timeout=30, isolation_level=None)
+    try:
+        row = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='user'"
+        ).fetchone()
+        if not row or not row[0] or "AUTOINCREMENT" in row[0].upper():
+            return
+        from sqlalchemy import MetaData
+        from sqlalchemy.schema import CreateTable
+
+        from app.models import User
+
+        new_table = cast(Any, User).__table__.to_metadata(MetaData(), name="user__new")
+        create_sql = str(CreateTable(new_table).compile(dialect=target_engine.dialect))
+        old_cols = [item[1] for item in conn.execute("PRAGMA table_info(user)").fetchall()]
+        old_set = set(old_cols)
+        fallback_sql = {
+            "created_at": "CURRENT_TIMESTAMP",
+            "profile_direction": "'healthy'",
+            "token_version": "0",
+        }
+        target_cols: list[str] = []
+        select_exprs: list[str] = []
+        for column in new_table.columns:
+            name = column.name
+            quoted_name = '"' + name.replace('"', '""') + '"'
+            if name in old_set:
+                target_cols.append(quoted_name)
+                select_exprs.append(quoted_name)
+            elif not column.nullable and name in fallback_sql:
+                target_cols.append(quoted_name)
+                select_exprs.append(fallback_sql[name])
+        quoted_targets = ", ".join(target_cols)
+        quoted_selects = ", ".join(select_exprs)
+        conn.execute("PRAGMA foreign_keys=OFF")
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            conn.execute("DROP TABLE IF EXISTS user__new")
+            conn.execute(create_sql)
+            conn.execute(f"INSERT INTO user__new ({quoted_targets}) SELECT {quoted_selects} FROM user")
+            conn.execute("DROP TABLE user")
+            conn.execute("ALTER TABLE user__new RENAME TO user")
+            conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_user_username ON user (username)"
+            )
+            max_id = conn.execute("SELECT COALESCE(MAX(id),0) FROM user").fetchone()[0]
+            seq_floor = max(int(max_id), 10_000_000)
+            conn.execute("DELETE FROM sqlite_sequence WHERE name='user'")
+            conn.execute(
+                "INSERT INTO sqlite_sequence(name,seq) VALUES ('user',?)",
+                (seq_floor,),
+            )
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.close()
 
 
 def get_session() -> Generator[Session, None, None]:

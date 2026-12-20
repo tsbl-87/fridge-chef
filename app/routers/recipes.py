@@ -295,6 +295,10 @@ async def recognize_recipe_image(
                 usage=usage,
             )
     if recognition is None:
+        from app.services.vision import consume_vision_error
+
+        if consume_vision_error("recognize"):
+            raise HTTPException(status_code=502, detail="视觉识别服务暂时不可用，请稍后重试或直接输入食材。")
         return {
             "recognized": False,
             "message": RECOGNITION_FAILURE_MESSAGE,

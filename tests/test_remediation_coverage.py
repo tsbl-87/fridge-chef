@@ -306,6 +306,66 @@ def test_vision_json_branches_and_parse_guards(monkeypatch) -> None:
     assert default is not None and default.safe_to_eat is False
 
 
+def test_vision_retries_metrics_and_video_usage_recorded_when_later_fails(env, monkeypatch) -> None:
+    import anyio
+    from sqlmodel import select
+
+    from app.models import AIUsageRecord
+    from app.routers import vision as vision_router
+    from app.services.metrics import metrics, prometheus_text
+    from app.services.video_meal import VideoMealError
+    from app.services.vision import NutritionLabel, _vision_json
+
+    class _SeqClient:
+        def __init__(self):
+            self.calls = 0
+        async def post(self, *a, **k):
+            self.calls += 1
+            if self.calls == 1:
+                return SimpleNamespace(status_code=503, json=lambda: {})
+            return SimpleNamespace(status_code=200, json=lambda: {
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+                "choices": [{"message": {"content": '{"is_label":true,"food_name":"燕麦片","calories_kcal":100}'}}],
+            })
+
+    metrics.reset()
+    client = _SeqClient()
+    monkeypatch.setattr(vision_service.settings, "vision_api_key", "test-key")
+    monkeypatch.setattr(vision_service, "get_shared_http_client", lambda: client)
+    got = anyio.run(lambda: _vision_json("p", b"x", "image/jpeg", NutritionLabel, operation="ocr"))
+    assert got is not None and got.food_name == "燕麦片" and client.calls == 2
+    snap = metrics.snapshot()["vision"]
+    assert snap["calls"].get("ocr:ok") == 1
+    assert snap["avg_ms"] is not None
+    class _FailClient:
+        async def post(self, *a, **k):
+            return SimpleNamespace(status_code=503, json=lambda: {})
+    monkeypatch.setattr(vision_service, "get_shared_http_client", lambda: _FailClient())
+    assert anyio.run(lambda: _vision_json("p", b"x", "image/jpeg", NutritionLabel, operation="ocr")) is None
+    snap = metrics.snapshot()["vision"]
+    assert snap["failures"].get("ocr:http_503") == 1
+    assert "fridgechef_vision_calls_total" in prometheus_text(metrics.snapshot())
+    assert "fridgechef_vision_failures_total" in prometheus_text(metrics.snapshot())
+
+    client_obj, engine = env
+    headers, uid = _profile_user(client_obj, "逐帧记账")
+    async def fake_video(data: bytes, filename: str, *, on_usage=None):
+        assert on_usage is not None
+        on_usage("fake-vision", {"prompt_tokens": 3, "completion_tokens": 2})
+        raise VideoMealError("视频处理中途失败")
+    monkeypatch.setattr(vision_router, "process_video_meal", fake_video)
+    files = {"video": ("meal.mp4", b"\x00\x00\x00\x18ftypmp42 fake", "video/mp4")}
+    res = client_obj.post("/api/vision/video-meal", headers=headers, files=files, data={"meal_type": "lunch"})
+    assert res.status_code == 400
+    with Session(engine) as session:
+        rows = session.exec(
+            select(AIUsageRecord).where(
+                AIUsageRecord.user_id == uid, AIUsageRecord.operation == "vision_video_meal"
+            )
+        ).all()
+        assert len(rows) == 1 and rows[0].total_tokens == 5
+
+
 def test_tool_schema_validation_helpers_direct(monkeypatch, tmp_path) -> None:
     from app.services.tools import _validate_tool_arguments, _validate_tool_value
 

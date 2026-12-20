@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Generator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -176,3 +177,63 @@ def test_postgres_search_scene_pagination_and_rate_limit(pg_client) -> None:
     listed = client.get("/api/pantry/items", headers=headers)
     assert listed.status_code == 200
     assert json.loads(listed.text)[0]["name"] == "番茄"
+
+
+def test_postgres_old_0005_upgrade_preserves_data_and_requires_real_migration(monkeypatch) -> None:
+    """真实 PostgreSQL 旧库：init_db 必须 fail-fast，alembic 0005→0007 加列/表且旧数据不丢。"""
+    from sqlalchemy import inspect, text
+
+    engine = make_engine(PG_URL)
+    _drop_everything(engine)
+    monkeypatch.setenv("ALEMBIC_DATABASE_URL", PG_URL)
+    cfg = Config(str(ROOT / "alembic.ini"))
+    try:
+        command.upgrade(cfg, "0005_step_images")
+        now = datetime.now(UTC)
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    'INSERT INTO "user" (username,password_hash,created_at,profile_direction,token_version) '
+                    "VALUES (:name,'hash',:now,'healthy',0)"
+                ),
+                {"name": "pg_old_0005", "now": now},
+            )
+            uid = conn.execute(text('SELECT id FROM "user" WHERE username=:name'), {"name": "pg_old_0005"}).scalar_one()
+            conn.execute(
+                text(
+                    "INSERT INTO meal_log (user_id,dish_name,source,meal_type,servings,eaten_at,calories_kcal,protein_g) "
+                    "VALUES (:uid,'旧库餐','manual','lunch',1,:now,500,20)"
+                ),
+                {"uid": uid, "now": now},
+            )
+
+        # 不能仅靠 create_all/stamp 越过 0006/0007；必须提示执行真实迁移。
+        with pytest.raises(RuntimeError, match="alembic upgrade head"):
+            init_db(engine)
+
+        command.upgrade(cfg, "head")
+        insp = inspect(engine)
+        user_cols = {c["name"] for c in insp.get_columns("user")}
+        meal_cols = {c["name"] for c in insp.get_columns("meal_log")}
+        food_cols = {c["name"] for c in insp.get_columns("food_nutrition")}
+        assert {"chronic_tags", "training_days_per_week"} <= user_cols
+        assert {"risk_flags", "carbs_g", "sodium_mg", "purine_mg"} <= meal_cols
+        assert "source" in food_cols
+        assert {"food_nutrition", "exercise_log"} <= set(insp.get_table_names())
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT dish_name, calories_kcal FROM meal_log")).one() == ("旧库餐", 500)
+            version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+        from app.database import ALEMBIC_HEAD_REVISION
+
+        assert version == ALEMBIC_HEAD_REVISION
+        # 降级后旧数据仍保留、新列/新表移除；再升级可重复执行。
+        command.downgrade(cfg, "0005_step_images")
+        insp = inspect(engine)
+        assert "chronic_tags" not in {c["name"] for c in insp.get_columns("user")}
+        assert "food_nutrition" not in insp.get_table_names()
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT dish_name FROM meal_log")).one() == ("旧库餐",)
+        command.upgrade(cfg, "head")
+    finally:
+        _drop_everything(engine)
+        engine.dispose()

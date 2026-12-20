@@ -52,6 +52,8 @@ class Metrics:
         self._tool_errors = 0
         self._tool_duration_ms = 0.0
         self._tool_by_name: Counter[str] = Counter()
+        self._vision_calls: Counter[str] = Counter()
+        self._vision_failures: Counter[str] = Counter()
         self._feedback_helpful = 0
         self._feedback_unhelpful = 0
 
@@ -93,6 +95,15 @@ class Metrics:
             self._tool_duration_ms += max(0.0, float(duration_ms))
             if not ok:
                 self._tool_errors += 1
+
+    def record_vision(self, operation: str, outcome: str, duration_ms: float, *, failure_cause: str = "") -> None:
+        """视觉模型调用结果/失败原因/延迟（不含图片内容与用户数据）。"""
+        with self._lock:
+            op = operation or "vision"
+            self._last_vision = getattr(self, "_last_vision", 0.0) + max(0.0, float(duration_ms))
+            self._vision_calls[f"{op}:{outcome}"] += 1
+            if outcome not in {"ok"}:
+                self._vision_failures[f"{op}:{failure_cause or outcome}"] += 1
 
     @staticmethod
     def _percentile(values: list[float], percentile: float) -> float | None:
@@ -141,6 +152,15 @@ class Metrics:
                         round(self._tool_duration_ms / tool_calls, 1) if tool_calls else None
                     ),
                 },
+                "vision": {
+                    "calls": dict(self._vision_calls),
+                    "failures": dict(self._vision_failures),
+                    "latency_total_ms": round(getattr(self, "_last_vision", 0.0), 1),
+                    "avg_ms": (
+                        round(getattr(self, "_last_vision", 0.0) / sum(self._vision_calls.values()), 1)
+                        if self._vision_calls else None
+                    ),
+                },
                 "feedback": {
                     "helpful": self._feedback_helpful,
                     "unhelpful": self._feedback_unhelpful,
@@ -165,6 +185,9 @@ class Metrics:
             self._tool_errors = 0
             self._tool_duration_ms = 0.0
             self._tool_by_name.clear()
+            self._vision_calls.clear()
+            self._vision_failures.clear()
+            self._last_vision = 0.0
 
 
 def _label(value: Any) -> str:
@@ -278,6 +301,25 @@ def prometheus_text(snapshot: dict[str, Any]) -> str:
         [
             ('{sentiment="helpful"}', feedback.get("helpful", 0)),
             ('{sentiment="unhelpful"}', feedback.get("unhelpful", 0)),
+        ],
+    )
+    vision = snapshot.get("vision") or {}
+    family(
+        "fridgechef_vision_calls_total",
+        "Vision model calls by operation and outcome (process-local).",
+        "counter",
+        [
+            (f'{{operation="{_label(str(key).split(":", 1)[0])}",outcome="{_label(str(key).split(":", 1)[-1])}"}}', count)
+            for key, count in sorted((vision.get("calls") or {}).items())
+        ],
+    )
+    family(
+        "fridgechef_vision_failures_total",
+        "Vision failures by operation and failure cause.",
+        "counter",
+        [
+            (f'{{operation="{_label(str(key).split(":", 1)[0])}",cause="{_label(str(key).split(":", 1)[-1])}"}}', count)
+            for key, count in sorted((vision.get("failures") or {}).items())
         ],
     )
     family(

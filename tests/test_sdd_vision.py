@@ -294,3 +294,17 @@ def test_sdd_video_keyframe_extraction_dedupes_identical_frames(tmp_path) -> Non
     assert extraction["kept_count"] == 1  # 纯色视频多帧相同，只留 1 帧
     assert extraction["duplicates_removed"] == extraction["extracted_count"] - 1
     assert extraction["frames"] and extraction["frames"][0][:2] == b"\xff\xd8"
+
+
+def test_sdd_ocr_upstream_failure_is_502_not_not_food(client_ctx, monkeypatch) -> None:
+    client, _ = client_ctx
+    headers = _register(client, "OCR服务失败")
+
+    async def failed_parse(image_bytes: bytes, mime_type: str, *, on_usage=None):
+        vision_service._LAST_VISION_ERROR.set(("ocr", "http_503"))
+        return None
+
+    monkeypatch.setattr(vision_service, "parse_nutrition_label", failed_parse)
+    res = client.post("/api/vision/ocr", headers=headers, files=_picture())
+    assert res.status_code == 502
+    assert "视觉识别服务暂时不可用" in res.json()["detail"]

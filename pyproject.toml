@@ -28,3 +28,9 @@ warn_unused_configs = true
 # Pillow 的类型存根会间接拉入 numpy 存根（要求 py3.12 语法）；图片清洗是受控调用，不跟随其第三方存根。
 module = ["PIL.*"]
 follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+# 审计/出图工具可能给运行环境带入 rich → IPython → numpy 的可选类型存根；它们不属于应用依赖。
+module = ["rich.*"]
+follow_imports = "skip"
+ignore_errors = true

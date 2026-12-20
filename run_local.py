@@ -1,4 +1,4 @@
-"""FridgeChef 本地离线启动器：只监听本机回环地址并自动打开浏览器。"""
+"""FridgeChef 本地启动器：只监听本机回环地址并自动打开浏览器；联网与 AI 能力按 .env 配置。"""
 
 from __future__ import annotations
 

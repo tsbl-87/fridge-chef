@@ -54,6 +54,7 @@ jobs:
           python -m mypy
           for file in app/static/*.js; do node --check "$file"; done
           node --test tests/js/*.test.mjs
+          python scripts/secrets_check.py --out /tmp/fridgechef-secrets-scan.json
       - name: Unit, contract and golden evaluation tests with branch coverage
         run: |
           python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py
@@ -61,3 +62,18 @@ jobs:
           python scripts/check_coverage.py --min-statements 90 --min-branches 80
       - name: Start seeded server and run Playwright smoke
         run: python scripts/run_e2e.py
+
+  supply-chain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Audit locked dependencies and regenerate SBOM
+        run: |
+          python -m pip install pip-audit==2.10.1 cyclonedx-bom==9.0.2
+          python -m pip_audit -r requirements.lock --strict --progress-spinner off
+          python -m cyclonedx_py requirements requirements.lock --of JSON -o docs/sbom/requirements.cdx.json --output-reproducible --validate
+          git diff --exit-code docs/sbom/requirements.cdx.json

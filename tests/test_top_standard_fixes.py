@@ -335,3 +335,36 @@ def test_sdd_ws_origin_full_match_and_vision_unconfigured(ctx, monkeypatch) -> N
     Image.new("RGB", (64, 64), "white").save(buf, format="JPEG")
     res = client.post("/api/vision/ocr", headers=headers, files={"photo": ("a.jpg", buf.getvalue(), "image/jpeg")}, data={"serving_g": "100"})
     assert res.status_code == 503 and "尚未开启" in res.json()["detail"]
+
+
+def test_sdd_custom_recipe_save_requires_two_phase_confirmation(ctx) -> None:
+    _, engine = ctx
+    with Session(engine) as session:
+        user = _make_user(session, "确认保存")
+        draft = {
+            "title": "番茄蛋花汤",
+            "ingredients": [
+                {"name": "番茄", "amount": "1", "unit": "个"},
+                {"name": "鸡蛋", "amount": "2", "unit": "个"},
+            ],
+            "steps": ["番茄切块", "水开后下番茄", "淋入蛋液调味"],
+            "time_minutes": 15, "difficulty": "easy", "servings": 1,
+            "calories_kcal": 220, "protein_g": 14, "carbs_g": 12, "fat_g": 12,
+        }
+        first = execute_tool("save_custom_recipe", {"draft": draft}, current_user=user, session=session)
+        assert first.get("needs_confirmation") is True and first.get("saved") is False
+        assert first.get("confirmation_token")
+        assert session.exec(select(Recipe).where(Recipe.owner_id == user.id)).all() == []
+        token = first["confirmation_token"]
+        # token 不能跨用户或配不同草稿使用
+        other = _make_user(session, "冒用确认")
+        stolen = execute_tool("save_custom_recipe", {"draft": draft, "confirmation_token": token}, current_user=other, session=session)
+        assert "error" in stolen
+        changed = dict(draft, title="被偷换的汤")
+        wrong_payload = execute_tool("save_custom_recipe", {"draft": changed, "confirmation_token": token}, current_user=user, session=session)
+        assert "error" in wrong_payload
+        saved = execute_tool("save_custom_recipe", {"draft": draft, "confirmation_token": token}, current_user=user, session=session)
+        assert saved.get("saved") is True and saved.get("id")
+        reused = execute_tool("save_custom_recipe", {"draft": draft, "confirmation_token": token}, current_user=user, session=session)
+        assert "error" in reused
+        assert len(session.exec(select(Recipe).where(Recipe.owner_id == user.id)).all()) == 1
