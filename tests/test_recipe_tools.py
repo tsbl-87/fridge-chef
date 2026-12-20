@@ -6,6 +6,7 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
 from app.models import Recipe, User
+from app.services import ai_usage as ai_usage_service
 from app.services import tools
 from app.services.recipe_gen import RecipeDraft
 
@@ -61,7 +62,7 @@ def test_generate_save_and_list_recipe_tools(db, monkeypatch) -> None:
 
     monkeypatch.setattr(tools, "generate_recipe_draft", fake_generate)
     monkeypatch.setattr(tools, "search_recipe_references", lambda **_kw: [])
-    monkeypatch.setattr(tools, "enforce_ai_quota", no_quota)
+    monkeypatch.setattr(ai_usage_service, "enforce_ai_quota", no_quota)
     monkeypatch.setattr(tools, "record_ai_usage_async", no_usage)
 
     generated = tools.generate_recipe(

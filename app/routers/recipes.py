@@ -23,7 +23,7 @@ from app.schemas import (
     RecipeGenerateRequest,
     RecommendRequest,
 )
-from app.services.ai_usage import enforce_ai_quota, record_ai_usage_async
+from app.services.ai_usage import ai_quota_guard, record_ai_usage_async
 from app.services.cooking_companion import answer_cooking_question, build_cooking_guide
 from app.services.favorite_profile import build_favorite_profile
 from app.services.fitness import GOAL_LABELS
@@ -245,13 +245,13 @@ def recipe_filter_options(
 
 
 @router.post("/recognize", summary="用户主动发图后识别菜品 / 食材，并给出收藏优先的推荐")
+@ai_quota_guard
 async def recognize_recipe_image(
     payload: ImageRecognitionRequest,
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict:
     user_id = current_user.id or 0
-    await enforce_ai_quota(session.get_bind(), user_id)
     mime_type = payload.mime_type.strip().lower()
     if mime_type not in {"image/jpeg", "image/jpg", "image/png", "image/webp"}:
         raise HTTPException(status_code=415, detail="只支持 JPG、PNG 或 WebP 图片。")
@@ -354,13 +354,13 @@ def recommend(
 
 
 @router.post("/generate", response_model=RecipeDraft, summary="制定菜谱（草稿，不写库）")
+@ai_quota_guard
 async def generate_recipe(
     payload: RecipeGenerateRequest,
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> RecipeDraft:
     user_id = current_user.id or 0
-    await enforce_ai_quota(session.get_bind(), user_id)
     cleaned = [
         str(name).strip()
         for name in [*payload.ingredients, *payload.extra_ingredients]

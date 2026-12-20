@@ -13,6 +13,8 @@ from sqlmodel import Session, col, select
 from app.database import get_session
 from app.deps import get_current_user
 from app.models import (
+    AIQuotaLock,
+    AIQuotaReservation,
     AIUsageRecord,
     AuditEvent,
     ChatMessage,
@@ -159,6 +161,8 @@ def delete_my_account(
         WeightLog,
         RecipeRating,
         AIUsageRecord,
+        AIQuotaReservation,
+        AIQuotaLock,
         RefreshToken,
         AuditEvent,
     ):

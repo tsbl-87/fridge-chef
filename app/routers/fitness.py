@@ -22,7 +22,7 @@ from app.schemas import (
     WeightLogOut,
     WeightPoint,
 )
-from app.services.ai_usage import enforce_ai_quota, record_ai_usage_async
+from app.services.ai_usage import ai_quota_guard, record_ai_usage_async
 from app.services.fitness import targets_for_user
 from app.services.fitness_plan import (
     FitnessPlanError,
@@ -130,13 +130,13 @@ def log_meal(
 
 
 @router.post("/meals/estimate", summary="拍照记餐：上传餐盘图 → AI 估算草稿（不写库）")
+@ai_quota_guard
 async def estimate_meal(
     photo: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict:
     user_id = current_user.id or 0
-    await enforce_ai_quota(session.get_bind(), user_id)
     mime_type = (photo.content_type or "").strip().lower()
     if mime_type == "image/jpg":
         mime_type = "image/jpeg"

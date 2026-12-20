@@ -28,7 +28,7 @@ from app.schemas import MealLogCreate, PantryItemCreate
 from app.services import fitness as fitness_service
 from app.services import food_data as food_data_service
 from app.services import web as web_service
-from app.services.ai_usage import enforce_ai_quota, record_ai_usage_async
+from app.services.ai_usage import ai_quota_guard, record_ai_usage_async
 from app.services.exercise_engine import GOAL_LABELS as EXERCISE_GOAL_LABELS
 from app.services.exercise_engine import SCENE_LABELS as EXERCISE_SCENE_LABELS
 from app.services.exercise_engine import (
@@ -221,6 +221,7 @@ def get_recipe(*, current_user: User, session: Session, recipe_id: int) -> dict[
     return _recipe_detail(recipe)
 
 
+@ai_quota_guard
 async def _generate_recipe_async(
     *,
     current_user: User,
@@ -243,7 +244,6 @@ async def _generate_recipe_async(
     if goal is not None and goal not in fitness_service.GOAL_LABELS:
         raise ToolError(f"未知目标：{goal}")
     user_id = current_user.id or 0
-    await enforce_ai_quota(session.get_bind(), user_id)
     chosen_goal = goal or current_user.goal
     goal_label = (
         fitness_service.GOAL_LABELS.get(chosen_goal, chosen_goal) if chosen_goal else None

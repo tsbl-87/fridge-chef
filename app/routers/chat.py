@@ -16,7 +16,7 @@ from app.deps import get_current_user
 from app.models import ChatMessage, User
 from app.schemas import ChatRequest
 from app.services.agent import run_agent
-from app.services.ai_usage import enforce_ai_quota
+from app.services.ai_usage import enforce_ai_quota, release_ai_reservation_async
 from app.services.home_suggestions import build_home_suggestions
 
 logger = logging.getLogger(__name__)
@@ -96,7 +96,8 @@ async def chat(
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
     user_id = current_user.id or 0
-    await enforce_ai_quota(session.get_bind(), user_id)
+    quota = await enforce_ai_quota(session.get_bind(), user_id)
+    reservation_id = quota.get("reservation_id") if isinstance(quota, dict) else None
     user_snapshot = current_user.model_copy(deep=True)
     message = payload.message
 
@@ -192,5 +193,7 @@ async def chat(
                     pass
             yield _sse({"type": "error", "message": "聊天服务暂时不可用，请稍后再试"})
             yield "data: [DONE]\n\n"
+        finally:
+            await release_ai_reservation_async(bind, reservation_id)
 
     return StreamingResponse(event_stream(), media_type="text/event-stream", headers=SSE_HEADERS)

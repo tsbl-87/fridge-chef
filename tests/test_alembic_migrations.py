@@ -53,7 +53,8 @@ def test_single_head_and_baseline_chain() -> None:
     head = script.get_revision(ALEMBIC_HEAD_REVISION)
     assert baseline.down_revision is None
     assert script.get_revision("0002_audit_event").down_revision == ALEMBIC_BASELINE_REVISION
-    assert head.down_revision == "0002_audit_event"
+    assert script.get_revision("0003_adaptive_tdee").down_revision == "0002_audit_event"
+    assert head.down_revision == "0003_adaptive_tdee"
     revisions = [revision.revision for revision in script.walk_revisions("base", "heads")]
     assert revisions[-1] == ALEMBIC_BASELINE_REVISION
     assert ALEMBIC_HEAD_REVISION in revisions
@@ -75,6 +76,7 @@ def test_upgrade_head_matches_init_db_and_downgrade_roundtrip(alembic_url, tmp_p
     names = set(inspect(upgraded).get_table_names())
     assert "user" not in names and "recipe" not in names and "refresh_token" not in names
     assert "audit_event" not in names
+    assert "ai_quota_reservation" not in names and "ai_quota_lock" not in names
     command.upgrade(cfg, "head")
     assert "user" in set(inspect(upgraded).get_table_names())
 
@@ -117,7 +119,10 @@ def test_init_db_stamps_baseline_and_never_overwrites_existing_version(tmp_path,
         )
 
 
-@pytest.mark.parametrize("pre_revision", ["0001_baseline", "0002_audit_event", "versionless"])
+@pytest.mark.parametrize(
+    "pre_revision",
+    ["0001_baseline", "0002_audit_event", "versionless"],
+)
 def test_init_db_upgrades_old_sqlite_tdee_confidence(
     tmp_path, monkeypatch, pre_revision
 ) -> None:
@@ -150,6 +155,23 @@ def test_init_db_upgrades_old_sqlite_tdee_confidence(
     old_engine.dispose()
 
 
+def test_init_db_upgrades_0003_with_quota_tables(tmp_path, monkeypatch) -> None:
+    url = "sqlite:///" + (tmp_path / "old-quota.db").as_posix()
+    monkeypatch.setenv("ALEMBIC_DATABASE_URL", url)
+    command.upgrade(_config(), "0003_adaptive_tdee")
+    engine = make_engine(url)
+    tables = set(inspect(engine).get_table_names())
+    assert "ai_quota_reservation" not in tables and "ai_quota_lock" not in tables
+    init_db(engine)
+    tables = set(inspect(engine).get_table_names())
+    assert "ai_quota_reservation" in tables and "ai_quota_lock" in tables
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
+            ALEMBIC_HEAD_REVISION
+        )
+    engine.dispose()
+
+
 def test_offline_sql_generation_contains_create_table(alembic_url) -> None:
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
@@ -159,6 +181,8 @@ def test_offline_sql_generation_contains_create_table(alembic_url) -> None:
     assert "CREATE TABLE refresh_token" in sql
     assert "CREATE TABLE rate_limit_bucket" in sql
     assert "CREATE TABLE audit_event" in sql
+    assert "CREATE TABLE ai_quota_reservation" in sql
+    assert "CREATE TABLE ai_quota_lock" in sql
     assert "alembic_version" in sql
 
 
@@ -168,6 +192,6 @@ def test_model_metadata_drives_autogenerate() -> None:
         "user", "pantry_item", "recipe", "favorite", "shopping_item", "reminder",
         "cook_history", "chat_message", "meal_log", "weight_log", "recipe_rating",
         "revoked_token", "refresh_token", "rate_limit_bucket", "ai_usage_record",
-        "audit_event",
+        "audit_event", "ai_quota_reservation", "ai_quota_lock",
     }
     assert set(SQLModel.metadata.tables) == expected

@@ -17,7 +17,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 from app.config import settings
 from app.database import get_session
 from app.main import app
-from app.models import AIUsageRecord
+from app.models import AIQuotaReservation, AIUsageRecord
 from app.routers import recipes as recipes_router
 from app.services import agent as agent_module
 from app.services.ai_usage import (
@@ -330,6 +330,7 @@ def test_chat_records_usage_into_ledger(ctx, monkeypatch) -> None:
     assert '"type": "final"' in response.text
     with Session(engine) as session:
         rows = session.exec(select(AIUsageRecord)).all()
+        assert session.exec(select(AIQuotaReservation)).all() == []
     assert len(rows) == 1
     row = rows[0]
     assert row.user_id == user_id
@@ -372,6 +373,7 @@ def test_recipe_generate_and_vision_record_usage(ctx, monkeypatch) -> None:
 
     with Session(engine) as session:
         rows = session.exec(select(AIUsageRecord).order_by(AIUsageRecord.id)).all()
+        assert session.exec(select(AIQuotaReservation)).all() == []
     assert [(row.operation, row.total_tokens) for row in rows] == [
         ("recipe_generate", 50),
         ("vision", 20),

@@ -239,6 +239,27 @@ class AIUsageRecord(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow, index=True)
 
 
+class AIQuotaReservation(SQLModel, table=True):
+    """进行中的 AI 请求预留的 token 额度；完成后立刻释放，崩溃时按 expires_at 过期。"""
+
+    __tablename__ = "ai_quota_reservation"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    tokens: int = 0
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+    expires_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class AIQuotaLock(SQLModel, table=True):
+    """按用户串行化「查预算 → 写预留」的事务，防止并发请求同时通过检查。"""
+
+    __tablename__ = "ai_quota_lock"
+
+    user_id: int = Field(primary_key=True)
+    touched_at: datetime = Field(default_factory=utcnow)
+
+
 class AuditEvent(SQLModel, table=True):
     """安全审计事件（登录/刷新/登出/改名/隐私权利等）。只存行为元数据，不存密码或 token。"""
 

@@ -11,17 +11,20 @@ from __future__ import annotations
 import json
 import logging
 import math
+import time
+from collections.abc import Callable, Coroutine
 from datetime import UTC, datetime, timedelta
-from functools import partial
-from typing import Any
+from functools import partial, wraps
+from typing import Any, ParamSpec, TypeVar, cast
 
 import anyio
 from fastapi import HTTPException
-from sqlalchemy import func
-from sqlmodel import Session, select
+from sqlalchemy import delete, func, update
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, col, select
 
 from app.config import settings
-from app.models import AIUsageRecord, utcnow
+from app.models import AIQuotaLock, AIQuotaReservation, AIUsageRecord, utcnow
 from app.services.metrics import extract_usage_tokens
 
 logger = logging.getLogger(__name__)
@@ -373,14 +376,168 @@ def enforce_ai_token_budget(
     return summary
 
 
+def _sum_reserved(
+    session: Session, user_id: int, since: datetime, now: datetime
+) -> int:
+    value = session.exec(
+        select(func.coalesce(func.sum(AIQuotaReservation.tokens), 0)).where(
+            AIQuotaReservation.user_id == user_id,
+            AIQuotaReservation.created_at >= since,
+            AIQuotaReservation.expires_at > now,
+        )
+    ).one()
+    return int(value or 0)
+
+
+def _budget_exhausted_error(label: str, resets_at: str, now: datetime) -> HTTPException:
+    reset_at = datetime.fromisoformat(resets_at)
+    return HTTPException(
+        status_code=429,
+        detail=f"{label} AI token 额度已被进行中的请求预占，请稍后再试。",
+        headers={"Retry-After": str(max(1, math.ceil((reset_at - now).total_seconds())))},
+    )
+
+
+def reserve_ai_token_budget(
+    engine: Any, user_id: int, *, now: datetime | None = None
+) -> dict[str, Any]:
+    """原子地「检查预算 + 预留额度」：并发请求不会同时看见同一份剩余额度。
+
+    通过每用户 `ai_quota_lock` 行的 UPDATE（SQLite 写锁 / PG 行锁）串行化；
+    预留租约正常结束时由调用方释放，崩溃时由 TTL 过期自动失效。
+    """
+    current = _as_utc(now)
+    requested = max(0, int(settings.ai_request_token_reserve))
+    if requested <= 0:
+        with Session(engine) as session:
+            return enforce_ai_token_budget(session, user_id, now=current)
+
+    last_lock_error = False
+    for _ in range(5):
+        with Session(engine) as session:
+            try:
+                touched = session.execute(
+                    update(AIQuotaLock)
+                    .where(col(AIQuotaLock.user_id) == user_id)
+                    .values(touched_at=current)
+                )
+                if getattr(touched, "rowcount", 0) == 0:
+                    session.add(AIQuotaLock(user_id=user_id, touched_at=current))
+                    try:
+                        session.flush()
+                    except IntegrityError:
+                        # 另一个请求刚创建锁行；回滚后重试，下一轮会 UPDATE 到它。
+                        session.rollback()
+                        last_lock_error = True
+                        time.sleep(0.01)
+                        continue
+
+                summary = enforce_ai_token_budget(session, user_id, now=current)
+                session.exec(
+                    delete(AIQuotaReservation).where(
+                        col(AIQuotaReservation.user_id) == user_id,
+                        col(AIQuotaReservation.expires_at) <= current,
+                    )
+                )
+                session.flush()
+                day_start = current.replace(hour=0, minute=0, second=0, microsecond=0)
+                month_start = day_start.replace(day=1)
+                reserved_day = _sum_reserved(session, user_id, day_start, current)
+                reserved_month = _sum_reserved(session, user_id, month_start, current)
+                daily = summary["daily"]
+                monthly = summary["monthly"]
+                limits: list[int] = [requested]
+                if daily["limit_tokens"] > 0:
+                    remaining_day = daily["limit_tokens"] - daily["used_tokens"] - reserved_day
+                    if remaining_day <= 0:
+                        raise _budget_exhausted_error("今日", daily["resets_at"], current)
+                    limits.append(remaining_day)
+                if monthly["limit_tokens"] > 0:
+                    remaining_month = (
+                        monthly["limit_tokens"] - monthly["used_tokens"] - reserved_month
+                    )
+                    if remaining_month <= 0:
+                        raise _budget_exhausted_error("本月", monthly["resets_at"], current)
+                    limits.append(remaining_month)
+                tokens = min(limits)
+                expires_at = current + timedelta(
+                    seconds=max(1, int(settings.ai_reservation_ttl_seconds))
+                )
+                reservation = AIQuotaReservation(
+                    user_id=user_id,
+                    tokens=tokens,
+                    created_at=current,
+                    expires_at=expires_at,
+                )
+                session.add(reservation)
+                session.commit()
+                summary["reservation_id"] = reservation.id
+                summary["reserved_tokens"] = tokens
+                return summary
+            except HTTPException:
+                session.rollback()
+                raise
+            except IntegrityError:
+                session.rollback()
+                last_lock_error = True
+                time.sleep(0.01)
+    if last_lock_error:
+        raise HTTPException(status_code=429, detail="AI 额度正在被其他请求占用，请稍后再试。")
+    raise HTTPException(status_code=503, detail="AI 额度预留暂时不可用，请稍后再试。")
+
+
+def release_ai_reservation(engine: Any, reservation_id: int | None) -> None:
+    if not reservation_id:
+        return
+    with Session(engine) as session:
+        session.exec(delete(AIQuotaReservation).where(col(AIQuotaReservation.id) == reservation_id))
+        session.commit()
+
+
+async def release_ai_reservation_async(engine: Any, reservation_id: int | None) -> None:
+    """释放预留（在 finally 中调用；失败只记日志，租约仍会按 TTL 过期）。"""
+    if not reservation_id:
+        return
+    try:
+        await anyio.to_thread.run_sync(partial(release_ai_reservation, engine, reservation_id))
+    except Exception:  # noqa: BLE001
+        logger.exception("释放 AI token 预留失败 reservation=%s", reservation_id)
+
+
 async def enforce_ai_quota(engine: Any, user_id: int) -> dict[str, Any]:
-    """异步路由入口：请求次数限流（共享后端）+ token 预算检查，都在工作线程完成。"""
+    """异步路由入口：请求次数限流 + 原子 token 预算检查与预留。"""
     from app.services.rate_limit import enforce_ai_limits_async
 
     await enforce_ai_limits_async(user_id)
+    return await anyio.to_thread.run_sync(
+        partial(reserve_ai_token_budget, engine, user_id)
+    )
 
-    def _check() -> dict[str, Any]:
-        with Session(engine) as session:
-            return enforce_ai_token_budget(session, user_id)
 
-    return await anyio.to_thread.run_sync(_check)
+P = ParamSpec("P")
+R = TypeVar("R")
+
+
+def ai_quota_guard(
+    func: Callable[P, Coroutine[Any, Any, R]],
+) -> Callable[P, Coroutine[Any, Any, R]]:
+    """给非流式异步端点加「原子预留 → 执行 → finally 释放」。
+
+    端点必须通过关键字收到 current_user 与 session（FastAPI 与工具层都如此）。
+    """
+
+    @wraps(func)
+    async def wrapped(*args: P.args, **kwargs: P.kwargs) -> R:
+        values = cast(dict[str, Any], kwargs)
+        current_user = values.get("current_user")
+        session = values.get("session")
+        if current_user is None or session is None:
+            raise RuntimeError("ai_quota_guard 需要 current_user 与 session 关键字参数")
+        summary = await enforce_ai_quota(session.get_bind(), current_user.id or 0)
+        reservation_id = summary.get("reservation_id") if isinstance(summary, dict) else None
+        try:
+            return await func(*args, **kwargs)
+        finally:
+            await release_ai_reservation_async(session.get_bind(), reservation_id)
+
+    return wrapped

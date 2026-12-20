@@ -88,6 +88,10 @@ class Settings(BaseSettings):
     # 每用户 AI token 预算（prompt + completion，按 UTC 自然日/月）；0 表示不限
     ai_daily_token_limit: int = 500_000
     ai_monthly_token_limit: int = 5_000_000
+    # 每次 AI 请求先预留的 token 上限（不足则只预留剩余额度；0 = 关闭预留）
+    ai_request_token_reserve: int = 8_000
+    # 预留租约：正常完成时 finally 立即释放；进程崩溃后最多占用这么久
+    ai_reservation_ttl_seconds: int = 600
     # 可选 token 计价（人民币 / 每百万 token）；默认 0 = 未配价（只报 token 数，估值为 0）
     # 只做粗估：prompt_tokens（含缓存命中）都按输入价；不是账单金额。
     ai_input_price_per_million_cny: float = 0.0

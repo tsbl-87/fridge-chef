@@ -16,8 +16,8 @@ from app.config import settings
 
 # 与 migrations/versions/ 下的 revision 对应。
 ALEMBIC_BASELINE_REVISION = "0001_baseline"
-ALEMBIC_HEAD_REVISION = "0003_adaptive_tdee"
-ALEMBIC_PRIOR_REVISIONS = {ALEMBIC_BASELINE_REVISION, "0002_audit_event"}
+ALEMBIC_HEAD_REVISION = "0004_ai_quota_reservation"
+ALEMBIC_PRIOR_REVISIONS = {ALEMBIC_BASELINE_REVISION, "0002_audit_event", "0003_adaptive_tdee"}
 
 
 def normalize_database_url(url: str) -> str:
