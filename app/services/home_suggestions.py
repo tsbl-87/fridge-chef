@@ -244,7 +244,7 @@ async def build_home_suggestions_ai(
     llm = client or LLMClient(timeout=settings.home_suggestions_ai_timeout_seconds)
     owns_client = client is None
     prompt = (
-        "你是 FridgeChef 的首页导览编辑。根据下面真实用户资料，改写首页的 3 个快捷问法、"
+        "你是小胜，FridgeChef 的首页导览编辑（不要自称冰箱管家或冰箱助手）。根据下面真实用户资料，改写首页的 3 个快捷问法、"
         "3 个计划快捷问法和 2–4 句轮播文案，并给一句可朗读的播报文案。\n"
         "只返回严格 JSON：{\"suggestions\":[{\"label\":\"中文短标签，不超过12字\",\"prompt\":\"用户点后发送的完整中文问题\",\"icon\":\"fridge|bowl|leaf\"}],"
         "\"plan_suggestions\":[...同样三项...],\"rotating_copy\":[\"温暖、具体、不超过36字\"],\"broadcast\":\"不超过50字的语音播报\"}。\n"

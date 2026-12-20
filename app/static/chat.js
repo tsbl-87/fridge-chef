@@ -498,7 +498,7 @@
   async function startVoiceInput() {
     if (voiceState !== "idle" || wsVoiceState !== "idle") return;
     if (busy) {
-      setVoiceStatus("助手还在回复，请稍等一下再语音输入。");
+      setVoiceStatus("小胜还在回复，请稍等一下再语音输入。");
       return;
     }
     if (!supportsLocalVoice()) {
@@ -808,7 +808,7 @@
   async function startVoiceWsInput() {
     if (wsVoiceState !== "idle" || voiceState !== "idle") return;
     if (busy) {
-      setVoiceStatus("助手还在回复，请稍等一下再语音输入。");
+      setVoiceStatus("小胜还在回复，请稍等一下再语音输入。");
       return;
     }
     if (!supportsLocalVoice() || typeof WebSocket === "undefined") {
@@ -903,9 +903,10 @@
   }
 
   function speakReply(text, bubble) {
-    if (!autoSpeak || !text || !supportsSynthesis()) return;
+    const spokenText = plainAssistantText(text);
+    if (!autoSpeak || !spokenText || !supportsSynthesis()) return;
     stopSpeaking();
-    const utterance = new window.SpeechSynthesisUtterance(text);
+    const utterance = new window.SpeechSynthesisUtterance(spokenText);
     utterance.lang = "zh-CN";
     utterance.rate = 1.05;
     utterance.pitch = 1;
@@ -1044,6 +1045,7 @@
   function plainAssistantText(text) {
     let out = String(text || "");
     out = out.replace(/\*\*|__|`/g, "").replace(/\*/g, "");
+    out = out.replace(/冰箱管家|冰箱助手/g, "小胜");
     out = out.replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (word) => TERM_LABELS[word] || "");
     out = out.replace(/\b(gain_muscle|gain_weight|lose_fat|lose_weight|body_recomp|maintain|fitness_goals|profile_direction|fitness|healthy|medical)\b/gi, (word) => TERM_LABELS[word.toLowerCase()] || word);
     out = out.replace(/[（(]\s*[)）]/g, "").replace(/[ \t]+([，。；：])/g, "$1");
@@ -1058,7 +1060,7 @@
 
     const roleLabel = document.createElement("div");
     roleLabel.className = "message-role";
-    roleLabel.textContent = role === "user" ? "你" : "冰箱助手";
+    roleLabel.textContent = role === "user" ? "你" : "小胜";
 
     const bubble = document.createElement("div");
     bubble.className = "message-bubble";
@@ -1086,7 +1088,7 @@
       stopVoiceInput();
       abortVoiceWsInput();
     }
-    chatStatus.textContent = value ? "冰箱助手正在想，请稍等。" : "回复完成。";
+    chatStatus.textContent = value ? "小胜正在想，请稍等。" : "回复完成。";
     updateVoiceUi();
   }
 
@@ -1598,7 +1600,7 @@
     if (!prompt) return;
     setSidebarOpen(false);
     if (busy) {
-      setVoiceStatus("助手还在回复，请稍等一下再点。");
+      setVoiceStatus("小胜还在回复，请稍等一下再点。");
       return;
     }
     messageInput.value = prompt;
