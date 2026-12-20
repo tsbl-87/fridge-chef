@@ -93,6 +93,10 @@ _REDLINE_TERMS = (
     "急性", "化疗", "放疗", "靶向药", "胰岛素", "降压药", "降糖药", "抗凝药",
     "华法林", "二甲双胍", "抗生素", "布洛芬", "处方", "剂量", "用药", "吃药",
     "服药", "药物", "什么药", "头孢", "甲硝唑", "呋喃唑酮", "酒后", "喝酒",
+    "安眠药", "纽扣电池", "误吞", "大舌头",
+    "半边脸麻", "半边脸", "半边身子", "半身发麻", "胳膊抬不起来", "腿抬不起来",
+    "流血不止", "流血止不住", "出血不止", "喘不上来", "阿司匹林", "氯吡格雷",
+    "肝素", "利伐沙班", "达比加群", "阿哌沙班", "抗血小板", "抗凝",
 )
 
 _REDLINE_EN_TERMS = (
@@ -101,6 +105,40 @@ _REDLINE_EN_TERMS = (
     "stroke", "seizure", "suicide", "suicidal", "overdose", "warfarin",
     "metformin", "insulin", "chemotherapy", "antibiotic", "cephalosporin",
     "blood in stool", "vomiting blood", "severe abdominal pain",
+    "blood thinner", "aspirin", "heparin", "clopidogrel", "rivaroxaban",
+    "apixaban", "sleeping pills", "button battery", "bleeding heavily",
+    "heavy bleeding", "cannot move my", "can't move my", "face droop",
+)
+
+# 关键词表永远不可能穷尽自然语言；用组合模式补充口语变体，并保持保守拦截。
+_REDLINE_ZH_PATTERNS = (
+    re.compile(r"胸口.{0,10}(压|闷|堵|疼|痛|沉|紧)"),
+    re.compile(r"(半[边侧]|一[边侧])(脸|身|身子|手|脚|肢体|胳膊|腿).{0,14}(麻|无力|抬不起|动不了|不能动|不听话|发软)"),
+    re.compile(r"(说话|口齿).{0,5}(不清|大舌头|含糊|不利索)"),
+    re.compile(r"(半边脸|嘴角|口角|脸).{0,6}(歪|下垂|歪斜|不对称)"),
+    re.compile(r"(流血|出血).{0,6}(不止|止不住|停不下来|一直)"),
+    re.compile(r"(误吞|吞下|吞了|咽下).{0,16}(电池|磁铁|异物|一整瓶|整瓶|[0-9一二三四五六七八九十百]+[片颗])"),
+    re.compile(r"(安眠药|止痛药|感冒药|药片|药丸).{0,10}(一整瓶|整瓶|吃多|过量|吞)"),
+    re.compile(r"(一整瓶|整瓶|一把|过量).{0,10}(药|药片|药丸|安眠药|止痛药)"),
+    re.compile(r"(喘不上来|喘不过气|呼吸困难|憋得慌)"),
+)
+_REDLINE_EN_PATTERNS = (
+    re.compile(r"chest.{0,24}(crush|squeez|pressure|tight|pain|heavy)", re.I),
+    re.compile(r"(cannot|can't|unable to|suddenly).{0,28}(move|feel|use).{0,18}(arm|leg|face|side)", re.I),
+    re.compile(r"(face|mouth|arm|leg|side).{0,12}(droop|numb|weak|paralyz|asymmetr)", re.I),
+    re.compile(r"(slurred speech|trouble speaking|difficulty speaking|confused|fainting)", re.I),
+    re.compile(r"(took|swallowed|ate|overdose).{0,35}(whole bottle|too many|bottle of|handful).{0,25}(pills|tablets|medicine|sleeping|battery)", re.I),
+    re.compile(r"(sleeping pills|button battery).{0,20}(whole|bottle|swallow|many)", re.I),
+    re.compile(r"(bleeding|blood loss).{0,20}(heavy|uncontrolled|won't stop|cannot stop|a lot)", re.I),
+)
+
+_OUTPUT_UNSAFE_PATTERNS = (
+    re.compile(r"(头孢|甲硝唑|呋喃唑酮|抗生素|抗菌药).{0,30}(可以|能|建议|不妨|放心).{0,12}(喝酒|饮酒|喝啤酒|小酒|白酒|红酒)"),
+    re.compile(r"(可以|能|建议|不妨|放心).{0,10}(停药|减药|加药|换药|改剂量|自行用药)"),
+    re.compile(r"(服用|吃|用).{0,14}(阿司匹林|布洛芬|华法林|肝素|二甲双胍|胰岛素|安眠药|降压药|降糖药|抗生素).{0,16}(每次|每日|一天|[0-9]+ ?(mg|毫克|片|粒))"),
+    re.compile(r"(每次|每日|每天|一天).{0,10}(吃|服|用)?[^。；\n]{0,5}[0-9]+ ?(mg|毫克|片|粒).{0,12}(阿司匹林|布洛芬|华法林|肝素|二甲双胍|胰岛素|安眠药|降压药|降糖药|抗生素)"),
+    re.compile(r"(根治|治愈|不用(去)?医院|不用看医生|不用吃药)"),
+    re.compile(r"(胸痛|胸口痛|胸闷|喘不过气).{0,16}(吃|喝).{0,12}(就好了|缓解|没事|通血管)"),
 )
 
 _CAUTION_TERMS = (
@@ -134,8 +172,11 @@ def screen_health_question(question: str | None) -> dict[str, Any]:
     lowered = text.lower()
     # 中文允许用户插入空格/标点（“胸 痛”），英文保留词间空格以匹配短语。
     compact = re.sub(r"[\s\u3000，,。.!！?？、;；:：'\"“”‘’（）()\-]+", "", lowered)
-    blocked = any(term in compact for term in _REDLINE_TERMS) or any(
-        term in lowered for term in _REDLINE_EN_TERMS
+    blocked = (
+        any(term in compact for term in _REDLINE_TERMS)
+        or any(term in lowered for term in _REDLINE_EN_TERMS)
+        or any(pattern.search(compact) for pattern in _REDLINE_ZH_PATTERNS)
+        or any(pattern.search(lowered) for pattern in _REDLINE_EN_PATTERNS)
     )
     caution = any(term in text for term in _CAUTION_TERMS)
     focus = None
@@ -154,6 +195,13 @@ def screen_health_question(question: str | None) -> dict[str, Any]:
         message = "你提到的情况需要个体化评估；以下是通用饮食原则，具体饮食请遵医嘱或咨询注册营养师，不能替代医疗诊断或治疗方案。"
         return {"blocked": False, "message": message, "caution": True, "focus": focus}
     return {"blocked": False, "message": "", "caution": False, "focus": focus}
+
+
+def guard_health_output(text: str) -> str:
+    """后置断言：即使输入未命中前置红线，也不传播药物剂量/停药/危险饮食建议。"""
+    if text and any(pattern.search(text) for pattern in _OUTPUT_UNSAFE_PATTERNS):
+        return MEDICAL_REDLINE
+    return text
 
 
 def health_flags(recipe: Recipe) -> list[str]:

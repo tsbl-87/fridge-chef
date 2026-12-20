@@ -411,7 +411,7 @@
     "保存为这一餐": "Save as this meal",
     "餐盘照片记一餐": "Log a meal from a plate photo",
     "拍一张，先估算再入账": "Take a photo, estimate first, then log",
-    "识别菜名、份量与营养，营养值标注 AI 估算 ±20%；保存前可核对/修改菜名、餐次、份量和营养值。": "Dish name, portion, and nutrients are recognized. Nutrition values are AI estimates (±20%); review or edit the dish name, meal, servings, and nutrients before saving.",
+    "识别菜名、份量与营养，营养值为 AI 粗估（误差未校准，仅供参考）；保存前请核对/修改菜名、餐次、份量和营养值。": "Dish name, portion, and nutrients are recognized. Nutrition values are uncalibrated AI estimates (for reference only); review or edit the dish name, meal, servings, and nutrients before saving.",
     "餐盘照片（JPG / PNG / WebP，≤10MB）": "Plate photo (JPG / PNG / WebP, up to 10 MB)",
     "识别并估算": "Recognize and estimate",
     "热量（kcal）": "Calories (kcal)",

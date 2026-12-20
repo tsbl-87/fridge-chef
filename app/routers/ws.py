@@ -212,8 +212,15 @@ def _user_from_token(token: str) -> User | None:
 
 
 def _answer_for_user(question: str, user_id: int) -> dict:
-    from app.services.health_diet import MEDICAL_REDLINE, screen_health_question
+    from app.services.health_diet import MEDICAL_REDLINE, guard_health_output, screen_health_question
     from app.services.voice_commands import read_request_meal_type
+
+    def _guard_reply(reply: dict) -> dict:
+        answer = str(reply.get("answer") or "")
+        safe = guard_health_output(answer)
+        if safe != answer:
+            return {**reply, "answer": safe, "speak_text": safe, "mode": "medical-output-guard"}
+        return reply
 
     screening = screen_health_question(question)
     if screening.get("blocked"):
@@ -241,7 +248,7 @@ def _answer_for_user(question: str, user_id: int) -> dict:
         if pre_route:
             command_reply = _voice_command_reply(question, user_id, session)
             if command_reply is not None:
-                return command_reply
+                return _guard_reply(command_reply)
         recipes = list(
             session.exec(
                 select(Recipe).where(
@@ -251,8 +258,8 @@ def _answer_for_user(question: str, user_id: int) -> dict:
         )
         recipe_reply = answer_recipe_question(question, recipes, top_k=3)
         if recipe_reply.get("matched"):
-            return recipe_reply
-        return _voice_command_reply(question, user_id, session) or recipe_reply
+            return _guard_reply(recipe_reply)
+        return _guard_reply(_voice_command_reply(question, user_id, session) or recipe_reply)
 
 
 def _voice_reply(answer: str, **extra) -> dict:
@@ -392,10 +399,13 @@ async def _transcribe_audio(audio_base64: str, mime_type: str = "audio/wav") -> 
 async def voice_ws(websocket: WebSocket) -> None:
     await websocket.accept()
     token = websocket.query_params.get("token", "")
-    user = _user_from_token(token) if token else None
+    origin = websocket.headers.get("origin")
+    host = websocket.headers.get("host")
+    # 浏览器带 Origin 时必须与当前 Host 完全同源；非浏览器客户端通常不带 Origin（兼容测试/CLI）。
+    token_origin_ok = not origin or _origin_matches_host(origin, host)
+    user = _user_from_token(token) if token and token_origin_ok else None
     if user is None and not token and settings.auth_cookie_enabled:
-        origin = websocket.headers.get("origin")
-        if _origin_matches_host(origin, websocket.headers.get("host")):
+        if _origin_matches_host(origin, host):
             user = _user_from_token(websocket.cookies.get(ACCESS_COOKIE, ""))
     if user is None:
         await websocket.send_json(

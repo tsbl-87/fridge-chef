@@ -75,7 +75,7 @@
       $("photoNumbers").textContent =
         `约 ${data.calories_kcal} kcal · 蛋白 ${data.protein_g} g`;
       $("photoConfidence").textContent =
-        `${data.disclaimer || "AI 估算 ±20%，仅供参考"} · 置信度：${CONFIDENCE[data.confidence] || data.confidence || "—"}`;
+        `${data.disclaimer || "AI 粗估（误差未校准），仅供参考"} · 置信度：${CONFIDENCE[data.confidence] || data.confidence || "—"}`;
       draftBox.hidden = false;
       confirmStatus.textContent = "";
       statusBox.textContent = "估算完成，请确认份量后记下这餐。";

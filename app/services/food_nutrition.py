@@ -48,16 +48,27 @@ def seed_food_nutrition(session: Session, rows: list[dict[str, Any]] | None = No
         for row in session.exec(select(FoodNutrition)).all()
     }
     created = 0
+    changed = False
     for item in items:
         name = str(item.get("food_name") or "").strip()
-        if not name or name in existing:
+        if not name:
+            continue
+        if name in existing:
+            # 旧库补全逐条来源/版本声明（不覆盖已有人工审校的不同来源）。
+            provided = str(item.get("source") or "").strip()
+            current_source = str(existing[name].source or "")
+            if provided and (not current_source or "非权威" in current_source or "课程演示" in current_source):
+                if current_source != provided:
+                    existing[name].source = provided
+                    session.add(existing[name])
+                    changed = True
             continue
         payload = {key: value for key, value in item.items() if key in FoodNutrition.model_fields and key != "id"}
         row = FoodNutrition(**payload)
         session.add(row)
         existing[name] = row
         created += 1
-    if created:
+    if created or changed:
         session.commit()
     session.info.pop("food_nutrition_catalog", None)
     return created

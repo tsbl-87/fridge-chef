@@ -85,6 +85,16 @@ def test_voice_ws_cookie_auth_and_origin_guard(api, monkeypatch) -> None:
         assert message["type"] == "error" and message["code"] == "unauthorized"
 
 
+def test_voice_ws_query_token_rejects_cross_origin_browser(api) -> None:
+    client, _engine = api
+    token, _user_id = _register(client, "跨源令牌")
+    with client.websocket_connect(
+        "/ws/voice?token=" + token, headers={"origin": "https://evil.example"}
+    ) as websocket:
+        message = websocket.receive_json()
+        assert message["type"] == "error" and message["code"] == "unauthorized"
+
+
 def test_voice_ws_text_and_audio_messages(api, monkeypatch) -> None:
     client, engine = api
     token, user_id = _register(client, "语音用户")

@@ -817,7 +817,9 @@ def build_fitness_meal_plan(
         }
         if user.chronic_tags and not target_achieved:
             raise FitnessPlanError(
-                "当前菜谱库无法在满足你的过敏原与慢病限制的同时达到全天热量/三大营养素目标；"
+                "当前菜谱库无法在满足你的过敏原与慢病限制的同时达到全天热量/三大营养素目标"
+                f"（实际约 {actual_total['calories_kcal']} kcal、蛋白 {actual_total['protein_g']} g，"
+                f"目标 {round(targets4['calories_kcal'])} kcal、蛋白 {round(targets4['protein_g'])} g）；"
                 "请补充更多合适的菜谱，或咨询注册营养师调整目标，不要按这份不完整餐单执行。"
             )
 
@@ -921,6 +923,9 @@ def build_weekly_meal_plan(
         key: round(sum(float(day["totals"].get(key) or 0) for day in days) / 7, 1)
         for key in ("calories_kcal", "protein_g", "carbs_g", "fat_g")
     }
+    variety_limited = len({
+        tuple(meal.get("recipe_id") for meal in day.get("meals", [])) for day in days
+    }) < 7
     return {
         "scope": "week",
         "start_date": start.isoformat(),
@@ -929,6 +934,11 @@ def build_weekly_meal_plan(
         "days": days,
         "average_totals": avg,
         "targets": days[0]["targets"] if days else {},
+        "variety_limited": variety_limited,
+        "variety_note": (
+            "当前目标与慢病/过敏限制下可行菜单较少，部分日期重复了基础餐单；建议手动替换或咨询注册营养师。"
+            if variety_limited else ""
+        ),
         "note": "周度食谱是 7 天参考搭配，不是必须照吃的处方；同一天可替换为收藏或手头食材。",
         "disclaimer": "营养数字为估算，仅供参考；不构成医疗诊断、治疗方案或专业处方。",
     }

@@ -845,7 +845,7 @@ async def run_agent(
           {"type": "tool_call", "id", "name", "arguments", "result"}
           {"type": "done", "finish_reason", "engine"?}
     """
-    from app.services.health_diet import screen_health_question
+    from app.services.health_diet import guard_health_output, screen_health_question
 
     screening = screen_health_question(message)
     if screening.get("blocked"):
@@ -884,7 +884,9 @@ async def run_agent(
                     text_parts: list[str] = []
                     async for delta in stream:
                         text_parts.append(delta)
-                        yield {"type": "text", "text": delta}
+                    round_text = guard_health_output("".join(text_parts))
+                    if round_text:
+                        yield {"type": "text", "text": round_text}
                     usage = getattr(stream, "usage", None)
                     metrics.record_llm_usage(model_name, usage)
                     tokens = extract_usage_tokens(usage)
@@ -917,7 +919,7 @@ async def run_agent(
                         message,
                     )
                 )
-                yield {"type": "text", "text": fallback["text"]}
+                yield {"type": "text", "text": guard_health_output(fallback["text"])}
                 if _needs_fitness_goal_followup(engine, user_id):
                     yield {"type": "text", "text": "\n\n" + FITNESS_GOAL_FOLLOWUP}
                 yield {

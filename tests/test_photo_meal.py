@@ -81,7 +81,7 @@ def test_estimate_returns_draft_without_writing_then_confirm_and_scale(api, monk
     assert body["recognized"] is True
     assert body["dish_name"] == "番茄炒蛋配米饭"
     assert body["calories_kcal"] == 520 and body["protein_g"] == 22
-    assert "±20%" in body["disclaimer"]
+    assert "误差未校准" in body["disclaimer"]
     # 估算阶段不写 meal_log
     assert client.get("/api/fitness/meals", headers=headers).json() == []
 

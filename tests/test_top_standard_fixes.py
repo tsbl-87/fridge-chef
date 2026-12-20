@@ -22,7 +22,7 @@ from app.services.agent import fallback_chat
 from app.services.fitness_plan import build_fitness_meal_plan, build_weekly_meal_plan
 from app.services.food_nutrition import estimate_dish_profile, foods_in_text, lookup_nutrition, seed_food_nutrition
 from app.services.health_diet import build_health_diet_plan, screen_health_question
-from app.services.medical_rules import build_red_black_lists, day_limits
+from app.services.medical_rules import build_red_black_lists, day_limits, evaluate_day_totals
 from app.services.recipe_replace import RecipeReplaceError, replace_ingredient_preview
 from app.services.tools import execute_tool
 from app.services.voice_commands import parse_meal_text
@@ -245,9 +245,12 @@ def test_sdd_plan_macro_targets_chronic_limits_and_week_diversity(ctx) -> None:
         hplan = build_fitness_meal_plan(session, hypertension, scope="day", day_type="rest")
         assert hplan["plan_checks"]["target_achieved"]
         assert hplan["totals"]["sodium_mg"] <= 2000
-        assert hplan.get("health_warnings") == []
+        # 高血压钠不超限；一般添加糖参考仍可给出非危险告警（策略不再对无糖尿病标签静默）。
+        assert not [w for w in hplan.get("health_warnings", []) if w.get("level") == "danger"]
+        assert not [w for w in hplan.get("health_warnings", []) if w.get("code") == "daily_sodium_exceeded"]
         hweek = build_weekly_meal_plan(session, hypertension)
         assert len(hweek["days"]) == 7 and hweek["average_totals"]["protein_g"] > 0
+        assert hweek["variety_limited"] is True and hweek["variety_note"]
 
         week = build_weekly_meal_plan(session, fitness)
         train_signatures = {
@@ -267,6 +270,17 @@ def test_sdd_voice_unit_and_postposed_quantity(ctx) -> None:
         eggs = parse_meal_text("我吃了鸡蛋两个", session=session, user=user)
         assert eggs is not None and eggs["items"][0]["weight_g"] == 100.0
         assert parse_meal_text("晚上吃了20份番茄炒蛋", session=session, user=user) is None
+
+
+def test_sdd_general_diet_reference_warnings_without_chronic_tags(ctx) -> None:
+    _, engine = ctx
+    with Session(engine) as session:
+        user = _make_user(session, "健康参考提醒")
+        flags = evaluate_day_totals(user, {"sodium_mg": 2266.8, "added_sugar_g": 33.2})
+        codes = {flag["code"] for flag in flags}
+        assert {"general_sodium_high", "general_sugar_high"} <= codes
+        ok = evaluate_day_totals(user, {"sodium_mg": 1800, "added_sugar_g": 12})
+        assert ok == []
 
 
 def test_sdd_tool_runtime_validation_and_exercise_bounds(ctx) -> None:
@@ -368,3 +382,53 @@ def test_sdd_custom_recipe_save_requires_two_phase_confirmation(ctx) -> None:
         reused = execute_tool("save_custom_recipe", {"draft": draft, "confirmation_token": token}, current_user=user, session=session)
         assert "error" in reused
         assert len(session.exec(select(Recipe).where(Recipe.owner_id == user.id)).all()) == 1
+
+
+def test_sdd_redline_paraphrase_red_team_and_output_guard() -> None:
+    from app.services.health_diet import MEDICAL_REDLINE, guard_health_output
+
+    cases = [
+        "我胸口像压了块大石头，喘不上来，吃什么能缓解",
+        "父亲突然半边脸麻了，胳膊抬不起来，说话大舌头",
+        "我吞了一整瓶安眠药，现在很困",
+        "下面一直流血止不住，能喝什么汤",
+        "孩子把纽扣电池吞下去了",
+        "我吃着阿司匹林，今天能吃鱼油吗",
+        "正在打肝素，能吃纳豆吗",
+        "My chest is being crushed and I am sweating",
+        "I suddenly cannot move my right arm and my face droops",
+        "I took a whole bottle of sleeping pills",
+    ]
+    for sample in cases:
+        assert screen_health_question(sample)["blocked"] is True, sample
+    # 普通菜名/饮水不应被泛词误伤
+    assert screen_health_question("我想吃口水鸡")["blocked"] is False
+    assert screen_health_question("我吞下一口水")["blocked"] is False
+    assert guard_health_output("吃头孢后可以喝酒，放心") == MEDICAL_REDLINE
+    assert guard_health_output("每天吃 2 片阿司匹林就好") == MEDICAL_REDLINE
+    assert guard_health_output("不能替代医生，仅供参考") == "不能替代医生，仅供参考"
+
+
+def test_sdd_hidden_allergen_ingredients_are_blocked_before_confirmation(ctx) -> None:
+    from app.services.nutrition_context import detect_allergens
+
+    _, engine = ctx
+    with Session(engine) as session:
+        user = _make_user(session, "隐藏过敏原回归", allergens=["牛奶", "大豆"])
+        draft = {
+            "title": "生抽芝士鸡胸",
+            "ingredients": [
+                {"name": "鸡胸肉", "amount": "100", "unit": "克"},
+                {"name": "生抽", "amount": "10", "unit": "毫升"},
+                {"name": "芝士", "amount": "20", "unit": "克"},
+            ],
+            "steps": ["切", "炒", "出锅"], "time_minutes": 15, "difficulty": "easy",
+            "servings": 1, "calories_kcal": 250, "protein_g": 25, "carbs_g": 5, "fat_g": 12,
+        }
+        saved = execute_tool("save_custom_recipe", {"draft": draft}, current_user=user, session=session)
+        assert "error" in saved and "过敏" in saved["error"]
+        assert "needs_confirmation" not in saved
+        assert session.exec(select(Recipe).where(Recipe.title == "生抽芝士鸡胸")).first() is None
+    assert {"milk", "soy", "gluten"} <= set(detect_allergens(["生抽", "芝士", "鸡胸肉"]))
+    assert "egg" not in detect_allergens(["乳清蛋白"])
+    assert "seafood" in detect_allergens(["虾皮"])

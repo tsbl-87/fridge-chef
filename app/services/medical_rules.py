@@ -409,10 +409,17 @@ def exercise_burn_for_day(session: Session, user: User, day: date) -> float:
 def evaluate_day_totals(user: User, totals: dict[str, float]) -> list[dict[str, str]]:
     """只评估整日上限（不重复评估单餐阈值）；餐单生成/日志共用。"""
     tags = [tag for tag in (user.chronic_tags or []) if tag in CHRONIC_TAGS]
-    if not tags:
-        return []
     limits = day_limits(user)
     flags: list[dict[str, str]] = []
+    # 一般膳食参考也应提醒（不是诊断）：成人每日钠约≤2000mg（食盐≤5g）、添加糖宜≤25g。
+    if "hypertension" not in tags and float(totals.get("sodium_mg", 0)) > 2000:
+        flags.append(_flag("general_sodium_high", "warning", "general", "钠摄入偏高",
+                           f"今日钠约 {totals.get('sodium_mg', 0):.0f} mg，高于常见成人参考值（约 2000 mg）；可少盐、少酱油和腌制食品。"))
+    if "type2_diabetes" not in tags and float(totals.get("added_sugar_g", 0)) > 25:
+        flags.append(_flag("general_sugar_high", "warning", "general", "添加糖偏多",
+                           f"今日添加糖约 {totals.get('added_sugar_g', 0):.0f} g，高于常见成人每日宜≤25 g的参考；少喝甜饮、少吃甜点。"))
+    if not tags:
+        return flags
     if "type2_diabetes" in tags and float(totals.get("added_sugar_g", 0)) > float(limits["added_sugar_g"] or 25):
         flags.append(_flag("daily_sugar_exceeded", "danger", "type2_diabetes", "今日添加糖超上限",
                            f"今日添加糖约 {totals.get('added_sugar_g', 0):.0f} g，超过每日 {limits['added_sugar_g']:.0f} g 建议上限；后续尽量选无糖 / 低糖食物。"))

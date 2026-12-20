@@ -76,7 +76,7 @@ async def recognize_dish(
 
 
 MEAL_ESTIMATE_NOTICE = "没认出食物，请重拍或手动输入"
-MEAL_ESTIMATE_DISCLAIMER = "AI 估算 ±20%，仅供参考"
+MEAL_ESTIMATE_DISCLAIMER = "AI 粗估（误差未校准），仅供参考"
 MEAL_ESTIMATE_PROMPT = """你是餐盘营养估算助手。只看照片里的食物，忽略餐具、桌面、手、背景。
 如果看不出食物/不是食物，只返回 {"is_food": false}。
 只返回 JSON，不要解释：{"is_food": true, "dish_name": "菜名", "portion": "1 盘（约350g）", "calories_kcal": 520, "protein_g": 22, "carbs_g": 60, "fat_g": 20, "confidence": "low 或 medium 或 high"}

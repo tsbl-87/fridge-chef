@@ -22,7 +22,7 @@ MAX_KEYFRAMES = 5
 VIDEO_VISION_BUDGET_SECONDS = 120.0
 MAX_VIDEO_PIXELS = 3840 * 2160
 VIDEO_NOTICE = "没从视频里认出食物，请重拍或手动记一餐。"
-VIDEO_DISCLAIMER = "AI 视频估算 ±20%，仅供参考；关键帧去重后汇总，不代表精确营养检测。"
+VIDEO_DISCLAIMER = "AI 视频粗估（误差未校准），仅供参考；关键帧去重后汇总，不代表精确营养检测。"
 
 
 class VideoMealError(ValueError):
