@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-19T05:10:55+00:00",
-  "llm_model": "deepseek-flash",
-  "llm_base_url": "https://api.deepseek.com/v1",
-  "vision_model": "deepseek-flash",
+  "generated_at": "2026-12-20T11:48:45+00:00",
+  "llm_model": "doubao-seed-2-1-pro-260915",
+  "llm_base_url": "https://ark.cn-beijing.volces.com/api/v3",
+  "vision_model": "doubao-seed-2-1-pro-260915",
   "checks": {
     "chat": {
       "passed": true,
@@ -13,17 +13,17 @@
         "recommend_recipes"
       ],
       "tool_call_events": 2,
-      "content_preview": "我先看一下你的冰箱，再按现有食材挑菜。**你冰箱里现在有（3 样）**\n1. 鸡蛋 ×1 份\n2. 番茄 ×1 份\n3. 葱 ×1 份\n\n**我给出的推荐：番茄炒蛋（菜谱 id 1）**\n- 用料基本齐全：番茄、鸡蛋、葱都有，不用另外买\n- 用时约 10 分钟，难度简单，2 人份\n- 每份营养估算：热量约 260 kcal，蛋白质 18 g，碳水 14 g，脂肪 16 g\n- 口味酸甜清淡，在收藏",
+      "content_preview": "## 你的冰箱\n\n- 鸡蛋 1 份\n- 番茄 1 份\n- 葱 1 份\n\n## 推荐：番茄炒蛋\n\n- 用时：约 10 分钟，难度简单\n- 份量：2 人份\n- 每份约 260 千卡，蛋白质 18 克\n- 口味：酸甜、清淡\n\n**为什么推荐它：**\n\n1. 冰箱里的番茄、鸡蛋、葱刚好是这道菜的全部主料，不用额外买菜。\n2. 做法快手，十来分钟就能上桌。\n3. 鸡蛋提供优质蛋白，番茄酸甜开胃，整体比较清爽",
       "reasons": []
     },
     "recipe_generation": {
       "passed": true,
       "http_status": 200,
-      "title": "少油版番茄炒蛋",
-      "ingredient_count": 5,
+      "title": "番茄炒蛋盖饭",
+      "ingredient_count": 6,
       "step_count": 4,
-      "calories_kcal": 180,
-      "protein_g": 11.0,
+      "calories_kcal": 410,
+      "protein_g": 16.0,
       "research_note": "这次没有检索到可用的网络参考，已按食材和你的个人情况生成。",
       "reasons": []
     },
@@ -31,9 +31,9 @@
       "passed": true,
       "http_status": 200,
       "recognized": true,
-      "dish_name": "番茄炒蛋",
+      "dish_name": "西红柿炒鸡蛋",
       "main_ingredients": [
-        "番茄",
+        "西红柿",
         "鸡蛋",
         "葱"
       ],

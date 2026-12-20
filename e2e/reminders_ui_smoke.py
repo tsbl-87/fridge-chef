@@ -49,6 +49,7 @@ def main() -> None:
         page.goto(BASE + "/ui/progress", wait_until="networkidle")
         page.wait_for_selector("#progressPage:not([hidden])")
         page.wait_for_selector("#reminderCard:not([hidden])")
+        wait_for_function(page, "document.getElementById('reminderCard').innerText.includes('今晚记得喝水')")
         card_text = page.locator("#reminderCard").inner_text()
         assert "该看看冰箱了" in card_text
         assert "今晚记得喝水" in card_text

@@ -254,11 +254,15 @@ async def build_home_suggestions_ai(
         f"用户资料：{json.dumps(context, ensure_ascii=False)}"
     )
     try:
+        completion_options: dict[str, Any] = {"temperature": 0.7, "max_tokens": 1800}
+        if str(getattr(llm, "model", "")).startswith("doubao-"):
+            # 首页建议只是短文案改写，不需要旗舰模型的深度思考延迟。
+            completion_options["reasoning_effort"] = "low"
         text = await asyncio.wait_for(
             llm.complete([
                 {"role": "system", "content": "只输出 JSON 对象，不要解释，不要 Markdown 代码块。"},
                 {"role": "user", "content": prompt},
-            ], temperature=0.7, max_tokens=1800),
+            ], **completion_options),
             timeout=settings.home_suggestions_ai_timeout_seconds,
         )
         parsed = _parse_json_object(text)

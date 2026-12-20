@@ -103,7 +103,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///data/fridgechef.db"
     # 首页的快捷问法与轮播文案：有模型 Key 时由模型按用户喜好动态生成，失败自动回落规则版
     home_suggestions_ai_enabled: bool = True
-    home_suggestions_ai_timeout_seconds: float = 20.0
+    home_suggestions_ai_timeout_seconds: float = 60.0
 
     @property
     def has_llm_key(self) -> bool:

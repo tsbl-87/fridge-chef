@@ -44,6 +44,10 @@ def main() -> None:
         with page.expect_response(lambda r: r.url.endswith("/api/recipes/1/rate") and r.request.method == "POST") as info:
             page.click('.rating-star[data-rating="5"]')
         assert info.value.status == 200
+        wait_for_function(
+            page,
+            f"(() => {{ const t = document.getElementById('ratingSummary').innerText; return t.includes('5.0') && t.includes('{before_count + 1} 人评分'); }})()",
+        )
         assert "5.0" in page.locator("#ratingSummary").inner_text()
         assert f"{before_count + 1} 人评分" in page.locator("#ratingSummary").inner_text()
         assert "已打 5 星" in page.locator("#ratingStatus").inner_text()
@@ -55,6 +59,10 @@ def main() -> None:
         with page.expect_response(lambda r: r.url.endswith("/api/recipes/1/rate") and r.request.method == "POST") as info2:
             page.click('.rating-star[data-rating="4"]')
         assert info2.value.status == 200
+        wait_for_function(
+            page,
+            f"(() => {{ const t = document.getElementById('ratingSummary').innerText; return t.includes('4.0') && t.includes('{before_count + 1} 人评分'); }})()",
+        )
         assert "4.0" in page.locator("#ratingSummary").inner_text()
         assert f"{before_count + 1} 人评分" in page.locator("#ratingSummary").inner_text()
         detail = api("GET", "/api/recipes/1", token=token)
