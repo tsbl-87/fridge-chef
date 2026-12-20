@@ -3,7 +3,7 @@
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Column, UniqueConstraint
+from sqlalchemy import JSON, Column, Index, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 
@@ -14,6 +14,8 @@ def utcnow() -> datetime:
 
 class User(SQLModel, table=True):
     __tablename__ = "user"
+    # SQLite 默认会复用被删除的最大 rowid；认证主体 id 绝不能复用，否则旧 JWT 会落到新账号。
+    __table_args__ = {"sqlite_autoincrement": True}
 
     id: int | None = Field(default=None, primary_key=True)
     username: str = Field(index=True, unique=True, min_length=1, max_length=20)
@@ -159,6 +161,7 @@ class ChatMessage(SQLModel, table=True):
 
 class MealLog(SQLModel, table=True):
     __tablename__ = "meal_log"
+    __table_args__ = (Index("ix_meal_log_user_eaten_at", "user_id", "eaten_at"),)
 
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id", index=True)
@@ -179,6 +182,7 @@ class MealLog(SQLModel, table=True):
     sodium_mg: float | None = None
     gi_value: int | None = None
     purine_level: str | None = None
+    purine_mg: float | None = None
     image_url: str | None = None
     food_groups: list[str] | None = Field(default_factory=list, sa_column=Column(JSON, nullable=True))
     risk_flags: list[dict[str, Any]] | None = Field(default_factory=list, sa_column=Column(JSON, nullable=True))
@@ -313,12 +317,14 @@ class FoodNutrition(SQLModel, table=True):
     purine_mg: float = 0.0
     purine_level: str = "low"
     serving_grams: float = 100.0
+    source: str = Field(default="本地估算（课程演示近似值，非权威成分表）", max_length=200)
 
 
 class ExerciseLog(SQLModel, table=True):
     """运动消耗记录：用于当日热量/蛋白质额度调整。"""
 
     __tablename__ = "exercise_log"
+    __table_args__ = (Index("ix_exercise_log_user_logged_at", "user_id", "logged_at"),)
 
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id", index=True)

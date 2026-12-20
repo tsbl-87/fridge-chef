@@ -21,6 +21,7 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#mainContent">跳到主要内容</a>
   <header class="site-header">
     <div class="header-inner">
       <div class="brand-block">
@@ -35,7 +36,7 @@
     </div>
   </header>
 
-  <main class="page-shell progress-page">
+  <main id="mainContent" class="page-shell progress-page" tabindex="-1">
     <p id="reportLoading" class="paper-card progress-state" role="status">正在加载本周周报…</p>
 
     <div id="reportError" class="paper-card progress-state is-error" role="alert" hidden>
@@ -103,14 +104,16 @@
         <p><a class="ghost-button" href="/ui/progress">去记录今天的一餐</a></p>
       </section>
 
-      <section class="paper-card sdd-card" id="monthlyReportSection" aria-labelledby="monthlyReportHeading">
+      <section class="paper-card sdd-card" id="monthlyReportSection" aria-labelledby="monthlyReportHeading" aria-busy="false">
         <p class="section-kicker">月报</p>
         <h2 id="monthlyReportHeading">自然月日均统计</h2>
         <div class="sdd-actions">
-          <label for="monthlyMonth">选择月份 <input id="monthlyMonth" type="text" inputmode="numeric" maxlength="7" placeholder="YYYY-MM"></label>
-          <button id="monthlyBtn" class="ghost-button" type="button">查看月报</button>
+          <label for="monthlyMonth">选择月份 <input id="monthlyMonth" type="text" maxlength="7" placeholder="YYYY-MM" autocomplete="off" enterkeyhint="go" aria-describedby="monthlyMonthHint"></label>
+          <button id="monthlyBtn" class="ghost-button" type="button" aria-busy="false">查看月报</button>
         </div>
+        <p id="monthlyMonthHint" class="field-hint">格式 YYYY-MM，例如 2026-12；不能晚于当前月，输入后按 Enter 也可查看。</p>
         <p id="monthlyStatus" class="form-status" role="status" aria-live="polite">正在读取本月统计…</p>
+        <p id="monthlyShownMonth" class="field-hint sdd-shown-month" aria-live="polite" hidden></p>
         <div id="monthlyNumbers" class="sdd-numbers"></div>
         <p id="monthlySummary"></p>
         <ul id="monthlySuggestions" class="sdd-list"></ul>

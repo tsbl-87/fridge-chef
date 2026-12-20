@@ -39,7 +39,7 @@
 
 - Alembic 新 head：`0006_sdd_full_coverage`（Revises `0005_step_images`）。升级 / 降级闭环通过 `tests/test_alembic_migrations.py`。
 - 新表：
-  - `food_nutrition`：食物名、别名、类别；每 100g 热量 / 蛋白 / 碳水 / 脂肪 / 纤维 / 钠 / 添加糖 / GI / 嘌呤 mg / 嘌呤等级；种子 `data/food_nutrition.json`（60 条常见食物，值为课程演示用近似估计，不是权威成分表）。
+  - `food_nutrition`：食物名、别名、类别；每 100g 热量 / 蛋白 / 碳水 / 脂肪 / 纤维 / 钠 / 添加糖 / GI / 嘌呤 mg / 嘌呤等级；种子 `data/food_nutrition.json`（69 条常见食物，值为课程演示用近似估计，不是权威成分表）。
   - `exercise_log`：user_id、运动名、时长、强度、消耗 kcal、备注、运动时间。
 - 新列：
   - `user.chronic_tags` JSON；`user.training_days_per_week`。
@@ -68,7 +68,7 @@
 ## 5. 测试与验证
 
 - 新增测试：`tests/test_sdd_core.py`（6）、`tests/test_sdd_vision.py`（5）、`tests/test_sdd_recipes_voice.py`（5）、`tests/test_sdd_ui.py`（4）。
-- 2026-12-20 全量 `.venv` pytest（`--ignore=tests/test_local_speech.py`）：**483 passed, 8 skipped**（本机未设置可选 Postgres / Redis 测试环境，相关 skip；所有用例 0 fail；日志在工作区 `fc-pytest-sdd-final.log`）。
+- 2026-12-20 全量 `.venv` pytest（`--ignore=tests/test_local_speech.py`）：**483 passed, 8 skipped**（本机未设置可选 Postgres / Redis 测试环境，相关 skip；所有用例 0 fail；日志在工作区 `fc-pytest-sdd-final.log`）。**该数字后续被推翻（超时改动后只重跑了子集）；当前真实结果与整改见 `docs/24-行业顶尖复评整改记录-2026-12-20.md`：502 passed / 8 skipped、覆盖率 90.63/80.10/87.95。**
 - `ruff check app tests evaluation scripts`：通过；`mypy`：通过（73 source files）。
 - `node --check` 所有改动 JS：通过。
 -  Alembic 往返、init_db 对等：`tests/test_alembic_migrations.py` 10 passed。

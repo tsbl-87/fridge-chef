@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+from io import BytesIO
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from PIL import Image, ImageOps
 from sqlmodel import Session
+from starlette.concurrency import run_in_threadpool
 
+from app.config import settings
 from app.database import get_session
 from app.deps import get_current_user
 from app.models import MealLog, PantryItem, User, utcnow
@@ -33,6 +37,46 @@ VIDEO_TYPES = {"video/mp4", "video/webm", "video/quicktime", "video/x-matroska",
 VIDEO_SUFFIXES = {".mp4", ".webm", ".mov", ".mkv", ".m4v"}
 
 
+def _ensure_vision_configured() -> None:
+    if not settings.vision_api_key and not settings.mock_vision:
+        raise HTTPException(
+            status_code=503,
+            detail="视觉识别服务尚未开启（未配置视觉模型 Key）；请手动录入，或联系管理员配置 VISION_API_KEY。",
+        )
+
+
+def _sanitize_image(data: bytes, mime: str) -> tuple[bytes, str]:
+    """校验真实图片格式、限制像素/尺寸并重新编码为无元数据 JPEG（剥 EXIF/GPS）。"""
+    from PIL import UnidentifiedImageError
+
+    try:
+        with Image.open(BytesIO(data)) as probe:
+            if probe.format not in {"JPEG", "PNG", "WEBP"}:
+                raise HTTPException(status_code=415, detail="只支持 JPG、PNG 或 WebP 图片。")
+            width, height = probe.size
+            if width < 16 or height < 16:
+                raise HTTPException(status_code=400, detail="图片尺寸太小，无法识别。")
+            if width * height > 24_000_000:
+                raise HTTPException(status_code=413, detail="图片像素过大，请压缩后再上传。")
+            probe.verify()
+        with Image.open(BytesIO(data)) as image:
+            image = ImageOps.exif_transpose(image)
+            image.thumbnail((1600, 1600))
+            if "A" in image.getbands():
+                background = Image.new("RGB", image.size, "white")
+                background.paste(image, mask=image.getchannel("A"))
+                image = background
+            else:
+                image = image.convert("RGB")
+            out = BytesIO()
+            image.save(out, format="JPEG", quality=88, optimize=True)
+            return out.getvalue(), "image/jpeg"
+    except HTTPException:
+        raise
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as exc:
+        raise HTTPException(status_code=415, detail="不是有效的 JPG、PNG 或 WebP 图片。") from exc
+
+
 async def _read_image(photo: UploadFile, *, max_mb: int = 10) -> tuple[bytes, str]:
     mime = (photo.content_type or "").strip().lower()
     if mime == "image/jpg":
@@ -44,7 +88,8 @@ async def _read_image(photo: UploadFile, *, max_mb: int = 10) -> tuple[bytes, st
         raise HTTPException(status_code=400, detail="图片不能为空")
     if len(data) > max_mb * 1024 * 1024:
         raise HTTPException(status_code=413, detail=f"图片不能超过 {max_mb} MB。")
-    return data, mime
+    # 真实解码在原始 Content-Type 之外再校验；返回剥离 EXIF/GPS 的重编码 JPEG。
+    return await run_in_threadpool(_sanitize_image, data, mime)
 
 
 async def _record_usages(session: Session, user_id: int, operation: str, usages: list[tuple[str, dict | None]]) -> None:
@@ -99,6 +144,7 @@ def _candidate_for(
         sodium_mg=float(profile["sodium_mg"]),
         gi_value=profile["gi_value"],
         purine_level=profile["purine_level"],
+        purine_mg=profile["purine_mg"],
         weight_g=weight_g,
     )
     others = [row for row in meal_logs_for_day(session, user.id or 0, local_day(eaten_at)) if row.id != exclude_id]
@@ -137,6 +183,7 @@ def _build_meal(
         sodium_mg=float(profile["sodium_mg"]),
         gi_value=profile["gi_value"],
         purine_level=profile["purine_level"],
+        purine_mg=profile["purine_mg"],
         food_groups=profile["food_groups"],
         risk_flags=profile["risk_flags"],
     )
@@ -154,6 +201,7 @@ async def nutrition_label_ocr(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
+    _ensure_vision_configured()
     image_bytes, mime = await _read_image(photo)
     user_id = current_user.id or 0
     usages: list[tuple[str, dict | None]] = []
@@ -259,6 +307,7 @@ async def freshness_check(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
+    _ensure_vision_configured()
     image_bytes, mime = await _read_image(photo)
     user_id = current_user.id or 0
     usages: list[tuple[str, dict | None]] = []
@@ -333,6 +382,7 @@ async def video_meal(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
+    _ensure_vision_configured()
     mime = (video.content_type or "").strip().lower()
     filename = video.filename or "meal.mp4"
     from pathlib import Path
@@ -357,7 +407,10 @@ async def video_meal(
     finally:
         await _record_usages(session, user_id, "vision_video_meal", usages)
     if not result.get("recognized"):
-        return {**result, "saved": False, "meal_id": None}
+        notice = result.get("notice", "")
+        if (result.get("keyframes") or {}).get("partial"):
+            notice = "部分关键帧识别超时或失败，结果可能不完整；请重试或手动记一餐。"
+        return {**result, "notice": notice, "saved": False, "meal_id": None}
     eaten = eaten_at or utcnow()
     if eaten.tzinfo is None:
         eaten = eaten.replace(tzinfo=utcnow().tzinfo)
@@ -412,6 +465,7 @@ async def photo_meal_record(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
+    _ensure_vision_configured()
     image_bytes, mime = await _read_image(photo)
     user_id = current_user.id or 0
     usages: list[tuple[str, dict | None]] = []

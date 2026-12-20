@@ -108,7 +108,7 @@ def test_recognize_dish_uses_ephemeral_client_and_accepts_list_content(monkeypat
     call = _FakeAsyncResponseClient.calls[0]
     assert call["url"] == "https://vision.example.test/v1/chat/completions"
     assert call["kwargs"]["headers"] == {"Authorization": "Bearer test-vision-key"}
-    assert _FakeAsyncResponseClient.init_kwargs[-1]["timeout"] == 30
+    assert _FakeAsyncResponseClient.init_kwargs[-1]["timeout"] == settings.vision_timeout_seconds
     assert "data:image/png;base64," in call["kwargs"]["json"]["messages"][0]["content"][1]["image_url"]["url"]
 
 
@@ -120,7 +120,7 @@ def test_recognize_dish_shared_client_handles_usage_and_bad_payloads(monkeypatch
     # 不传 on_usage、usage 为普通 dict：仍记录用量且不报错。
     result = anyio.run(lambda: recognize_dish(b"image", "image/jpeg"))
     assert result is not None and result.dish_name == "清蒸鲈鱼"
-    assert shared.calls[0]["kwargs"]["timeout"] == 30
+    assert shared.calls[0]["kwargs"]["timeout"] == settings.vision_timeout_seconds
 
     # HTTP 错误码 → 固定失败；data 不是对象 → 解析异常后返回 None。
     shared.response = httpx.Response(500, json={"error": "boom"})

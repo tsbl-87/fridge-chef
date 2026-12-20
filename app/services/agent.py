@@ -761,6 +761,9 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
         )
         return {"text": text, "engine": "rule", "recommendations": []}
 
+    from app.services.nutrition_context import build_nutrition_context
+
+    diet_context = build_nutrition_context(current_user)
     rows = recommend_recipes(
         recipes,
         pantry_names,
@@ -769,6 +772,7 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
         extra_ingredients=mentioned,
         taste_prefs=current_user.taste_prefs or [],
         exclude_allergens=current_user.allergens or [],
+        exclude_ingredient_terms=diet_context.avoid_terms,
     )
     if not rows:
         web_answer = _web_fallback_answer(message)

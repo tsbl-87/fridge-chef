@@ -2,10 +2,12 @@
 
 import base64
 from collections.abc import Generator
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -18,7 +20,9 @@ from app.services.vision import (
 )
 from data.seed import seed_recipes
 
-IMAGE_B64 = base64.b64encode(b"fake-image-bytes").decode("ascii")
+_buf = BytesIO()
+Image.new("RGB", (64, 64), "white").save(_buf, format="JPEG")
+IMAGE_B64 = base64.b64encode(_buf.getvalue()).decode("ascii")
 
 
 @pytest.fixture()

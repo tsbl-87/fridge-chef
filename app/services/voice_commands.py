@@ -78,6 +78,53 @@ def _unit_grams(unit: str, serving_grams: float) -> float:
     return mapping.get(unit, serving_grams or 100.0)
 
 
+_WEIGHT_UNITS = {"克", "g", "千克", "公斤", "kg", "毫升", "ml"}
+_COUNT_UNITS = ("个", "只", "颗", "杯", "瓶", "碗", "份", "片", "根", "块", "把", "勺", "小勺", "汤匙")
+
+
+def _recipe_grams_per_serving(recipe: Recipe) -> float:
+    """按菜谱用料估算每份总重量（只在把「克/毫升」口述换算成份数时用，粗略但量级正确）。"""
+    from app.services.recipe_helper import _parse_amount
+
+    total = 0.0
+    for item in recipe.ingredients or []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "")
+        qty, suffix = _parse_amount(str(item.get("amount") or ""))
+        unit = (str(item.get("unit") or suffix or "").strip().lower())
+        if qty is None:
+            total += 100.0
+            continue
+        if unit in {"克", "g"}:
+            total += qty
+        elif unit in {"千克", "公斤", "kg"}:
+            total += qty * 1000.0
+        elif unit in {"毫升", "ml"}:
+            total += qty
+        elif unit in {"个", "只"} and "蛋" in name:
+            total += qty * 50.0
+        elif unit in {"个", "只", "颗"}:
+            total += qty * 100.0
+        elif unit in {"片"}:
+            total += qty * 20.0
+        elif unit in {"根"}:
+            total += qty * 80.0
+        elif unit in {"块"}:
+            total += qty * 30.0
+        elif unit in {"杯", "碗"}:
+            total += qty * 250.0
+        elif unit in {"瓶"}:
+            total += qty * 500.0
+        elif unit in {"勺", "汤匙"}:
+            total += qty * 15.0
+        elif unit in {"小勺"}:
+            total += qty * 5.0
+        else:
+            total += qty * 100.0
+    return max(30.0, total / max(1.0, float(recipe.servings or 1)))
+
+
 def parse_meal_text(message: str, *, session: Session, user: User, source: str = "voice") -> dict[str, Any] | None:
     """把「晚上吃了一个苹果和 250 毫升纯牛奶」之类拆成可入账的条目；识别不出来返回 None。"""
     text = (message or "").strip()
@@ -120,17 +167,35 @@ def parse_meal_text(message: str, *, session: Session, user: User, source: str =
         qty_raw = m.group("qty") if m else None
         unit = (m.group("unit") if m else None) or ""
         name = _clean_food_name((m.group("name") if m else seg) or "")
+        if not qty_raw:
+            trailing = re.match(
+                r"^(?P<name>.+?)(?P<qty>\d+(?:\.\d+)?|[零〇一二两三四五六七八九十半]+)"
+                r"(?P<unit>个|只|颗|杯|瓶|碗|份|片|根|块|把|勺|小勺|汤匙)?$",
+                seg,
+            )
+            if trailing:
+                name = _clean_food_name(trailing.group("name"))
+                qty_raw = trailing.group("qty")
+                unit = trailing.group("unit") or unit
         qty = _cn_number(qty_raw) if qty_raw else 1.0
         if qty is None or qty <= 0 or qty > 5000:
             qty = 1.0
         if recipe_hit is not None:
-            # 如果 unit 是“个/份/碗”，按份数；否则也算 1 份
-            servings = qty if qty_raw else 1.0
+            unit_l = unit.strip().lower()
+            if unit_l in _WEIGHT_UNITS and qty_raw:
+                grams = qty * _unit_grams(unit_l, 100.0)
+                servings = grams / _recipe_grams_per_serving(recipe_hit)
+            else:
+                # 一个/一份/一碗 → 按份数；克/毫升绝不能当份数。
+                servings = qty if qty_raw else 1.0
+            if not (0.25 <= servings <= 3.0):
+                unknown.append(f"{seg}（份量需在 0.25–3 份或合理克数内，请改文字确认）")
+                continue
             plans.append({
                 "recipe_id": recipe_hit.id,
                 "dish_name": recipe_hit.title,
                 "meal_type": meal_type,
-                "servings": max(0.25, min(20.0, float(servings))),
+                "servings": round(max(0.25, min(3.0, float(servings))), 2),
                 "source": source,
             })
             continue

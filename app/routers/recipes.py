@@ -28,8 +28,9 @@ from app.services.ai_usage import ai_quota_guard, record_ai_usage_async
 from app.services.cooking_companion import answer_cooking_question, build_cooking_guide
 from app.services.favorite_profile import build_favorite_profile
 from app.services.fitness import GOAL_LABELS
+from app.services.health_diet import MEDICAL_REDLINE, screen_health_question
 from app.services.medical_rules import recipe_risk_flags
-from app.services.nutrition_context import build_nutrition_context
+from app.services.nutrition_context import build_nutrition_context, detect_allergens
 from app.services.recipe_engine import recommend_recipes
 from app.services.recipe_gen import (
     EMPTY_INGREDIENTS_ERROR,
@@ -273,6 +274,9 @@ async def recognize_recipe_image(
         raise HTTPException(status_code=400, detail="图片数据格式不对，请重新选择图片。") from exc
     if not image_bytes or len(image_bytes) > 8 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="图片不能超过 8 MB。")
+    from app.routers.vision import _sanitize_image
+
+    image_bytes, mime_type = await run_in_threadpool(_sanitize_image, image_bytes, mime_type)
 
     usages: list[tuple[str, dict | None]] = []
 
@@ -380,6 +384,8 @@ async def generate_recipe(
         raise HTTPException(status_code=400, detail=EMPTY_INGREDIENTS_ERROR)
     if not has_main_ingredient(cleaned):
         raise HTTPException(status_code=400, detail=UNREASONABLE_INGREDIENTS_ERROR)
+    if screen_health_question(" ".join(cleaned)).get("blocked"):
+        raise HTTPException(status_code=400, detail=MEDICAL_REDLINE)
     context = build_nutrition_context(current_user, goal_override=payload.goal)
     chosen_goal = payload.goal or current_user.goal
     goal_label = GOAL_LABELS.get(chosen_goal, chosen_goal) if chosen_goal else None
@@ -794,6 +800,7 @@ def replace_ingredient_endpoint(
             payload.ingredient,
             payload.replacement,
             exclude_terms=context.avoid_terms,
+            user=current_user,
         )
     except RecipeReplaceError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -801,8 +808,9 @@ def replace_ingredient_endpoint(
     result["saved_recipe_id"] = None
     if payload.save:
         new_data = result["new_per_serving"]
+        new_title = (recipe.title + "（替换版）")[:60]
         new_recipe = Recipe(
-            title=(recipe.title + "（替换版）")[:60],
+            title=new_title,
             description=recipe.description,
             ingredients=result["ingredients"],
             steps=result["steps"],
@@ -816,7 +824,18 @@ def replace_ingredient_endpoint(
             goal_tags=list(recipe.goal_tags or []),
             flavor_tags=list(recipe.flavor_tags or []),
             tasty_score=recipe.tasty_score,
-            allergens=list(recipe.allergens or []),
+            allergens=sorted(
+                set(recipe.allergens or [])
+                | set(
+                    detect_allergens(
+                        [new_title, *[
+                            str(item.get("name") or "")
+                            for item in result["ingredients"]
+                            if isinstance(item, dict)
+                        ]]
+                    )
+                )
+            ),
             owner_id=current_user.id,
             cuisine=recipe.cuisine,
             meal_scenes=list(recipe.meal_scenes or []),
@@ -843,7 +862,9 @@ def replace_options_endpoint(
     if recipe is None or not _visible(recipe, current_user):
         raise HTTPException(status_code=404, detail="菜谱不存在")
     context = build_nutrition_context(current_user)
-    return suggest_replacements(session, ingredient, exclude_terms=context.avoid_terms)
+    return suggest_replacements(
+        session, ingredient, exclude_terms=context.avoid_terms, user=current_user
+    )
 
 
 @router.get("/{recipe_id}/alternatives", summary="整道菜替换：每份热量接近 5% 以内的其他菜")

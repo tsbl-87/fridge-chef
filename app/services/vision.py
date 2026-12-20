@@ -289,11 +289,12 @@ async def _vision_json(
     model_cls: type[Any],
     *,
     on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
-    timeout: float = 90.0,
+    timeout: float | None = None,
 ) -> Any | None:
     """把图片和结构化 Prompt 发给视觉模型，解析 JSON 成 model_cls；失败返回 None。"""
     if not settings.vision_api_key:
         return None
+    timeout = settings.vision_timeout_seconds if timeout is None else timeout
     try:
         encoded = base64.b64encode(image_bytes).decode("ascii")
         payload = {

@@ -5,10 +5,10 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-from sqlmodel import Session, select
+from sqlmodel import Session
 
-from app.models import FoodNutrition, Recipe
-from app.services.food_nutrition import find_food, food_to_dict
+from app.models import FoodNutrition, Recipe, User
+from app.services.food_nutrition import catalog_rows, find_food, food_to_dict
 from app.services.recipe_helper import _APPROXIMATE_AMOUNTS, _parse_amount
 
 _COUNT_UNITS = {"个", "只", "颗", "根", "片", "块", "把", "瓣", "朵", "条", "枚", "段"}
@@ -62,25 +62,59 @@ def _grams_for(row: dict[str, Any], food: FoodNutrition) -> float:
     return max(1.0, quantity * float(food.serving_grams or 100))
 
 
+def _food_label(food: FoodNutrition) -> str:
+    return " ".join([food.food_name, *(food.aliases or [])]).lower()
+
+
+def _all_avoid_terms(exclude_terms: list[str] | None, user: User | None) -> list[str]:
+    terms = [str(x).strip() for x in (exclude_terms or []) if str(x).strip()]
+    if user is not None:
+        from app.services.nutrition_context import build_nutrition_context
+
+        for term in build_nutrition_context(user).avoid_terms:
+            if term not in terms:
+                terms.append(str(term))
+    return terms
+
+
+def _blocked_for_chronic(user: User | None, food: FoodNutrition) -> bool:
+    """食材级慢病硬过滤：与慢病标签明显冲突的替代食材不进候选，也不允许显式指定。"""
+    if user is None:
+        return False
+    tags = set(user.chronic_tags or [])
+    if "type2_diabetes" in tags and (float(food.added_sugar_g or 0) >= 15 or int(food.gi_value or 0) >= 70):
+        return True
+    if "hypertension" in tags and float(food.sodium_mg or 0) >= 600:
+        return True
+    if "gout" in tags and (food.purine_level == "high" or float(food.purine_mg or 0) >= 200):
+        return True
+    if "hyperlipidemia" in tags and float(food.fat_g or 0) >= 20:
+        return True
+    return False
+
+
 def suggest_replacements(
     session: Session,
     ingredient: str,
     *,
     limit: int = 5,
     exclude_terms: list[str] | None = None,
+    user: User | None = None,
 ) -> dict[str, Any]:
     """按同一食物大类与热量接近度给出候选；找不到时返回空列表和原因。"""
     target = find_food(session, ingredient)
     if target is None:
         return {"found_target": False, "candidates": [], "message": f"本地营养库没有找到「{ingredient}」的营养数据。"}
-    foods = list(session.exec(select(FoodNutrition)).all())
-    excludes = [str(x).lower() for x in (exclude_terms or []) if str(x).strip()]
+    foods = catalog_rows(session)
+    excludes = [x.lower() for x in _all_avoid_terms(exclude_terms, user)]
     candidates: list[FoodNutrition] = []
     for food in foods:
         if food.food_name == target.food_name or food.food_group != target.food_group:
             continue
         label = " ".join([food.food_name, *(food.aliases or [])]).lower()
         if any(term in label for term in excludes):
+            continue
+        if _blocked_for_chronic(user, food):
             continue
         base_kcal = float(target.calories_kcal or 0)
         diff_kcal = float(food.calories_kcal or 0) - base_kcal
@@ -156,6 +190,7 @@ def replace_ingredient_preview(
     replacement: str | None = None,
     *,
     exclude_terms: list[str] | None = None,
+    user: User | None = None,
 ) -> dict[str, Any]:
     index = _find_ingredient_index(recipe, ingredient)
     if index is None:
@@ -166,7 +201,10 @@ def replace_ingredient_preview(
     target = find_food(session, target_name)
     if target is None:
         raise RecipeReplaceError(f"本地营养库没有「{target_name}」的营养数据，无法可靠重算；请手动处理。")
-    suggestions = suggest_replacements(session, target.food_name, exclude_terms=exclude_terms)
+    terms = _all_avoid_terms(exclude_terms, user)
+    suggestions = suggest_replacements(
+        session, target.food_name, exclude_terms=terms, user=user
+    )
     if replacement:
         rep = find_food(session, replacement)
         if rep is None:
@@ -180,6 +218,14 @@ def replace_ingredient_preview(
         raise RecipeReplaceError("替代食材不在营养库中。")
     if rep.food_name == target.food_name:
         raise RecipeReplaceError("替代食材不能和原食材相同。")
+    label = _food_label(rep)
+    if any(term.lower() in label for term in terms if term.strip()):
+        raise RecipeReplaceError(f"「{rep.food_name}」含有你的过敏原或忌口，不能替换；请选择其他食材。")
+    if _blocked_for_chronic(user, rep):
+        raise RecipeReplaceError(f"「{rep.food_name}」与你的慢病饮食提醒冲突，不能替换；请选择其他食材。")
+    for item in rows:
+        if isinstance(item, dict) and str(item.get("name") or "").strip() == rep.food_name:
+            raise RecipeReplaceError(f"菜谱里已经有「{rep.food_name}」，再替换会重复；请换另一个替代食材。")
     new_rows, new, old_grams = _apply_replacement(recipe, row, target, rep)
     old = {
         "calories_kcal": float(recipe.calories_kcal or 0),

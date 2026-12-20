@@ -112,6 +112,25 @@ button:disabled {
   border: 0;
 }
 
+.skip-link {
+  position: fixed;
+  z-index: 200;
+  top: 8px;
+  left: 8px;
+  padding: 10px 14px;
+  border: 2px solid var(--green);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-160%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
 .site-header {
   border-bottom: 1px solid var(--line);
   background: var(--card);
@@ -311,7 +330,7 @@ h2 {
 .ghost-button {
   min-height: 42px;
   padding: 6px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid #7e8f82;
   border-radius: 8px;
   background: transparent;
   color: var(--ink);

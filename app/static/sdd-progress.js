@@ -7,21 +7,51 @@
     return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   };
   const MEAL_LABELS = { breakfast: "早餐", lunch: "午餐", dinner: "晚餐", snack: "加餐" };
+  const dayButtons = Array.from(document.querySelectorAll("[data-day-type]"));
+  const planButtons = [$("planRestBtn"), $("planTrainingBtn"), $("planWeekBtn")].filter(Boolean);
+  const progressCard = $("sddProgressCard");
+  const mealPlanCard = $("mealPlanCard");
   let dayType = "";
+  let lastLoadedDayType = "";
+  let lastProgress = null;
+  let directionKnown = null;
+  let reloadSeq = 0;
+  let reloadController = null;
+  let mealPlanSeq = 0;
+  let mealPlanController = null;
+
+  function tr(source, params) {
+    if (!source) return source || "";
+    if (window.FridgeChefI18n) return window.FridgeChefI18n.t(source, params);
+    if (!params) return source;
+    return source.replace(/\{(\w+)\}/g, (match, key) => (
+      Object.prototype.hasOwnProperty.call(params, key) ? String(params[key]) : match
+    ));
+  }
 
   async function errorText(response) {
     let data = null;
     try { data = await response.json(); } catch (_error) { /* ignore */ }
     if (data && typeof data.detail === "string") return data.detail;
-    return "操作没有成功，请稍后再试。";
+    return tr("操作没有成功，请稍后再试。");
   }
   async function api(path, options = {}) {
     let response;
-    try { response = await fetch(path, options); } catch (_error) { throw new Error("网络开小差了，请稍后再试。"); }
-    if (response.status === 401) throw new Error("请先登录。");
+    try {
+      response = await fetch(path, options);
+    } catch (error) {
+      if (error && error.name === "AbortError") throw error;
+      throw new Error(tr("网络开小差了，请稍后再试。"));
+    }
+    if (response.status === 401) throw new Error(tr("请先登录。"));
     if (response.status === 204) return null;
     if (!response.ok) throw new Error(await errorText(response));
     return response.json();
+  }
+  function setStatus(element, text, kind) {
+    element.textContent = text || "";
+    element.classList.toggle("is-error", kind === "error");
+    element.classList.toggle("is-success", kind === "success");
   }
   function fmt(value, digits = 1) {
     if (value === null || value === undefined || Number.isNaN(Number(value))) return "—";
@@ -33,15 +63,24 @@
     const strong = document.createElement("strong");
     strong.textContent = value;
     const span = document.createElement("span");
-    span.textContent = label;
+    span.textContent = tr(label);
     card.append(strong, span);
     return card;
   }
   function bucketText(bucket) {
     if (!bucket) return "—";
-    if (bucket.target === null || bucket.target === undefined) return fmt(bucket.consumed) + "（无目标）";
+    if (bucket.target === null || bucket.target === undefined) {
+      return tr("{value}（无目标）", { value: fmt(bucket.consumed) });
+    }
     return fmt(bucket.consumed) + " / " + fmt(bucket.target);
   }
+  function intensityLabel(value) {
+    return { low: tr("低"), medium: tr("中"), high: tr("高") }[value] || value;
+  }
+  function mealLabel(value) {
+    return tr(MEAL_LABELS[value] || value || "");
+  }
+
   function renderProgress(data) {
     const box = $("sddMacros");
     box.textContent = "";
@@ -61,89 +100,237 @@
       item.className = "sdd-risk";
       item.dataset.level = flag.level || "warning";
       const strong = document.createElement("strong");
-      strong.textContent = flag.title || "饮食提醒";
+      strong.textContent = flag.title || tr("饮食提醒");
       item.append(strong, document.createTextNode(flag.message || ""));
       warningBox.appendChild(item);
     }
     if (!(data.warnings || []).length) {
       const hint = document.createElement("p");
       hint.className = "field-hint";
-      hint.textContent = "今天没有慢病上限提醒。";
+      hint.textContent = tr("今天没有慢病上限提醒。");
       warningBox.appendChild(hint);
     }
     const balance = data.balance || {};
-    $("sddBalance").textContent = "今日均衡度：" + (balance.score === undefined ? "—" : balance.score + " 分") + "。" + (balance.message || "");
-    $("sddProgressStatus").textContent = data.day_type_label ? "当前按「" + data.day_type_label + "」标准显示。" : "当前按基础目标显示。";
+    $("sddBalance").textContent = tr("今日均衡度：{score} 分。{message}", {
+      score: balance.score === undefined ? "—" : balance.score,
+      message: balance.message || "",
+    });
   }
 
-  async function renderWorkouts() {
-    const list = $("workoutList");
-    list.textContent = "";
+  function inferFitness(data) {
+    if (!data) return null;
+    if (data.day_type === "training" || data.day_type === "rest") return true;
+    if (data.day_type === "normal") return false;
+    return null;
+  }
+
+  function applyDayTypeControls(data) {
+    const inferred = inferFitness(data);
+    if (inferred !== null) directionKnown = inferred;
+    const known = directionKnown !== null;
+    const fitness = directionKnown === true;
+    for (const button of dayButtons) {
+      const isTraining = button.dataset.dayType === "training";
+      const active = fitness && (isTraining ? dayType === "training" : dayType !== "training");
+      button.disabled = known ? !fitness : false;
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    }
+    const hint = $("dayTypeHint");
+    if (hint) hint.hidden = !known || fitness;
+  }
+
+  function updateDayTypePresentation(data) {
+    applyDayTypeControls(data);
+    if (!data) return;
+    const status = $("sddProgressStatus");
+    if (directionKnown === false) {
+      setStatus(status, tr("训练日 / 休息日仅健身方向可选；当前方向按普通日目标显示。"), "");
+    } else if (dayType === "training") {
+      setStatus(status, tr("当前按「训练日」标准显示。"), "");
+    } else if (data.day_type_label) {
+      setStatus(status, tr("当前按「{label}」标准显示。", { label: tr(data.day_type_label) }), "");
+    } else {
+      setStatus(status, tr("当前按基础目标显示。"), "");
+    }
+  }
+
+  async function loadDirection() {
     try {
-      const data = await api("/api/fitness/workouts?date=" + encodeURIComponent(dateInput()));
-      for (const item of data.workouts || []) {
-        const li = document.createElement("li");
-        const text = document.createElement("span");
-        text.textContent = item.exercise_name + " · " + fmt(item.duration_minutes) + " 分钟 · " + fmt(item.calories_burned) + " kcal（" + item.intensity + "）";
-        const del = document.createElement("button");
-        del.type = "button";
-        del.className = "ghost-button";
-        del.textContent = "删除";
-        del.addEventListener("click", async () => {
-          del.disabled = true;
-          try {
-            await api("/api/fitness/workouts/" + encodeURIComponent(item.id), { method: "DELETE" });
-            await reload();
-          } catch (error) {
-            $("workoutStatus").textContent = error.message || "删除失败。";
-            del.disabled = false;
-          }
-        });
-        li.append(text, document.createTextNode(" "), del);
-        list.appendChild(li);
+      const data = await api("/api/profile");
+      const direction = data && data.profile ? data.profile.direction : null;
+      if (direction === "fitness") directionKnown = true;
+      else if (typeof direction === "string") directionKnown = false;
+      if (lastProgress) updateDayTypePresentation(lastProgress);
+      else applyDayTypeControls(null);
+    } catch (_error) { /* 进度接口自身也会返回 day_type，作为兜底 */ }
+  }
+
+  function workoutItem(item) {
+    const li = document.createElement("li");
+    li.className = "workout-item";
+    const text = document.createElement("span");
+    text.className = "workout-text";
+    text.textContent = tr("{name} · {minutes} 分钟 · {calories} kcal（{intensity}）", {
+      name: item.exercise_name,
+      minutes: fmt(item.duration_minutes),
+      calories: fmt(item.calories_burned),
+      intensity: intensityLabel(item.intensity),
+    });
+    const actions = document.createElement("span");
+    actions.className = "workout-actions";
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "ghost-button workout-delete";
+    del.textContent = tr("删除");
+    del.setAttribute("aria-label", tr("删除{name}的运动记录", { name: item.exercise_name }));
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "ghost-button workout-cancel";
+    cancel.textContent = tr("取消");
+    cancel.hidden = true;
+    let confirming = false;
+
+    function setConfirm(next) {
+      confirming = next;
+      del.textContent = next ? tr("确认删除") : tr("删除");
+      del.classList.toggle("is-confirming", next);
+      del.setAttribute(
+        "aria-label",
+        next
+          ? tr("确认删除{name}的运动记录", { name: item.exercise_name })
+          : tr("删除{name}的运动记录", { name: item.exercise_name }),
+      );
+      cancel.hidden = !next;
+      if (next) {
+        setStatus(
+          $("workoutStatus"),
+          tr("再次点击“确认删除”将永久移除这条运动记录；点“取消”可保留。"),
+          "",
+        );
+        del.focus();
+      } else {
+        setStatus($("workoutStatus"), tr("已取消删除。"), "");
+        del.focus();
       }
+    }
+
+    del.addEventListener("click", async () => {
+      if (!confirming) {
+        setConfirm(true);
+        return;
+      }
+      del.disabled = true;
+      cancel.disabled = true;
+      del.textContent = tr("删除中…");
+      setStatus($("workoutStatus"), tr("正在删除这条运动记录…"), "");
+      try {
+        await api("/api/fitness/workouts/" + encodeURIComponent(item.id), { method: "DELETE" });
+        setStatus($("workoutStatus"), tr("已删除这条运动记录。"), "success");
+        await reload();
+      } catch (error) {
+        del.disabled = false;
+        cancel.disabled = false;
+        del.textContent = tr("确认删除");
+        setStatus($("workoutStatus"), error.message || tr("删除失败。"), "error");
+      }
+    });
+    cancel.addEventListener("click", () => setConfirm(false));
+    actions.append(del, cancel);
+    li.append(text, actions);
+    return li;
+  }
+
+  async function renderWorkouts(signal, requestId) {
+    const list = $("workoutList");
+    try {
+      const data = await api("/api/fitness/workouts?date=" + encodeURIComponent(dateInput()), { signal });
+      if (signal.aborted || requestId !== reloadSeq) return;
+      list.textContent = "";
+      for (const item of data.workouts || []) list.appendChild(workoutItem(item));
       if (!(data.workouts || []).length) {
         const li = document.createElement("li");
-        li.textContent = "今天还没有运动消耗记录。";
+        li.textContent = tr("今天还没有运动消耗记录。");
         list.appendChild(li);
       }
       if (data.total_burned_kcal > 0) {
         const li = document.createElement("li");
-        li.textContent = "今日运动合计 " + fmt(data.total_burned_kcal) + " kcal，蛋白质额度约 +" + fmt(data.protein_target_bonus_g) + " g。";
+        li.textContent = tr("今日运动合计 {calories} kcal，蛋白质额度约 +{protein} g。", {
+          calories: fmt(data.total_burned_kcal),
+          protein: fmt(data.protein_target_bonus_g),
+        });
         list.appendChild(li);
       }
     } catch (error) {
-      $("workoutStatus").textContent = error.message || "运动记录加载失败。";
+      if (error && error.name === "AbortError") return;
+      if (signal.aborted || requestId !== reloadSeq) return;
+      setStatus($("workoutStatus"), error.message || tr("运动记录加载失败。"), "error");
     }
   }
 
   async function reload() {
+    if (reloadController) reloadController.abort();
+    const controller = new AbortController();
+    reloadController = controller;
+    const requestId = ++reloadSeq;
+    if (progressCard) progressCard.setAttribute("aria-busy", "true");
+    setStatus($("sddProgressStatus"), tr("正在更新今日数据…"), "");
     try {
       let url = "/api/fitness/progress?date=" + encodeURIComponent(dateInput());
       if (dayType) url += "&day_type=" + encodeURIComponent(dayType);
-      const data = await api(url);
+      const data = await api(url, { signal: controller.signal });
+      if (requestId !== reloadSeq || controller.signal.aborted) return;
+      lastLoadedDayType = dayType;
+      lastProgress = data;
       renderProgress(data);
-      await renderWorkouts();
+      updateDayTypePresentation(data);
+      await renderWorkouts(controller.signal, requestId);
     } catch (error) {
-      $("sddProgressStatus").textContent = error.message || "更细的今日数据加载失败。";
+      if (error && error.name === "AbortError") return;
+      if (requestId !== reloadSeq || controller.signal.aborted) return;
+      dayType = lastLoadedDayType;
+      applyDayTypeControls(lastProgress);
+      const suffix = $("sddMacros").childElementCount ? " " + tr("已保留上一次的数据。") : "";
+      setStatus($("sddProgressStatus"), (error.message || tr("更细的今日数据加载失败。")) + suffix, "error");
+    } finally {
+      if (requestId === reloadSeq) {
+        reloadController = null;
+        if (progressCard) progressCard.setAttribute("aria-busy", "false");
+      }
     }
   }
 
   document.querySelectorAll("[data-day-type]").forEach((button) => {
     button.addEventListener("click", async () => {
-      dayType = button.dataset.dayType === "rest" ? "" : button.dataset.dayType;
+      if (button.disabled) return;
+      const next = button.dataset.dayType === "rest" ? "" : button.dataset.dayType;
+      if (next === dayType) {
+        applyDayTypeControls(lastProgress);
+        return;
+      }
+      dayType = next;
+      applyDayTypeControls(lastProgress);
       await reload();
     });
   });
 
-  $("workoutSubmit").addEventListener("click", async () => {
+  $("workoutForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
     const name = $("workoutName").value.trim();
     const minutes = Number($("workoutMinutes").value);
     const calRaw = $("workoutCalories").value.trim();
-    if (!name) { $("workoutStatus").textContent = "请填写运动名称。"; return; }
-    if (!(minutes > 0) && !calRaw) { $("workoutStatus").textContent = "请填写时长，或者直接填消耗千卡。"; return; }
-    $("workoutSubmit").disabled = true;
-    $("workoutStatus").textContent = "正在记录…";
+    if (!name) {
+      setStatus($("workoutStatus"), tr("请填写运动名称。"), "error");
+      $("workoutName").focus();
+      return;
+    }
+    if (!(minutes > 0) && !calRaw) {
+      setStatus($("workoutStatus"), tr("请填写时长，或者直接填消耗千卡。"), "error");
+      return;
+    }
+    const submit = $("workoutSubmit");
+    submit.disabled = true;
+    submit.setAttribute("aria-busy", "true");
+    setStatus($("workoutStatus"), tr("正在记录…"), "");
     try {
       const payload = {
         exercise_name: name,
@@ -156,12 +343,20 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      $("workoutStatus").textContent = "已记录：" + saved.exercise_name + " " + fmt(saved.calories_burned) + " kcal；今日热量与蛋白质额度已上调（估算）。";
       await reload();
+      setStatus(
+        $("workoutStatus"),
+        tr("已记录：{name} {calories} kcal；今日热量与蛋白质额度已上调（估算）。", {
+          name: saved.exercise_name,
+          calories: fmt(saved.calories_burned),
+        }),
+        "success",
+      );
     } catch (error) {
-      $("workoutStatus").textContent = error.message || "记录失败，请稍后再试。";
+      setStatus($("workoutStatus"), error.message || tr("记录失败，请稍后再试。"), "error");
     } finally {
-      $("workoutSubmit").disabled = false;
+      submit.disabled = false;
+      submit.setAttribute("aria-busy", "false");
     }
   });
 
@@ -170,17 +365,33 @@
     list.className = "sdd-list";
     for (const meal of meals || []) {
       const li = document.createElement("li");
-      const serving = meal.recipe_servings !== undefined ? " × " + fmt(meal.recipe_servings) + " 份" : "";
-      let text = (meal.slot_label || "") + "：" + (meal.title || "") + serving + "，" + fmt(meal.calories_kcal, 0) + " kcal / 蛋白 " + fmt(meal.protein_g) + " g";
-      if (meal.carbs_g !== null && meal.carbs_g !== undefined) text += " / 碳水 " + fmt(meal.carbs_g) + " g";
-      if (meal.estimated_gi !== null && meal.estimated_gi !== undefined) text += " / GI " + fmt(meal.estimated_gi, 0);
-      if (meal.estimated_gl !== null && meal.estimated_gl !== undefined) text += " / GL " + fmt(meal.estimated_gl);
-      li.textContent = text + (meal.reason ? "。理由：" + meal.reason : "");
+      const serving = meal.recipe_servings !== undefined
+        ? " × " + fmt(meal.recipe_servings) + tr(" 份")
+        : "";
+      let text = tr("{slot}：{title}{servings}，{calories} kcal / 蛋白 {protein} g", {
+        slot: tr(meal.slot_label || ""),
+        title: meal.title || "",
+        servings: serving,
+        calories: fmt(meal.calories_kcal, 0),
+        protein: fmt(meal.protein_g),
+      });
+      if (meal.carbs_g !== null && meal.carbs_g !== undefined) {
+        text += " / " + tr("碳水 {value} g", { value: fmt(meal.carbs_g) });
+      }
+      if (meal.estimated_gi !== null && meal.estimated_gi !== undefined) {
+        text += " / GI " + fmt(meal.estimated_gi, 0);
+      }
+      if (meal.estimated_gl !== null && meal.estimated_gl !== undefined) {
+        text += " / GL " + fmt(meal.estimated_gl);
+      }
+      li.textContent = text + (meal.reason ? tr("。理由：{reason}", { reason: meal.reason }) : "");
       if (meal.chronic_flags && meal.chronic_flags.length) {
         const warn = document.createElement("span");
         warn.className = "sdd-risk";
         warn.dataset.level = "warning";
-        warn.textContent = "慢病提醒：" + meal.chronic_flags.map((flag) => flag.title || flag.code).join("；");
+        warn.textContent = tr("慢病提醒：{flags}", {
+          flags: meal.chronic_flags.map((flag) => flag.title || flag.code).join("；"),
+        });
         li.appendChild(document.createElement("br"));
         li.appendChild(warn);
       }
@@ -195,31 +406,75 @@
     if (data.scope === "week") {
       for (const day of data.days || []) {
         const heading = document.createElement("h3");
-        heading.textContent = day.date + " · " + day.day_type_label + " · 合计 " + fmt(day.totals.calories_kcal, 0) + " kcal / 蛋白 " + fmt(day.totals.protein_g) + " g";
+        heading.textContent = tr("{date} · {dayType} · 合计 {calories} kcal / 蛋白 {protein} g", {
+          date: day.date,
+          dayType: tr(day.day_type_label || ""),
+          calories: fmt(day.totals.calories_kcal, 0),
+          protein: fmt(day.totals.protein_g),
+        });
         box.append(heading, planMealList(day.meals));
       }
       return;
     }
     const heading = document.createElement("h3");
-    heading.textContent = (data.day_type_label || data.goal_label || "餐单") + " · 合计 " + fmt(data.totals.calories_kcal, 0) + " kcal / 蛋白 " + fmt(data.totals.protein_g) + " g";
+    heading.textContent = tr("{label} · 合计 {calories} kcal / 蛋白 {protein} g", {
+      label: tr(data.day_type_label || data.goal_label || "餐单"),
+      calories: fmt(data.totals.calories_kcal, 0),
+      protein: fmt(data.totals.protein_g),
+    });
     box.append(heading, planMealList(data.meals));
   }
 
-  async function loadMealPlan(scope, dayType) {
-    $("mealPlanStatus").textContent = "正在生成餐单…";
+  function setMealPlanLoading(loading, trigger) {
+    for (const button of planButtons) {
+      button.disabled = loading;
+      button.setAttribute("aria-busy", loading && button === trigger ? "true" : "false");
+    }
+    if (mealPlanCard) mealPlanCard.setAttribute("aria-busy", loading ? "true" : "false");
+  }
+
+  async function loadMealPlan(scope, selectedDayType, trigger) {
+    if (mealPlanController) mealPlanController.abort();
+    const controller = new AbortController();
+    mealPlanController = controller;
+    const requestId = ++mealPlanSeq;
+    setMealPlanLoading(true, trigger);
+    setStatus($("mealPlanStatus"), tr("正在更新餐单…"), "");
     let url = "/api/fitness/meal-plan?scope=" + encodeURIComponent(scope);
-    if (dayType) url += "&day_type=" + encodeURIComponent(dayType);
+    if (selectedDayType) url += "&day_type=" + encodeURIComponent(selectedDayType);
     try {
-      const data = await api(url);
+      const data = await api(url, { signal: controller.signal });
+      if (requestId !== mealPlanSeq || controller.signal.aborted) return;
       renderMealPlan(data);
-      $("mealPlanStatus").textContent = data.scope === "week" ? "已生成 7 天参考食谱。" : "已生成" + (data.day_type_label || "餐单") + "。营养为估算，请按实际情况确认。";
+      setStatus(
+        $("mealPlanStatus"),
+        data.scope === "week"
+          ? tr("已生成 7 天参考食谱。")
+          : tr("已生成{day}。营养为估算，请按实际情况确认。", {
+            day: tr(data.day_type_label || "餐单"),
+          }),
+        "success",
+      );
     } catch (error) {
-      $("mealPlanResult").textContent = "";
-      $("mealPlanStatus").textContent = error.message || "暂时无法生成餐单，请先完善身体档案。";
+      if (error && error.name === "AbortError") return;
+      if (requestId !== mealPlanSeq || controller.signal.aborted) return;
+      const hasOld = $("mealPlanResult").childElementCount > 0;
+      const message = error.message || tr("暂时无法生成餐单，请先完善身体档案。");
+      setStatus(
+        $("mealPlanStatus"),
+        message + (hasOld ? " " + tr("已保留上一次生成的餐单。") : ""),
+        "error",
+      );
+    } finally {
+      if (requestId === mealPlanSeq) {
+        mealPlanController = null;
+        setMealPlanLoading(false, null);
+      }
     }
   }
-  $("planRestBtn").addEventListener("click", () => loadMealPlan("day", "rest"));
-  $("planTrainingBtn").addEventListener("click", () => loadMealPlan("day", "training"));
-  $("planWeekBtn").addEventListener("click", () => loadMealPlan("week", null));
+  $("planRestBtn").addEventListener("click", () => loadMealPlan("day", "rest", $("planRestBtn")));
+  $("planTrainingBtn").addEventListener("click", () => loadMealPlan("day", "training", $("planTrainingBtn")));
+  $("planWeekBtn").addEventListener("click", () => loadMealPlan("week", null, $("planWeekBtn")));
+  loadDirection();
   reload();
 })();

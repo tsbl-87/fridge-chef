@@ -399,7 +399,7 @@ def _budget_exhausted_error(label: str, resets_at: str, now: datetime) -> HTTPEx
 
 
 def reserve_ai_token_budget(
-    engine: Any, user_id: int, *, now: datetime | None = None
+    engine: Any, user_id: int, *, now: datetime | None = None, multiplier: int = 1
 ) -> dict[str, Any]:
     """原子地「检查预算 + 预留额度」：并发请求不会同时看见同一份剩余额度。
 
@@ -407,7 +407,7 @@ def reserve_ai_token_budget(
     预留租约正常结束时由调用方释放，崩溃时由 TTL 过期自动失效。
     """
     current = _as_utc(now)
-    requested = max(0, int(settings.ai_request_token_reserve))
+    requested = max(0, int(settings.ai_request_token_reserve)) * max(1, int(multiplier))
     if requested <= 0:
         with Session(engine) as session:
             return enforce_ai_token_budget(session, user_id, now=current)
@@ -504,13 +504,13 @@ async def release_ai_reservation_async(engine: Any, reservation_id: int | None) 
         logger.exception("释放 AI token 预留失败 reservation=%s", reservation_id)
 
 
-async def enforce_ai_quota(engine: Any, user_id: int) -> dict[str, Any]:
+async def enforce_ai_quota(engine: Any, user_id: int, *, reserve_multiplier: int = 1) -> dict[str, Any]:
     """异步路由入口：请求次数限流 + 原子 token 预算检查与预留。"""
     from app.services.rate_limit import enforce_ai_limits_async
 
     await enforce_ai_limits_async(user_id)
     return await anyio.to_thread.run_sync(
-        partial(reserve_ai_token_budget, engine, user_id)
+        partial(reserve_ai_token_budget, engine, user_id, multiplier=reserve_multiplier)
     )
 
 
@@ -533,7 +533,9 @@ def ai_quota_guard(
         session = values.get("session")
         if current_user is None or session is None:
             raise RuntimeError("ai_quota_guard 需要 current_user 与 session 关键字参数")
-        summary = await enforce_ai_quota(session.get_bind(), current_user.id or 0)
+        # 短视频一次请求最多触发 5 次视觉模型调用，不能只按单次调用预留预算。
+        reserve_multiplier = 5 if func.__name__ == "video_meal" else 1
+        summary = await enforce_ai_quota(session.get_bind(), current_user.id or 0, reserve_multiplier=reserve_multiplier)
         reservation_id = summary.get("reservation_id") if isinstance(summary, dict) else None
         try:
             return await func(*args, **kwargs)

@@ -6,53 +6,181 @@
 .sdd-intro { margin: 8px 0 20px; }
 .sdd-intro h1 { margin: 4px 0 8px; font-size: clamp(26px, 3vw, 36px); line-height: 1.25; color: var(--ink); }
 .sdd-lede { color: var(--muted); max-width: 72ch; margin: 0; }
-.sdd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; align-items: start; }
-.sdd-card { padding: 22px; margin-bottom: 18px; }
+.sdd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; align-items: start; }
+.sdd-grid > * { min-width: 0; }
+.sdd-card { padding: 22px; margin-bottom: 18px; min-width: 0; }
 .sdd-card.is-error { border: 1px solid var(--danger); }
 .sdd-card h2 { margin: 4px 0 8px; font-size: 1.25rem; }
 .sdd-card h3 { margin: 16px 0 8px; font-size: 1.05rem; }
 .sdd-page label { display: block; font-size: 0.92rem; font-weight: 600; margin-top: 12px; color: var(--ink); }
-.sdd-page input[type="text"], .sdd-page input[type="number"], .sdd-page input[type="file"], .sdd-page select {
-  display: block; width: 100%; margin-top: 5px; padding: 10px 12px; border-radius: 12px;
-  border: 1px solid #9aa99e; background: #fff; color: var(--ink); font-weight: 400;
+#replacePanel label { display: block; font-size: 0.92rem; font-weight: 600; margin-top: 12px; color: var(--ink); }
+
+/* 新组件分布在 progress / report / recipe 与 sdd 页，统一字体、触控高度和输入框对比度。 */
+:is(.sdd-page, #sddProgressCard, #mealPlanCard, #monthlyReportSection, #replacePanel) :is(button, input, select, textarea) {
+  font: inherit;
 }
-.sdd-page input[type="file"] { background: #f6faf7; }
+:is(.sdd-page, #sddProgressCard, #mealPlanCard, #monthlyReportSection, #replacePanel) :is(button) {
+  min-height: 44px;
+}
+:is(.sdd-page, #sddProgressCard, #monthlyReportSection, #replacePanel) :is(
+  input[type="text"], input[type="number"], input[type="file"], select, textarea
+) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: 5px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #6f8375;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 400;
+}
+:is(.sdd-page, #sddProgressCard, #monthlyReportSection, #replacePanel) input[type="file"] { background: #f6faf7; }
 .sdd-row { display: flex; gap: 12px; flex-wrap: wrap; }
-.sdd-row > label { flex: 1 1 130px; }
+.sdd-row > label { flex: 1 1 130px; min-width: 0; }
 .sdd-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 4px; }
 .sdd-result { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 6px; }
 .sdd-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 10px 0; }
-.sdd-number { background: var(--green-soft); border-radius: 12px; padding: 10px 12px; }
+.sdd-number { background: var(--green-soft); border-radius: 12px; padding: 10px 12px; min-width: 0; overflow-wrap: anywhere; }
 .sdd-number strong { display: block; font-size: 1.05rem; }
 .sdd-number span { display: block; color: var(--muted); font-size: 0.84rem; }
 .sdd-risks { display: grid; gap: 8px; margin: 10px 0; }
 .sdd-risk { border-radius: 12px; padding: 10px 12px; border: 1px solid #e0c78f; background: #fff8e8; color: #603b00; font-size: 0.92rem; }
 .sdd-risk[data-level="danger"] { border-color: #dfa59f; background: #fff1ef; color: #6e1d16; }
 .sdd-risk strong { display: block; }
+.sdd-conflict-note { border-width: 2px; border-color: #a9771e; margin-bottom: 12px; }
 .sdd-list { padding-left: 1.2em; margin: 8px 0; color: var(--ink); }
 .sdd-list li { margin-bottom: 5px; }
-.sdd-options { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 8px; }
-.sdd-options label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 500; }
-.sdd-options input { width: 18px; height: 18px; accent-color: var(--green); }
+.sdd-options { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; }
+.sdd-options label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 6px 4px; font-weight: 500; cursor: pointer; }
+.sdd-options input { width: 20px; height: 20px; flex: 0 0 auto; accent-color: var(--green); }
+
+.sdd-consent-box {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  border: 1px solid #6f8375;
+  border-radius: 14px;
+  background: #f6faf7;
+}
+.sdd-consent {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0 !important;
+  padding: 8px 2px;
+  font-weight: 600;
+  line-height: 1.55;
+  cursor: pointer;
+}
+.sdd-consent input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  margin: 3px 0 0;
+  accent-color: var(--green);
+}
+.sdd-consent span { min-width: 0; overflow-wrap: anywhere; }
+.sdd-consent-inline { margin-top: 8px !important; padding-bottom: 2px; }
+.sdd-consent-box .field-hint { margin: 0; }
+
+.sdd-edit-set {
+  min-inline-size: 0;
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+.sdd-edit-set legend { padding: 0; margin-bottom: 6px; color: var(--ink); font-weight: 700; }
+.sdd-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+.sdd-edit-grid label { min-width: 0; margin-top: 0; }
+.sdd-edit-grid input, .sdd-edit-grid select { margin-top: 4px; }
+
 .sdd-tag-block { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 .sdd-tag-block h3 { margin-top: 0; }
 .sdd-chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; padding: 0; list-style: none; }
 .sdd-chip { border-radius: 999px; padding: 4px 10px; font-size: 0.86rem; background: var(--green-soft); color: #154b30; }
 .sdd-chip.is-black { background: #fbebe7; color: #7d2b20; }
-.sdd-table-wrap { overflow-x: auto; margin-top: 10px; }
+.sdd-food-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 8px;
+  margin: 6px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.sdd-food-item {
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid #9bb4a2;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--ink);
+  cursor: default;
+}
+.sdd-food-item.is-black { border-color: #d2a79f; background: #fbebe7; color: #6e1d16; }
+.sdd-food-name { display: block; font-weight: 700; }
+.sdd-food-reason { display: block; margin-top: 2px; font-size: 0.86rem; line-height: 1.5; overflow-wrap: anywhere; }
+
+.sdd-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-top: 6px;
+  padding: 2px 6px;
+  border: 1px solid #9bb4a2;
+  border-radius: 12px;
+  background: #fff;
+}
+.sdd-scroll-hint { margin: 10px 0 0; color: #35463a; font-size: 0.88rem; line-height: 1.5; }
 .sdd-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
 .sdd-table-wrap th, .sdd-table-wrap td { border-bottom: 1px solid var(--line); padding: 7px 6px; text-align: left; white-space: nowrap; }
 .sdd-table-wrap th { color: var(--muted); font-weight: 600; }
-.sdd-page .form-status { min-height: 1.2em; color: var(--muted); font-size: 0.92rem; }
-.sdd-page .form-status.is-error { color: var(--danger); }
-.sdd-page .form-status.is-success { color: var(--green); }
-.sdd-page input:focus-visible, .sdd-page select:focus-visible, .sdd-page textarea:focus-visible,
-#monthlyMonth:focus, #monthlyMonth:focus-visible {
+
+.sdd-page .form-status, #monthlyReportSection .form-status { min-height: 1.2em; color: var(--muted); font-size: 0.92rem; }
+.sdd-page .form-status.is-error, #monthlyReportSection .form-status.is-error { color: var(--danger); }
+.sdd-page .form-status.is-success, #monthlyReportSection .form-status.is-success { color: var(--green); }
+:is(.sdd-page, #sddProgressCard, #mealPlanCard, #monthlyReportSection, #replacePanel) :is(input, select, textarea, button, a):focus-visible,
+#monthlyMonth:focus, #monthlyMonth:focus-visible,
+.sdd-table-wrap:focus-visible,
+.sdd-food-item:focus-visible {
   outline: 3px solid var(--green) !important;
   outline-offset: 2px;
 }
+#monthlyMonth[aria-invalid="true"] { border-color: var(--danger); }
+#monthlyReportSection .sdd-actions label { flex: 1 1 190px; min-width: 0; }
+.sdd-shown-month { margin: 2px 0 6px; color: #35463a; font-weight: 600; }
+
+#sddProgressCard [data-day-type][aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: #154b30;
+  font-weight: 700;
+  box-shadow: inset 0 -3px 0 var(--green);
+}
+#sddProgressCard [data-day-type][aria-pressed="true"]::after { content: " ✓"; font-weight: 700; }
+#sddProgressCard [data-day-type]:disabled { cursor: not-allowed; }
+.workout-form { margin: 0; }
+.workout-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.workout-text { min-width: 0; overflow-wrap: anywhere; }
+.workout-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.workout-delete.is-confirming { border-color: var(--danger); color: var(--danger); font-weight: 700; }
+
 @media (max-width: 600px) {
   .sdd-page { padding-left: 14px; padding-right: 14px; }
   .sdd-card { padding: 16px; }
   .sdd-top-nav { gap: 4px; }
+  :is(.sdd-page, #sddProgressCard, #monthlyReportSection, #replacePanel) :is(
+    input[type="text"], input[type="number"], input[type="file"], select, textarea
+  ) {
+    font-size: 16px;
+  }
 }

@@ -42,6 +42,7 @@ class MealRiskPreview(BaseModel):
     sodium_mg: float | None = Field(default=None, ge=0, le=20000)
     gi_value: int | None = Field(default=None, ge=0, le=150)
     purine_level: Literal["low", "medium", "high"] | None = None
+    purine_mg: float | None = Field(default=None, ge=0, le=20000)
 
 
 class ChronicTagsUpdate(BaseModel):
@@ -124,10 +125,11 @@ def validate_meal(
         protein_g=payload.protein_g * servings,
         carbs_g=None if payload.carbs_g is None else payload.carbs_g * servings,
         fat_g=None if payload.fat_g is None else payload.fat_g * servings,
-        added_sugar_g=payload.added_sugar_g,
-        sodium_mg=payload.sodium_mg,
+        added_sugar_g=None if payload.added_sugar_g is None else payload.added_sugar_g * servings,
+        sodium_mg=None if payload.sodium_mg is None else payload.sodium_mg * servings,
         gi_value=payload.gi_value,
         purine_level=normalize_purine_level(payload.purine_level),
+        purine_mg=None if payload.purine_mg is None else payload.purine_mg * servings,
     )
     today = datetime.now().astimezone().date()
     candidate = MealLog(
@@ -143,6 +145,7 @@ def validate_meal(
         sodium_mg=float(profile["sodium_mg"]),
         gi_value=profile["gi_value"],
         purine_level=profile["purine_level"],
+        purine_mg=profile["purine_mg"],
         eaten_at=utcnow(),
     )
     totals = day_totals([*meal_logs_for_day(session, current_user.id or 0, today), candidate])

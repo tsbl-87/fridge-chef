@@ -23,3 +23,8 @@ files = ["app"]
 ignore_missing_imports = true
 warn_unused_ignores = false
 warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+# Pillow 的类型存根会间接拉入 numpy 存根（要求 py3.12 语法）；图片清洗是受控调用，不跟随其第三方存根。
+module = ["PIL.*"]
+follow_imports = "skip"

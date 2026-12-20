@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/static/sdd.css">
 </head>
 <body>
+  <a class="skip-link" href="#mainContent">跳到主要内容</a>
   <header class="site-header">
     <div class="header-inner">
       <div class="brand-block">
@@ -24,7 +25,7 @@
     </div>
   </header>
 
-  <main class="page-shell recipe-page">
+  <main id="mainContent" class="page-shell recipe-page" tabindex="-1">
     <p id="recipeLoading" class="paper-card recipe-note">正在加载菜谱…</p>
     <p id="recipeError" class="paper-card recipe-note is-error" role="alert" hidden></p>
 
@@ -123,7 +124,7 @@
         <p id="replaceStatus" class="form-status" role="status" aria-live="polite"></p>
         <div id="replaceResult" hidden>
           <p id="replaceSummary"></p>
-          <button id="replaceSaveBtn" class="ghost-button" type="button">保存为我的新菜谱</button>
+          <button id="replaceSaveBtn" class="ghost-button" type="button" disabled>保存为我的新菜谱</button>
         </div>
       </section>
     </article>

@@ -42,13 +42,11 @@ def build_weekly_report(
     end = end_day or datetime.now().astimezone().date()
     start = end - timedelta(days=6)
 
-    meal_logs = [
-        log
-        for log in session.exec(
-            select(MealLog).where(MealLog.user_id == user_id)
-        ).all()
-        if start <= _local_date(log.eaten_at) <= end
-    ]
+    from app.services.diet_stats import meal_logs_for_range
+
+    meal_logs = meal_logs_for_range(session, user_id, start, end)
+    # 统计按时间正序处理，top_dish 并列时保持“更早出现的菜”与旧行为一致。
+    meal_logs = sorted(meal_logs, key=lambda log: (log.eaten_at, log.id or 0))
     by_day: dict[date, list[MealLog]] = {}
     for log in meal_logs:
         by_day.setdefault(_local_date(log.eaten_at), []).append(log)

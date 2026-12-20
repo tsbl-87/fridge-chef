@@ -15,12 +15,29 @@ def test_sdd_tools_page_and_script_contract() -> None:
         'id="ocrSaveBtn"', 'id="freshPhoto"', 'id="freshBtn"', 'id="freshSaveBtn"',
         'id="videoFile"', 'id="videoBtn"', 'id="videoResult"', 'id="videoSaveBtn"',
         'id="mealPhoto"', 'id="mealPhotoBtn"', 'id="mealPhotoSaveBtn"',
+        'id="visionConsent"', 'id="ocrEditName"', 'id="ocrEditMealType"',
+        'id="ocrEditServing"', 'id="ocrEditCalories"', 'id="ocrEditProtein"',
+        'id="ocrEditCarbs"', 'id="ocrEditFat"', 'id="ocrEditSodium"',
+        'id="ocrEditAddedSugar"', 'id="freshEditName"', 'id="freshEditQty"',
+        'id="freshEditUnit"', 'id="freshAddToPantry"', 'id="videoEditName"',
+        'id="videoEditMealType"', 'id="videoEditServings"', 'id="videoEditCalories"',
+        'id="videoEditProtein"', 'id="videoEditCarbs"', 'id="videoEditFat"',
+        'id="mealPhotoEditName"', 'id="mealPhotoEditMealType"',
+        'id="mealPhotoEditServings"', 'id="mealPhotoEditCalories"',
+        'id="mealPhotoEditProtein"', 'id="mealPhotoEditCarbs"',
+        'id="mealPhotoEditFat"', 'id="mealPhotoEditSodium"',
+        'id="mealPhotoEditAddedSugar"', "第三方视觉模型处理", "保存前可核对/修改",
+        'class="skip-link"', 'id="mainContent"',
         "/static/tools.js", "/static/sdd.css", "/static/app-nav.js",
     ):
         assert token in page.text, token
     script = client.get("/static/tools.js").text
-    for token in ("/api/vision/ocr", "/api/vision/freshness", "/api/vision/video-meal", "/api/vision/meal-photo",
-                  "/api/fitness/meals", "/api/pantry/items", "source: \"ocr\"", "source: \"video\"", "source: \"photo\""):
+    for token in (
+        "/api/vision/ocr", "/api/vision/freshness", "/api/vision/video-meal", "/api/vision/meal-photo",
+        "/api/fitness/meals", "/api/pantry/items", 'source: "ocr"', 'source: "video"', 'source: "photo"',
+        "visionConsent", "requireConsent", "readNumber", "ocrEditSodium",
+        "freshEditName", "videoEditServings", "mealPhotoEditServings",
+    ):
         assert token in script, token
     assert client.get("/static/sdd.css").status_code == 200
 
@@ -28,46 +45,106 @@ def test_sdd_tools_page_and_script_contract() -> None:
 def test_sdd_health_rules_page_and_script_contract() -> None:
     page = client.get("/ui/health-rules")
     assert page.status_code == 200
-    for token in ('id="chronicOptions"', 'id="saveTagsBtn"', 'id="limitsList"', 'id="orderAdvice"',
-                  'id="redBlackLists"', 'id="riskReviewSummary"', 'id="riskReviewDays"',
-                  "/static/health-rules.js", "/static/sdd.css"):
+    for token in (
+        'id="chronicOptions"', 'id="saveTagsBtn"', 'id="limitsList"', 'id="orderAdvice"',
+        'id="redBlackLists"', 'id="riskReviewSummary"', 'id="riskReviewDays"',
+        'role="region"', 'tabindex="0"', 'aria-label="最近 7 天慢病风险明细"',
+        'id="riskReviewScrollHint"', 'class="skip-link"', 'id="mainContent"',
+        "/static/health-rules.js", "/static/sdd.css",
+    ):
         assert token in page.text, token
     script = client.get("/static/health-rules.js").text
-    for token in ("/api/medical/rules", "/api/medical/chronic-tags", "/api/medical/red-black-list",
-                  "/api/medical/risk-review", "红榜", "黑榜", "exceeded_days", "meal_order_advice"):
+    for token in (
+        "/api/medical/rules", "/api/medical/chronic-tags", "/api/medical/red-black-list",
+        "/api/medical/risk-review", "红榜", "黑榜", "exceeded_days", "meal_order_advice",
+        "sdd-food-item", "sdd-food-reason", "conflicts", "多病共存提示",
+    ):
         assert token in script, token
 
 
 def test_sdd_progress_report_recipe_ui_hooks() -> None:
     progress = client.get("/ui/progress").text
-    for token in ('id="sddProgressCard"', 'id="sddMacros"', 'id="sddWarnings"', 'id="sddBalance"',
-                  'id="workoutName"', 'id="workoutMinutes"', 'id="workoutSubmit"', 'id="workoutList"',
-                  'id="mealPlanCard"', 'id="planTrainingBtn"', 'id="planWeekBtn"',
-                  "/static/sdd-progress.js", "/static/sdd.css"):
+    for token in (
+        'id="sddProgressCard"', 'id="sddMacros"', 'id="sddWarnings"', 'id="sddBalance"',
+        'id="workoutName"', 'id="workoutMinutes"', 'id="workoutSubmit"', 'id="workoutList"',
+        'id="mealPlanCard"', 'id="planTrainingBtn"', 'id="planWeekBtn"',
+        'id="workoutForm"', 'id="dayTypeHint"', 'data-day-type="rest"',
+        'data-day-type="training"', 'aria-pressed="false"',
+        "/static/sdd-progress.js", "/static/sdd.css",
+    ):
         assert token in progress, token
     pjs = client.get("/static/sdd-progress.js").text
-    for token in ('/api/fitness/workouts', '/api/fitness/meal-plan', 'day_type=', 'scope='):
+    for token in (
+        '/api/fitness/workouts', '/api/fitness/meal-plan', 'day_type=', 'scope=',
+        "AbortController", "mealPlanSeq", "aria-busy", "aria-pressed",
+        "确认删除", "已保留上一次生成的餐单", "训练日 / 休息日仅健身方向可选",
+    ):
         assert token in pjs, token
 
     report = client.get("/ui/report").text
-    for token in ('id="monthlyMonth"', 'id="monthlyBtn"', 'id="monthlyNumbers"', "/static/report-plus.js", "/static/sdd.css"):
+    for token in (
+        'id="monthlyMonth"', 'id="monthlyBtn"', 'id="monthlyNumbers"',
+        'id="monthlyShownMonth"', 'id="monthlyReportSection"', 'type="text"',
+        'maxlength="7"', 'aria-busy="false"', "/static/report-plus.js", "/static/sdd.css",
+    ):
         assert token in report, token
     rjs = client.get("/static/report-plus.js").text
     assert "/api/fitness/report/monthly" in rjs and "/api/medical/risk-review" in rjs
+    for token in ("AbortController", "validateMonth", "keydown", "当前仍显示", "lastSuccessMonth", "aria-busy"):
+        assert token in rjs, token
 
     recipe = client.get("/ui/recipe/1").text
-    for token in ('id="replacePanel"', 'id="replaceIngredient"', 'id="replaceWith"',
-                  'id="replacePreviewBtn"', 'id="replaceResult"', "/static/recipe-replace.js"):
+    for token in (
+        'id="replacePanel"', 'id="replaceIngredient"', 'id="replaceWith"',
+        'id="replacePreviewBtn"', 'id="replaceResult"', 'id="replaceSaveBtn"',
+        "/static/recipe-replace.js", 'class="skip-link"', 'id="mainContent"',
+    ):
         assert token in recipe, token
     replace_js = client.get("/static/recipe-replace.js").text
-    assert "/replace-ingredient" in replace_js and "calorie_change_pct" in replace_js
+    for token in (
+        "/replace-ingredient", "calorie_change_pct", "输入已变化，请重新预览。",
+        "invalidatePreview", "pendingMatches", "requestSeq",
+    ):
+        assert token in replace_js, token
 
     nav = client.get("/static/app-nav.js").text
-    assert '/ui/tools' in nav and '/ui/health-rules' in nav
+    assert "/ui/tools" in nav and "/ui/health-rules" in nav and "appMobileNav" in nav
+    nav_css = client.get("/static/app-nav.css").text
+    assert ".app-mobile-nav" in nav_css and "max-width: 1023px" in nav_css
     chat = client.get("/ui").text
     assert 'href="/ui/tools"' in chat and 'href="/ui/health-rules"' in chat
 
 
 def test_sdd_ws_speak_text_uses_server_speak_text() -> None:
     chat_js = client.get("/static/chat.js").text
-    assert "reply.speak_text || reply.answer || \"\"" in chat_js
+    assert 'reply.speak_text || reply.answer || ""' in chat_js
+
+
+def test_sdd_shared_accessibility_i18n_and_style_contracts() -> None:
+    pages = (
+        "/ui", "/ui/progress", "/ui/report", "/ui/recipe/1", "/ui/tools", "/ui/health-rules",
+        "/ui/profile", "/ui/pantry", "/ui/shopping", "/ui/settings", "/ui/recipes/new",
+        "/ui/my-recipes", "/ui/favorites",
+    )
+    for path in pages:
+        html = client.get(path).text
+        assert 'class="skip-link"' in html, path
+        assert 'id="mainContent"' in html, path
+        assert 'tabindex="-1"' in html, path
+    css = client.get("/static/sdd.css").text
+    for token in (
+        "minmax(min(300px, 100%), 1fr)", "#sddProgressCard", "#mealPlanCard",
+        "#monthlyReportSection", "#replacePanel", "min-height: 44px",
+        "font-size: 1rem", "font-size: 16px", "#6f8375", ".sdd-food-reason",
+        "aria-pressed", ".sdd-table-wrap", ".sdd-options label",
+    ):
+        assert token in css, token
+    gate_js = client.get("/static/online-gate.js").text
+    for token in ("setBackgroundInert", "aside", "trapTab", "previousFocus", "focusin"):
+        assert token in gate_js, token
+    i18n = client.get("/static/i18n.js").text
+    for token in (
+        '"跳到主要内容"', '"识图与录入"', '"慢病规则"', "function interpolate",
+        '"输入已变化，请重新预览。"', '"跳到主要内容": "Skip to main content"',
+    ):
+        assert token in i18n, token
