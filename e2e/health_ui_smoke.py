@@ -48,7 +48,9 @@ def main():
         }""")
         print(json.dumps(rects, ensure_ascii=False))
         assert 230 <= rects["sidebar"]["w"] <= 270
-        assert rects["heading"]["y"] > 220
+        assert rects["heading"]["y"] > 80
+        # Doubao-style reading order: the recommendation list sits before the composer.
+        assert rects["chips"]["y"] < rects["composer"]["y"]
         assert page.locator("#chatPanel .quick-prompts .prompt-chip:visible").count() == 3
         assert page.locator("#appSidebar a[href='/ui/progress']").is_visible()
         assert page.locator("#appSidebar a[href='/ui/favorites']").is_visible()
@@ -84,6 +86,14 @@ def main():
         page.wait_for_selector(".message-row.is-user")
         assert page.locator(".message-row.is-user").last.inner_text().endswith("我的冰箱里现在有什么？")
         page.wait_for_function("document.querySelector('.message-row.is-assistant p').innerText.includes('已收到快捷问法')")
+        assert page.locator("#chatPanel").evaluate("(el) => el.classList.contains('is-chatting')")
+        assert page.locator("#chatHeading").is_hidden()
+        assert page.locator("#conversationHead").is_visible()
+        bubble_style = page.locator(".message-row.is-assistant .message-bubble").evaluate(
+            "(el) => { const s = getComputedStyle(el); return { bg: s.backgroundColor, border: s.borderTopWidth }; }"
+        )
+        assert bubble_style == {"bg": "rgba(0, 0, 0, 0)", "border": "0px"}, bubble_style
+        assert page.locator(".message-role").first.evaluate("(el) => getComputedStyle(el).display") == "none"
         assert page.locator("#messageInput").input_value() == ""
         print("PASS: sidebar prompt click sends the message directly (not just filling the input)")
         assert page.locator("#appSidebar .sidebar-more").count() == 0

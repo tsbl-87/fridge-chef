@@ -33,6 +33,8 @@
   const chatStatus = $("chatStatus");
   const voiceLabel = $("voiceLabel");
   const topbarNewChatBtn = $("topbarNewChatBtn");
+  const conversationHead = $("conversationHead");
+  const conversationTitle = $("conversationTitle");
   const sidebarToggleBtn = $("sidebarToggleBtn");
   const sidebarCloseBtn = $("sidebarCloseBtn");
   const sidebarBackdrop = $("sidebarBackdrop");
@@ -888,9 +890,9 @@
     return Math.min(1, Math.max(0, stored / 100));
   }
 
-  function speakReply(text, bubble) {
+  function speakReply(text, bubble, force = false) {
     const spokenText = plainAssistantText(text);
-    if (!autoSpeak || !spokenText || !supportsSynthesis()) return;
+    if ((!autoSpeak && !force) || !spokenText || !supportsSynthesis()) return;
     stopSpeaking();
     const utterance = new window.SpeechSynthesisUtterance(spokenText);
     utterance.lang = "zh-CN";
@@ -925,6 +927,19 @@
   function clearMessages() {
     messagesBox.querySelectorAll(".message-row").forEach((el) => el.remove());
     removeEmptyNotes();
+    syncConversationChrome();
+  }
+
+  function syncConversationChrome() {
+    const hasMessages = Boolean(messagesBox.querySelector(".message-row"));
+    chatPanel.classList.toggle("is-chatting", hasMessages);
+    if (conversationHead) conversationHead.hidden = !hasMessages;
+    if (!conversationTitle) return;
+    const firstUser = messagesBox.querySelector(".message-row.is-user .message-bubble p");
+    const raw = (firstUser && firstUser.textContent ? firstUser.textContent : "").trim().replace(/\s+/g, " ");
+    conversationTitle.textContent = hasMessages
+      ? (raw ? (raw.length > 18 ? raw.slice(0, 18) + "…" : raw) : "新的对话")
+      : "新的对话";
   }
 
   function showEmptyNote(title, text) {
@@ -993,7 +1008,49 @@
 
     up.addEventListener("click", () => { void submit(true); });
     down.addEventListener("click", () => { void submit(false); });
-    wrap.append(label, up, down, status);
+
+    const replay = document.createElement("button");
+    replay.type = "button";
+    replay.className = "feedback-button";
+    replay.textContent = "朗读";
+    replay.addEventListener("click", () => {
+      const text = bubble.querySelector("p");
+      if (!supportsSynthesis()) {
+        status.textContent = "当前浏览器不支持语音朗读。";
+        return;
+      }
+      speakReply(text ? text.textContent : "", bubble, true);
+    });
+
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "feedback-button";
+    copy.textContent = "复制";
+    copy.addEventListener("click", async () => {
+      const text = bubble.querySelector("p");
+      const plain = text ? text.textContent : "";
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(plain);
+        } else {
+          const fallback = document.createElement("textarea");
+          fallback.value = plain;
+          fallback.setAttribute("readonly", "");
+          fallback.style.position = "fixed";
+          fallback.style.opacity = "0";
+          document.body.appendChild(fallback);
+          fallback.select();
+          const copied = document.execCommand("copy");
+          fallback.remove();
+          if (!copied) throw new Error("copy failed");
+        }
+        status.textContent = "已复制。";
+      } catch (_error) {
+        status.textContent = "复制失败，请手动选择文字。";
+      }
+    });
+
+    wrap.append(copy, replay, label, up, down, status);
     bubble.appendChild(wrap);
   }
 
@@ -1059,6 +1116,7 @@
     row.appendChild(roleLabel);
     row.appendChild(bubble);
     messagesBox.appendChild(row);
+    syncConversationChrome();
     scrollMessages();
     return bubble;
   }
