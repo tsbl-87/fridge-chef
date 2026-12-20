@@ -222,7 +222,7 @@ Get-ChildItem app/static/*.js | ForEach-Object { node --check $_.FullName }
 # 隔离 E2E（需 requirements-e2e.txt 与 chromium）
 python scripts/run_e2e.py
 
-# 真实模型验收：本机 .env 已配置 DeepSeek Key；换机器需重新配置再运行（会产生用量费用）
+# 真实模型验收：本机 .env 已切到火山方舟豆包（见 docs/12）；换机器先填好 .env，再运行（会消耗模型额度）
 .\.venv\Scripts\python.exe scripts\live_ai_acceptance.py --out evaluation/results/live-ai.json
 ```
 
@@ -238,12 +238,12 @@ python scripts/run_e2e.py
 - 按模型定价：`AI_MODEL_PRICES_JSON='{"deepseek-flash":{"input":2,"output":8}}'` 覆盖全局价，未列出回落全局；`/api/me/ai-usage` 的 `daily.by_model` 与 `pricing.models`，Prometheus `fridgechef_ai_model_tokens_total` / `fridgechef_ai_model_estimated_cost_cny`。
 - token 计价：`AI_INPUT_PRICE_PER_MILLION_CNY` / `AI_OUTPUT_PRICE_PER_MILLION_CNY`（CNY / 百万 token，默认 0=未配价）；`/api/me/ai-usage` 返回 `estimated_cost_cny` 与 `pricing`；只是粗估，不是账单。
 - OpenTelemetry：`OTEL_ENABLED=1` + `OTEL_EXPORTER_OTLP_ENDPOINT=http://.../v1/traces`（compose 的 collector 映射在 `http://127.0.0.1:14318/v1/traces`），`OTEL_SAMPLE_RATIO` 0~1（ParentBased/TraceIdRatioBased）；响应带 `X-Trace-ID`，JSON 访问日志带 trace_id，可用 `traceparent` 串联。Collector 内部指标在 `http://127.0.0.1:18888/metrics`（`otelcol_receiver_accepted_spans`）。
-- 压测：`.\.venv\Scripts\python.exe scripts\soak_load.py --duration 120 --concurrency 8` → `evaluation/results/soak-load.json`；`.\.venv\Scripts\python.exe scripts\live_concurrency_check.py`（真实 DeepSeek，产生少量费用）→ `evaluation/results/live-concurrency.json`。
+- 压测：`.\.venv\Scripts\python.exe scripts\soak_load.py --duration 120 --concurrency 8` → `evaluation/results/soak-load.json`；`.\.venv\Scripts\python.exe scripts\live_concurrency_check.py`（真实调用 .env 当前配置的模型，产生少量用量）→ `evaluation/results/live-concurrency.json`。
 - 观测栈：[ops/observability/README.md](ops/observability/README.md)（Prometheus 19090 / Alertmanager 19093 + 19095（HA 双实例）/ alert-sink 19094 / mail-sink 18026 / OTel Collector 18888、14318 / Tempo 13200 / Grafana 13000（admin / `fridgechef-admin`，看板 `fridgechef-overview` 12 panel、`fridgechef-alerts` 8 panel）；`.env` 的 `METRICS_SCRAPE_TOKEN` 与 `ops/observability/.run/scrape_token` 同值；`scripts/observability_stack_check.py` 验 17 项：targets/rules/alerts/sink/Grafana/Tempo/tail sampling/HA/邮件/钉钉）。
 - 链路持久化与采样：`otel-collector` 用 contrib 镜像（tail_sampling），`otel-collector.yml` 把 traces 转发 `tempo:4317`；`ops/observability/tempo.yml` 本地存储（宿主 13200）。告警转发/邮件见 `ops/observability/{alert_sink.py,mail_sink.py}`。
 - Redis Cluster 高可用：[ops/redis-cluster/start-ha.sh](ops/redis-cluster/start-ha.sh) 起 6 节点（3 master+3 replica，7001-7006）；`scripts/redis_cluster_ha_check.py` 验 failover + reshard（需要 `FRIDGECHEF_TEST_REDIS_CLUSTER_URL`）。
 
-当前证据边界：真实 LLM/Vision 调用已通过一次 DeepSeek `deepseek-flash` 验收，但这不等于所有模型/所有输入质量都已认证；营养数据只核对了热量与宏量标注的自洽，未逐项对照权威食物成分库；真实用户调研未做。详见 [docs/12-真实模型验收.md](docs/12-真实模型验收.md) 与 [docs/13-用户验证方案.md](docs/13-用户验证方案.md)。
+当前证据边界：真实 LLM/Vision 调用已通过一次豆包 `doubao-seed-2-1-pro-260915` 三项验收（2026-12-20；此前 DeepSeek `deepseek-flash` 的结果见 Git 历史），但这不等于所有模型/所有输入质量都已认证；营养数据只核对了热量与宏量标注的自洽，未逐项对照权威食物成分库；真实用户调研未做。详见 [docs/12-真实模型验收.md](docs/12-真实模型验收.md) 与 [docs/13-用户验证方案.md](docs/13-用户验证方案.md)。
 
 ## 安全与隐私
 
