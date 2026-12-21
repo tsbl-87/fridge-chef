@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-20T07:18:38+00:00",
+  "generated_at": "2026-12-21T08:13:52+00:00",
   "scope": [
-    "本地菜谱检索：49 道内置菜 × 4 种问法，top1 必须命中菜名",
+    "本地菜谱检索：52 道内置菜 × 4 种问法，top1 必须命中菜名",
     "20 条未知菜/虚构菜查询必须 matched=false 且 sources=[]",
     "不覆盖真实语音识别、LLM 生成质量、视觉识别、营养准确性"
   ],
@@ -11,8 +11,8 @@
     "要多久",
     "用什么食材"
   ],
-  "positive_total": 196,
-  "top1_hits": 196,
+  "positive_total": 208,
+  "top1_hits": 208,
   "top1_accuracy": 1.0,
   "negative_total": 20,
   "negatives_rejected": 20,

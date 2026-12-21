@@ -2504,5 +2504,190 @@
       "一人食",
       "时令"
     ]
+  },
+  {
+    "title": "鹰嘴豆蔬菜碗",
+    "description": "熟鹰嘴豆配黄瓜番茄生菜，主食和豆类一碗搞定，少油高纤维。",
+    "ingredients": [
+      {
+        "name": "熟鹰嘴豆",
+        "amount": "150",
+        "unit": "g"
+      },
+      {
+        "name": "黄瓜",
+        "amount": "100",
+        "unit": "g"
+      },
+      {
+        "name": "番茄",
+        "amount": "1",
+        "unit": "个"
+      },
+      {
+        "name": "生菜",
+        "amount": "3",
+        "unit": "片"
+      },
+      {
+        "name": "橄榄油",
+        "amount": "5",
+        "unit": "g"
+      }
+    ],
+    "steps": [
+      "鹰嘴豆提前泡发煮熟（或用无盐熟鹰嘴豆沥干）。",
+      "黄瓜、番茄切块，生菜洗净撕小片。",
+      "全部放入碗中，淋少许橄榄油和醋，拌匀即可。"
+    ],
+    "time_minutes": 15,
+    "difficulty": "easy",
+    "tags": [
+      "轻食",
+      "高纤维",
+      "主食"
+    ],
+    "servings": 1,
+    "calories_kcal": 330,
+    "protein_g": 15,
+    "carbs_g": 48,
+    "fat_g": 9,
+    "goal_tags": [
+      "maintain",
+      "lose_fat",
+      "lose_weight",
+      "body_recomp",
+      "gain_muscle"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.3,
+    "allergens": [],
+    "cuisine": "西式",
+    "meal_scenes": [
+      "轻食",
+      "一人食"
+    ]
+  },
+  {
+    "title": "大麦鹰嘴豆糙米碗",
+    "description": "大麦、鹰嘴豆和糙米一起蒸成杂粮豆饭，低脂有嚼劲。",
+    "ingredients": [
+      {
+        "name": "大麦仁",
+        "amount": "50",
+        "unit": "g"
+      },
+      {
+        "name": "鹰嘴豆",
+        "amount": "50",
+        "unit": "g"
+      },
+      {
+        "name": "糙米",
+        "amount": "50",
+        "unit": "g"
+      }
+    ],
+    "steps": [
+      "大麦仁、鹰嘴豆和糙米洗净，提前浸泡 4 小时。",
+      "放入电饭煲，加略多于平时煮饭的水。",
+      "按煮饭键焖熟，跳闸后再焖 10 分钟即可。"
+    ],
+    "time_minutes": 50,
+    "difficulty": "easy",
+    "tags": [
+      "主食",
+      "粗粮",
+      "高纤维"
+    ],
+    "servings": 1,
+    "calories_kcal": 320,
+    "protein_g": 13,
+    "carbs_g": 58,
+    "fat_g": 4,
+    "goal_tags": [
+      "maintain",
+      "lose_fat",
+      "lose_weight",
+      "body_recomp",
+      "gain_muscle",
+      "gain_weight"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.3,
+    "allergens": [],
+    "cuisine": "家常菜",
+    "meal_scenes": [
+      "一人食"
+    ]
+  },
+  {
+    "title": "鹰嘴豆鸡胸肉沙拉",
+    "description": "鸡胸肉配鹰嘴豆和蔬菜，高蛋白又有豆类主食的饱腹沙拉。",
+    "ingredients": [
+      {
+        "name": "鹰嘴豆",
+        "amount": "100",
+        "unit": "g"
+      },
+      {
+        "name": "鸡胸肉",
+        "amount": "120",
+        "unit": "g"
+      },
+      {
+        "name": "生菜",
+        "amount": "3",
+        "unit": "片"
+      },
+      {
+        "name": "番茄",
+        "amount": "1",
+        "unit": "个"
+      },
+      {
+        "name": "黄瓜",
+        "amount": "半",
+        "unit": "根"
+      }
+    ],
+    "steps": [
+      "鸡胸肉切小块，用黑胡椒和少许盐腌 10 分钟，少油煎熟。",
+      "鹰嘴豆煮熟沥干，生菜撕片，番茄和黄瓜切块。",
+      "所有食材放入碗中，挤少许柠檬汁拌匀即可。"
+    ],
+    "time_minutes": 25,
+    "difficulty": "easy",
+    "tags": [
+      "高蛋白",
+      "轻食",
+      "健身"
+    ],
+    "servings": 1,
+    "calories_kcal": 380,
+    "protein_g": 35,
+    "carbs_g": 40,
+    "fat_g": 10,
+    "goal_tags": [
+      "maintain",
+      "gain_muscle",
+      "body_recomp",
+      "lose_fat",
+      "lose_weight"
+    ],
+    "flavor_tags": [
+      "清淡"
+    ],
+    "tasty_score": 4.5,
+    "allergens": [],
+    "cuisine": "西式",
+    "meal_scenes": [
+      "轻食",
+      "一人食"
+    ]
   }
 ]

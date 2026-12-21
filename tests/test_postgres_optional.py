@@ -119,7 +119,7 @@ def test_postgres_search_scene_pagination_and_rate_limit(pg_client) -> None:
     all_rows = client.get("/api/recipes", headers=headers, params={"limit": 200})
     assert all_rows.status_code == 200, all_rows.text
     everything = all_rows.json()
-    assert len(everything) == 49
+    assert len(everything) == 52
 
     # query：PostgreSQL 的 jsonb_array_elements_text 路径，结果与 Python 回退口径一致。
     query_hit = client.get(

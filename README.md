@@ -20,9 +20,9 @@
 
 - 新页面：`/ui/tools`（营养标签 OCR、食材新鲜度、短视频整餐识别、餐盘照片记一餐，均可保存 / 加入冰箱 / 修正）、`/ui/health-rules`（慢病标签、每日上限、红黑榜、进餐顺序、周度风险复盘）；聊天与共享侧栏已加入口。
 - 新能力：慢病标签（2型糖尿病 / 高血压 / 痛风 / 高血脂）与上限校验、餐食风险提示与食材红黑榜；饮食记录字段扩展为三大营养素 + 纤维 / 钠 / GI / 嘌呤 / 添加糖等并支持 GET / PATCH 手动修正；月报与均衡度；训练日 / 休息日两套摄入标准、练后加餐与周度食谱；运动消耗记录与额度上调；同营养量级食材替换 / 整道菜替换；语音口述记餐、读早餐 / 下一道 / 重复一遍与近音确认。
-- 数据：Alembic 新 head `0007_hardening`（`0006_sdd_full_coverage` + 加固迁移 0007 的嘌呤 mg、来源与组合索引）（`food_nutrition`、`exercise_log`、`user.chronic_tags / training_days_per_week`、`meal_log` 扩展列）；本地 69 条食物营养估计表 `data/food_nutrition.json`。
+- 数据：Alembic 新 head `0007_hardening`（`0006_sdd_full_coverage` + 加固迁移 0007 的嘌呤 mg、来源与组合索引）（`food_nutrition`、`exercise_log`、`user.chronic_tags / training_days_per_week`、`meal_log` 扩展列）；本地 71 条食物营养估计表 `data/food_nutrition.json`。
 - 工具：32 个 Function Calling 工具（新增 `query_nutrition`、`get_monthly_report`、`get_weekly_report`、`set_chronic_tags`、`get_health_rules`、`get_risk_review`、`get_day_targets`、`log_exercise`、`replace_recipe_ingredient`、`build_meal_plan`）。
-- 测试：核心与新增用例见 `tests/test_sdd_core.py`、`test_sdd_vision.py`、`test_sdd_recipes_voice.py`、`test_sdd_ui.py`、`test_top_standard_fixes.py`、`test_remediation_coverage.py`、`test_redis_ws_state.py`、`test_sqlite_user_rebuild.py`、`test_diabetes_gl_policy.py`；2026-12-21 糖尿病 GL 策略统一后全量 `.venv` pytest（启用本机真实 PostgreSQL 16 / Redis）为 **528 passed / 2 skipped**；覆盖率 **语句 91.00% / 分支 81.04% / 综合 88.47%**；ruff / mypy（73 files）/ node --check 通过；无障碍审计 13 路由 340/340 Tab、0 issue；全量隔离 E2E 见 docs/26。
+- 测试：核心与新增用例见 `tests/test_sdd_core.py`、`test_sdd_vision.py`、`test_sdd_recipes_voice.py`、`test_sdd_ui.py`、`test_top_standard_fixes.py`、`test_remediation_coverage.py`、`test_redis_ws_state.py`、`test_sqlite_user_rebuild.py`、`test_diabetes_gl_policy.py`；2026-12-21 餐单 partial 修复后全量 `.venv` pytest（启用本机真实 PostgreSQL 16 / Redis）为 **534 passed / 2 skipped**；覆盖率 **语句 91.08% / 分支 81.12% / 综合 88.54%**；ruff / mypy（73 files）/ node --check 通过；无障碍审计 13 路由 340/340 Tab、0 issue；全量隔离 E2E 见 docs/27。
 - 供应链：`pip-audit -r requirements.lock --strict` 无已知漏洞（已升级 Pillow 13.0.0 / pytest 9.0.3）；CycloneDX SBOM 在 `docs/sbom/requirements.cdx.json`；CI 新增 supply-chain 审计与秘密扫描；提供 `Dockerfile`、`.dockerignore`、`docker-compose.yml`（非 root，数据卷，关闭 uvicorn access log）。
 
 > 2026-12-20 行业顶尖复评（5.2/10）后的 P0/P1 整改与真实测试数字见 [docs/24-行业顶尖复评整改记录](docs/24-行业顶尖复评整改记录-2026-12-20.md)。该轮修复了过敏原/医疗红线、糖尿病/高血压/健身餐单约束、PostgreSQL stamp、删号令牌复用、上传边界、EXIF/同意、查询放大、语音单位、工具校验与前端 UX/a11y；外部用户/临床/第三方审计仍明确列为未完成。
@@ -74,7 +74,7 @@
 - ✅ 2026-12-20（全站 UI/UX 整改第一轮 / T-194）：所有登录后子页统一为与聊天首页同构的左侧栏（新对话、健康总览、减脂怎么办、我的收藏、设置）；菜谱工作台把「现在做」里三按钮与「听步骤」合并为同一组步骤控制（开始朗读/暂停/上一步/下一步）；制定菜谱页头新增可见「生成菜谱」并修正空状态；健康总览把长句拆成 4 张指标卡；周报写清分母与日均口径并加图注；冰箱添加标题/按钮改名、日期改显式 YYYY-MM-DD 文本框。全站 12 页截图重拍；无障碍 272/272。后续按试用反馈删除「更多工具」入口，a11y 185/185。再修正：左侧栏每个入口都是功能页链接（健康总览、周报、我的冰箱、购物清单、健身档案、制定菜谱、我的菜谱、菜谱步骤朗读、我的收藏、设置），不再把聊天建议词当导航；a11y 249/249。
 - ✅ 2026-12-20（T-79 录屏备份收口）：新增可复现的 `e2e/demo_recording_smoke.py`，Playwright 录下 `/ui` → 菜谱 → 健康总览 → 冰箱 → 设置 → 返回首页的 33.7 秒 1280×800 静音演示（`docs/demo/fridgechef-walkthrough.webm`），并留一张菜谱页截图；加入 run_e2e 第 31 项，全量 E2E 31/31。
 - ✅ 2026-12-20（T-29 收口：真实本地语音 WS 端到端）：`e2e/voice_ws_real_smoke.py` 用 Windows 本机语音引擎转写 `tests/fixtures/voice_zh.wav` 为「今天吃什么」，经真实 `/ws/voice` 音频帧返回 transcript + recipe reply，无 stub；全量 E2E 30/30。
-- ✅ 2026-12-20（本地菜谱问答检索金标 / T-191）：`evaluation/retrieval_eval.py` 对 49 道内置菜谱 × 4 种问法检查 top1（196/196 命中），并验证 20 条无关/英文虚构查询全部拒答；结果 `evaluation/results/retrieval.json`，新增回归测试。不代表真实语音识别、LLM 生成或视觉质量。
+- ✅ 2026-12-20（本地菜谱问答检索金标 / T-191）：`evaluation/retrieval_eval.py` 对 52 道内置菜谱 × 4 种问法检查 top1（208/208 命中），并验证 20 条无关/英文虚构查询全部拒答；结果 `evaluation/results/retrieval.json`，新增回归测试。不代表真实语音识别、LLM 生成或视觉质量。
 - ✅ 2026-12-20（文档一致性门禁 / T-190）：新增 `tests/test_docs_consistency.py`（3 条）：任务清单状态/总数与 README 收口一致；README 与 docs/19 的最新验证数字、docs/21 与验收记录基线一致；`evaluation/README.md` 指向当前 prompt（v3）且 hash 与 latest 一致。并修正评测 README 里仍写 system.v1 的旧口径。
 - ✅ 2026-12-20（步骤图字段与展示 / T-189）：`Recipe`/`RecipeDraft` 新增可选 `step_images`（与 steps 按下标对应，`/static/` 或 https 链接）；迁移 0005 与旧 SQLite 自动补列；菜谱页每步有图时显示带 alt 的 `<figure>`，缺图步骤保持纯文本。未绘制/内置步骤插图。
 - ✅ 2026-12-20（WebSocket 语音前端 / T-188）：`/ws/voice` 增加 Cookie+Origin 鉴权（兼容 token 参数）；聊天页新增「语音快问」按住说按钮，走真实 `/ws/voice` 音频路径，收到 transcript/reply 后在页面显示并朗读；WAV 前导 RIFF 已由 E2E 验证。新 `voice_ws_ui_smoke.py`，全量 E2E 28/28；a11y 164/164。
@@ -105,7 +105,7 @@
 - ✅ 2026-12-19（做菜历史 / T-163）：`POST/GET /api/cook-history`；菜谱页「我做过这道菜」按钮；favorites 页「最近做过的菜」列表；tests 1 + e2e cook_history_smoke → **E2E 20/20**；439 passed；语句 93.56% / 分支 84.51% / 综合 91.48%；mypy 60 files。
 - ✅ 2026-12-19（购物清单 / T-162）：`/api/shopping` 增删改查/勾选 + `from-recipe` 一键加缺料（去重、跳过冰箱已有）；`/ui/shopping` 待买/已买计数、手动添加、勾选完成、删除；菜谱页「缺的食材加入购物清单」按钮 + chat「更多工具」入口；tests 2 + e2e shopping_smoke → **E2E 19/19**，无障碍 11 页；438 passed；语句 93.52% / 分支 84.52% / 综合 91.44%；mypy 59 files。
 - ✅ 2026-12-19（我的冰箱页 / T-161）：`/ui/pantry`（pantry.html + pantry.js）列表/手动添加/改数量·单位·到期日/删除/过期徽标/加载-空-错误态；chat「更多工具」入口；E2E `pantry_smoke` 增改删 → **E2E 18/18**，无障碍 10 页；436 passed；语句 93.46% / 分支 84.40% / 综合 91.37%。
-- 📌 2026-12-19（阶段收口；数字于 2026-12-21 更新）：T-142 ~ T-160 的证据索引与边界声明见 `docs/19-差距收口清单-2026-12-19.md`、`docs/20-2026-12-19-补验与自评.md`；最终验证 528 passed / 语句 91.00% / 分支 81.04% / 综合 88.47% / E2E 31/31 / mypy 73 files 0 errors。真实用户验证、第三方审计、真正多机等外部验证仍未做，旧待办没冒充完成。发布 tag：`v1.0`（首轮收口）/ `v1.1`（T-171 后）；任务清单 181/189 完成、5 ◐、1 ☐。
+- 📌 2026-12-19（阶段收口；数字于 2026-12-21 更新）：T-142 ~ T-160 的证据索引与边界声明见 `docs/19-差距收口清单-2026-12-19.md`、`docs/20-2026-12-19-补验与自评.md`；最终验证 534 passed / 语句 91.08% / 分支 81.12% / 综合 88.54% / E2E 31/31 / mypy 73 files 0 errors。真实用户验证、第三方审计、真正多机等外部验证仍未做，旧待办没冒充完成。发布 tag：`v1.0`（首轮收口）/ `v1.1`（T-171 后）；任务清单 181/189 完成、5 ◐、1 ☐。
 - ✅ 2026-12-19（菜谱星级评分前端 / T-159）：recipe.html 加 5 星按钮/均值/人数/状态（aria-label、aria-pressed）；`recipe-rating.js` 调 `/rate` upsert；E2E `recipe_rating_smoke`（5→4 星、人数不变、无登录提示不写）→ **E2E 17/17**；顺手修掉 auth_refresh_smoke 的 logout 等待竞态。
 - ✅ 2026-12-19（回答质量反馈 / T-158）：`POST /api/feedback`（helpful + 可选自己的 message_id）→ AuditEvent `feedback.helpful/unhelpful` + 进程内指标/Prometheus `fridgechef_feedback_total`；`GET /api/feedback/summary` 本人计数 → **436 passed**；语句 93.48% / 分支 84.40% / 综合 91.38%；mypy 58 files。
 - ✅ 2026-12-19（拍照记餐前端 / T-157）：progress 页加拍照记餐入口与估算草稿卡（`photo-meal.js`）→ 上传/估算/置信度/免责声明/餐别与份数/确认入账/非食物固定提示；E2E `photo_meal_smoke` route mock 覆盖 0.5 份→260 kcal/11g `source=photo` → **E2E 16/16**；pytest 434 passed；语句 93.42% / 分支 84.35% / 综合 91.31%。
@@ -142,7 +142,7 @@
 - ✅ T-08 数据库：`app/models.py`（SQLModel 12 张业务表，后增 3 张：刷新令牌 `refresh_token`、限流桶 `rate_limit_bucket`、AI 用量账本 `ai_usage_record`，共 15 张）+ `app/database.py`（启动时 `init_db()` 建表并清理过期令牌，pytest 8 passed）
 - ✅ T-09 鉴权：`register / login / me / PATCH me` + JWT + bcrypt（pytest 22 passed）
 - ✅ T-11 食材 CRUD API + bulk + 过期排序/筛选 + 用户隔离（pytest 28 passed）
-- ✅ T-15 内置菜谱 49 道 + `data/seed.py` 幂等导入（pytest 30 passed）
+- ✅ T-15 内置菜谱 49 道（2026-12-21 扩至 52 道） + `data/seed.py` 幂等导入（pytest 30 passed）
 - ✅ T-16 推荐引擎：匹配/缺料/目标/口味/评分/解馋预算（pytest 39 passed）
 - ✅ T-17 菜谱接口：list / detail / recommend（pytest 47 passed）
 - ✅ T-18 LLM 客户端：OpenAI 兼容 `chat/completions` + SSE 流 + tool_calls 累积（pytest 51 passed）
@@ -186,7 +186,7 @@
 - ✅ 单文件演示：`docs/11-home-dynamic-single-file.html` 含模板、样式、脚本、状态模拟与 localStorage，可离线直接打开并可用 `?state=loading|empty|error|normal` 查看各态；正式能力已接入项目页面
 - ✅ 菜谱进入默认播放 + 精简收藏入口（2026-12-18）：菜谱详情一打开就是可见的 1/2/3 步骤清单；设置页「语音播报 → 自动朗读」默认开启时自动从第 1 步按顺序播放（可暂停、下一步、重新朗读），关闭时不自动播放；`autoSpeakToggle` 是唯一开关，跨标签页开启后已打开的菜谱页立即开始播放；移除菜谱页顶部与「收藏」旁的「我的收藏」链接，保留收藏开关
 - ✅ 12-18 收尾时全量非语音 **213 passed**；Playwright：菜谱默认播放（全步骤顺序）、设置关闭不播、设置页开启即时生效、从收藏列表点进详情直接见步骤并自动播、375px 无横溢；首页动态三态与轮播、自动朗读跨标签页实时生效、7 个主题页 375px、单文件演示均通过
-- ✅ 2026-12-19 复核整改：49 道逐菜谱审校提示；18 条推荐金标 + 49 条营养内部一致性评测；12 条 Playwright 冒烟进仓库 + 隔离 runner + GitHub Actions；DeepSeek `deepseek-flash` 真实模型三项验收通过；全量非语音 **230 passed**
+- ✅ 2026-12-19 复核整改：52 道逐菜谱审校提示；18 条推荐金标 + 52 条营养内部一致性评测；12 条 Playwright 冒烟进仓库 + 隔离 runner + GitHub Actions；DeepSeek `deepseek-flash` 真实模型三项验收通过；全量非语音 **230 passed**
 - ✅ v3.3 + 健康饮食管家阶段收尾完成（2026-12-18）
 
 ## 本地运行（需联网使用）

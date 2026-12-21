@@ -169,15 +169,15 @@ def test_diabetes_day_plans_keep_gl_guardrail_and_explain_warnings(db) -> None:
             "fitness_goals": ["lose_fat"],
         }),
     ]
-    achieved_profiles = {"female35_sed", "male60_med"}
     for name, overrides in profiles:
         user = _diabetic(db, f"gl_{name}", **overrides)
         for day_type in ("rest", "training"):
             plan = build_fitness_meal_plan(db, user, scope="day", day_type=day_type)
             assert plan["meals"]
             _assert_diabetes_plan_policy(plan)
-            # 教育提醒不否决餐单：这 4 个画像的达标/partial 结果与策略调整前一致。
-            assert plan["plan_checks"]["target_achieved"] == (name in achieved_profiles)
+            # 扩展豆类/大麦低 GI 食谱后，这 4 个糖尿病画像的日餐单均真正达标（非 partial）。
+            assert plan["plan_checks"]["target_achieved"] is True
+            assert plan["plan_checks"]["partial"] is False
 
 
 def test_default_diabetic_profile_keeps_macro_target_with_educational_gl_warnings(db) -> None:

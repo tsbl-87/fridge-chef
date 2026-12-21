@@ -264,7 +264,14 @@ def test_sdd_diabetic_plan_only_uses_low_gi_options(client_ctx) -> None:
     lunch = client.get("/api/fitness/meal-plan?scope=meal&meal_type=lunch", headers=headers)
     assert lunch.status_code == 200, lunch.text
     meals = lunch.json()["meals"]
-    assert meals and all(not meal["chronic_flags"] for meal in meals)
+    assert meals
+    for meal in meals:
+        # 单餐可能是 GL≥20 的教育提醒（warning），但不是 danger/超护栏。
+        assert all(flag["level"] == "warning" for flag in meal["chronic_flags"])
+        assert {"high_gl"} >= {flag["code"] for flag in meal["chronic_flags"]}
+        assert ("high_gl" in {flag["code"] for flag in meal["chronic_flags"]}) == (
+            meal["estimated_gl"] is not None and meal["estimated_gl"] >= 20
+        )
     for meal in meals:
         assert meal["estimated_gi"] is not None and meal["estimated_gi"] <= 55
         assert meal["estimated_gl"] is not None
