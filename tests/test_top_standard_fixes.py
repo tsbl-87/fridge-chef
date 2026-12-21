@@ -240,7 +240,9 @@ def test_sdd_plan_macro_targets_chronic_limits_and_week_diversity(ctx) -> None:
         assert abs(dplan["totals"]["calories_kcal"] - dplan["targets"]["daily_calories_kcal"]) <= dplan["targets"]["daily_calories_kcal"] * 0.10
         assert all(m["estimated_gi"] is not None and m["estimated_gi"] <= 55 for m in dplan["meals"])
         assert all(m["estimated_gl"] is not None and m["estimated_gl"] <= 40 for m in dplan["meals"])
+        assert dplan["plan_checks"]["meal_gl_guardrail_40"] is True
         assert all(not ({"high_gi", "high_sugar"} & {f["code"] for f in m["chronic_flags"]}) for m in dplan["meals"])
+        assert all(f["level"] == "warning" for m in dplan["meals"] for f in m["chronic_flags"])
 
         hypertension = _make_user(session, "餐单高血压", profile_direction="medical", chronic_tags=["hypertension"])
         hplan = build_fitness_meal_plan(session, hypertension, scope="day", day_type="rest")

@@ -676,6 +676,12 @@
     "暂时无法生成餐单，请先完善身体档案。": "Could not generate a meal plan. Complete your body profile first.",
     "已保留上一次生成的餐单。": "Kept the previously generated meal plan.",
     "训练日 / 休息日仅健身方向可选；当前方向按普通日目标显示。": "Training day and rest day are available only in Fitness direction; the current direction uses normal-day targets.",
+    "餐单提醒": "Meal-plan note",
+    "糖尿病餐单：每餐估算 GL 控制在 40 以内（份量护栏）；单餐 GL ≥ 20 会显示教育性提醒（常见高 GL 分级，不是临床上限）。「达标」仅指热量与宏量目标。": "Diabetes meal plan: each meal’s estimated GL is kept at or below 40 as a portion guardrail; meals with estimated GL ≥ 20 show an educational reminder (the common high-GL grading, not a clinical limit). “Target achieved” refers to energy and macronutrient targets only.",
+  });
+  Object.assign(ES, {
+    "餐单提醒": "Aviso del plan de comidas",
+    "糖尿病餐单：每餐估算 GL 控制在 40 以内（份量护栏）；单餐 GL ≥ 20 会显示教育性提醒（常见高 GL 分级，不是临床上限）。「达标」仅指热量与宏量目标。": "Plan de comidas para diabetes: la carga glucémica (GL) estimada de cada comida se mantiene en 40 o menos como límite de ración; las comidas con GL estimada ≥ 20 muestran un aviso educativo (la clasificación habitual de GL alta, no un límite clínico). «Objetivo alcanzado» solo se refiere a las calorías y los macronutrientes.",
   });
 
   const textState = new WeakMap();

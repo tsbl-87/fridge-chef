@@ -57,6 +57,18 @@ CHRONIC_TAG_ALIASES = {
 MEDICAL_DISCLAIMER = "以上为通用饮食提醒，不构成医疗诊断或治疗方案；慢病、孕期、术后、用药或过敏体质请遵医嘱或咨询注册营养师。"
 PURINE_LEVEL_MG = {"low": 30.0, "medium": 110.0, "high": 250.0}
 PURINE_LABELS = {"low": "低", "medium": "中", "high": "高"}
+# 糖尿病单餐血糖负荷（GL = 估算碳水 g × 估算 GI / 100）策略，两个阈值用途不同：
+# - GL ≥ 20：常见“高 GL”分级，evaluate_meal 给教育性 warning（不是临床上限，也不否决餐单）；
+# - 餐单规划护栏：每餐估算 GL ≤ 40（更宽的单餐份量护栏，防极端高 GL，由 fitness_plan 硬校验）。
+DIABETES_MEAL_GL_WARN = 20.0
+DIABETES_MEAL_GL_PLAN_MAX = 40.0
+
+
+def estimate_meal_gl(carbs_g: float | None, gi_value: float | None) -> float | None:
+    """按一餐估算碳水与 GI 计算 GL；缺少 GI 时返回 None（不把未知 GI 当作低 GL）。"""
+    if carbs_g is None or gi_value is None:
+        return None
+    return round(max(0.0, float(carbs_g)) * float(gi_value) / 100.0, 1)
 
 
 def normalize_chronic_tags(tags: list[str] | None) -> list[str]:
@@ -158,15 +170,17 @@ def evaluate_meal(user: User, metrics: dict[str, Any], totals: dict[str, float])
         if sugar >= 10:
             flags.append(_flag("high_sugar", "warning", "type2_diabetes", "添加糖提醒",
                                f"该餐添加糖约 {sugar:.0f} g，偏多；含糖饮料、甜点和糖醋类尽量少选。"))
-        meal_carbs = float(totals.get("carbs_g") or 0)
         if gi is not None:
             # 这里只对当前这一餐估算 GL；整日 GL 不作为诊断指标。
             # 调用方在“餐后累计”场景传入的 totals 是当天总量，因此用指标碳水估算本餐。
-            meal_carbs = float(metrics.get("carbs_g") or meal_carbs)
-            meal_gl = round(meal_carbs * float(gi) / 100.0, 1)
-            if meal_gl >= 20:
+            raw_carbs = metrics.get("carbs_g")
+            meal_carbs = float(raw_carbs) if raw_carbs is not None else float(totals.get("carbs_g") or 0)
+            meal_gl = estimate_meal_gl(meal_carbs, gi)
+            if meal_gl is not None and meal_gl >= DIABETES_MEAL_GL_WARN:
                 flags.append(_flag("high_gl", "warning", "type2_diabetes", "高血糖负荷提醒",
-                                   f"该餐估算 GL 约 {meal_gl:.0f}（碳水 {meal_carbs:.0f} g × GI {round(float(gi))}），份量偏大；控糖时优先减少主食份量并搭配蔬菜和蛋白质。"))
+                                   f"该餐估算 GL 约 {meal_gl:.0f}（碳水 {meal_carbs:.0f} g × GI {round(float(gi))}）；"
+                                   "这是按份量估算的教育性提醒（≥20 为常见高 GL 分级，不是临床上限）。"
+                                   "控糖时可优先减少主食份量、搭配蔬菜和蛋白质，或咨询注册营养师。"))
         if totals.get("added_sugar_g", 0) > float(limits["added_sugar_g"] or 25):
             flags.append(_flag("daily_sugar_exceeded", "danger", "type2_diabetes", "今日添加糖超上限",
                                f"今日添加糖约 {totals.get('added_sugar_g', 0):.0f} g，超过每日 {limits['added_sugar_g']:.0f} g 建议上限；后续尽量选无糖 / 低糖食物。"))
