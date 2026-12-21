@@ -903,7 +903,7 @@ def query_nutrition(
         raise ToolError("weight_g 应在 1 到 5000 克之间")
     result = lookup_nutrition(session, str(food_name), grams)
     if result.get("found"):
-        result["message"] = f"已按 {grams:g} 克折算；数值来自本地食物营养估计表，仅供参考。"
+        result["message"] = f"已按 {grams:g} 克折算；数值来自本地食物营养库（USDA FDC 匹配条目优先，未匹配为本地估算），仅供参考。"
     return result
 
 

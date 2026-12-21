@@ -588,7 +588,7 @@ def _sdd_fallback(message: str, *, current_user: User, session: Session) -> dict
                 "text": (
                     f"{grams_match.group(1)} g {result['food_name']}：热量 {n['calories_kcal']} kcal、蛋白质 {n['protein_g']} g、"
                     f"碳水 {n['carbs_g']} g、脂肪 {n['fat_g']} g；GI {result['per_100g']['gi_value']}，"
-                    f"嘌呤 {result['per_100g']['purine_level_label']}。数值来自本地营养估计表，仅供参考。"
+                    f"嘌呤 {result['per_100g']['purine_level_label']}。数值来自本地食物营养库（已匹配条目来自 USDA FoodData Central，未匹配条目为本地估算，来源见来源字段），仅供参考。"
                 ),
                 "engine": "rule", "recommendations": [],
             }

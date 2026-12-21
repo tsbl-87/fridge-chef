@@ -170,7 +170,8 @@ def test_sdd_voice_text_parsing_tools_and_ws_commands(client_ctx) -> None:
         assert parsed["items"][0]["weight_g"] == 200
         assert parsed["items"][1]["weight_g"] == 250
         nutrition = execute_tool("query_nutrition", {"food_name": "鸡胸肉", "weight_g": 100}, current_user=user, session=session)
-        assert nutrition["found"] is True and nutrition["nutrition"]["protein_g"] == 24.6
+        # 鸡胸肉已替换为 USDA FDC Foundation 条目「Chicken, breast, boneless, skinless, raw」（每 100 g 蛋白 22.5 g）。
+        assert nutrition["found"] is True and nutrition["nutrition"]["protein_g"] == 22.5
         plan_from_tool = execute_tool("build_meal_plan", {"scope": "meal", "meal_type": "breakfast"}, current_user=user, session=session)
         assert plan_from_tool["meals"] and plan_from_tool["meal_type"] == "breakfast"
 
@@ -241,7 +242,7 @@ def test_sdd_fallback_chat_stats_and_nutrition_query(client_ctx) -> None:
         user = session.get(User, user_id)
         assert user is not None
         nutrition_answer = agent_module.fallback_chat("100 克鸡胸肉有多少蛋白质", current_user=user, session=session)
-        assert "鸡胸肉" in nutrition_answer["text"] and "24.6" in nutrition_answer["text"]
+        assert "鸡胸肉" in nutrition_answer["text"] and "22.5" in nutrition_answer["text"]
         monthly = agent_module.fallback_chat("上个月平均每天吃多少蛋白质", current_user=user, session=session)
         assert "日均蛋白质" in monthly["text"]
         assert "2026-11" in monthly["text"]
