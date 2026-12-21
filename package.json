@@ -1,0 +1,13 @@
+{
+  "devDependencies": {
+    "eslint": "^9.39.4"
+  },
+  "name": "fridgechef-frontend-checks",
+  "private": true,
+  "version": "1.0.0",
+  "description": "FridgeChef 前端 JS 质量门禁（ESLint 9 + Node 内置测试）",
+  "scripts": {
+    "lint:js": "eslint app/static",
+    "test:js": "node --test tests/js/*.test.mjs"
+  }
+}

@@ -38,6 +38,9 @@ def test_scan_text_allows_obvious_placeholders_and_clean_text() -> None:
 
 def test_scan_repository_current_tree_has_no_findings(tmp_path) -> None:
     root = Path(__file__).resolve().parents[1]
+    # 2026-12-21：扫描范围扩到数据、文档与评测目录（此前这三类被 SKIP_DIRS 整块跳过）。
+    for folder in ("data", "docs", "evaluation"):
+        assert folder not in secrets_check.SKIP_DIRS
     report = secrets_check.scan_repository(root)
     assert report["scanned_files"] > 50
     assert report["findings"] == []

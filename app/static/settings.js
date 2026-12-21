@@ -170,8 +170,6 @@
       return { label: labelFromDictionary("普通（默认）"), detail: labelFromDictionary("默认是普通模式。要切换健身或医疗健康，去聊天里说「选择健身目标」或「医疗健康」。") };
     }
     const direction = data.profile.direction;
-    const labels = { fitness: "健身", healthy: "普通", medical: "医疗健康" };
-    const label = labels[direction] || "普通";
     if (direction === "fitness" && Array.isArray(data.profile.fitness_goals) && data.profile.fitness_goals.length) {
       return {
         label: labelFromDictionary("健身"),

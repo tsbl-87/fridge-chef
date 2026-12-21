@@ -301,6 +301,17 @@ def usage_summary(
             warnings.append(f"{label} AI token 用量已达上限。")
         elif status["warning"]:
             warnings.append(f"{label} AI token 用量已超过 80%，请留意剩余额度。")
+    pricing_configured = bool(
+        settings.ai_input_price_per_million_cny
+        or settings.ai_output_price_per_million_cny
+        or price_overrides
+    )
+    pricing_unconfigured_note = ""
+    if not pricing_configured:
+        pricing_unconfigured_note = (
+            "AI 成本单价尚未配置，估算费用按 0 显示；请部署者按合同设置 "
+            "AI_INPUT_PRICE_PER_MILLION_CNY / AI_OUTPUT_PRICE_PER_MILLION_CNY 或 AI_MODEL_PRICES_JSON。"
+        )
     return {
         "scope": "persistent",
         "generated_at": current.isoformat(),
@@ -312,11 +323,8 @@ def usage_summary(
             "currency": "CNY",
             "input_price_per_million_cny": settings.ai_input_price_per_million_cny,
             "output_price_per_million_cny": settings.ai_output_price_per_million_cny,
-            "configured": bool(
-                settings.ai_input_price_per_million_cny
-                or settings.ai_output_price_per_million_cny
-                or price_overrides
-            ),
+            "configured": pricing_configured,
+            "unconfigured_warning": pricing_unconfigured_note,
             "models": [
                 {
                     "model": model,

@@ -41,7 +41,7 @@
   let currentIndex = 0;
   let state = "idle";
   let speechToken = 0;
-  let currentUtterance = null;
+  let _currentUtterance = null;
   let currentRecipeId = null;
   let isFavorite = false;
   let cookingTimerId = null;
@@ -431,7 +431,7 @@
       }
     }
     state = "idle";
-    currentUtterance = null;
+    _currentUtterance = null;
     syncControls();
     setTtsStatus("语音提问时已暂停步骤朗读。");
   }
@@ -445,7 +445,7 @@
       // 还没有在播放时 cancel 可能抛错。
     }
     state = "idle";
-    currentUtterance = null;
+    _currentUtterance = null;
     syncControls();
     const utterance = new SpeechUtterance("回答：" + text);
     utterance.lang = "zh-CN";
@@ -465,13 +465,13 @@
       if (event.error === "interrupted" || event.error === "canceled") return;
       setTtsStatus("回答朗读失败，可以看上面的文字。");
     };
-    currentUtterance = utterance;
+    _currentUtterance = utterance;
     setTtsStatus("正在朗读回答…");
     try {
       synth.speak(utterance);
       return true;
     } catch (_error) {
-      currentUtterance = null;
+      _currentUtterance = null;
       setTtsStatus("回答朗读失败，可以看上面的文字。");
       return false;
     }
@@ -806,7 +806,7 @@
       }
     }
     state = "done";
-    currentUtterance = null;
+    _currentUtterance = null;
     highlightStep(-1);
     setTtsStatus("做完了");
     syncControls();
@@ -850,16 +850,16 @@
       if (tokenForThisStep !== speechToken) return;
       if (event.error === "interrupted" || event.error === "canceled") return;
       state = "idle";
-      currentUtterance = null;
+      _currentUtterance = null;
       setTtsStatus("朗读出错了，可以重试，也可以直接看文字步骤。");
       syncControls();
     };
-    currentUtterance = utterance;
+    _currentUtterance = utterance;
     try {
       synth.speak(utterance);
     } catch (_error) {
       state = "idle";
-      currentUtterance = null;
+      _currentUtterance = null;
       setTtsStatus("朗读出错了，可以重试，也可以直接看文字步骤。");
       syncControls();
     }
@@ -970,7 +970,7 @@
         }
       }
       state = "idle";
-      currentUtterance = null;
+      _currentUtterance = null;
       highlightStep(-1);
       setTtsStatus("语音播报已在设置里关闭，可在设置里打开。");
     }

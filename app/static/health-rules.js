@@ -298,7 +298,7 @@
     $("saveTagsBtn").disabled = true;
     setStatus(tr("正在保存…"), "");
     try {
-      const result = await api("/api/medical/chronic-tags", {
+      await api("/api/medical/chronic-tags", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tags }),

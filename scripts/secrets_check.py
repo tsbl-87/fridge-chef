@@ -33,8 +33,7 @@ ALLOW_MARKERS = (
 )
 SKIP_DIRS = {
     ".git", ".venv", "node_modules", "__pycache__", ".mypy_cache",
-    ".pytest_cache", ".ruff_cache", "e2e-artifacts", "data", "docs",
-    "evaluation", ".idea", ".vscode",
+    ".pytest_cache", ".ruff_cache", "e2e-artifacts", ".idea", ".vscode",
 }
 
 

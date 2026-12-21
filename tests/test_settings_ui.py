@@ -87,10 +87,17 @@ def test_locale_catalog_has_complete_major_languages() -> None:
     baseline = None
     for path in files:
         data = json.loads(path.read_text(encoding="utf-8"))
-        assert len(data) == 138
+        # 2026-12-21：补齐到与 i18n.js EN 字典一致的 506 键（原 138 键只有早期隐私文案）。
+        assert len(data) == 506
         assert all(isinstance(value, str) and value.strip() for value in data.values())
         for privacy_key in ("我的数据", "导出我的数据", "删除账号"):
             assert privacy_key in data
+        for ui_key in (
+            "健康总览",
+            "餐单提醒",
+            "糖尿病餐单：每餐估算 GL 控制在 40 以内（份量护栏）；单餐 GL ≥ 20 会显示教育性提醒（常见高 GL 分级，不是临床上限）。「达标」仅指热量与宏量目标。",
+        ):
+            assert ui_key in data
         if baseline is None:
             baseline = set(data)
         else:

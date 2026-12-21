@@ -38,3 +38,6 @@ Thumbs.db
 ops/observability/.run/
 data/*.db-wal
 data/*.db-shm
+
+# Node front-end lint/test tooling
+node_modules/

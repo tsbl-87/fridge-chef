@@ -6,7 +6,6 @@
     const pad = (n) => String(n).padStart(2, "0");
     return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   };
-  const MEAL_LABELS = { breakfast: "早餐", lunch: "午餐", dinner: "晚餐", snack: "加餐" };
   const dayButtons = Array.from(document.querySelectorAll("[data-day-type]"));
   const planButtons = [$("planRestBtn"), $("planTrainingBtn"), $("planWeekBtn")].filter(Boolean);
   const progressCard = $("sddProgressCard");
@@ -77,10 +76,6 @@
   function intensityLabel(value) {
     return { low: tr("低"), medium: tr("中"), high: tr("高") }[value] || value;
   }
-  function mealLabel(value) {
-    return tr(MEAL_LABELS[value] || value || "");
-  }
-
   function renderProgress(data) {
     const box = $("sddMacros");
     box.textContent = "";
