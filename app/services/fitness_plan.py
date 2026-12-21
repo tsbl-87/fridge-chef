@@ -24,7 +24,14 @@ from app.services.fitness import (
     targets_for_user,
 )
 from app.services.food_nutrition import estimate_dish_profile
-from app.services.medical_rules import day_limits, evaluate_day_totals, evaluate_meal, recipe_risk_flags
+from app.services.medical_rules import (
+    DIABETES_MEAL_GL_PLAN_MAX,
+    day_limits,
+    estimate_meal_gl,
+    evaluate_day_totals,
+    evaluate_meal,
+    recipe_risk_flags,
+)
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes
 from app.services.recipe_helper import scale_recipe
@@ -254,9 +261,42 @@ def _recipe_metrics(recipe: Recipe, profile: dict[str, Any]) -> dict[str, Any]:
         "purine_mg": float(profile.get("purine_mg") or 0.0),
         "purine_level": str(profile.get("purine_level") or "low"),
         "gi_value": gi,
-        "gl_per_serving": round(carbs * float(gi) / 100.0, 1) if gi is not None else None,
+        "gl_per_serving": estimate_meal_gl(carbs, gi),
         "food_groups": list(profile.get("food_groups") or []),
     }
+
+
+def _diabetes_gl_within_guardrail(meta: dict[str, Any], portion: float) -> bool:
+    """糖尿病餐单的份量护栏：已知 GI 时每餐估算 GL ≤ 40；未知 GI 时按 GI=100 的最坏情形要求本餐碳水 ≤ 40 g。
+
+    注意：这是规划护栏，不是医疗阈值；evaluate_meal 的 high_gl 教育提醒阈值是 GL ≥ 20。
+    """
+    # 与 _build_plan_entry / evaluate_meal 使用同一份（四舍五入到 0.1 g 的）本餐碳水。
+    carbs = round(float(meta.get("carbs_g") or 0.0) * float(portion), 1)
+    gi = meta.get("gi_value")
+    if gi is None:
+        return carbs <= DIABETES_MEAL_GL_PLAN_MAX
+    gl = estimate_meal_gl(carbs, gi)
+    return gl is not None and gl <= DIABETES_MEAL_GL_PLAN_MAX
+
+
+def _max_portion_for_diabetes_gl(meta: dict[str, Any], ceiling: float = 3.0) -> float | None:
+    """满足糖尿病单餐 GL 规划护栏的最大份数（向下取到 0.01）；0.5 份也不满足时返回 None。"""
+    gi = meta.get("gi_value")
+    carbs = float(meta.get("carbs_g") or 0.0)
+    gl_per_serving = meta.get("gl_per_serving")
+    if gi is not None:
+        if gl_per_serving is None:
+            return None
+        base = float(gl_per_serving)
+    else:
+        base = carbs
+    if base <= 0:
+        return ceiling
+    portion = min(ceiling, int((DIABETES_MEAL_GL_PLAN_MAX / base) * 100) / 100.0)
+    while portion >= 0.5 and not _diabetes_gl_within_guardrail(meta, portion):
+        portion = round(portion - 0.01, 2)
+    return portion if portion >= 0.5 else None
 
 
 def _rel_sq(actual: float, target: float) -> float:
@@ -282,11 +322,17 @@ def _plan_penalty(
         for key, value in values.items():
             totals[key] += value
         if "type2_diabetes" in tags:
-            gl = meta.get("gl_per_serving")
-            if gl is not None:
-                score += 45.0 * max(0.0, (float(gl) * portion - 39.5) / 40.0) ** 2
+            # 规划护栏与 evaluate_meal 的教育提醒阈值分开：这里只把每餐估算 GL 压到 ≤ 40；
+            # 已知 GI 用 GL，未知 GI 用“餐碳水 ≤ 40 g”的保守等价约束。
+            gi = meta.get("gi_value")
+            gl_per_serving = meta.get("gl_per_serving")
+            if gi is not None and gl_per_serving is not None:
+                meal_gl = float(gl_per_serving) * portion
             else:
-                score += 8.0 * max(0.0, (values["carbs_g"] - 25.0) / 25.0) ** 2
+                meal_gl = values["carbs_g"]
+            excess = meal_gl - (DIABETES_MEAL_GL_PLAN_MAX - 0.5)
+            if excess > 0:
+                score += 45.0 * (excess / DIABETES_MEAL_GL_PLAN_MAX) ** 2
             score += 12.0 * max(0.0, (values["added_sugar_g"] - 9.5) / 10.0) ** 2
         if "hypertension" in tags:
             score += 40.0 * max(0.0, (values["sodium_mg"] - 590.0) / 600.0) ** 2
@@ -387,9 +433,7 @@ def _build_plan_entry(
     actual_p = float(entry["recipe_servings"])
     gi = meta.get("gi_value")
     entry["estimated_gi"] = gi
-    entry["estimated_gl"] = (
-        round(float(meta["carbs_g"]) * actual_p * float(gi) / 100.0, 1) if gi is not None else None
-    )
+    entry["estimated_gl"] = estimate_meal_gl(entry["carbs_g"], gi)
     entry["sodium_mg"] = round(float(meta["sodium_mg"]) * actual_p, 1)
     entry["added_sugar_g"] = round(float(meta["added_sugar_g"]) * actual_p, 1)
     entry["purine_mg"] = round(float(meta["purine_mg"]) * actual_p, 1)
@@ -673,11 +717,11 @@ def _build_fitness_meal_plan_core(
         for option in options:
             meta = option["meta"]
             portion = float(_portion_for(option["row"]["recipe"], option["target_kcal"]))
-            if "type2_diabetes" in tags and meta["gl_per_serving"] is not None:
-                max_portion = 40.0 / max(float(meta["gl_per_serving"]), 0.1)
-                if max_portion < 0.5:
+            if "type2_diabetes" in tags:
+                gl_cap = _max_portion_for_diabetes_gl(meta)
+                if gl_cap is None:
                     continue
-                portion = min(max(portion, 0.5), min(3.0, max_portion))
+                portion = min(max(portion, 0.5), gl_cap)
             if "hypertension" in tags and meta["sodium_mg"] > 0:
                 max_portion = 590.0 / float(meta["sodium_mg"])
                 if max_portion < 0.5:
@@ -698,7 +742,10 @@ def _build_fitness_meal_plan_core(
                 if max_portion < 0.5:
                     continue
                 portion = min(portion, max_portion)
-            picked, picked_portion = option, max(0.5, min(3.0, round(portion, 2)))
+            final_portion = max(0.5, min(3.0, round(portion, 2)))
+            if "type2_diabetes" in tags and not _diabetes_gl_within_guardrail(meta, final_portion):
+                continue
+            picked, picked_portion = option, final_portion
             break
         if picked is None:
             # 没有完全满足单餐约束的菜时，不伪装成无风险：明确告知无可行单餐。
@@ -762,6 +809,10 @@ def _build_fitness_meal_plan_core(
                 limit_value = limits.get(limit_key)
                 if limit_value is not None and total[total_key] > float(limit_value) * 0.98:
                     return False
+            if "type2_diabetes" in tags:
+                for item, portion in zip(choice_list, p, strict=True):
+                    if not _diabetes_gl_within_guardrail(item["meta"], portion):
+                        return False
             return True
 
         starts = [
@@ -841,6 +892,24 @@ def _build_fitness_meal_plan_core(
 
     if not selected:
         raise FitnessPlanError("暂时没有符合当前目标和饮食限制的菜，请放宽条件或补充菜谱")
+
+    if "type2_diabetes" in (user.chronic_tags or []):
+        for meal in selected:
+            gl = meal.get("estimated_gl")
+            within_guardrail = (
+                float(gl) <= DIABETES_MEAL_GL_PLAN_MAX if gl is not None
+                else float(meal.get("carbs_g") or 0.0) <= DIABETES_MEAL_GL_PLAN_MAX
+            )
+            if not within_guardrail:
+                raise FitnessPlanError(
+                    "当前菜谱库无法生成每餐估算 GL 均不超过 40 的糖尿病餐单，"
+                    "请补充低 GI 主食/加餐菜谱或咨询注册营养师。"
+                )
+        plan_checks["meal_gl_guardrail_40"] = True
+        plan_checks["high_gl_warning_count"] = sum(
+            1 for meal in selected
+            if any(flag.get("code") == "high_gl" for flag in meal.get("chronic_flags") or [])
+        )
 
     total = {
         "calories_kcal": sum(int(item["calories_kcal"]) for item in selected),

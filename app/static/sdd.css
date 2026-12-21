@@ -51,6 +51,7 @@
 .sdd-risk { border-radius: 12px; padding: 10px 12px; border: 1px solid #e0c78f; background: #fff8e8; color: #603b00; font-size: 0.92rem; }
 .sdd-risk[data-level="danger"] { border-color: #dfa59f; background: #fff1ef; color: #6e1d16; }
 .sdd-risk strong { display: block; }
+.sdd-plan-rule { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--green); background: #f3f8f4; color: var(--ink); font-size: 0.92rem; }
 .sdd-conflict-note { border-width: 2px; border-color: #a9771e; margin-bottom: 12px; }
 .sdd-list { padding-left: 1.2em; margin: 8px 0; color: var(--ink); }
 .sdd-list li { margin-bottom: 5px; }

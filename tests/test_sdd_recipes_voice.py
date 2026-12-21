@@ -277,9 +277,15 @@ def test_sdd_diabetic_plan_only_uses_low_gi_options(client_ctx) -> None:
     assert day_body["plan_checks"]["target_achieved"] is True
     assert day_body["plan_checks"]["protein_within_5pct"] is True
     assert abs(day_body["totals"]["calories_kcal"] - day_body["targets"]["daily_calories_kcal"]) <= day_body["targets"]["daily_calories_kcal"] * 0.10
-    # GL 不是越低越好，但必须是有限的、被提醒的高 GL 值不能超过单餐上限；GL≥20 会给出高 GL 提醒（仅 warning）。
+    # 糖尿病 GL 策略：规划护栏是每餐估算 GL ≤ 40；达到 20 的教育提醒阈值只给 warning，不否决餐单。
     for meal in day_body["meals"]:
         assert meal["estimated_gl"] is not None and meal["estimated_gl"] <= 40
         codes = {flag["code"] for flag in meal["chronic_flags"]}
         assert not (codes & {"high_gi", "high_sugar", "high_sodium", "high_purine", "high_fat"})
         assert all(flag["level"] == "warning" for flag in meal["chronic_flags"])
+        assert ("high_gl" in codes) == (meal["estimated_gl"] >= 20)
+    assert day_body["plan_checks"]["meal_gl_guardrail_40"] is True
+    assert day_body["plan_checks"]["high_gl_warning_count"] == sum(
+        1 for meal in day_body["meals"]
+        if any(flag["code"] == "high_gl" for flag in meal["chronic_flags"])
+    )

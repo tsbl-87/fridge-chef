@@ -400,11 +400,40 @@
     return list;
   }
 
+  function planGlRuleNote(checks) {
+    if (!checks || checks.meal_gl_guardrail_40 !== true) return null;
+    const note = document.createElement("p");
+    note.className = "sdd-plan-rule";
+    note.textContent = tr("糖尿病餐单：每餐估算 GL 控制在 40 以内（份量护栏）；单餐 GL ≥ 20 会显示教育性提醒（常见高 GL 分级，不是临床上限）。「达标」仅指热量与宏量目标。");
+    return note;
+  }
+
+  function planWarnings(warnings) {
+    if (!Array.isArray(warnings) || !warnings.length) return null;
+    const box = document.createElement("div");
+    box.className = "sdd-risks";
+    for (const warning of warnings) {
+      const row = document.createElement("div");
+      row.className = "sdd-risk";
+      row.dataset.level = warning.level === "danger" ? "danger" : "warning";
+      const title = document.createElement("strong");
+      title.textContent = warning.title || warning.code || tr("餐单提醒");
+      row.append(title, document.createTextNode(warning.message || ""));
+      box.appendChild(row);
+    }
+    return box;
+  }
+
   function renderMealPlan(data) {
     const box = $("mealPlanResult");
     box.textContent = "";
     if (data.scope === "week") {
-      for (const day of data.days || []) {
+      const days = data.days || [];
+      const rule = days.some((day) => day.plan_checks && day.plan_checks.meal_gl_guardrail_40)
+        ? planGlRuleNote({ meal_gl_guardrail_40: true })
+        : null;
+      if (rule) box.appendChild(rule);
+      for (const day of days) {
         const heading = document.createElement("h3");
         heading.textContent = tr("{date} · {dayType} · 合计 {calories} kcal / 蛋白 {protein} g", {
           date: day.date,
@@ -412,7 +441,10 @@
           calories: fmt(day.totals.calories_kcal, 0),
           protein: fmt(day.totals.protein_g),
         });
-        box.append(heading, planMealList(day.meals));
+        box.appendChild(heading);
+        const warnings = planWarnings(day.health_warnings);
+        if (warnings) box.appendChild(warnings);
+        box.appendChild(planMealList(day.meals));
       }
       return;
     }
@@ -422,7 +454,12 @@
       calories: fmt(data.totals.calories_kcal, 0),
       protein: fmt(data.totals.protein_g),
     });
-    box.append(heading, planMealList(data.meals));
+    box.appendChild(heading);
+    const warnings = planWarnings(data.health_warnings);
+    if (warnings) box.appendChild(warnings);
+    const rule = planGlRuleNote(data.plan_checks);
+    if (rule) box.appendChild(rule);
+    box.appendChild(planMealList(data.meals));
   }
 
   function setMealPlanLoading(loading, trigger) {
