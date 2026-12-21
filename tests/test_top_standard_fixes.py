@@ -209,9 +209,10 @@ def test_sdd_nutrition_scaling_food_data_and_limits(ctx) -> None:
 
 def _make_user(session: Session, name: str, **kwargs) -> User:
     kwargs.setdefault("goal", "maintain")
+    for key, value in (("sex", "male"), ("age", 30), ("height_cm", 175), ("weight_kg", 70), ("activity_level", "moderate")):
+        kwargs.setdefault(key, value)
     user = User(
-        username=name, password_hash="x", sex="male", age=30, height_cm=175, weight_kg=70,
-        activity_level="moderate", **kwargs,
+        username=name, password_hash="x", **kwargs,
     )
     session.add(user)
     session.commit()
@@ -281,6 +282,33 @@ def test_sdd_general_diet_reference_warnings_without_chronic_tags(ctx) -> None:
         assert {"general_sodium_high", "general_sugar_high"} <= codes
         ok = evaluate_day_totals(user, {"sodium_mg": 1800, "added_sugar_g": 12})
         assert ok == []
+
+
+def test_sdd_chronic_fitness_maintain_baseline_and_partial_transparency(ctx) -> None:
+    _, engine = ctx
+    with Session(engine) as session:
+        user = _make_user(
+            session, "慢病健身回退", age=25, weight_kg=70, goal="gain_muscle",
+            fitness_goals=["gain_muscle"], profile_direction="fitness",
+            chronic_tags=["type2_diabetes"], training_days_per_week=4,
+        )
+        plan = build_fitness_meal_plan(session, user, scope="day", day_type="rest")
+        assert plan["target_adjusted"] is True and "维持期安全基线" in plan["target_note"]
+        assert plan["plan_checks"]["partial"] is True
+        assert plan["plan_checks"]["target_achieved"] is False
+        assert "target_not_achieved" in {w["code"] for w in plan["health_warnings"]}
+        # 仍必须通过慢病日上限（允许一般参考 warning，但不能出现 danger）
+        assert not [w for w in plan["health_warnings"] if w.get("level") == "danger"]
+
+        hypertension = _make_user(
+            session, "慢病训练日回退", age=25, weight_kg=70, goal="gain_muscle",
+            fitness_goals=["gain_muscle"], profile_direction="fitness",
+            chronic_tags=["hypertension"], training_days_per_week=4,
+        )
+        training = build_fitness_meal_plan(session, hypertension, scope="day", day_type="training")
+        assert training["requested_day_type"] == "training"
+        assert "training_day_fallback" in {w["code"] for w in training["health_warnings"]}
+        assert training["totals"]["sodium_mg"] <= 2000
 
 
 def test_sdd_tool_runtime_validation_and_exercise_bounds(ctx) -> None:

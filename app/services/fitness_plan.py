@@ -526,16 +526,23 @@ def _build_fitness_meal_plan_core(
     """生成单日或单餐健身搭配，包含层级理由、份量营养和采购清单。"""
     if scope not in {"day", "meal"}:
         raise FitnessPlanError("scope 只能是 day 或 meal")
-    targets = targets_for_user(user)
+    chronic_fitness = bool(user.chronic_tags) and profile_direction(user) == "fitness"
+    # 慢病和健身并存时先采用维持期安全基线，不默认给增肌盈余/减脂赤字；
+    # 个体化运动营养目标由医生/注册营养师确认后再调。
+    planning_user = user.model_copy(update={"goal": "maintain"}) if chronic_fitness else user
+    targets = targets_for_user(planning_user)
     if targets is None:
         raise FitnessPlanError("先完善健身档案里的性别、年龄、身高、体重和活动量，再生成餐单")
-    context = build_nutrition_context(user)
+    context = (
+        build_nutrition_context(planning_user, goal_override="maintain")
+        if chronic_fitness else build_nutrition_context(planning_user)
+    )
     if context.daily_calorie_target is None:
         raise FitnessPlanError("当前档案还不能计算热量目标，请先完善身体档案")
     plan_day_type: str | None = None
     if day_type is not None and profile_direction(user) == "fitness":
         try:
-            day_targets = targets_for_day_type(user, day_type)
+            day_targets = targets_for_day_type(planning_user, day_type)
         except ValueError as exc:
             raise FitnessPlanError(str(exc)) from exc
         if day_targets is not None:
@@ -569,7 +576,7 @@ def _build_fitness_meal_plan_core(
                 fat_target_g=int(fat_g),
                 carbs_target_g=round(carbs_g),
             )
-    goal = user.goal or "maintain"
+    goal = "maintain" if chronic_fitness else (user.goal or "maintain")
     goal_label = GOAL_LABELS.get(goal, goal)
     profile = build_favorite_profile(session, user.id or 0)
     # 只使用当前用户看得到的菜谱；推荐排序保留收藏画像 / 口味画像信息。
@@ -871,6 +878,11 @@ def _build_fitness_meal_plan_core(
         "totals": total,
         "health_warnings": health_warnings,
         "plan_checks": plan_checks,
+        "target_adjusted": chronic_fitness,
+        "target_note": (
+            "慢病与健身并存时采用维持期安全基线，不默认增肌/减脂盈余；请与医生或注册营养师确认个体化运动营养目标。"
+            if chronic_fitness else ""
+        ),
         "shopping_list": shopping,
         "activity_level": user.activity_level,
         "fitness_scene": getattr(user, "fitness_scene", None),
