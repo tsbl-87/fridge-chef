@@ -1313,5 +1313,47 @@
     "purine_level": "low",
     "serving_grams": 150,
     "source": "课程演示用本地估算 V1.0（2026-12-20；非权威成分表，未逐条核对权威数据库；待注册营养师复核）"
+  },
+  {
+    "food_name": "鹰嘴豆",
+    "aliases": [
+      "chickpea",
+      "鸡豆",
+      "埃及豆"
+    ],
+    "food_group": "protein",
+    "calories_kcal": 164,
+    "protein_g": 8.9,
+    "carbs_g": 27.4,
+    "fat_g": 2.6,
+    "fiber_g": 7.6,
+    "sodium_mg": 7,
+    "added_sugar_g": 0,
+    "gi_value": 28,
+    "purine_mg": 50,
+    "purine_level": "low",
+    "serving_grams": 100,
+    "source": "课程演示扩展 V1.1（2026-12-21；鹰嘴豆/大麦仁；人工估算，未逐条核对权威库；待权威导入与注册营养师复核）"
+  },
+  {
+    "food_name": "大麦仁",
+    "aliases": [
+      "大麦",
+      "barley",
+      "珍珠麦"
+    ],
+    "food_group": "whole_grain",
+    "calories_kcal": 123,
+    "protein_g": 2.3,
+    "carbs_g": 28.2,
+    "fat_g": 0.4,
+    "fiber_g": 3.8,
+    "sodium_mg": 4,
+    "added_sugar_g": 0,
+    "gi_value": 28,
+    "purine_mg": 23,
+    "purine_level": "low",
+    "serving_grams": 100,
+    "source": "课程演示扩展 V1.1（2026-12-21；鹰嘴豆/大麦仁；人工估算，未逐条核对权威库；待权威导入与注册营养师复核）"
   }
 ]

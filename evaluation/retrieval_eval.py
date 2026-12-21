@@ -60,7 +60,7 @@ def evaluate_retrieval() -> dict[str, Any]:
     return {
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "scope": [
-            "本地菜谱检索：49 道内置菜 × 4 种问法，top1 必须命中菜名",
+            "本地菜谱检索：52 道内置菜 × 4 种问法，top1 必须命中菜名",
             "20 条未知菜/虚构菜查询必须 matched=false 且 sources=[]",
             "不覆盖真实语音识别、LLM 生成质量、视觉识别、营养准确性",
         ],

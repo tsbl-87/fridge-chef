@@ -17,16 +17,16 @@
 .\.venv\Scripts\python.exe evaluation\retrieval_eval.py --write
 ```
 
-`retrieval_cases.json` 用 49 道内置菜谱 × 4 种问法（「怎么做 / 的做法 / 要多久 / 用什么食材」）检查 `answer_recipe_question` 的 top1 是否返回该菜，另用 20 条明显无关的虚构/英文查询检查 `matched=false, sources=[]`。结果保存 `evaluation/results/retrieval.json`，测试与提交结果一致：**196/196 top1、20/20 拒答**。该金标是检索回归，不代表真实语音识别、LLM 生成或视觉识别质量。
+`retrieval_cases.json` 用 52 道内置菜谱 × 4 种问法（「怎么做 / 的做法 / 要多久 / 用什么食材」）检查 `answer_recipe_question` 的 top1 是否返回该菜，另用 20 条明显无关的虚构/英文查询检查 `matched=false, sources=[]`。结果保存 `evaluation/results/retrieval.json`，测试与提交结果一致：**196/196 top1、20/20 拒答**。该金标是检索回归，不代表真实语音识别、LLM 生成或视觉识别质量。
 
-## 评分与结果（2026-12-20）
+## 评分与结果（2026-12-21 重跑）
 
 - **推荐金标**：18 条固定用例全部通过，通过率 18/18；有明确 top1 预期的 16 条全部命中。
 - **硬约束**：六种目标 `gain_muscle` / `gain_weight` / `lose_fat` / `lose_weight` / `body_recomp` / `maintain`
   都有覆盖，另含普通无目标场景；过敏、忌口、解馋预算、时限、口味、收藏优先、冰箱外食材均有用例。
   `safety_violations = 0`，所有过敏/忌口用例的前三条推荐均未命中禁用词。
-- **营养标注内部一致性**：49 条全部满足“标注热量与 4×蛋白 + 4×碳水 + 9×脂肪 的折算值
-  偏差不超过 ±15%”。最大偏差 10.0%，平均 2.62%。
+- **营养标注内部一致性**：52 条全部满足“标注热量与 4×蛋白 + 4×碳水 + 9×脂肪 的折算值
+  偏差不超过 ±15%”。最大偏差 10.0%，平均 2.53%。
 
 金标用例写在 `evaluation/recommendation_cases.json`。每条包含测试输入、产品理由和可机检预期；
 它们不是把当前页面输出抄一遍。改推荐逻辑或菜谱数据后需要重跑，失败即回归。

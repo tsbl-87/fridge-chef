@@ -181,7 +181,7 @@ def test_sdd_nutrition_scaling_food_data_and_limits(ctx) -> None:
     headers, _ = _register(client, "口径回归")
     _profile(client, headers, chronic_tags=["hyperlipidemia"])
     with Session(engine) as session:
-        assert len(session.exec(select(FoodNutrition)).all()) == 69
+        assert len(session.exec(select(FoodNutrition)).all()) == 71
         sugar_free = lookup_nutrition(session, "无糖酸奶", 150)
         assert sugar_free["found"] and sugar_free["nutrition"]["added_sugar_g"] == 0
         normal = lookup_nutrition(session, "酸奶", 150)
@@ -296,9 +296,13 @@ def test_sdd_chronic_fitness_maintain_baseline_and_partial_transparency(ctx) -> 
         )
         plan = build_fitness_meal_plan(session, user, scope="day", day_type="rest")
         assert plan["target_adjusted"] is True and "维持期安全基线" in plan["target_note"]
-        assert plan["plan_checks"]["partial"] is True
-        assert plan["plan_checks"]["target_achieved"] is False
-        assert "target_not_achieved" in {w["code"] for w in plan["health_warnings"]}
+        # 2026-12-21 扩展低 GI 豆类/大麦食谱并统一宏量后，25 岁健身男 + 糖尿病可真正达标。
+        assert plan["plan_checks"]["partial"] is False
+        assert plan["plan_checks"]["target_achieved"] is True
+        assert "target_not_achieved" not in {w["code"] for w in plan["health_warnings"]}
+        assert plan["targets"]["protein_g"] == 123
+        assert plan["targets"]["fat_g"] == 86
+        assert plan["targets"]["carbs_g"] == 332
         # 仍必须通过慢病日上限（允许一般参考 warning，但不能出现 danger）
         assert not [w for w in plan["health_warnings"] if w.get("level") == "danger"]
 
@@ -310,6 +314,7 @@ def test_sdd_chronic_fitness_maintain_baseline_and_partial_transparency(ctx) -> 
         training = build_fitness_meal_plan(session, hypertension, scope="day", day_type="training")
         assert training["requested_day_type"] == "training"
         assert "training_day_fallback" in {w["code"] for w in training["health_warnings"]}
+        assert training["plan_checks"]["partial"] is True
         assert training["totals"]["sodium_mg"] <= 2000
 
 

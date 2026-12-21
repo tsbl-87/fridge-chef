@@ -16,7 +16,7 @@ def test_committed_retrieval_result_matches_current_run() -> None:
     assert {k: v for k, v in committed.items() if k != "generated_at"} == {
         k: v for k, v in fresh.items() if k != "generated_at"
     }
-    assert fresh["positive_total"] == 196 and fresh["top1_hits"] == 196
+    assert fresh["positive_total"] == 208 and fresh["top1_hits"] == 208
     assert fresh["negative_total"] == 20 and fresh["negatives_rejected"] == 20
     assert fresh["passed"] is True and fresh["failures"] == []
 

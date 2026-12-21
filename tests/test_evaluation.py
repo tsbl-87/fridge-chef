@@ -23,8 +23,8 @@ def test_fixed_recommendation_and_nutrition_evaluation_passes() -> None:
         "lose_weight",
         "maintain",
     ]
-    assert nutrition["checked"] == 49
-    assert nutrition["macro_energy_consistent"] == 49
+    assert nutrition["checked"] == 52
+    assert nutrition["macro_energy_consistent"] == 52
     assert nutrition["passed"] is True
     assert nutrition["max_deviation_pct"] <= nutrition["tolerance_pct"]
 

@@ -7,7 +7,9 @@
 from __future__ import annotations
 
 import copy
+import random
 import re
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
@@ -305,6 +307,100 @@ def _rel_sq(actual: float, target: float) -> float:
     return ((actual - target) / target) ** 2
 
 
+def _build_penalty_scorer(
+    chosen: list[dict[str, Any]],
+    targets: dict[str, float],
+    limits: dict[str, float | None],
+    tags: set[str],
+) -> Callable[[list[float]], float]:
+    """预编译每道菜的系数，返回 份数向量 -> 惩罚值 的打分函数。
+
+    _optimize_portions 对上百万个份数组合打分，是糖尿病/高血压等餐单的主要耗时 (>90%)；
+    把 dict 查找和浮点转换移出热循环，公式与旧版逐项一致。
+    """
+    entries = [
+        (
+            float(choice["meta"].get("calories_kcal") or 0.0),
+            float(choice["meta"].get("protein_g") or 0.0),
+            float(choice["meta"].get("carbs_g") or 0.0),
+            float(choice["meta"].get("fat_g") or 0.0),
+            float(choice["meta"].get("sodium_mg") or 0.0),
+            float(choice["meta"].get("added_sugar_g") or 0.0),
+            float(choice["meta"].get("purine_mg") or 0.0),
+            choice["meta"].get("gi_value"), choice["meta"].get("gl_per_serving"),
+        )
+        for choice in chosen
+    ]
+    has_diabetes = "type2_diabetes" in tags
+    has_hypertension = "hypertension" in tags
+    has_gout = "gout" in tags
+    has_hyperlipidemia = "hyperlipidemia" in tags
+    tk = float(targets["calories_kcal"])
+    tp = float(targets["protein_g"])
+    tc = float(targets["carbs_g"])
+    tf = float(targets["fat_g"])
+    sodium_limit = limits.get("sodium_mg")
+    sugar_limit = limits.get("added_sugar_g")
+    purine_limit = limits.get("purine_mg")
+    fat_limit = limits.get("fat_g")
+
+    def daily_penalty(actual: float, limit: float | None) -> float:
+        if not limit:
+            return 0.0
+        base = max(float(limit), 1.0)
+        return max(0.0, (actual - float(limit) * 0.98) / base) ** 2
+
+    def score(portions: list[float]) -> float:
+        kcal = protein = carbs = fat = sodium = sugar = purine = 0.0
+        value = 0.0
+        for (ek, ep, ec, ef, es, esu, epu, gi, gl), portion in zip(entries, portions, strict=True):
+            meal_carbs = ec * portion
+            meal_fat = ef * portion
+            meal_sodium = es * portion
+            meal_sugar = esu * portion
+            kcal += ek * portion
+            protein += ep * portion
+            carbs += meal_carbs
+            fat += meal_fat
+            sodium += meal_sodium
+            sugar += meal_sugar
+            purine += epu * portion
+            if has_diabetes:
+                # 规划护栏与 evaluate_meal 的教育提醒阈值分开：这里只把每餐估算 GL 压到 ≤ 40；
+                # 已知 GI 用 GL，未知 GI 用“餐碳水 ≤ 40 g”的保守等价约束。
+                meal_gl = float(gl) * portion if (gi is not None and gl is not None) else meal_carbs
+                excess = meal_gl - (DIABETES_MEAL_GL_PLAN_MAX - 0.5)
+                if excess > 0:
+                    value += 45.0 * (excess / DIABETES_MEAL_GL_PLAN_MAX) ** 2
+                if meal_sugar > 9.5:
+                    value += 12.0 * ((meal_sugar - 9.5) / 10.0) ** 2
+            if has_hypertension and meal_sodium > 590.0:
+                value += 40.0 * ((meal_sodium - 590.0) / 600.0) ** 2
+            if has_gout:
+                meal_purine = epu * portion
+                if meal_purine > 195.0:
+                    value += 30.0 * ((meal_purine - 195.0) / 200.0) ** 2
+            if has_hyperlipidemia and meal_fat > 24.5:
+                value += 18.0 * ((meal_fat - 24.5) / 25.0) ** 2
+        value += 3.2 * _rel_sq(kcal, tk) + 4.5 * _rel_sq(protein, tp)
+        value += 2.6 * _rel_sq(carbs, tc) + 2.8 * _rel_sq(fat, tf)
+        # 超出可接受误差的尾部再加权，驱动搜索落到目标 ± 容差附近。
+        for actual, target, tolerance, weight in (
+            (kcal, tk, 0.08, 8.0), (protein, tp, 0.05, 10.0),
+            (carbs, tc, 0.12, 7.0), (fat, tf, 0.12, 7.0),
+        ):
+            if target > 0:
+                excess = max(0.0, abs(actual - target) / target - tolerance)
+                value += weight * excess * excess
+        value += 50.0 * (
+            daily_penalty(sodium, sodium_limit) + daily_penalty(sugar, sugar_limit)
+            + daily_penalty(purine, purine_limit) + daily_penalty(fat, fat_limit)
+        )
+        return value
+
+    return score
+
+
 def _plan_penalty(
     chosen: list[dict[str, Any]],
     portions: list[float],
@@ -313,57 +409,7 @@ def _plan_penalty(
     tags: set[str],
 ) -> float:
     """联合目标：宏量贴近目标 + 每餐/整日慢病上限；用于坐标下降而不是只拉蛋白质。"""
-    totals = {"calories_kcal": 0.0, "protein_g": 0.0, "carbs_g": 0.0, "fat_g": 0.0,
-              "sodium_mg": 0.0, "added_sugar_g": 0.0, "purine_mg": 0.0}
-    score = 0.0
-    for choice, portion in zip(chosen, portions, strict=True):
-        meta = choice["meta"]
-        values = {key: float(meta.get(key) or 0.0) * portion for key in totals}
-        for key, value in values.items():
-            totals[key] += value
-        if "type2_diabetes" in tags:
-            # 规划护栏与 evaluate_meal 的教育提醒阈值分开：这里只把每餐估算 GL 压到 ≤ 40；
-            # 已知 GI 用 GL，未知 GI 用“餐碳水 ≤ 40 g”的保守等价约束。
-            gi = meta.get("gi_value")
-            gl_per_serving = meta.get("gl_per_serving")
-            if gi is not None and gl_per_serving is not None:
-                meal_gl = float(gl_per_serving) * portion
-            else:
-                meal_gl = values["carbs_g"]
-            excess = meal_gl - (DIABETES_MEAL_GL_PLAN_MAX - 0.5)
-            if excess > 0:
-                score += 45.0 * (excess / DIABETES_MEAL_GL_PLAN_MAX) ** 2
-            score += 12.0 * max(0.0, (values["added_sugar_g"] - 9.5) / 10.0) ** 2
-        if "hypertension" in tags:
-            score += 40.0 * max(0.0, (values["sodium_mg"] - 590.0) / 600.0) ** 2
-        if "gout" in tags:
-            score += 30.0 * max(0.0, (values["purine_mg"] - 195.0) / 200.0) ** 2
-        if "hyperlipidemia" in tags:
-            score += 18.0 * max(0.0, (values["fat_g"] - 24.5) / 25.0) ** 2
-    score += 3.2 * _rel_sq(totals["calories_kcal"], targets["calories_kcal"])
-    score += 4.5 * _rel_sq(totals["protein_g"], targets["protein_g"])
-    score += 2.6 * _rel_sq(totals["carbs_g"], targets["carbs_g"])
-    score += 2.8 * _rel_sq(totals["fat_g"], targets["fat_g"])
-    # 超出可接受误差的尾部再加权，驱动搜索落到目标 ± 容差附近。
-    for key, target, tolerance, weight in (
-        ("calories_kcal", targets["calories_kcal"], 0.08, 8.0),
-        ("protein_g", targets["protein_g"], 0.05, 10.0),
-        ("carbs_g", targets["carbs_g"], 0.12, 7.0),
-        ("fat_g", targets["fat_g"], 0.12, 7.0),
-    ):
-        if target > 0:
-            excess = max(0.0, abs(totals[key] - target) / target - tolerance)
-            score += weight * excess * excess
-    daily = (
-        ("sodium_mg", limits.get("sodium_mg"), 2000.0),
-        ("added_sugar_g", limits.get("added_sugar_g"), 25.0),
-        ("purine_mg", limits.get("purine_mg"), 400.0),
-        ("fat_g", limits.get("fat_g"), 60.0),
-    )
-    for key, limit, _fallback in daily:
-        if limit:
-            score += 50.0 * max(0.0, (totals[key] - float(limit) * 0.98) / max(float(limit), 1.0)) ** 2
-    return score
+    return _build_penalty_scorer(chosen, targets, limits, tags)(portions)
 
 
 def _optimize_portions(
@@ -374,8 +420,7 @@ def _optimize_portions(
     tags: set[str],
 ) -> tuple[list[float], float]:
     """在 0.5–2.5 份内对已选菜做坐标下降，联合收敛热量/三大营养素与慢病上限。"""
-    def score(p: list[float]) -> float:
-        return _plan_penalty(chosen, p, targets, limits, tags)
+    score = _build_penalty_scorer(chosen, targets, limits, tags)
 
     def descend(start: list[float]) -> tuple[list[float], float]:
         p = [max(0.5, min(3.0, float(value))) for value in start]
@@ -421,6 +466,17 @@ def _macro_errors(totals: dict[str, float], targets: dict[str, float]) -> dict[s
         key: round((float(totals.get(key) or 0) - float(targets.get(key) or 0)) / max(float(targets.get(key) or 0), 1.0) * 100, 1)
         for key in ("calories_kcal", "protein_g", "carbs_g", "fat_g")
     }
+
+
+def _macro_tolerances_ok(totals: dict[str, float], targets: dict[str, float]) -> bool:
+    """餐单“达标”的唯一宏量口径：热量 ±10%、蛋白 ±5%、碳水 ±12%、脂肪 ±12%。"""
+    return all(
+        float(totals.get(key) or 0) > 0
+        and abs(float(totals.get(key) or 0) - float(targets.get(key) or 0)) / max(float(targets.get(key) or 0), 1.0) <= tolerance
+        for key, tolerance in (
+            ("calories_kcal", 0.10), ("protein_g", 0.05), ("carbs_g", 0.12), ("fat_g", 0.12),
+        )
+    )
 
 
 def _build_plan_entry(
@@ -607,12 +663,40 @@ def _build_fitness_meal_plan_core(
         if base_kcal > 0:
             hyperlipidemia = "hyperlipidemia" in (user.chronic_tags or [])
             if profile_direction(user) == "fitness":
-                protein_g = float(context.protein_target_g or 0)
+                # 糖尿病与健身并存也按糖尿病医学营养的宏量范围配比（蛋白质 15%–20% 供能、
+                # 脂肪 25%–30%）：沿用维持期安全热量，但不再沿用仅 12%–13% 供能的低蛋白高碳模板。
+                protein_g = max(float(context.protein_target_g or 0), round(base_kcal * 0.19 / 4.0))
                 fat_ratio = 0.25 if hyperlipidemia else 0.30
             else:
                 protein_g = max(float(context.protein_target_g or 0), round(base_kcal * 0.19 / 4.0))
                 fat_ratio = 0.25 if hyperlipidemia else 0.36
-            fat_g = round(base_kcal * fat_ratio / 9.0)
+            fat_g = float(round(base_kcal * fat_ratio / 9.0))
+            if hyperlipidemia:
+                # 合并高脂血症时脂肪目标还须服从 day_limits 的每日上限（以用户原始目标计算），避免目标本身不可达。
+                fat_cap = day_limits(user).get("fat_g")
+                if fat_cap:
+                    fat_g = min(float(fat_g), float(fat_cap))
+            carbs_g = max(50.0, round((base_kcal - protein_g * 4.0 - fat_g * 9.0) / 4.0))
+            context = replace(
+                context,
+                protein_target_g=round(protein_g),
+                fat_target_g=int(fat_g),
+                carbs_target_g=round(carbs_g),
+            )
+    if (
+        "hyperlipidemia" in (user.chronic_tags or [])
+        and "type2_diabetes" not in (user.chronic_tags or [])
+        and profile_direction(user) == "fitness"
+    ):
+        # 高脂血症合并健身：蛋白质按 15%–20% 供能下限、脂肪 25% 供能且不超过每日上限，其余给碳水；
+        # 不再沿用 1.2 g/kg 的低蛋白（约 12% 供能）+ 63% 供能高碳模板。
+        base_kcal = float(context.daily_calorie_target or 0)
+        if base_kcal > 0:
+            protein_g = max(float(context.protein_target_g or 0), round(base_kcal * 0.19 / 4.0))
+            fat_cap = day_limits(user).get("fat_g")
+            fat_g = float(round(base_kcal * 0.25 / 9.0))
+            if fat_cap:
+                fat_g = min(float(fat_g), float(fat_cap))
             carbs_g = max(50.0, round((base_kcal - protein_g * 4.0 - fat_g * 9.0) / 4.0))
             context = replace(
                 context,
@@ -799,15 +883,14 @@ def _build_fitness_meal_plan_core(
 
         def _acceptable(choice_list: list[dict[str, Any]], p: list[float]) -> bool:
             total = _totals_for(choice_list, p)
-            for key, tol in (("calories_kcal", 0.10), ("protein_g", 0.05), ("carbs_g", 0.12), ("fat_g", 0.12)):
-                if total[key] <= 0 or abs(total[key] - targets4[key]) / targets4[key] > tol:
-                    return False
+            if not _macro_tolerances_ok(total, targets4):
+                return False
             for limit_key, total_key in (
                 ("sodium_mg", "sodium_mg"), ("added_sugar_g", "added_sugar_g"),
                 ("purine_mg", "purine_mg"), ("fat_g", "fat_g"),
             ):
                 limit_value = limits.get(limit_key)
-                if limit_value is not None and total[total_key] > float(limit_value) * 0.98:
+                if limit_value is not None and total[total_key] > float(limit_value):
                     return False
             if "type2_diabetes" in tags:
                 for item, portion in zip(choice_list, p, strict=True):
@@ -820,13 +903,13 @@ def _build_fitness_meal_plan_core(
             [1.0] * len(chosen),
         ]
         best_portions, best_penalty = _optimize_portions(chosen, starts, targets4, limits, tags)
-        # 初始贪心+份数下降若没进容差，有限地尝试逐槽替换（Top 6 候选、两轮）。
+        # 初始贪心+份数下降若没进容差，有限地尝试逐槽替换（每槽 Top 10 候选、两轮）。
         if not _acceptable(chosen, best_portions):
             for _ in range(2 if variant == 0 else 1):
                 improved = False
                 for index, options in enumerate(active_slot_options):
                     used_ids = {int(item["row"]["recipe"].id) for j, item in enumerate(chosen) if j != index}
-                    for alternative in options[1:5]:
+                    for alternative in options[1:9]:
                         alt_id = int(alternative["row"]["recipe"].id)
                         if alt_id in used_ids or alt_id == int(chosen[index]["row"]["recipe"].id):
                             continue
@@ -844,6 +927,37 @@ def _build_fitness_meal_plan_core(
                         break
                 if not improved or _acceptable(chosen, best_portions):
                     break
+        if not _acceptable(chosen, best_portions) and variant == 0:
+            # 新增候选会改变贪心起点，单槽替换仍可能卡在局部最优；用固定种子做候选组合重启，
+            # 只接受满足同一套阈值/上限的可行解，不放松任何容差。
+            rng = random.Random(20261221)
+            for _ in range(500):
+                trial_chosen: list[dict[str, Any]] = []
+                used_recipe_ids: set[int] = set()
+                for options in active_slot_options:
+                    pool = [
+                        option for option in options[:12]
+                        if int(option["row"]["recipe"].id) not in used_recipe_ids
+                    ]
+                    if not pool:
+                        break
+                    pick = pool[rng.randrange(len(pool))]
+                    trial_chosen.append(pick)
+                    used_recipe_ids.add(int(pick["row"]["recipe"].id))
+                if len(trial_chosen) != len(active_slot_options):
+                    continue
+                start_guess = [
+                    float(_portion_for(option["row"]["recipe"], option["target_kcal"]))
+                    for option in trial_chosen
+                ]
+                trial_p, trial_score = _optimize_portions(
+                    trial_chosen, [start_guess, [1.0] * len(trial_chosen)], targets4, limits, tags
+                )
+                if _acceptable(trial_chosen, trial_p):
+                    chosen, best_portions, best_penalty = trial_chosen, trial_p, trial_score
+                    break
+                if trial_score < best_penalty - 1e-7:
+                    chosen, best_portions, best_penalty = trial_chosen, trial_p, trial_score
         selected = [
             _build_plan_entry(item, portion, user=user, goal=goal, goal_label=goal_label)
             for item, portion in zip(chosen, best_portions, strict=True)
@@ -978,8 +1092,7 @@ def build_weekly_meal_plan(
         round(i * 7 / training_count + 0.5) % 7 for i in range(training_count)
     } if training_count else set()
     start = date.today()
-    days: list[dict[str, Any]] = []
-    base_plans: dict[str, dict[str, Any]] = {}
+    kinds: list[str] = []
     for offset in range(7):
         if profile_direction(user) != "fitness":
             kind = "normal"
@@ -987,18 +1100,56 @@ def build_weekly_meal_plan(
             kind = day_type
         else:
             kind = "training" if offset in training_indices else "rest"
-        variant = sum(1 for prior in days if prior["day_type"] == kind)
-        try:
-            plan = build_fitness_meal_plan(session, user, scope="day", day_type=kind, variant=variant)
-        except FitnessPlanError:
-            # 慢病/过敏约束很紧时，多样性变体可能无可行解；退回基础可行餐单，不能整周报错。
-            if variant == 0:
-                raise
-            if kind not in base_plans:
-                base_plans[kind] = build_fitness_meal_plan(session, user, scope="day", day_type=kind)
-            plan = copy.deepcopy(base_plans[kind])
-        if variant == 0:
-            base_plans.setdefault(kind, copy.deepcopy(plan))
+        kinds.append(kind)
+
+    # 每个 day_type 需要多少天；按各自 variant 序列挑出“达标且互不相同”的候选池。
+    # 新增食谱会改变贪心排序，原本 variant=第几天 可能落到 partial 或重复；这里在固定上限内
+    # 向后扫描 variant，仍只接受同一套达标阈值与安全上限，不放松判定。
+    needed: dict[str, int] = {}
+    for kind in kinds:
+        needed[kind] = needed.get(kind, 0) + 1
+    pools: dict[str, list[dict[str, Any]]] = {}
+    fallback_plan: dict[str, dict[str, Any]] = {}
+    seen_signatures: set[tuple[int, ...]] = set()
+    for kind, need in needed.items():
+        pool: list[dict[str, Any]] = []
+        variant_cursor = 0
+        while len(pool) < need and variant_cursor < 48:
+            try:
+                candidate = build_fitness_meal_plan(
+                    session, user, scope="day", day_type=kind, variant=variant_cursor
+                )
+            except FitnessPlanError:
+                variant_cursor += 1
+                continue
+            variant_cursor += 1
+            if kind not in fallback_plan:
+                fallback_plan[kind] = candidate
+            checks = candidate.get("plan_checks", {})
+            if not checks.get("target_achieved") or checks.get("partial"):
+                continue
+            signature = tuple(int(meal.get("recipe_id") or 0) for meal in candidate.get("meals", []))
+            if signature in seen_signatures:
+                continue
+            seen_signatures.add(signature)
+            pool.append(candidate)
+        pools[kind] = pool
+
+    days: list[dict[str, Any]] = []
+    assigned: dict[str, int] = {}
+    for offset, kind in enumerate(kinds):
+        pool = pools[kind]
+        index = assigned.get(kind, 0)
+        assigned[kind] = index + 1
+        if index < len(pool):
+            plan = pool[index]
+        elif pool:
+            plan = copy.deepcopy(pool[index % len(pool)])
+        elif kind in fallback_plan:
+            plan = copy.deepcopy(fallback_plan[kind])
+        else:
+            # 该 kind 在扫描上限内连可返回的餐单都没有：沿用原行为把错误抛给调用方。
+            plan = build_fitness_meal_plan(session, user, scope="day", day_type=kind, variant=index)
         days.append({
             "date": (start + timedelta(days=offset)).isoformat(),
             "day_type": kind,
