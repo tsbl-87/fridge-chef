@@ -41,3 +41,6 @@ data/*.db-shm
 
 # Node front-end lint/test tooling
 node_modules/
+
+# Local USDA FDC source downloads / index (rebuild with scripts/data/*)
+.fdc_cache/

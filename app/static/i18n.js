@@ -279,6 +279,40 @@
   };
   Object.assign(EN, {"我的数据":"My data","导出你的档案、记录与聊天，或永久删除账号及其个人数据。删除后无法恢复。":"Export your profile, records and chats, or permanently delete your account and personal data. Deletion cannot be undone.","导出我的数据":"Export my data","删除账号":"Delete account","请先登录后再导出。":"Please sign in before exporting.","正在准备导出文件…":"Preparing your export…","导出失败，请稍后再试。":"Export failed. Please try again later.","数据已导出；文件仅保存在你的设备上。":"Your data has been exported; the file is saved only on your device.","请先登录后再删除账号。":"Please sign in before deleting your account.","删除账号会永久清除你的档案、记录和聊天，无法恢复。请输入当前密码确认：":"Deleting your account permanently removes your profile, records and chats. This cannot be undone. Enter your current password to confirm:","未输入密码，账号未删除。":"No password was entered. Your account was not deleted.","最后一次确认：确定永久删除账号吗？":"Final confirmation: permanently delete your account?","正在删除账号…":"Deleting your account…","删除失败，请稍后再试。":"Deletion failed. Please try again later.","账号已删除。即将返回登录页。":"Your account has been deleted. Returning to the sign-in page."});
   const dictionaries = { "zh-CN": {}, en: EN, es: ES, ...(window.FridgeChefLocales || {}) };
+
+  // 按语言懒加载：20 个外部语种拆成 /static/locales/<code>.js，locales.js 仅在页面解析时
+  // 同步引导当前保存的语言；运行时首次切换语种则由 ensureLocale 动态注入脚本。
+  const localeScriptLoading = Object.create(null);
+
+  function hasLocale(lang) {
+    return lang === "zh-CN" || Object.prototype.hasOwnProperty.call(dictionaries, lang);
+  }
+
+  function ensureLocale(lang) {
+    if (hasLocale(lang)) return Promise.resolve();
+    if (localeScriptLoading[lang]) return localeScriptLoading[lang];
+    localeScriptLoading[lang] = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "/static/locales/" + lang + ".js";
+      script.async = true;
+      script.onload = () => {
+        const store = window.FridgeChefLocales || {};
+        if (store[lang] && typeof store[lang] === "object") {
+          dictionaries[lang] = store[lang];
+          hasLocale(lang) ? resolve() : reject(new Error("locale data missing: " + lang));
+        } else {
+          delete localeScriptLoading[lang];
+          reject(new Error("locale data missing: " + lang));
+        }
+      };
+      script.onerror = () => {
+        delete localeScriptLoading[lang];
+        reject(new Error("failed to load locale: " + lang));
+      };
+      (document.head || document.documentElement).appendChild(script);
+    });
+    return localeScriptLoading[lang];
+  }
   Object.assign(EN, {
     "把今天吃明白，把身体照顾好。": "Know what you eat today. Care for your body.",
     "今天，怎么吃更合适？": "How should we eat better today?",
@@ -695,7 +729,9 @@
 
   function translate(source, lang, params) {
     if (lang === "zh-CN") return interpolate(source, params);
-    const dict = dictionaries[lang] || {};
+    const dict = dictionaries[lang];
+    // 字典尚在按需加载时保留源文案（加载完成后 apply 会统一重译），不先闪回英文。
+    if (!dict) return interpolate(source, params);
     const trimmed = source.trim();
     if (!trimmed) return source;
     const hit = dict[trimmed] || EN[trimmed];
@@ -757,8 +793,17 @@
   function setLanguage(lang) {
     const next = LANGS.includes(lang) ? lang : "zh-CN";
     localStorage.setItem(STORAGE_KEY, next);
+    if (!hasLocale(next)) {
+      // 首次切到某语种：按需拉取该语种脚本，加载完成后再应用并通知页面。
+      return ensureLocale(next).then(() => {
+        if (language() !== next) return;
+        apply();
+        window.dispatchEvent(new CustomEvent("fridgechef:languagechanged", { detail: { language: next } }));
+      }).catch(() => {});
+    }
     apply();
     window.dispatchEvent(new CustomEvent("fridgechef:languagechanged", { detail: { language: next } }));
+    return Promise.resolve();
   }
 
   function t(source, params) {
@@ -769,8 +814,7 @@
     apply, setLanguage, getLanguage: language, t, dictionaries, languageCodes: LANGS,
   };
 
-  function start() {
-    apply();
+  function installObserver() {
     let scheduled = false;
     const observer = new MutationObserver(() => {
       if (scheduled) return;
@@ -787,6 +831,20 @@
       attributes: true,
       attributeFilter: ["placeholder", "aria-label", "title"],
     });
+  }
+
+  function start() {
+    const lang = language();
+    if (!hasLocale(lang)) {
+      // 极端兜底：引导脚本没成功同步加载时，运行时再按需加载一次；成功后重译并装观察器。
+      ensureLocale(lang).then(() => {
+        if (language() === lang) apply();
+        installObserver();
+      }).catch(() => { installObserver(); });
+      return;
+    }
+    apply();
+    installObserver();
   }
 
   if (document.readyState === "loading") {

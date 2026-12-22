@@ -66,3 +66,30 @@ def test_matched_foods_use_nonnegative_fdc_macros_and_keep_estimate_fields() -> 
     assert by_name["鹰嘴豆"]["protein_g"] == 8.86
     assert by_name["大麦仁"]["calories_kcal"] == 123.0
     assert any("GI" in note for note in _load("food_sources.json")["notes"])
+
+
+def test_lookup_nutrition_exposes_evidence_levels_without_overclaiming() -> None:
+    from sqlalchemy.pool import StaticPool
+    from sqlmodel import Session, create_engine
+
+    from app.database import init_db
+    from app.services.food_nutrition import lookup_nutrition, seed_food_nutrition
+
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    init_db(engine)
+    with Session(engine) as session:
+        seed_food_nutrition(session)
+        direct = lookup_nutrition(session, "鸡蛋")
+        proxy = lookup_nutrition(session, "面条")
+        local = lookup_nutrition(session, "酸奶")
+        assert direct["evidence_level"] == "fdc_matched"
+        assert proxy["evidence_level"] == "fdc_proxy"
+        assert local["evidence_level"] == "local_estimate"
+        for item in (direct, proxy, local):
+            ev = item["evidence"]
+            assert ev["macros_fiber_sodium"] == item["evidence_level"]
+            # 这三个字段 USDA FDC 不提供，必须始终承认仍是本地估算。
+            assert ev["gi"] == ev["purine"] == ev["added_sugar"] == "local_estimate"
+            assert "本地估算" in ev["note"] or "不是临床" in ev["note"]
+    engine.dispose()
+

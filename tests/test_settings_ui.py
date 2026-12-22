@@ -102,6 +102,19 @@ def test_locale_catalog_has_complete_major_languages() -> None:
             baseline = set(data)
         else:
             assert set(data) == baseline
-    js = client.get("/static/locales.js").text
-    for code in ("ja", "ko", "fr", "de", "ar", "hi", "da"):
-        assert f'"{code}": {{' in js
+    # 2026-12-22：按语言懒加载——locales.js 只是很小的引导脚本，不再内嵌 20 个语种；
+    # 每个语种由 /static/locales/<code>.js 单独提供，体积从约 1 MB 降到几 KB 引导。
+    loader = client.get("/static/locales.js")
+    assert loader.status_code == 200
+    assert len(loader.content) < 5000
+    assert "document.write" in loader.text and "FridgeChefLocales" in loader.text
+    for path in files:
+        code = path.stem
+        assert json.dumps(code) in loader.text
+        chunk = client.get(f"/static/locales/{code}.js")
+        assert chunk.status_code == 200
+        assert f'window.FridgeChefLocales[{json.dumps(code)}] = ' in chunk.text
+    # i18n.js 保留按需加载/切换语言的逻辑与内联 EN/ES/zh-CN 字典。
+    i18n_js = client.get("/static/i18n.js").text
+    for token in ("ensureLocale", "localeScriptLoading", "/static/locales/", "function setLanguage"):
+        assert token in i18n_js

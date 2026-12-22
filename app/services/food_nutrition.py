@@ -15,6 +15,40 @@ from sqlmodel import Session, select
 from app.models import FoodNutrition
 
 DATA_FILE = Path(__file__).resolve().parent.parent.parent / "data" / "food_nutrition.json"
+SOURCES_FILE = DATA_FILE.with_name("food_sources.json")
+_FOOD_SOURCES_CACHE: dict[str, dict[str, Any]] | None = None
+
+
+def _food_sources() -> dict[str, dict[str, Any]]:
+    global _FOOD_SOURCES_CACHE
+    if _FOOD_SOURCES_CACHE is None:
+        try:
+            raw = json.loads(SOURCES_FILE.read_text(encoding="utf-8"))
+            items = raw.get("foods") or {}
+            _FOOD_SOURCES_CACHE = items if isinstance(items, dict) else {}
+        except (OSError, json.JSONDecodeError):
+            _FOOD_SOURCES_CACHE = {}
+    return _FOOD_SOURCES_CACHE
+
+
+def evidence_level_for(food_name: str, source: str = "") -> str:
+    """宏量/纤维/钠的证据等级：fdc_matched（直接对应）/ fdc_proxy（代理条目）/ local_estimate。
+
+    这是“宏量成分”的证据等级；GI/嘌呤/添加糖仍全部本地估算（见 evidence._note）。
+    运行时若来源清单缺失，则退回按 source 文本判断，不冒充 USDA。
+    """
+    record = _food_sources().get(food_name)
+    if record is not None:
+        if record.get("status") != "usda_matched":
+            return "local_estimate"
+        note = str(record.get("mapping_note") or "")
+        # 明确标注“直接匹配”的条目为直接对应；其余（代理/取某通用条目/部位不同）归为 proxy。
+        if note.startswith("英文规范名直接匹配") or note.startswith("FDC Foundation："):
+            return "fdc_matched"
+        return "fdc_proxy"
+    if "USDA FoodData Central" in source and "保留本地估算" not in source:
+        return "fdc_proxy"
+    return "local_estimate"
 PURINE_LABELS = {"low": "低", "medium": "中", "high": "高"}
 GROUP_LABELS = {
     "vegetable": "蔬菜",
@@ -111,6 +145,17 @@ def food_to_dict(row: FoodNutrition, *, grams: float | None = None) -> dict[str,
             "purine_level_label": PURINE_LABELS.get(row.purine_level, row.purine_level),
         },
         "source": row.source or "本地食物营养估计表（data/food_nutrition.json），仅供参考",
+        "evidence_level": evidence_level_for(row.food_name, row.source or ""),
+        "evidence": {
+            "macros_fiber_sodium": evidence_level_for(row.food_name, row.source or ""),
+            "gi": "local_estimate",
+            "purine": "local_estimate",
+            "added_sugar": "local_estimate",
+            "note": (
+                "evidence_level 只描述宏量/纤维/钠的宏量成分来源；GI、嘌呤、添加糖为本地估算，"
+                "USDA FDC 不提供；不是临床或营养师审校结论。"
+            ),
+        },
     }
     if grams is not None:
         factor = float(grams) / 100.0
