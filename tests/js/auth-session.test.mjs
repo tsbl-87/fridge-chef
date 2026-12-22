@@ -34,7 +34,7 @@ function harness({ cookie = "", storage = {}, respond }) {
     calls.push({ url, init, headers: new Headers(init.headers || {}) });
     return respond(url, init, calls.length);
   };
-  vm.runInContext(SCRIPT, vm.createContext(context));
+  vm.runInContext(SCRIPT, vm.createContext(context), { filename: path.join(ROOT, "app/static/auth-session.js") });
   return { window: context.window, document, store, calls };
 }
 
@@ -117,4 +117,21 @@ test("readCookie decodes URI components", () => {
   const h = harness({ cookie: "fridgechef_csrf=a%20b", respond: () => ({ status: 200, ok: true }) });
   assert.equal(h.window.fridgechefAuth.readCookie("fridgechef_csrf"), "a b");
   assert.equal(h.window.fridgechefAuth.readCookie("not_there"), "");
+});
+
+test("refresh network error returns the first 401 without retry", async () => {
+  let profileCalls = 0;
+  const h = harness({
+    cookie: "",
+    storage: { fridgechef_refresh_token: "legacy-refresh" },
+    respond: (url) => {
+      if (url === "/api/auth/refresh") throw new Error("offline");
+      profileCalls += 1;
+      return { status: 401, ok: false };
+    },
+  });
+  const response = await h.window.fetch("/api/profile");
+  assert.equal(response.status, 401);
+  assert.equal(profileCalls, 1);
+  assert.deepEqual(h.calls.map((call) => call.url), ["/api/profile", "/api/auth/refresh"]);
 });

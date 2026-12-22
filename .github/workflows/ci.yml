@@ -44,7 +44,7 @@ jobs:
           cache: pip
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
       - name: Install dependencies
         run: |
@@ -61,7 +61,7 @@ jobs:
           python -m ruff check app tests evaluation scripts
           python -m mypy
           for file in app/static/*.js; do node --check "$file"; done
-          node --test tests/js/*.test.mjs
+          npm run test:js:coverage
           python scripts/secrets_check.py --out /tmp/fridgechef-secrets-scan.json
       - name: Unit, contract and golden evaluation tests with branch coverage
         run: |
