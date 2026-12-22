@@ -52,6 +52,10 @@ jobs:
           python -m pip install -r requirements-e2e.txt
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
+      - name: Install ffmpeg for video keyframe tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Frontend lint (ESLint)
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
@@ -82,6 +86,8 @@ jobs:
       - name: Audit locked dependencies and regenerate SBOM
         run: |
           python -m pip install pip-audit==2.10.1 cyclonedx-bom==9.0.2
-          python -m pip_audit -r requirements.lock --strict --progress-spinner off
+          # 仅豁免 Pillow 13.0.0 的 CVE-2026-137940（上游暂无修复版）。
+          # 风险接受、补偿控制与退出条件见 docs/35-CI两处红修复与Pillow审计豁免-2026-12-22.md。
+          python -m pip_audit -r requirements.lock --strict --progress-spinner off --ignore-vuln CVE-2026-137940
           python -m cyclonedx_py requirements requirements.lock --of JSON -o docs/sbom/requirements.cdx.json --output-reproducible --validate
           git diff --exit-code docs/sbom/requirements.cdx.json

@@ -164,9 +164,15 @@ def test_voice_helpers_and_read_script_branches(env) -> None:
         assert vc._progress_sentence({}) == ""
 
 
+def _fake_video_tool(name: str) -> str:
+    """单元测试不依赖宿主是否安装 ffmpeg/ffprobe；子进程由各用例自行打桩。"""
+    return f"/fake/bin/{name}"
+
+
 def test_video_error_and_partial_branches(monkeypatch, tmp_path) -> None:
     path = tmp_path / "x.mp4"
     path.write_bytes(b"x")
+    monkeypatch.setattr(video_meal, "_binary", _fake_video_tool)
     def timeout_run(*args, **kwargs):
         raise video_meal.subprocess.TimeoutExpired(cmd="ffmpeg", timeout=1)
     monkeypatch.setattr(video_meal.subprocess, "run", timeout_run)
@@ -175,6 +181,12 @@ def test_video_error_and_partial_branches(monkeypatch, tmp_path) -> None:
     assert video_meal._average_hash(path) == 0
     with pytest.raises(video_meal.VideoMealError):
         video_meal._check_video_size(path)
+
+
+def test_video_binary_missing_raises(monkeypatch) -> None:
+    monkeypatch.setattr(video_meal.shutil, "which", lambda name: None)
+    with pytest.raises(video_meal.VideoMealError):
+        video_meal._binary("ffmpeg")
 
 
 def test_ws_branch_errors_and_rate_limit(env, monkeypatch) -> None:
@@ -393,6 +405,7 @@ def test_tool_schema_validation_helpers_direct(monkeypatch, tmp_path) -> None:
     assert _validate_tool_arguments("query_nutrition", {})
     path = tmp_path / "x.mp4"
     path.write_bytes(b"x")
+    monkeypatch.setattr(video_meal, "_binary", _fake_video_tool)
     # 正常返回但没有画面流
     monkeypatch.setattr(video_meal.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0, stdout='{"streams":[]}'))
     with pytest.raises(video_meal.VideoMealError):
