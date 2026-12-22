@@ -67,7 +67,7 @@ jobs:
         run: |
           python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py
           python -m coverage report --fail-under=85
-          python scripts/check_coverage.py --min-statements 90 --min-branches 85
+          python scripts/check_coverage.py --min-statements 93 --min-branches 87
       - name: Start seeded server and run Playwright smoke
         run: python scripts/run_e2e.py
 
