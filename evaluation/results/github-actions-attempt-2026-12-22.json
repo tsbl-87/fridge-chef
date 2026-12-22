@@ -66,5 +66,7 @@
       "steps": []
     }
   ],
-  "observation": "GitHub registered CI workflow and created runs for push + workflow_dispatch. Jobs failed within seconds with steps=[] and runner_name=null; no job logs/blob (BlobNotFound). This is a real hosted run record but not a green CI: likely account/repo runner provisioning limitation requiring GitHub web inspection. Not treated as passed. A third push run 51013081433 (3869c8c) also completed failure within seconds, same pattern."
+  "observation": "GitHub registered CI workflow and created runs for push + workflow_dispatch. Jobs failed within seconds with steps=[] and runner_name=null; no job logs/blob (BlobNotFound). This is a real hosted run record but not a green CI: likely account/repo runner provisioning limitation requiring GitHub web inspection. Not treated as passed. A third push run 51013081433 (3869c8c) also completed failure within seconds, same pattern.",
+  "failure_root_cause": "GitHub check-run annotation (verified 2026-12-22T17:09+08:00): The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings",
+  "failure_root_cause_source": "GitHub REST API: GET /repos/tsbl-87/fridge-chef/actions/runs/51013081433/jobs -> check_run_url -> GET check-runs/{id}/annotations (both test and supply-chain jobs have the same failure annotation)."
 }
