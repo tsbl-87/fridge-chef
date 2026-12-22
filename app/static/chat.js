@@ -23,6 +23,8 @@
   const voiceStatus = $("voiceStatus");
   const stopSpeakBtn = $("stopSpeakBtn");
   const quickPrompts = $("quickPrompts");
+  const morePromptsList = $("morePromptsList");
+  const defaultMorePromptsHtml = morePromptsList ? morePromptsList.innerHTML : "";
   const recommendationRotator = $("recommendationRotator");
   const recommendationCopy = $("recommendationCopy");
   const recommendationDots = $("recommendationDots");
@@ -42,6 +44,20 @@
   const directionTabs = Array.from(document.querySelectorAll("[data-direction]"));
   const modeStatus = $("modeStatus");
   const DIRECTION_LABELS = { fitness: "健身", healthy: "普通", medical: "医疗健康" };
+  const DIRECTION_GUIDES = {
+    fitness: {
+      title: "健身模式已开启",
+      text: "告诉我你的目标、今天练什么，或让我把训练和今天的三餐一起安排好。",
+    },
+    healthy: {
+      title: "普通模式已开启",
+      text: "先问一句「今天吃什么」，或者说说手边有什么食材，我帮你安排下一顿。",
+    },
+    medical: {
+      title: "医疗健康模式已开启",
+      text: "这里只提供通用饮食参考，不诊断、不开药、不能替代医生；如有急症请及时就医。",
+    },
+  };
 
   let mode = "login";
   let busy = false;
@@ -66,11 +82,24 @@
   let suggestionState = "loading";
   let suggestionSets = { chat: [], plan: [] };
   let suggestionRequestId = 0;
+  let suggestionSlowTimer = null;
+  let suggestionAbort = null;
+  let modeStatusTimer = null;
   let rotatingCopy = [];
   let recommendationBroadcast = "";
   let copyIndex = 0;
   let copyTimer = null;
   const COPY_INTERVAL_MS = 6500;
+  const SUGGESTION_SLOW_MS = 8000;
+  const FALLBACK_HOME_SUGGESTIONS = [
+    { id: "fallback-pantry", label: "看看冰箱", prompt: "我的冰箱里现在有什么？", icon: "fridge" },
+    { id: "fallback-today", label: "今天吃什么", prompt: "今天吃什么？推荐 3 道菜", icon: "bowl" },
+    { id: "fallback-nutrition", label: "营养建议", prompt: "帮我看看今天的营养情况", icon: "leaf" },
+  ];
+  const FALLBACK_ROTATING_COPY = [
+    "告诉我想吃什么、手边有什么，或者今天的目标，我来帮你收窄选择。",
+    "每一餐都算数，不用一次就想得很完美。",
+  ];
   const PROMPT_ICONS = {
     fridge: "#icon-fridge",
     bowl: "#icon-bowl",
@@ -123,14 +152,59 @@
     return paragraph;
   }
 
+  function appendPromptButtons(container, items) {
+    for (const item of items) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "prompt-chip";
+      button.dataset.prompt = item.prompt;
+      button.textContent = item.label;
+      container.appendChild(button);
+    }
+  }
+
+  function renderMorePrompts() {
+    if (!morePromptsList) return;
+    const items = suggestionSets.plan || [];
+    if (!items.length) return;
+    morePromptsList.textContent = "";
+    appendPromptButtons(morePromptsList, items);
+  }
+
   function renderQuickPrompts() {
     if (!quickPrompts) return;
     quickPrompts.textContent = "";
     quickPrompts.setAttribute("aria-busy", String(suggestionState === "loading"));
     quickPrompts.dataset.state = suggestionState;
     const items = suggestionSets.chat || [];
+    if (items.length) {
+      appendPromptButtons(quickPrompts, items);
+      if (suggestionState === "loading") {
+        const updating = promptStateText("正在更新今天的建议…");
+        updating.classList.add("prompt-refreshing");
+        quickPrompts.appendChild(updating);
+      }
+      return;
+    }
     if (suggestionState === "loading") {
-      quickPrompts.appendChild(promptStateText("正在准备今天的建议…"));
+      const skeletonWrap = document.createElement("span");
+      skeletonWrap.className = "prompt-skeletons";
+      skeletonWrap.setAttribute("aria-hidden", "true");
+      for (let index = 0; index < 3; index += 1) {
+        const skeleton = document.createElement("span");
+        skeleton.className = "prompt-skeleton";
+        skeleton.textContent = "\u00a0";
+        skeletonWrap.appendChild(skeleton);
+      }
+      quickPrompts.appendChild(skeletonWrap);
+      const loading = promptStateText("正在准备今天的建议…");
+      loading.classList.add("sr-only");
+      quickPrompts.appendChild(loading);
+      return;
+    }
+    if (suggestionState === "timeout") {
+      appendPromptButtons(quickPrompts, FALLBACK_HOME_SUGGESTIONS);
+      quickPrompts.appendChild(promptStateText("建议加载较慢，先展示通用问法。"));
       return;
     }
     if (suggestionState === "error") {
@@ -147,18 +221,7 @@
       quickPrompts.appendChild(wrap);
       return;
     }
-    if (!items.length) {
-      quickPrompts.appendChild(promptStateText("今天暂时没有推荐问法，直接说说你想吃什么也可以。"));
-      return;
-    }
-    for (const item of items) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "prompt-chip";
-      button.dataset.prompt = item.prompt;
-      button.textContent = item.label;
-      quickPrompts.appendChild(button);
-    }
+    quickPrompts.appendChild(promptStateText("今天暂时没有推荐问法，直接说说你想吃什么也可以。"));
   }
 
   function renderRotatingCopy() {
@@ -223,8 +286,20 @@
     scheduleCopyRotation();
   }
 
+  function clearSuggestionSlowTimer() {
+    if (suggestionSlowTimer !== null) {
+      window.clearTimeout(suggestionSlowTimer);
+      suggestionSlowTimer = null;
+    }
+  }
+
   function resetHomeSuggestions() {
     suggestionRequestId += 1;
+    if (suggestionAbort) {
+      suggestionAbort.abort();
+      suggestionAbort = null;
+    }
+    clearSuggestionSlowTimer();
     suggestionState = "loading";
     suggestionSets = { chat: [], plan: [] };
     stopCopyRotation();
@@ -234,21 +309,32 @@
     if (recommendationRotator) recommendationRotator.hidden = true;
     if (recommendationCopy) recommendationCopy.textContent = "";
     if (recommendationDots) recommendationDots.textContent = "";
+    if (morePromptsList) morePromptsList.innerHTML = defaultMorePromptsHtml;
     renderQuickPrompts();
   }
 
   async function loadHomeSuggestions() {
+    if (suggestionAbort) suggestionAbort.abort();
+    clearSuggestionSlowTimer();
     const requestId = ++suggestionRequestId;
+    const controller = new AbortController();
+    suggestionAbort = controller;
+    // Keep the previous chips/rotator visible while refreshing: switching mode must not
+    // turn the recommendation area into an empty loading hole for several seconds.
     suggestionState = "loading";
-    suggestionSets = { chat: [], plan: [] };
-    stopCopyRotation();
-    rotatingCopy = [];
-    if (recommendationRotator) recommendationRotator.hidden = true;
     renderQuickPrompts();
+    suggestionSlowTimer = window.setTimeout(() => {
+      suggestionSlowTimer = null;
+      if (requestId !== suggestionRequestId || suggestionState !== "loading") return;
+      suggestionState = "timeout";
+      renderQuickPrompts();
+      if (!rotatingCopy.length) setRotatingCopy(FALLBACK_ROTATING_COPY);
+    }, SUGGESTION_SLOW_MS);
     try {
       const response = await fetch("/api/chat/suggestions", {
         headers: authHeaders(),
         cache: "no-store",
+        signal: controller.signal,
       });
       if (requestId !== suggestionRequestId) return;
       if (response.status === 401) {
@@ -264,6 +350,7 @@
       };
       suggestionState = "ready";
       renderQuickPrompts();
+      renderMorePrompts();
       setRotatingCopy(data.rotating_copy);
       recommendationBroadcast = data.ai_generated && typeof data.broadcast === "string"
         ? data.broadcast.trim()
@@ -271,11 +358,20 @@
       if (recommendationBroadcast) speakReply(recommendationBroadcast, null);
     } catch (_error) {
       if (requestId !== suggestionRequestId) return;
-      suggestionState = "error";
-      suggestionSets = { chat: [], plan: [] };
-      rotatingCopy = [];
-      if (recommendationRotator) recommendationRotator.hidden = true;
-      renderQuickPrompts();
+      if (_error && _error.name === "AbortError") return;
+      if ((suggestionSets.chat || []).length) {
+        // Keep the old chips usable; do not blank them because a refresh failed.
+        suggestionState = "ready";
+        renderQuickPrompts();
+      } else {
+        suggestionState = "error";
+        rotatingCopy = [];
+        if (recommendationRotator) recommendationRotator.hidden = true;
+        renderQuickPrompts();
+      }
+    } finally {
+      clearSuggestionSlowTimer();
+      if (suggestionAbort === controller) suggestionAbort = null;
     }
   }
 
@@ -895,15 +991,25 @@
     syncConversationChrome();
   }
 
+  function conversationTitleFromText(raw) {
+    const compact = (raw || "").trim().replace(/\s+/g, " ");
+    if (!compact) return "";
+    // A bare number like "123" is not a useful conversation title; use the mode label instead.
+    if (/^[\d\s\p{P}\p{S}]+$/u.test(compact)) return "";
+    if (compact.length < 2) return "";
+    return compact.length > 18 ? compact.slice(0, 18) + "…" : compact;
+  }
+
   function syncConversationChrome() {
     const hasMessages = Boolean(messagesBox.querySelector(".message-row"));
     chatPanel.classList.toggle("is-chatting", hasMessages);
     if (conversationHead) conversationHead.hidden = !hasMessages;
     if (!conversationTitle) return;
     const firstUser = messagesBox.querySelector(".message-row.is-user .message-bubble p");
-    const raw = (firstUser && firstUser.textContent ? firstUser.textContent : "").trim().replace(/\s+/g, " ");
+    const raw = (firstUser && firstUser.textContent ? firstUser.textContent : "").trim();
+    const title = conversationTitleFromText(raw);
     conversationTitle.textContent = hasMessages
-      ? (raw ? (raw.length > 18 ? raw.slice(0, 18) + "…" : raw) : "新的对话")
+      ? (title || (DIRECTION_LABELS[currentDirection] || "普通") + "模式对话")
       : "新的对话";
   }
 
@@ -1514,9 +1620,47 @@
     }
   }
 
+  function setModeStatus(message, autoClearMs = 5000) {
+    if (!modeStatus) return;
+    if (modeStatusTimer !== null) {
+      window.clearTimeout(modeStatusTimer);
+      modeStatusTimer = null;
+    }
+    modeStatus.textContent = message || "";
+    if (message && autoClearMs > 0) {
+      modeStatusTimer = window.setTimeout(() => {
+        modeStatusTimer = null;
+        if (modeStatus.textContent === message) modeStatus.textContent = "";
+      }, autoClearMs);
+    }
+  }
+
+  function showModeGuide(direction) {
+    const guide = DIRECTION_GUIDES[direction] || DIRECTION_GUIDES.healthy;
+    showEmptyNote(guide.title, guide.text);
+  }
+
+  async function resetConversationForDirection(direction) {
+    stopSpeaking();
+    try {
+      const response = await fetch("/api/chat/history", {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
+      if (!response.ok) return false;
+    } catch (_error) {
+      return false;
+    }
+    clearMessages();
+    showModeGuide(direction);
+    return true;
+  }
+
   async function changeDirection(direction) {
     if (directionSwitching) return { ok: false, message: "正在切换，请稍等。" };
     directionSwitching = true;
+    const pendingLabel = DIRECTION_LABELS[direction] || "新";
+    setModeStatus("正在切换到" + pendingLabel + "模式…", 0);
     try {
       const response = await fetch("/api/profile/direction", {
         method: "POST",
@@ -1526,12 +1670,19 @@
       const data = await readJson(response);
       if (!response.ok) throw new Error(errorText(data));
       setDirectionTabs(data.direction);
-      if (modeStatus) modeStatus.textContent = "已切换到" + DIRECTION_LABELS[data.direction] + "模式。";
+      const label = DIRECTION_LABELS[data.direction] || "新";
+      const cleared = await resetConversationForDirection(data.direction);
+      setModeStatus(
+        cleared
+          ? "已切换到" + label + "模式，并已开启新的对话。"
+          : "已切换到" + label + "模式；旧对话清空失败，请刷新后重试。",
+        cleared ? 5000 : 0,
+      );
       void loadHomeSuggestions();
       return { ok: true };
     } catch (error) {
       const message = (error && error.message) || "切换失败，请稍后重试。";
-      if (modeStatus) modeStatus.textContent = message;
+      setModeStatus(message, 0);
       return { ok: false, message };
     } finally {
       directionSwitching = false;
