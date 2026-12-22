@@ -33,7 +33,7 @@
 
 ## Prompt 版本（T-149）
 
-- 当前系统提示词：`app/prompts/system.v3.md`，`prompt_registry.PROMPT_ID="system.v3"`。
+- 当前系统提示词：`app/prompts/system.v4.md`，`prompt_registry.PROMPT_ID="system.v4"`。
 - `evaluation/results/latest.json` 记录 `prompt`（id/version/file/sha256）；`tests/test_evaluation.py` 会比对当前 prompt 的 hash。
 - 改 prompt 的流程：复制成 `system.vN+1.md` → 改 `app/services/prompt_registry.py` 的 `PROMPT_VERSION` → 跑 `.venv\Scripts\python.exe evaluation\run_eval.py --write` → 跑 pytest。**不重跑评测，hash 对不上会红。**
 

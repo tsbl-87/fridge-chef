@@ -17,7 +17,7 @@ from app.config import settings
 
 # 与 migrations/versions/ 下的 revision 对应。
 ALEMBIC_BASELINE_REVISION = "0001_baseline"
-ALEMBIC_HEAD_REVISION = "0007_hardening"
+ALEMBIC_HEAD_REVISION = "0008_user_memory"
 ALEMBIC_PRIOR_REVISIONS = {
     ALEMBIC_BASELINE_REVISION,
     "0002_audit_event",
@@ -25,6 +25,7 @@ ALEMBIC_PRIOR_REVISIONS = {
     "0004_ai_quota_reservation",
     "0005_step_images",
     "0006_sdd_full_coverage",
+    "0007_hardening",
 }
 
 

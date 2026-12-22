@@ -29,6 +29,7 @@ from app.models import (
 from app.schemas import MealLogCreate, PantryItemCreate
 from app.services import fitness as fitness_service
 from app.services import food_data as food_data_service
+from app.services import user_memory as user_memory_service
 from app.services import web as web_service
 from app.services.ai_usage import ai_quota_guard, record_ai_usage_async
 from app.services.exercise_engine import GOAL_LABELS as EXERCISE_GOAL_LABELS
@@ -903,7 +904,13 @@ def query_nutrition(
         raise ToolError("weight_g 应在 1 到 5000 克之间")
     result = lookup_nutrition(session, str(food_name), grams)
     if result.get("found"):
-        result["message"] = f"已按 {grams:g} 克折算；数值来自本地食物营养库（USDA FDC 匹配条目优先，未匹配为本地估算），仅供参考。"
+        result["message"] = (
+            f"已按 {grams:g} 克折算；宏量/纤维/钠来自本地食物营养库（USDA FDC 匹配或代理，未匹配为本地估算），"
+            "GI、嘌呤、添加糖一律是本地估算、没有权威逐项来源，不是精确值或医学结论。"
+        )
+        result["evidence_disclaimer"] = (
+            "引用数字时请一并说明：宏量可能来自 USDA FDC 匹配/代理；GI/嘌呤/添加糖为本地估算，仅供参考。"
+        )
     return result
 
 
@@ -1164,6 +1171,46 @@ def build_meal_plan(
         raise ToolError(str(exc)) from exc
 
 
+def remember_user_fact(
+    *,
+    current_user: User,
+    session: Session,
+    fact: str,
+    kind: str = "fact",
+) -> dict[str, Any]:
+    """把用户明确说出的稳定事实 / 偏好 / 目标存为跨会话长期记忆。"""
+    try:
+        item, created = user_memory_service.add_user_memory(
+            session,
+            current_user.id or 0,
+            fact,
+            kind=kind,
+            source="assistant",
+        )
+    except user_memory_service.MemoryError as exc:
+        raise ToolError(str(exc)) from exc
+    return {
+        "ok": True,
+        "id": item.id,
+        "kind": item.kind,
+        "content": item.content,
+        "created": created,
+        "note": "已存入长期记忆；用户可在设置里查看、修改或删除。",
+    }
+
+
+def forget_user_memory(
+    *,
+    current_user: User,
+    session: Session,
+    memory_id: int,
+) -> dict[str, Any]:
+    """删除一条长期记忆（用户要求忘掉或纠正时用）。"""
+    if not user_memory_service.delete_user_memory(session, current_user.id or 0, memory_id):
+        raise ToolError("没找到这条记忆，可能已经删除了。")
+    return {"ok": True, "id": memory_id}
+
+
 TOOL_FUNCTIONS: dict[str, Callable[..., Any]] = {
     "get_pantry": get_pantry,
     "add_pantry_items": add_pantry_items,
@@ -1197,6 +1244,8 @@ TOOL_FUNCTIONS: dict[str, Callable[..., Any]] = {
     "log_exercise": log_exercise,
     "replace_recipe_ingredient": replace_recipe_ingredient,
     "build_meal_plan": build_meal_plan,
+    "remember_user_fact": remember_user_fact,
+    "forget_user_memory": forget_user_memory,
 }
 
 
@@ -1647,6 +1696,27 @@ TOOLS = [
             "meal_type": {"type": "string", "description": "scope=meal 时用：breakfast / lunch / dinner / snack / pre_workout / post_workout / regular"},
             "day_type": {"type": "string", "enum": ["training", "rest", "normal"], "description": "训练日 / 休息日 / 普通日；不传按基础目标"},
         },
+    ),
+    _tool(
+        "remember_user_fact",
+        "把用户明确说出的稳定事实/长期偏好/目标/习惯存入跨会话长期记忆。只在用户要求记住，或明确说出长期不变的偏好时调用；不要凭猜测保存。",
+        {
+            "fact": {"type": "string", "description": "要记住的稳定事实，如「不吃香菜」「每周一三五健身」「控盐」", "maxLength": 240},
+            "kind": {
+                "type": "string",
+                "enum": ["fact", "preference", "goal", "routine"],
+                "description": "fact 事实 / preference 偏好 / goal 目标 / routine 习惯",
+            },
+        },
+        ["fact"],
+    ),
+    _tool(
+        "forget_user_memory",
+        "删除一条长期记忆。用户说「忘掉这个」「不要记得……」或要纠正记忆时调用；memory_id 来自长期记忆列表的编号。",
+        {
+            "memory_id": {"type": "integer", "description": "要删除的记忆编号（系统提示里的 [编号]）", "minimum": 1},
+        },
+        ["memory_id"],
     ),
 ]
 

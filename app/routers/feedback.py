@@ -24,6 +24,11 @@ UNHELPFUL = "feedback.unhelpful"
 class FeedbackIn(BaseModel):
     helpful: bool = Field(description="这条回答有帮助=true，没有帮助=false")
     message_id: int | None = Field(default=None, description="可选的助手 ChatMessage id（必须是自己的）")
+    reason: str | None = Field(
+        default=None,
+        max_length=120,
+        description="可选：点踩原因，如「事实不准」「不合口味」「太长」「听不懂」",
+    )
 
 
 @router.post("", status_code=201, summary="对助手回答点赞/点踩（质量监控信号，可关联一条自己的聊天消息）")
@@ -39,12 +44,17 @@ def create_feedback(
         if message is None or message.user_id != user_id:
             raise HTTPException(status_code=404, detail="聊天消息不存在或不属于你")
     action = HELPFUL if payload.helpful else UNHELPFUL
+    detail: dict[str, Any] = {}
+    if payload.message_id is not None:
+        detail["message_id"] = payload.message_id
+    if payload.reason and payload.reason.strip():
+        detail["reason"] = payload.reason.strip()[:120]
     record_audit(
         session,
         action=action,
         user_id=user_id,
         request=request,
-        detail={"message_id": payload.message_id} if payload.message_id is not None else None,
+        detail=detail or None,
     )
     metrics.record_feedback(payload.helpful)
     return {"ok": True, "helpful": payload.helpful, "message_id": payload.message_id}

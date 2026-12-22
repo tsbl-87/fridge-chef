@@ -151,6 +151,11 @@ def food_to_dict(row: FoodNutrition, *, grams: float | None = None) -> dict[str,
             "gi": "local_estimate",
             "purine": "local_estimate",
             "added_sugar": "local_estimate",
+            "estimate_fields": ["gi", "purine", "added_sugar"],
+            "uncertainty_note": (
+                "GI、嘌呤、添加糖没有逐项权威来源，也未给出经校准的数值区间；"
+                "只能当作本地估算的定性/近似参考，不能当精确值或医学结论。"
+            ),
             "note": (
                 "evidence_level 只描述宏量/纤维/钠的宏量成分来源；GI、嘌呤、添加糖为本地估算，"
                 "USDA FDC 不提供；不是临床或营养师审校结论。"

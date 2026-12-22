@@ -945,7 +945,7 @@
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
 
-    async function submit(helpful) {
+    async function submit(helpful, reason) {
       if (wrap.dataset.submitted === "1") return;
       up.disabled = true;
       down.disabled = true;
@@ -954,7 +954,11 @@
         const response = await fetch("/api/feedback", {
           method: "POST",
           headers: { ...authHeaders(), "Content-Type": "application/json" },
-          body: JSON.stringify({ helpful, message_id: messageId }),
+          body: JSON.stringify({
+            helpful,
+            message_id: messageId,
+            ...(reason ? { reason: String(reason).slice(0, 120) } : {}),
+          }),
         });
         if (!response.ok) throw new Error("feedback failed");
         wrap.dataset.submitted = "1";
@@ -971,7 +975,17 @@
     }
 
     up.addEventListener("click", () => { void submit(true); });
-    down.addEventListener("click", () => { void submit(false); });
+    down.addEventListener("click", () => {
+      const reason = window.prompt(
+        "可选：哪方面没帮到？（事实不准 / 不合口味 / 太长 / 听不懂 / 其他，可留空）",
+        "",
+      );
+      if (reason === null) {
+        down.disabled = false;
+        return;
+      }
+      void submit(false, reason.trim().slice(0, 120));
+    });
 
     const replay = document.createElement("button");
     replay.type = "button";

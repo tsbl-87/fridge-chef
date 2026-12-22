@@ -54,6 +54,10 @@ class Metrics:
         self._tool_by_name: Counter[str] = Counter()
         self._vision_calls: Counter[str] = Counter()
         self._vision_failures: Counter[str] = Counter()
+        self._llm_first_token_ms: dict[str, deque[float]] = {}
+        self._plan_checks = 0
+        self._plan_passes = 0
+        self._plan_kinds: Counter[str] = Counter()
         self._feedback_helpful = 0
         self._feedback_unhelpful = 0
 
@@ -82,6 +86,20 @@ class Metrics:
             self._prompt_tokens += prompt
             self._completion_tokens += completion
             self._cached_prompt_tokens += cached
+
+    def record_llm_first_token(self, model: str, duration_ms: float) -> None:
+        """从发起流式请求到收到第一个 delta 的耗时（毫秒）；只在本进程聚合。"""
+        with self._lock:
+            samples = self._llm_first_token_ms.setdefault(model or "unknown", deque(maxlen=500))
+            samples.append(round(float(duration_ms), 1))
+
+    def record_plan_check(self, kind: str, ok: bool) -> None:
+        """显式规划-验证结果计数（kind 为任务类型）。"""
+        with self._lock:
+            self._plan_checks += 1
+            if ok:
+                self._plan_passes += 1
+            self._plan_kinds[kind or "unknown"] += 1
 
     def record_llm_error(self, kind: str) -> None:
         """LLM 调用失败（LLMNotConfigured / LLMError 等）的分类计数。"""
@@ -118,6 +136,11 @@ class Metrics:
             durations = list(self._duration_samples)
             by_status = dict(self._status_counts)
             tool_calls = self._tool_calls
+            first_token_samples = [
+                sample
+                for samples in self._llm_first_token_ms.values()
+                for sample in samples
+            ]
             return {
                 "uptime_seconds": round(time.monotonic() - self._started, 3),
                 "requests": {
@@ -142,6 +165,17 @@ class Metrics:
                     "cached_prompt_tokens": self._cached_prompt_tokens,
                     "errors": dict(self._llm_errors),
                     "errors_total": sum(self._llm_errors.values()),
+                    "first_token_ms": {
+                        "samples": len(first_token_samples),
+                        "p50": self._percentile(first_token_samples, 0.50),
+                        "p95": self._percentile(first_token_samples, 0.95),
+                        "max": max(first_token_samples) if first_token_samples else None,
+                    },
+                },
+                "plans": {
+                    "checks": self._plan_checks,
+                    "passed": self._plan_passes,
+                    "by_kind": dict(self._plan_kinds),
                 },
                 "tools": {
                     "calls": tool_calls,
@@ -187,6 +221,10 @@ class Metrics:
             self._tool_by_name.clear()
             self._vision_calls.clear()
             self._vision_failures.clear()
+            self._llm_first_token_ms.clear()
+            self._plan_checks = 0
+            self._plan_passes = 0
+            self._plan_kinds.clear()
             self._last_vision = 0.0
 
 

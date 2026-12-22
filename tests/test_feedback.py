@@ -59,7 +59,7 @@ def test_feedback_summary_audit_and_metrics(api) -> None:
     second = client.post(
         "/api/feedback",
         headers=headers,
-        json={"helpful": False, "message_id": message_id},
+        json={"helpful": False, "message_id": message_id, "reason": "事实不准"},
     )
     assert second.status_code == 201
     assert second.json()["message_id"] == message_id
@@ -75,6 +75,8 @@ def test_feedback_summary_audit_and_metrics(api) -> None:
     audit = client.get("/api/me/audit-log", headers=headers).json()["events"]
     actions = {event["action"] for event in audit}
     assert {"feedback.helpful", "feedback.unhelpful"} <= actions
+    unhelpful = next(event for event in audit if event["action"] == "feedback.unhelpful")
+    assert "事实不准" in (unhelpful.get("detail") or "")
 
 
 def test_feedback_requires_auth_and_own_message(api) -> None:

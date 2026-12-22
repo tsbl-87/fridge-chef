@@ -48,6 +48,12 @@
   const exportDataBtn = $("exportDataBtn");
   const deleteAccountBtn = $("deleteAccountBtn");
   const privacyStatus = $("privacyStatus");
+  const memoryList = $("memoryList");
+  const memoryForm = $("memoryForm");
+  const memoryInput = $("memoryInput");
+  const memoryKind = $("memoryKind");
+  const memoryStatus = $("memoryStatus");
+  const memoryEmpty = $("memoryEmpty");
 
   function currentLanguage() {
     const saved = localStorage.getItem(LANGUAGE_KEY) || "zh-CN";
@@ -266,6 +272,94 @@
     }
   }
 
+  function setMemoryStatus(message, isError) {
+    memoryStatus.textContent = message;
+    memoryStatus.style.color = isError ? "#8f2c22" : "";
+  }
+
+  function renderMemoryItem(item) {
+    const li = document.createElement("li");
+    li.className = "memory-item";
+    const text = document.createElement("span");
+    text.className = "memory-text";
+    text.textContent = "[" + (item.kind_label || "事实") + "] " + item.content;
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "ghost-button memory-action";
+    edit.textContent = "修改";
+    edit.addEventListener("click", async () => {
+      const next = window.prompt("修改这条记忆（最多 240 字）：", item.content);
+      if (next === null) return;
+      try {
+        const response = await fetch("/api/memory/" + item.id, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: next }),
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(errorDetail(data, "修改失败，请稍后再试。"));
+        setMemoryStatus("记忆已更新。", false);
+        await loadMemory();
+      } catch (error) {
+        setMemoryStatus(error.message || "修改失败，请稍后再试。", true);
+      }
+    });
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "ghost-button memory-action";
+    del.textContent = "删除";
+    del.addEventListener("click", async () => {
+      try {
+        const response = await fetch("/api/memory/" + item.id, { method: "DELETE" });
+        if (!response.ok) throw new Error("delete failed");
+        setMemoryStatus("已删除这条记忆。", false);
+        await loadMemory();
+      } catch (_error) {
+        setMemoryStatus("删除失败，请稍后再试。", true);
+      }
+    });
+    li.appendChild(text);
+    li.appendChild(edit);
+    li.appendChild(del);
+    return li;
+  }
+
+  async function loadMemory() {
+    if (!memoryList) return;
+    try {
+      const response = await fetch("/api/memory");
+      if (response.status === 401) return;
+      if (!response.ok) throw new Error("memory unavailable");
+      const data = await response.json();
+      const items = data.items || [];
+      memoryList.textContent = "";
+      items.forEach((item) => memoryList.appendChild(renderMemoryItem(item)));
+      memoryEmpty.hidden = items.length > 0;
+    } catch (_error) {
+      setMemoryStatus("长期记忆暂时读不到，请稍后再试。", true);
+    }
+  }
+
+  async function createMemory(event) {
+    event.preventDefault();
+    const content = memoryInput.value.trim();
+    if (!content) return;
+    try {
+      const response = await fetch("/api/memory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content, kind: memoryKind.value }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(errorDetail(data, "没能保存这条记忆。"));
+      memoryInput.value = "";
+      setMemoryStatus(data.created ? "已记住。" : "这条已经在记忆里了。", false);
+      await loadMemory();
+    } catch (error) {
+      setMemoryStatus(error.message || "没能保存这条记忆。", true);
+    }
+  }
+
   languageButton.addEventListener("click", () => {
     if (languageMenu.hidden) openLanguageMenu();
     else closeLanguageMenu(true);
@@ -324,6 +418,7 @@
   ttsVolume.addEventListener("change", onVoiceChange);
   exportDataBtn.addEventListener("click", exportMyData);
   deleteAccountBtn.addEventListener("click", deleteMyAccount);
+  if (memoryForm) memoryForm.addEventListener("submit", createMemory);
 
   window.addEventListener("storage", (event) => {
     if (event.key === SPEAK_KEY || event.key === VOLUME_KEY) syncVoiceControls();
@@ -336,4 +431,5 @@
   syncLanguageControls();
   syncVoiceControls();
   loadCurrentMode();
+  loadMemory();
 })();

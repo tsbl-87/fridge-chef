@@ -91,5 +91,6 @@ def test_lookup_nutrition_exposes_evidence_levels_without_overclaiming() -> None
             # 这三个字段 USDA FDC 不提供，必须始终承认仍是本地估算。
             assert ev["gi"] == ev["purine"] == ev["added_sugar"] == "local_estimate"
             assert "本地估算" in ev["note"] or "不是临床" in ev["note"]
+            assert ev["estimate_fields"] == ["gi", "purine", "added_sugar"]
+            assert "未给出经校准" in ev["uncertainty_note"]
     engine.dispose()
-

@@ -159,6 +159,21 @@ class ChatMessage(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class UserMemory(SQLModel, table=True):
+    """用户长期记忆：显式、可编辑、跨会话注入的稳定事实 / 偏好。"""
+
+    __tablename__ = "user_memory"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    kind: str = Field(default="fact", max_length=20)  # fact / preference / goal / routine
+    content: str = Field(max_length=240)
+    source: str = Field(default="user", max_length=20)  # user / assistant
+    source_message_id: int | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
 class MealLog(SQLModel, table=True):
     __tablename__ = "meal_log"
     __table_args__ = (Index("ix_meal_log_user_eaten_at", "user_id", "eaten_at"),)

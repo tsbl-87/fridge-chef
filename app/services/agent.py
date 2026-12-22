@@ -15,12 +15,12 @@ from sqlalchemy import or_
 from sqlmodel import Session, col, select
 
 from app.models import PantryItem, Recipe, User
-from app.services import exercise_engine, fitness_advice, tracing
+from app.services import exercise_engine, fitness_advice, tracing, turn_planner
 from app.services import fitness as fitness_service
 from app.services import food_data as food_data_service
 from app.services import web as web_service
 from app.services.ai_usage import record_ai_usage_async
-from app.services.llm import LLMClient, LLMError, LLMNotConfigured
+from app.services.llm import LLMAPIError, LLMClient, LLMError, LLMNotConfigured
 from app.services.metrics import extract_usage_tokens, metrics
 from app.services.prompt_registry import (
     system_prompt,
@@ -838,6 +838,7 @@ async def run_agent(
     session: Session,
     history: list[dict[str, Any]] | None = None,
     client: LLMClient | None = None,
+    memory_block: str = "",
 ) -> AsyncIterator[dict[str, Any]]:
     """一次对话：流式文本 → 执行工具（≤3 轮）→ 最终文本。产出 dict 事件。
 
@@ -863,6 +864,16 @@ async def run_agent(
         *((history or [])[-10:]),
         {"role": "user", "content": message},
     ]
+    if memory_block:
+        messages[0]["content"] += memory_block
+    plan = turn_planner.build_turn_plan(message, current_user)
+    if plan is not None:
+        messages[0]["content"] += plan.to_prompt()
+    successful_tools: list[str] = []
+    tool_errors: list[str] = []
+    collected_text: list[str] = []
+    plan_retry_used = False
+    round_limit = MAX_TOOL_ROUNDS + (1 if plan is not None else 0)
     if (
         fitness_service.profile_direction(current_user) == "fitness"
         and not fitness_service.selected_fitness_goals(current_user)
@@ -873,19 +884,40 @@ async def run_agent(
         )
 
     try:
-        for _round in range(MAX_TOOL_ROUNDS):
+        for _round in range(round_limit):
             model_name = str(getattr(llm, "model", "unknown"))
             try:
                 with tracing.start_span(
                     "llm.chat",
                     attributes={"llm.model": model_name, "llm.operation": "chat"},
                 ) as llm_span:
-                    stream = llm.stream_chat(messages, tools=TOOLS)
                     text_parts: list[str] = []
-                    async for delta in stream:
-                        text_parts.append(delta)
+                    first_token_ms: float | None = None
+                    stream = None
+                    for attempt in range(2):
+                        stream_started = time.perf_counter()
+                        text_parts = []
+                        first_token_ms = None
+                        try:
+                            stream = llm.stream_chat(messages, tools=TOOLS)
+                            async for delta in stream:
+                                if first_token_ms is None:
+                                    first_token_ms = (time.perf_counter() - stream_started) * 1000
+                                    metrics.record_llm_first_token(model_name, first_token_ms)
+                                text_parts.append(delta)
+                            break
+                        except LLMAPIError as exc:
+                            retryable = exc.status_code in {429, 500, 502, 503, 504}
+                            if attempt == 0 and retryable and not text_parts:
+                                metrics.record_llm_error("LLMAPIError_retry")
+                                await anyio.sleep(0.2)
+                                continue
+                            raise
+                    if stream is None:  # pragma: no cover - 理论不可达
+                        raise LLMError("LLM 流式调用未返回")
                     round_text = guard_health_output("".join(text_parts))
                     if round_text:
+                        collected_text.append(round_text)
                         yield {"type": "text", "text": round_text}
                     usage = getattr(stream, "usage", None)
                     metrics.record_llm_usage(model_name, usage)
@@ -893,6 +925,7 @@ async def run_agent(
                     tracing.set_attributes(
                         llm_span,
                         {
+                            "llm.first_token_ms": round(first_token_ms, 1) if first_token_ms is not None else None,
                             "llm.finish_reason": getattr(stream, "finish_reason", None),
                             "llm.usage.prompt_tokens": tokens["prompt_tokens"],
                             "llm.usage.completion_tokens": tokens["completion_tokens"],
@@ -978,6 +1011,10 @@ async def run_agent(
                         )
                         if not tool_ok:
                             tracing.mark_error(tool_span, "tool_error")
+                    if tool_ok:
+                        successful_tools.append(call.name)
+                    else:
+                        tool_errors.append(call.name)
                     if (
                         call.name in {"recommend_exercises", "get_daily_fitness_advice"}
                         and not (isinstance(result, dict) and result.get("error"))
@@ -997,6 +1034,17 @@ async def run_agent(
                     })
                 continue
 
+            if plan is not None and not plan_retry_used:
+                missing = plan.missing_required(successful_tools)
+                if missing:
+                    plan_retry_used = True
+                    messages.append({"role": "assistant", "content": "".join(text_parts)})
+                    messages.append({
+                        "role": "user",
+                        "content": f"【工作计划校验未通过】{plan.replan_hint}（缺少成功工具：{'、'.join(missing)}）"
+                        "这是内部校验提示，不要向用户提起本句。",
+                    })
+                    continue
             if (
                 exercise_recommended
                 and not "".join(text_parts).rstrip().endswith(exercise_engine.SCENE_PROMPT)
@@ -1004,12 +1052,22 @@ async def run_agent(
                 yield {"type": "text", "text": "\n\n" + exercise_engine.SCENE_PROMPT}
             if _needs_fitness_goal_followup(engine, user_id):
                 yield {"type": "text", "text": "\n\n" + FITNESS_GOAL_FOLLOWUP}
+            if plan is not None:
+                check = turn_planner.verify_turn(
+                    plan,
+                    tools_used=successful_tools,
+                    tool_errors=tool_errors,
+                    final_text="\n".join(collected_text),
+                )
+                metrics.record_plan_check(plan.kind, bool(check["ok"]))
             yield {"type": "done", "finish_reason": stream.finish_reason or "stop"}
             return
 
+        if plan is not None:
+            metrics.record_plan_check(plan.kind, False)
         yield {
             "type": "text",
-            "text": "工具调用已经超过 3 轮了，我先停在这里。你可以换个说法再问我。",
+            "text": f"工具调用已经超过 {round_limit} 轮了，我先停在这里。你可以换个说法再问我。",
         }
         yield {"type": "done", "finish_reason": "max_tool_rounds"}
     finally:

@@ -1,0 +1,164 @@
+"""显式规划-验证层：计划识别、必需工具校验、缺工具一次重规划。"""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass, field
+from typing import Any
+
+import anyio
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel, create_engine
+
+from app.models import User
+from app.services import turn_planner
+from app.services.agent import run_agent
+from app.services.metrics import metrics
+
+
+def test_build_turn_plan_only_for_multi_step_meal_tasks() -> None:
+    assert turn_planner.build_turn_plan("今天吃什么？") is None
+    plan = turn_planner.build_turn_plan("帮我安排一周食谱，周三有饭局")
+    assert plan is not None and plan.kind == "week_meal_plan"
+    assert plan.required_tools == ("build_meal_plan",)
+    prompt = plan.to_prompt()
+    assert "显式计划" in prompt and "build_meal_plan" in prompt
+    assert plan.missing_required(["get_fitness_profile"]) == ["build_meal_plan"]
+    assert plan.missing_required(["build_meal_plan"]) == []
+
+    generic = turn_planner.build_turn_plan("帮我规划一下明天的饮食安排")
+    assert generic is not None and generic.kind == "meal_plan"
+    assert "get_fitness_profile" in generic.required_tools
+
+
+def test_verify_turn_reports_missing_tools_errors_and_empty() -> None:
+    plan = turn_planner.build_turn_plan("帮我安排一周食谱")
+    assert plan is not None
+    bad = turn_planner.verify_turn(
+        plan, tools_used=[], tool_errors=["build_meal_plan"], final_text=""
+    )
+    assert bad["ok"] is False and bad["missing_tools"] == ["build_meal_plan"]
+    assert any("缺少必需工具" in item for item in bad["reasons"])
+    assert any("工具调用有错误" in item for item in bad["reasons"])
+    ok = turn_planner.verify_turn(
+        plan, tools_used=["build_meal_plan"], tool_errors=[], final_text="一周计划..."
+    )
+    assert ok["ok"] is True and ok["reasons"] == []
+
+
+@dataclass
+class _Stream:
+    deltas: list[str]
+    finish_reason: str = "stop"
+    tool_calls: list[Any] = field(default_factory=list)
+    usage: dict[str, Any] | None = None
+
+    def __aiter__(self):
+        async def gen():
+            for item in self.deltas:
+                yield item
+
+        return gen()
+
+
+@dataclass
+class _ToolCall:
+    id: str
+    name: str
+    arguments: str
+
+    def __getattr__(self, name: str):  # pragma: no cover - 只兼容属性访问
+        raise AttributeError(name)
+
+
+class _LLM:
+    model = "fake-planner"
+
+    def __init__(self, streams: list[_Stream]) -> None:
+        self.streams = list(streams)
+        self.calls: list[list[dict[str, Any]]] = []
+
+    def stream_chat(self, messages, tools=None):  # noqa: ANN001
+        self.calls.append(messages)
+        return self.streams.pop(0)
+
+    async def aclose(self) -> None:
+        return None
+
+
+def test_planner_replans_once_when_required_tool_missing(monkeypatch) -> None:
+    plan = turn_planner.TurnPlan(
+        kind="test_plan",
+        goal="测试",
+        required_tools=("get_pantry",),
+        steps=("调用 get_pantry",),
+        verification=("成功调用 get_pantry",),
+        replan_hint="请调用 get_pantry。",
+    )
+    monkeypatch.setattr(turn_planner, "build_turn_plan", lambda message, user=None: plan)
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as session:
+        user = User(username="规划用户", password_hash="x")
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        llm = _LLM([
+            _Stream(["先直接回答"]),
+            _Stream(["查一下"], "tool_calls", [_ToolCall("c1", "get_pantry", "{}")]),
+            _Stream(["冰箱里有鸡蛋。"]),
+        ])
+        before = metrics.snapshot().get("plans", {}).get("checks", 0)
+
+        async def collect():
+            return [
+                event
+                async for event in run_agent(
+                    "规划测试", current_user=user, session=session, client=llm
+                )
+            ]
+
+        events = asyncio.run(collect())
+        assert len(llm.calls) == 3
+        assert any("显式计划" in str(call[0]["content"]) for call in llm.calls)
+        assert any("工作计划校验未通过" in str(m.get("content", "")) for m in llm.calls[1])
+        assert events[-1]["type"] == "done" and events[-1]["finish_reason"] == "stop"
+        assert "冰箱里有鸡蛋" in "".join(e.get("text", "") for e in events)
+        snapshot = metrics.snapshot()["plans"]
+        assert snapshot["checks"] >= before + 1
+
+
+def test_planner_prompt_appears_in_real_week_plan_request() -> None:
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as session:
+        user = User(username="周计划用户", password_hash="x")
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        llm = _LLM([
+            _Stream(["我先看看"], "tool_calls", [_ToolCall(f"c{i}", "get_pantry", "{}")])
+            for i in range(4)
+        ])
+
+        async def collect():
+            return [
+                event
+                async for event in run_agent(
+                    "帮我安排一周食谱",
+                    current_user=user,
+                    session=session,
+                    client=llm,
+                )
+            ]
+
+        events = anyio.run(collect)
+        assert len(llm.calls) == 4
+        system = str(llm.calls[0][0]["content"])
+        assert "本轮显式计划" in system and "week_meal_plan" in system
+        assert events[-1]["finish_reason"] == "max_tool_rounds"
+        assert "4 轮" in events[-2]["text"]

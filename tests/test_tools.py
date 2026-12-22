@@ -45,6 +45,7 @@ def test_tool_schemas() -> None:
         "query_nutrition", "get_monthly_report", "get_weekly_report",
         "set_chronic_tags", "get_health_rules", "get_risk_review", "get_day_targets",
         "log_exercise", "replace_recipe_ingredient", "build_meal_plan",
+        "remember_user_fact", "forget_user_memory",
     }
     assert all(t["function"]["parameters"]["type"] == "object" for t in TOOLS)
     assert all("user_id" not in t["function"]["parameters"]["properties"] for t in TOOLS)

@@ -15,6 +15,7 @@ from app.database import get_session
 from app.deps import get_current_user
 from app.models import ChatMessage, User
 from app.schemas import ChatRequest
+from app.services import user_memory
 from app.services.agent import run_agent
 from app.services.ai_usage import enforce_ai_quota, release_ai_reservation_async
 from app.services.home_suggestions import build_home_suggestions_ai
@@ -112,6 +113,9 @@ async def chat(
         ).all()
         history = [{"role": m.role, "content": m.content} for m in reversed(rows)]
 
+    memory_items = user_memory.list_user_memory(session, user_id)[: user_memory.MAX_MEMORY_ITEMS]
+    memory_block = user_memory.memory_prompt_block(memory_items)
+
     bind = session.get_bind()
     # StreamingResponse 的生成器在依赖清理之后才运行，这里自己开新 session。
     session.close()
@@ -129,6 +133,7 @@ async def chat(
                     current_user=user_snapshot,
                     session=db,
                     history=history,
+                    memory_block=memory_block,
                 ):
                     kind = event.get("type")
                     if kind == "text":

@@ -29,6 +29,7 @@ from app.models import (
     Reminder,
     ShoppingItem,
     User,
+    UserMemory,
     WeightLog,
 )
 from app.security import verify_password
@@ -106,6 +107,7 @@ def export_my_data(
         "reminders": _mine(session, Reminder, user_id),
         "cook_history": _mine(session, CookHistory, user_id),
         "chat_messages": _mine(session, ChatMessage, user_id),
+        "user_memory": _mine(session, UserMemory, user_id),
         "recipe_ratings": _mine(session, RecipeRating, user_id),
         "ai_usage": _mine(session, AIUsageRecord, user_id),
         "audit_events": _mine(session, AuditEvent, user_id),
@@ -161,6 +163,7 @@ def delete_my_account(
         Reminder,
         CookHistory,
         ChatMessage,
+        UserMemory,
         MealLog,
         ExerciseLog,
         WeightLog,

@@ -27,6 +27,7 @@ from app.routers.food_data import router as food_data_router
 from app.routers.health_diet import router as health_diet_router
 from app.routers.me import router as me_router
 from app.routers.medical import router as medical_router
+from app.routers.memory import router as memory_router
 from app.routers.metrics import router as metrics_router
 from app.routers.pantry import router as pantry_router
 from app.routers.profile import router as profile_router
@@ -178,6 +179,7 @@ app.include_router(health_diet_router)
 app.include_router(me_router)
 app.include_router(metrics_router)
 app.include_router(medical_router)
+app.include_router(memory_router)
 app.include_router(profile_router)
 app.include_router(reminders_router)
 app.include_router(voice_router)
