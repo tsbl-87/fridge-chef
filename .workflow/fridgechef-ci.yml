@@ -1,0 +1,45 @@
+version: "1.0"
+name: fridgechef-ci
+displayName: FridgeChef 托管检查
+
+# Gitee Go 社区版提供的是旧式云端构建机；先做环境探针，确认 Python/Node 与网络，
+# 再决定能否直接跑 3.12 的本地门禁（不改 GitHub Actions 的 ubuntu-latest 3.12 配置）。
+triggers:
+  push:
+    branches:
+      precise:
+        - main
+  pr:
+    branches:
+      precise:
+        - main
+
+stages:
+  - stage:
+    name: probe
+    displayName: 环境探针
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: build@python
+        name: probe_python
+        displayName: Python 构建机探针
+        pythonVersion: "3.9"
+        commands:
+          - echo "=== python ==="
+          - python3 --version
+          - python3 -m pip --version
+          - echo "=== node ==="
+          - node --version || true
+          - npm --version || true
+          - echo "=== tools ==="
+          - git --version || true
+          - which curl || true
+          - which docker || true
+          - echo "=== os ==="
+          - cat /etc/os-release | head -4
+          - uname -a
+          - echo "=== workspace ==="
+          - pwd
+          - ls -la | head -20
+          - echo "=== probe done ==="
