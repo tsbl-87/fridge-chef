@@ -39,4 +39,5 @@ ignore_errors = true
 # 变异测试范围刻意先选小：纯规则的 medical_rules.py；改动此配置后可扩大。
 source_paths = ["app/services/medical_rules.py"]
 also_copy = ["app", "data", "pytest.ini"]
-pytest_add_cli_args_test_selection = ["tests/test_diabetes_gl_policy.py", "tests/test_meal_plan_properties.py", "tests/test_top_standard_fixes.py"]
+mutate_only_covered_lines = true
+pytest_add_cli_args_test_selection = ["tests/test_diabetes_gl_policy.py", "tests/test_meal_plan_properties.py", "tests/test_top_standard_fixes.py", "tests/test_branch_buffer.py"]

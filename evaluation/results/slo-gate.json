@@ -1,0 +1,124 @@
+{
+  "generated_at": "2026-12-22T08:31:13+00:00",
+  "environment": {
+    "kind": "in-process ASGI + temp SQLite WAL, single process, no external LLM calls",
+    "python": "3.14.7",
+    "concurrency": 16,
+    "duration_seconds": 20.04,
+    "slo_scope": "controlled local baseline, not a production SLA",
+    "targets": {
+      "error_rate_max": 0.005,
+      "read_api_p95_ms_max": 500.0,
+      "weekly_warm_p95_ms_max": 500.0,
+      "weekly_cold_ms_max": 5000.0
+    }
+  },
+  "total_requests": 2716,
+  "errors": 0,
+  "error_rate": 0.0,
+  "throughput_rps": 135.5,
+  "latency_ms": {
+    "count": 2716,
+    "p50_ms": 105.2,
+    "p95_ms": 243.4,
+    "p99_ms": 461.2,
+    "max_ms": 645.3
+  },
+  "per_endpoint": {
+    "health": {
+      "count": 543,
+      "errors": 0,
+      "latency": {
+        "count": 543,
+        "p50_ms": 35.3,
+        "p95_ms": 61.0,
+        "p99_ms": 70.5,
+        "max_ms": 76.0
+      }
+    },
+    "progress": {
+      "count": 544,
+      "errors": 0,
+      "latency": {
+        "count": 544,
+        "p50_ms": 119.1,
+        "p95_ms": 186.2,
+        "p99_ms": 205.3,
+        "max_ms": 227.8
+      }
+    },
+    "recipes_query": {
+      "count": 546,
+      "errors": 0,
+      "latency": {
+        "count": 546,
+        "p50_ms": 175.8,
+        "p95_ms": 243.7,
+        "p99_ms": 278.6,
+        "max_ms": 325.6
+      }
+    },
+    "suggestions": {
+      "count": 544,
+      "errors": 0,
+      "latency": {
+        "count": 544,
+        "p50_ms": 86.6,
+        "p95_ms": 134.5,
+        "p99_ms": 154.3,
+        "max_ms": 165.7
+      }
+    },
+    "weekly_plan": {
+      "count": 539,
+      "errors": 0,
+      "latency": {
+        "count": 539,
+        "p50_ms": 114.8,
+        "p95_ms": 463.2,
+        "p99_ms": 552.0,
+        "max_ms": 645.3
+      }
+    }
+  },
+  "weekly_plan": {
+    "cold_ms": [
+      3421.8,
+      207.3,
+      926.3
+    ],
+    "warm_ms": [
+      8.0,
+      8.0,
+      8.2
+    ],
+    "warm_p95_ms": 463.2
+  },
+  "checks": {
+    "error_rate": {
+      "actual": 0.0,
+      "target": 0.005,
+      "pass": true
+    },
+    "read_api_p95_ms": {
+      "actual": 214.0,
+      "target": 500.0,
+      "pass": true
+    },
+    "weekly_warm_p95_ms": {
+      "actual": 463.2,
+      "target": 500.0,
+      "pass": true
+    },
+    "weekly_cold_ms": {
+      "actual": [
+        3421.8,
+        207.3,
+        926.3
+      ],
+      "target": 5000.0,
+      "pass": true
+    }
+  },
+  "passed": true
+}

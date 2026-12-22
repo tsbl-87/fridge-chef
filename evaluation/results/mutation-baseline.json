@@ -1,0 +1,112 @@
+{
+  "generated_at": "2026-12-22T16:17:00+08:00",
+  "scope": {
+    "file": "app/services/medical_rules.py",
+    "mode": "mutmut 3.10.0, mutate_only_covered_lines=true",
+    "test_selection": [
+      "tests/test_diabetes_gl_policy.py",
+      "tests/test_meal_plan_properties.py",
+      "tests/test_top_standard_fixes.py",
+      "tests/test_branch_buffer.py"
+    ],
+    "environment": "Docker Linux (Debian trixie, Python 3.12.16, fridgechef:local + mutmut 3.10.0), max-children 8"
+  },
+  "totals": {
+    "total": 1288,
+    "killed": 638,
+    "survived": 650,
+    "no_tests": 0,
+    "timeout": 0,
+    "suspicious": 0,
+    "skipped": 0
+  },
+  "mutation_score_percent": 49.53,
+  "note": "Complete bounded baseline over covered lines of medical_rules.py under selected tests. Not a repo-wide score, not a gate; survived mutants show weak/missing assertions (many likely message-string or boundary mutants needing triage).",
+  "by_function": {
+    "x__flag": {
+      "killed": 8,
+      "survived": 2,
+      "score_percent": 80.0
+    },
+    "x__normalize_day": {
+      "killed": 1,
+      "survived": 3,
+      "score_percent": 25.0
+    },
+    "x_build_red_black_lists": {
+      "killed": 67,
+      "survived": 106,
+      "score_percent": 38.7
+    },
+    "x_build_risk_review": {
+      "killed": 110,
+      "survived": 75,
+      "score_percent": 59.5
+    },
+    "x_chronic_labels": {
+      "killed": 2,
+      "survived": 2,
+      "score_percent": 50.0
+    },
+    "x_day_limits": {
+      "killed": 45,
+      "survived": 15,
+      "score_percent": 75.0
+    },
+    "x_day_totals": {
+      "killed": 37,
+      "survived": 49,
+      "score_percent": 43.0
+    },
+    "x_estimate_meal_gl": {
+      "killed": 18,
+      "survived": 0,
+      "score_percent": 100.0
+    },
+    "x_evaluate_day_totals": {
+      "killed": 133,
+      "survived": 132,
+      "score_percent": 50.2
+    },
+    "x_evaluate_meal": {
+      "killed": 121,
+      "survived": 135,
+      "score_percent": 47.3
+    },
+    "x_exercise_burn_for_day": {
+      "killed": 6,
+      "survived": 17,
+      "score_percent": 26.1
+    },
+    "x_extreme_diet_warnings": {
+      "killed": 4,
+      "survived": 15,
+      "score_percent": 21.1
+    },
+    "x_log_purine_mg": {
+      "killed": 8,
+      "survived": 10,
+      "score_percent": 44.4
+    },
+    "x_normalize_chronic_tags": {
+      "killed": 13,
+      "survived": 0,
+      "score_percent": 100.0
+    },
+    "x_normalize_purine_level": {
+      "killed": 0,
+      "survived": 1,
+      "score_percent": 0.0
+    },
+    "x_recipe_risk_flags": {
+      "killed": 65,
+      "survived": 88,
+      "score_percent": 42.5
+    }
+  },
+  "evidence": [
+    "fc-mutmut-linux.log",
+    "fc-mutmut-results-all.txt",
+    "fc-mutmut-cicd-stats.json"
+  ]
+}

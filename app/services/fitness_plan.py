@@ -7,6 +7,9 @@
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
+import logging
 import random
 import re
 import time
@@ -18,6 +21,7 @@ from typing import Any
 
 from sqlmodel import Session, col, select
 
+from app.config import settings
 from app.models import Favorite, PantryItem, Recipe, User
 from app.services.favorite_profile import build_favorite_profile
 from app.services.fitness import (
@@ -1199,28 +1203,148 @@ def _build_fitness_meal_plan_core(
 _WEEKLY_PLAN_CACHE: OrderedDict[tuple[Any, ...], tuple[float, dict[str, Any]]] = OrderedDict()
 _WEEKLY_PLAN_CACHE_TTL = 120.0
 _WEEKLY_PLAN_CACHE_MAX = 32
+# 极短的本地快速命中层：命中后不必为构造完整缓存键而查询整张 Recipe/Favorite 表。
+# 只缓存已算出的结果副本最多 2 秒（远小于 120 秒 TTL），是延迟优化，不替代完整键/Redis。
+_WEEKLY_FAST_CACHE_TTL = 2.0
+_WEEKLY_FAST_CACHE: OrderedDict[tuple[Any, ...], tuple[float, dict[str, Any]]] = OrderedDict()
+_WEEKLY_PLAN_REDIS_PREFIX = "fridgechef:plan:week:"
+_PLAN_CACHE_STATS: dict[str, int] = {"memory_hits": 0, "redis_hits": 0, "redis_writes": 0, "redis_errors": 0}
+_MEAL_PLAN_REDIS_CLIENT: Any | None = None
+_MEAL_PLAN_REDIS_URL: str | None = None
+_MEAL_PLAN_REDIS_OVERRIDE: Any | None = None
+_plan_cache_logger = logging.getLogger(__name__)
+
+
+def configure_meal_plan_redis(client: Any | None) -> None:
+    """测试/运维注入：None 恢复按 settings 懒建；显式 client 仅供故障注入测试。"""
+    global _MEAL_PLAN_REDIS_OVERRIDE
+    _MEAL_PLAN_REDIS_OVERRIDE = client
+
+
+def _meal_plan_redis_client() -> Any | None:
+    """仅设置 MEAL_PLAN_CACHE_BACKEND=redis 时启用；Redis 故障不得影响主流程。"""
+    global _MEAL_PLAN_REDIS_CLIENT, _MEAL_PLAN_REDIS_URL
+    if _MEAL_PLAN_REDIS_OVERRIDE is not None:
+        return _MEAL_PLAN_REDIS_OVERRIDE
+    if settings.meal_plan_cache_backend != "redis":
+        return None
+    url = settings.redis_url
+    try:
+        if _MEAL_PLAN_REDIS_CLIENT is None or _MEAL_PLAN_REDIS_URL != url:
+            import redis
+
+            common: dict[str, Any] = {
+                "decode_responses": True,
+                "socket_timeout": settings.redis_timeout_seconds,
+                "socket_connect_timeout": settings.redis_timeout_seconds,
+            }
+            if settings.redis_cluster:
+                from redis.cluster import RedisCluster
+
+                _MEAL_PLAN_REDIS_CLIENT = RedisCluster.from_url(url, require_full_coverage=False, **common)
+            else:
+                _MEAL_PLAN_REDIS_CLIENT = redis.Redis.from_url(url, **common)
+            _MEAL_PLAN_REDIS_URL = url
+        return _MEAL_PLAN_REDIS_CLIENT
+    except Exception as exc:  # noqa: BLE001
+        _PLAN_CACHE_STATS["redis_errors"] += 1
+        _plan_cache_logger.warning("meal plan redis unavailable: %s", type(exc).__name__)
+        return None
+
+
+def _weekly_redis_key(cache_key: tuple[Any, ...]) -> str:
+    """跨进程稳定键：缓存元组本身只含用户快照/日期/菜谱快照，Redis 键只存其 SHA-256。"""
+    canonical = json.dumps(cache_key, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
+    return _WEEKLY_PLAN_REDIS_PREFIX + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _redis_get_weekly_plan(cache_key: tuple[Any, ...]) -> dict[str, Any] | None:
+    client = _meal_plan_redis_client()
+    if client is None:
+        return None
+    try:
+        raw = client.get(_weekly_redis_key(cache_key))
+        if raw is None:
+            return None
+        value = json.loads(raw)
+        if not isinstance(value, dict):
+            raise ValueError("cached weekly plan is not an object")
+        _PLAN_CACHE_STATS["redis_hits"] += 1
+        return value
+    except Exception as exc:  # noqa: BLE001
+        _PLAN_CACHE_STATS["redis_errors"] += 1
+        _plan_cache_logger.warning("meal plan redis get failed: %s", type(exc).__name__)
+        return None
+
+
+def _redis_set_weekly_plan(cache_key: tuple[Any, ...], plan: dict[str, Any]) -> None:
+    client = _meal_plan_redis_client()
+    if client is None:
+        return
+    try:
+        payload = json.dumps(plan, ensure_ascii=False, separators=(",", ":"))
+        client.set(_weekly_redis_key(cache_key), payload, ex=max(1, int(_WEEKLY_PLAN_CACHE_TTL)))
+        _PLAN_CACHE_STATS["redis_writes"] += 1
+    except Exception as exc:  # noqa: BLE001
+        _PLAN_CACHE_STATS["redis_errors"] += 1
+        _plan_cache_logger.warning("meal plan redis set failed: %s", type(exc).__name__)
+
+
+def _store_memory_weekly_plan(cache_key: tuple[Any, ...], plan: dict[str, Any]) -> None:
+    _WEEKLY_PLAN_CACHE[cache_key] = (time.monotonic(), copy.deepcopy(plan))
+    _WEEKLY_PLAN_CACHE.move_to_end(cache_key)
+    while len(_WEEKLY_PLAN_CACHE) > _WEEKLY_PLAN_CACHE_MAX:
+        _WEEKLY_PLAN_CACHE.popitem(last=False)
 
 
 def clear_meal_plan_cache() -> None:
-    """测试/运维显式清空周计划进程内缓存。"""
+    """测试/运维显式清空周计划进程内缓存（如启用 Redis，同时清本应用前缀）。"""
     _WEEKLY_PLAN_CACHE.clear()
+    _WEEKLY_FAST_CACHE.clear()
+    for key in _PLAN_CACHE_STATS:
+        _PLAN_CACHE_STATS[key] = 0
+    client = _meal_plan_redis_client()
+    if client is not None:
+        try:
+            keys = list(client.scan_iter(match=_WEEKLY_PLAN_REDIS_PREFIX + "*", count=200))
+            if keys:
+                client.delete(*keys)
+        except Exception as exc:  # noqa: BLE001
+            _PLAN_CACHE_STATS["redis_errors"] += 1
+            _plan_cache_logger.warning("meal plan redis clear failed: %s", type(exc).__name__)
 
 
 def _weekly_cache_key(session: Session, user: User, day_type: str | None) -> tuple[Any, ...]:
     """键含用户全部规划字段、当日日期、菜谱/收藏快照；TTL 120s 内返回副本避免串数据。"""
-    snapshot = tuple(sorted(
-        (key, repr(value)) for key, value in user.model_dump(exclude={"username", "password_hash", "created_at", "updated_at"}).items()
-    ))
+    snapshot = _weekly_user_snapshot(user)
     recipe_rows = session.exec(select(Recipe).order_by(col(Recipe.id))).all()
-    recipes_sig = hash(tuple(
-        (row.id, row.title, row.calories_kcal, row.protein_g, row.carbs_g, row.fat_g) for row in recipe_rows
-    ))
+    recipe_snapshot = [
+        [row.id, row.title, row.calories_kcal, row.protein_g, row.carbs_g, row.fat_g] for row in recipe_rows
+    ]
+    recipes_sig = hashlib.sha256(
+        json.dumps(recipe_snapshot, ensure_ascii=False, separators=(",", ":"), default=str).encode("utf-8")
+    ).hexdigest()
     if user.id is not None:
         favorites = session.exec(select(Favorite).order_by(col(Favorite.id))).all()
         favorite_ids = tuple(int(item.recipe_id) for item in favorites)
     else:
         favorite_ids = ()
     return (snapshot, day_type, date.today().isoformat(), recipes_sig, favorite_ids)
+
+
+def _weekly_user_snapshot(user: User) -> tuple[tuple[str, str], ...]:
+    return tuple(sorted(
+        (key, repr(value)) for key, value in user.model_dump(
+            exclude={"username", "password_hash", "created_at", "updated_at"}
+        ).items()
+    ))
+
+
+def _remember_fast_weekly_plan(fast_key: tuple[Any, ...], plan: dict[str, Any]) -> None:
+    _WEEKLY_FAST_CACHE[fast_key] = (time.monotonic(), copy.deepcopy(plan))
+    _WEEKLY_FAST_CACHE.move_to_end(fast_key)
+    while len(_WEEKLY_FAST_CACHE) > _WEEKLY_PLAN_CACHE_MAX:
+        _WEEKLY_FAST_CACHE.popitem(last=False)
 
 
 def build_weekly_meal_plan(
@@ -1233,11 +1357,23 @@ def build_weekly_meal_plan(
     targets = targets_for_user(user)
     if targets is None:
         raise FitnessPlanError("先完善身体档案里的性别、年龄、身高、体重和活动量，再生成周度食谱")
+    fast_key = (_weekly_user_snapshot(user), day_type, date.today().isoformat())
+    fast = _WEEKLY_FAST_CACHE.get(fast_key)
+    if fast is not None and time.monotonic() - fast[0] < _WEEKLY_FAST_CACHE_TTL:
+        _PLAN_CACHE_STATS["memory_hits"] += 1
+        return copy.deepcopy(fast[1])
     cache_key = _weekly_cache_key(session, user, day_type)
     cached = _WEEKLY_PLAN_CACHE.get(cache_key)
     if cached is not None and time.monotonic() - cached[0] < _WEEKLY_PLAN_CACHE_TTL:
+        _PLAN_CACHE_STATS["memory_hits"] += 1
         _WEEKLY_PLAN_CACHE.move_to_end(cache_key)
+        _remember_fast_weekly_plan(fast_key, cached[1])
         return copy.deepcopy(cached[1])
+    shared = _redis_get_weekly_plan(cache_key)
+    if shared is not None:
+        _store_memory_weekly_plan(cache_key, shared)
+        _remember_fast_weekly_plan(fast_key, shared)
+        return copy.deepcopy(shared)
     training_count = user.training_days_per_week
     if training_count is None:
         training_count = 3 if profile_direction(user) == "fitness" else 0
@@ -1348,16 +1484,21 @@ def build_weekly_meal_plan(
         "note": "周度食谱是 7 天参考搭配，不是必须照吃的处方；同一天可替换为收藏或手头食材。",
         "disclaimer": "营养数字为估算，仅供参考；不构成医疗诊断、治疗方案或专业处方。",
     }
-    _WEEKLY_PLAN_CACHE[cache_key] = (time.monotonic(), copy.deepcopy(result))
-    _WEEKLY_PLAN_CACHE.move_to_end(cache_key)
-    while len(_WEEKLY_PLAN_CACHE) > _WEEKLY_PLAN_CACHE_MAX:
-        _WEEKLY_PLAN_CACHE.popitem(last=False)
+    _store_memory_weekly_plan(cache_key, result)
+    _remember_fast_weekly_plan(fast_key, result)
+    _redis_set_weekly_plan(cache_key, result)
     return result
 
 
 def _weekly_plan_cache_info() -> dict[str, Any]:
-    """缓存观测：条数/TTL。不暴露任何用户内容。"""
-    return {"entries": len(_WEEKLY_PLAN_CACHE), "ttl_seconds": _WEEKLY_PLAN_CACHE_TTL, "max_entries": _WEEKLY_PLAN_CACHE_MAX}
+    """缓存观测：条数/TTL/后端与命中计数。不暴露任何用户内容。"""
+    return {
+        "entries": len(_WEEKLY_PLAN_CACHE),
+        "ttl_seconds": _WEEKLY_PLAN_CACHE_TTL,
+        "max_entries": _WEEKLY_PLAN_CACHE_MAX,
+        "backend": "redis" if _meal_plan_redis_client() is not None else "memory",
+        "stats": dict(_PLAN_CACHE_STATS),
+    }
 
 
 def _mark_training_day_fallback(plan: dict[str, Any]) -> dict[str, Any]:

@@ -83,6 +83,8 @@ class Settings(BaseSettings):
     redis_timeout_seconds: float = 1.0
     # redis 后端是否用 Redis Cluster（redis-py RedisCluster 按 key slot 路由；REDIS_URL 可写一个种子节点）
     redis_cluster: bool = False
+    # 周计划缓存后端：memory = 仅进程内 TTL 缓存；redis = 进程内 + Redis 跨进程共享（复用 REDIS_URL）
+    meal_plan_cache_backend: Literal["memory", "redis"] = "memory"
     auth_rate_limit_per_minute: int = 30
     login_rate_limit_per_minute: int = 10
     ai_rate_limit_per_minute: int = 20
@@ -137,6 +139,15 @@ class Settings(BaseSettings):
         local_names = {"localhost", "127.0.0.1", "::1", "[::1]", "testserver"}
         if not hosts or "*" in hosts or any(host in local_names for host in hosts):
             raise ValueError("生产环境 TRUSTED_HOSTS 必须是真实域名，不能包含 localhost 或 *")
+        if self.llm_api_key and not (
+            self.ai_input_price_per_million_cny > 0
+            or self.ai_output_price_per_million_cny > 0
+            or self.ai_model_prices_json.strip()
+        ):
+            raise ValueError(
+                "生产环境启用 LLM 时必须配置 AI 单价（AI_INPUT_PRICE_PER_MILLION_CNY、"
+                "AI_OUTPUT_PRICE_PER_MILLION_CNY 或 AI_MODEL_PRICES_JSON），不能默认按 0 估算成本"
+            )
         return self
 
 

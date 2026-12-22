@@ -48,7 +48,13 @@ def _ensure_vision_configured() -> None:
 
 
 def _sanitize_image(data: bytes, mime: str) -> tuple[bytes, str]:
-    """校验真实图片格式、限制像素/尺寸并重新编码为无元数据 JPEG（剥 EXIF/GPS）。"""
+    """校验真实图片格式、限制像素/尺寸并重新编码为无元数据 JPEG（剥 EXIF/GPS）。
+
+    CVE-2026-137940（Pillow <=13.0.0）只在 ImageMath 对 mode-I 像素执行整数 DIV_I/MOD_I 时触发；
+    本模块的调用面固定为 open/verify/exif_transpose/thumbnail/convert/save，不使用 ImageMath，
+    且格式白名单排除可构造 mode-I 的 TIFF。新增图像处理步骤时必须保留此约束（见测试
+    tests/test_pillow_cve_mitigation.py）。
+    """
     from PIL import UnidentifiedImageError
 
     try:

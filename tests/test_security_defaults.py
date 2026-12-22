@@ -17,6 +17,7 @@ def _secure_kwargs() -> dict[str, str | bool]:
         "auth_cookie_secure": True,
         "trusted_hosts": "fridgechef.example.com",
         "jwt_expire_minutes": 60,
+        "llm_api_key": "",
     }
 
 
