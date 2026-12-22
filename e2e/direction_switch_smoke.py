@@ -57,7 +57,10 @@ def main() -> None:
         assert page.locator(".message-row").count() == 0
         assert page.locator("dialog").count() == 0 and not dialogs
         wait_for_function(page, "document.getElementById('modeStatus').innerText.includes('已切换到健身模式')")
-        print("PASS fitness tab switches directly with no dialog and no chat message; goals stay empty for later")
+        wait_for_function(page, "document.querySelector('.empty-note')?.innerText.includes('健身模式已开启')")
+        assert page.locator(".empty-note").is_visible()
+        assert page.locator("#messageInput").is_visible()
+        print("PASS fitness tab switches with visible mode guide, no dialog; goals stay empty for later")
 
         page.locator(".mode-tab[data-direction='healthy']").focus()
         page.keyboard.press("Space")
@@ -72,6 +75,8 @@ def main() -> None:
         assert page.locator(".message-row").count() == 0
         assert not dialogs
         wait_for_function(page, "document.getElementById('quickPrompts').innerText.includes('清淡怎么吃')")
+        assert "医疗健康模式已开启" in page.locator(".empty-note").inner_text()
+        assert "普通模式已开启" not in page.locator(".empty-note").inner_text()
         assert not errors, errors
         print("PASS healthy/medical switch through API with keyboard activation; no chat messages; advice refreshes")
         browser.close()

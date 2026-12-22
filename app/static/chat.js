@@ -1025,7 +1025,7 @@
     note.appendChild(titleLine);
     note.appendChild(textLine);
     messagesBox.appendChild(note);
-    messagesBox.hidden = true;
+    messagesBox.hidden = false;
   }
 
   function attachFeedbackControls(bubble, messageId) {
