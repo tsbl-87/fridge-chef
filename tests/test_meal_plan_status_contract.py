@@ -140,3 +140,13 @@ def test_weekly_plan_cache_is_copy_safe_and_invalidates_on_profile_change(db, mo
         assert calls["n"] > 0  # 档案变化 → 缓存键变化 → 重新生成
     finally:
         fp.clear_meal_plan_cache()
+
+
+def test_weekly_cache_key_for_transient_user_without_id(db) -> None:
+    from app.models import User
+    from app.services.fitness_plan import _weekly_cache_key
+
+    user = User(username="transient", password_hash="x", sex="male", age=30, height_cm=175, weight_kg=70,
+                activity_level="moderate", goal="maintain")
+    key = _weekly_cache_key(db, user, None)
+    assert isinstance(key, tuple) and key[1] is None

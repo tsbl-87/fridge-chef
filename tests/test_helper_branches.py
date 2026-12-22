@@ -124,3 +124,15 @@ def test_set_meal_portions_missing_per_serving() -> None:
     assert entry["calories_kcal"] == 200
     assert entry["protein_g"] is None
     assert entry["recipe_servings"] == 2.0
+
+
+def test_max_gl_portion_and_rel_sq_edges() -> None:
+    from app.services.fitness_plan import _max_portion_for_diabetes_gl, _rel_sq
+
+    assert _max_portion_for_diabetes_gl({"gi_value": 50, "carbs_g": 30, "gl_per_serving": None}) is None
+    assert _max_portion_for_diabetes_gl({"gi_value": 50, "carbs_g": 0, "gl_per_serving": 0}) == 3.0
+    assert _max_portion_for_diabetes_gl({"gi_value": None, "carbs_g": 0}) == 3.0
+    p = _max_portion_for_diabetes_gl({"gi_value": None, "carbs_g": 80})
+    assert p is not None and p <= 0.5
+    assert _rel_sq(5, 0) == 0.0 and _rel_sq(5, 10) == 0.25
+

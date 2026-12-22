@@ -116,3 +116,19 @@ def test_estimate_meal_gl_monotone_and_rounded_properties() -> None:
             assert estimate_meal_gl(carbs, gi) <= estimate_meal_gl(carbs, 100)
     # 规则常量保持教育提醒/规划护栏分离
     assert DIABETES_MEAL_GL_WARN == 20.0 and DIABETES_MEAL_GL_PLAN_MAX == 40.0
+
+
+def test_penalty_scorer_handles_zero_targets_without_division() -> None:
+    chosen = [{"meta": {
+        "calories_kcal": 200.0, "protein_g": 20.0, "carbs_g": 30.0, "fat_g": 8.0,
+        "sodium_mg": 300.0, "added_sugar_g": 2.0, "purine_mg": 50.0,
+        "gi_value": 50, "gl_per_serving": 15.0,
+    }}]
+    base = {"calories_kcal": 2000.0, "protein_g": 100.0, "carbs_g": 250.0, "fat_g": 70.0}
+    limits = {"sodium_mg": None, "added_sugar_g": None, "purine_mg": None, "fat_g": None}
+    for zero_key in ("calories_kcal", "protein_g", "carbs_g", "fat_g"):
+        targets = dict(base)
+        targets[zero_key] = 0.0
+        got = _build_penalty_scorer(chosen, targets, limits, set())([1.5])
+        want = _old_penalty(chosen, [1.5], targets, limits, set())
+        assert math.isclose(got, want, rel_tol=1e-9, abs_tol=1e-7), (zero_key, got, want)
