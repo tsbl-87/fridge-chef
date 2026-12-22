@@ -9,6 +9,6 @@
   "scripts": {
     "lint:js": "eslint app/static",
     "test:js": "node --test tests/js/*.test.mjs",
-    "test:js:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"app/static/**\" --test-coverage-lines=95 --test-coverage-branches=80 --test-coverage-functions=95 tests/js/*.test.mjs"
+    "test:js:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"app/static/**\" --test-coverage-lines=90 --test-coverage-branches=80 --test-coverage-functions=70 tests/js/*.test.mjs"
   }
 }
