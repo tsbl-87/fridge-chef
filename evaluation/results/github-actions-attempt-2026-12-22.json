@@ -6,6 +6,16 @@
   "workflow_state": "active",
   "runs": [
     {
+      "id": 51013081433,
+      "event": "push",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "3869c8c2",
+      "created_at": "2026-12-22T08:40:14Z",
+      "updated_at": "2026-12-22T08:40:22Z",
+      "html_url": "https://github.com/tsbl-87/fridge-chef/actions/runs/51013081433"
+    },
+    {
       "id": 51012668373,
       "event": "workflow_dispatch",
       "status": "completed",
@@ -56,5 +66,5 @@
       "steps": []
     }
   ],
-  "observation": "GitHub registered CI workflow and created runs for push + workflow_dispatch. Jobs failed within seconds with steps=[] and runner_name=null; no job logs/blob (BlobNotFound). This is a real hosted run record but not a green CI: likely account/repo runner provisioning limitation requiring GitHub web inspection. Not treated as passed."
+  "observation": "GitHub registered CI workflow and created runs for push + workflow_dispatch. Jobs failed within seconds with steps=[] and runner_name=null; no job logs/blob (BlobNotFound). This is a real hosted run record but not a green CI: likely account/repo runner provisioning limitation requiring GitHub web inspection. Not treated as passed. A third push run 51013081433 (3869c8c) also completed failure within seconds, same pattern."
 }

@@ -1,0 +1,15 @@
+{
+  "signed_at": "2026-12-22T16:48:00+08:00",
+  "git_commit": "3869c8c",
+  "image_id": "sha256:3a56742f2cfef06501b58f1d76d1bd91be7d045698611988adfe8ed90a05b97d",
+  "image_created": "2026-12-22T08:45:23.032735893Z",
+  "artifact": "fridgechef-image-final.tar (docker save fridgechef:local)",
+  "artifact_sha256": "5f34968f90502cc97f64670f734d2f0cc4b5113cab162cc6f6fd8293a446ca40",
+  "cosign_version": "v3.1.7 (GitCommit b885999ed48e497e2d8992e9bb89a3b69eedf687, assets downloaded via gh-proxy.com, verified sha256 against GitHub release API digest be12bfd0...)",
+  "signing_mode": "cosign sign-blob with local ECDSA key (not keyless OIDC, not registry signature push)",
+  "verification": "cosign verify-blob --key fridgechef-cosign.pub --bundle fridgechef-image-final.tar.bundle fridgechef-image-final.tar => Verified OK",
+  "bundle_media_type": "application/vnd.dev.sigstore.bundle.v0.3+json",
+  "tlog_entries": 1,
+  "private_key_committed": false,
+  "limitations": "Signature proves integrity of this locally exported tar with this one-off public key; public key is not anchored to a trusted release identity / not in a registry, and tar is not a bit-reproducible build. Private key was ephemeral and removed after signing."
+}
