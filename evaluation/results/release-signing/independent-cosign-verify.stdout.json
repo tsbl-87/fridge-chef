@@ -1,0 +1,2 @@
+
+[{"critical":{"identity":{"docker-reference":"ghcr.io/tsbl-87/fridge-chef@sha256:6903f586ab133e90671e610c0fc24afe96f590d7f66f44510136248a01490c8b"},"image":{"docker-manifest-digest":"sha256:6903f586ab133e90671e610c0fc24afe96f590d7f66f44510136248a01490c8b"},"type":"https://sigstore.dev/cosign/sign/v1"},"optional":{}}]

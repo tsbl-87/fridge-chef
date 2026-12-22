@@ -1,0 +1,3 @@
+📦 Supply Chain Security Related artifacts for an image: ghcr.io/tsbl-87/fridge-chef@sha256:6903f586ab133e90671e610c0fc24afe96f590d7f66f44510136248a01490c8b
+└── 🔗 https://sigstore.dev/cosign/sign/v1 artifacts via OCI referrer: ghcr.io/tsbl-87/fridge-chef@sha256:9ab0f72719f800866a72e1cf9a523d3fa3e3d8bfc0f097a9fc4b6674aff278ca
+   └── 🍒 sha256:f90f085ab41bc090a0104cc727951042404cefbbb23c7ef87ebb194e0aa6d1aa

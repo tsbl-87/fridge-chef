@@ -1,0 +1,129 @@
+{
+  "generated_at": "2026-12-22T18:19:00+08:00",
+  "route": "B - GitHub Actions OIDC keyless signature on GHCR image digest",
+  "status": "verified",
+  "authorization_and_visibility": {
+    "user_choice": "User selected option 1 (public GitHub repository) after billing screenshot showed the Free account's $12 included usage was fully consumed; this explicitly authorized changing GitHub repository visibility.",
+    "repository": "https://github.com/tsbl-87/fridge-chef",
+    "visibility_before": "private",
+    "visibility_after": "public",
+    "visibility_changed_before_first_public_run": "2026-12-22T10:08:12Z",
+    "billing_changed": false,
+    "gitee_remote": "https://gitee.com/tsbl-87/fridge-chef",
+    "note": "Public-repository standard GitHub-hosted runners ran successfully without changing payment method or paying for extra Actions usage. GHCR image manifest is anonymously readable (verified via GHCR anonymous token + HTTP 200 manifest GET)."
+  },
+  "source": {
+    "repository": "https://github.com/tsbl-87/fridge-chef",
+    "branch": "main",
+    "commit": "7817126b9f065714d9c85a740bdec3b265444ba9",
+    "workflow": ".github/workflows/release.yml",
+    "workflow_triggers": ["workflow_dispatch", "push tags v*"],
+    "workflow_permissions": {"contents": "read", "packages": "write", "id-token": "write"},
+    "cosign_installer": "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab (v4.1.4)",
+    "cosign_version": "v3.1.7",
+    "note": "Initial installer v3.10.1 failed only at Cosign install because Cosign v3 releases publish .sigstore.json instead of legacy .sig; upgraded to installer v4.1.4. First successful build+push-only run (f5f3a30) produced unsigned tag sha-f5f3a306...; do not use it. Signed release is the run below."
+  },
+  "workflow_run": {
+    "id": 51030664237,
+    "run_attempt": 1,
+    "name": "Release image to GHCR with keyless signature",
+    "event": "workflow_dispatch",
+    "ref": "refs/heads/main",
+    "head_sha": "7817126b9f065714d9c85a740bdec3b265444ba9",
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-12-22T10:10:43Z",
+    "updated_at": "2026-12-22T10:11:54Z",
+    "html_url": "https://github.com/tsbl-87/fridge-chef/actions/runs/51030664237",
+    "job": {
+      "id": 157553595286,
+      "name": "Build, push and sign image",
+      "runner_name": "GitHub Actions 1000001123",
+      "runner_environment": "github-hosted",
+      "runner_image_os": "ubuntu26",
+      "runner_image_version": "20261214.36.1",
+      "started_at": "2026-12-22T10:10:53Z",
+      "completed_at": "2026-12-22T10:11:53Z",
+      "conclusion": "success",
+      "all_steps_success": true,
+      "key_steps": [
+        {"number": 5, "name": "Build and push image by digest", "conclusion": "success"},
+        {"number": 6, "name": "Install cosign v3.1.7", "conclusion": "success"},
+        {"number": 7, "name": "Sign image digest with GitHub OIDC (keyless)", "conclusion": "success"},
+        {"number": 8, "name": "Verify signature against this workflow identity", "conclusion": "success"},
+        {"number": 9, "name": "Record immutable image reference in the job summary", "conclusion": "success"}
+      ]
+    }
+  },
+  "published_artifact": {
+    "immutable_reference": "ghcr.io/tsbl-87/fridge-chef@sha256:6903f586ab133e90671e610c0fc24afe96f590d7f66f44510136248a01490c8b",
+    "registry": "ghcr.io",
+    "repository": "tsbl-87/fridge-chef",
+    "digest": "sha256:6903f586ab133e90671e610c0fc24afe96f590d7f66f44510136248a01490c8b",
+    "source_tag": "ghcr.io/tsbl-87/fridge-chef:sha-7817126b9f065714d9c85a740bdec3b265444ba9",
+    "manifest_media_type": "application/vnd.oci.image.index.v1+json",
+    "platforms": [{"os": "linux", "architecture": "amd64", "digest": "sha256:e7c51d86e553e96903ca3323100395c6a346b3ebc870964407cbcd989e5685b1"}],
+    "build_attestation_manifest_digest": "sha256:efde27637714ac305adf2f40571ef726df66629bbfe8e0e54b179e129d3deb96",
+    "anonymous_ghcr_token_http": 200,
+    "anonymous_ghcr_manifest_http": 200,
+    "docker_content_digest_header": "sha256:6903f586ab133e90671e610c0fc24afe96f590d7f66f44510136248a01490c8b",
+    "evidence": "evaluation/results/release-signing/ghcr-manifest.json"
+  },
+  "signature": {
+    "type": "Sigstore keyless OIDC, ephemeral certificate, no user-managed private key",
+    "registry_published_signature": true,
+    "signature_count": 1,
+    "signing_time": "2026-12-22T10:11:44Z (certificate notBefore)",
+    "bundle_media_type": "application/vnd.dev.sigstore.bundle.v0.3+json",
+    "bundle_sha256": "9bf4b813157d14e1d0f94ea7489d4cea379749cfbdc9c4ace110ffb518008822",
+    "certificate": {
+      "issuer_organization": "sigstore.dev",
+      "issuer_common_name": "sigstore-intermediate",
+      "serial_number": "4C4BC60A6E72AAB7ED84E638F2E0A870B8BADF9E",
+      "subject_alternative_name_uri": "https://github.com/tsbl-87/fridge-chef/.github/workflows/release.yml@refs/heads/main",
+      "not_before": "2026-12-22T10:11:44Z",
+      "not_after": "2026-12-22T10:21:44Z",
+      "sha256_der": "918579977d748474e3a22a34dbfe831d7195391375877b5ca9e7892fe9e832c2"
+    },
+    "transparency_log": {
+      "log": "rekor.sigstore.dev",
+      "tree_size": 197169677,
+      "inclusion_proof_log_index": 197169614,
+      "integrated_time": "2026-12-22T10:11:44Z",
+      "log_id_key_id": "wNI9atQGlz+VWfO6LRygH4QUfY/8W4RFwiT5i5WRgB0=",
+      "kind_version": "dsse 0.0.1",
+      "checkpoint_envelope_first_line": "rekor.sigstore.dev - 4550998590437189948",
+      "note": "The full unmodified bundle (including inclusion proof hashes and canonicalized body) is archived as keyless-signature.bundle.json; cosign verification reported offline transparency-log proof verification success."
+    },
+    "payload_hash_matches_image_digest": true,
+    "verification": {
+      "in_workflow": "Step 8 succeeded using --certificate-identity https://github.com/tsbl-87/fridge-chef/.github/workflows/release.yml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com",
+      "independent_local": {
+        "tool": "cosign v3.1.7 for Windows (existing locally verified binary)",
+        "exit_code": 0,
+        "certificate_authority_trusted": true,
+        "claims_validated": true,
+        "transparency_log_inclusion_verified_offline": true,
+        "stdout": "evaluation/results/release-signing/independent-cosign-verify.stdout.json",
+        "stderr": "evaluation/results/release-signing/independent-cosign-verify.stderr.txt",
+        "logs_from_successful_actions_job": "workspace fc-release-evidence/run-51030664237-job-157553595286.log (GitHub-hosted runner also verified certificate, issuer and identity in step 8)"
+      },
+      "registry_signature_artifact_digest": "sha256:f90f085ab41bc090a0104cc727951042404cefbbb23c7ef87ebb194e0aa6d1aa",
+      "registry_referrer_root": "ghcr.io/tsbl-87/fridge-chef@sha256:9ab0f72719f800866a72e1cf9a523d3fa3e3d8bfc0f097a9fc4b6674aff278ca",
+      "cosign_tree": "evaluation/results/release-signing/cosign-tree.txt"
+    }
+  },
+  "verification_policy": {
+    "do_not_verify_by_mutable_tag_alone": true,
+    "identity": "https://github.com/tsbl-87/fridge-chef/.github/workflows/release.yml@refs/heads/main",
+    "issuer": "https://token.actions.githubusercontent.com",
+    "sample_command": "cosign verify ghcr.io/tsbl-87/fridge-chef@sha256:6903f586ab133e90671e610c0fc24afe96f590d7f66f44510136248a01490c8b --certificate-identity https://github.com/tsbl-87/fridge-chef/.github/workflows/release.yml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com"
+  },
+  "limitations": [
+    "Trust is bound to the workflow identity on refs/heads/main and the GitHub repository/account; the repository has no branch-protection evidence recorded here. A later main commit can produce another valid signed image, so verifiers should pin the image digest and check the source commit as needed.",
+    "Node.js 20 deprecation warnings were reported for the older checkout/build/login/buildx action majors. All steps still passed; update pin versions in a later maintenance change rather than claiming no warnings.",
+    "The first public release attempt (run 51030172485, commit f5f3a30) built/pushed image sha256:120f96... then failed at cosign install; its unsigned GHCR tag sha-f5f3a306... remains present and must not be used. The only signed release recorded here is sha256:6903f586... from run 51030664237.",
+    "The previous one-off local key blob signature under evaluation/results/signing/ is historical and is NOT the release signature for this GHCR image.",
+    "This proves keyless signing and OIDC identity verification of the published digest; it does not constitute third-party penetration testing, DPIA, or a clinical/safety certification."
+  ]
+}
