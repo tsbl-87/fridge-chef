@@ -1,0 +1,9 @@
+{
+  "generated_at": "2026-12-22T05:53:59+00:00",
+  "source": "OSV public querybatch API (https://osv.dev)",
+  "lock": "package-lock.json",
+  "scanned_packages": 86,
+  "vulnerabilities": [],
+  "vulnerability_count": 0,
+  "note": "补充 npm official audit 不可用时的 devDependencies 核对；不是完整供应链审计/SBOM 签发。"
+}
