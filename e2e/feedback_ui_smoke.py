@@ -49,6 +49,7 @@ def main() -> None:
         page = browser.new_page(viewport={"width": 1280, "height": 1000})
         errors: list[str] = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.on("dialog", lambda dialog: dialog.accept("事实不准"))
         page.add_init_script(f"localStorage.setItem('fridgechef_token', {token!r});")
         page.goto(BASE + "/ui", wait_until="networkidle")
         page.wait_for_selector("#chatPanel:not([hidden])")
@@ -77,6 +78,7 @@ def main() -> None:
             (event for event in events if event.get("action") == "feedback.unhelpful"), None
         )
         assert found is not None and str(message_id) in json.dumps(found), found
+        assert json.loads(found.get("detail") or "{}").get("reason") == "事实不准", found
         assert not errors, errors
         print("PASS: assistant history renders feedback buttons and stores linked unhelpful signal")
         browser.close()
