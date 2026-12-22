@@ -49,9 +49,7 @@
   const deleteAccountBtn = $("deleteAccountBtn");
   const privacyStatus = $("privacyStatus");
   const memoryList = $("memoryList");
-  const memoryForm = $("memoryForm");
-  const memoryInput = $("memoryInput");
-  const memoryKind = $("memoryKind");
+  const memoryEnabledToggle = $("memoryEnabledToggle");
   const memoryStatus = $("memoryStatus");
   const memoryEmpty = $("memoryEmpty");
   const sensitiveConsentToggle = $("sensitiveConsentToggle");
@@ -286,27 +284,6 @@
     const text = document.createElement("span");
     text.className = "memory-text";
     text.textContent = "[" + (item.kind_label || "事实") + "] " + item.content;
-    const edit = document.createElement("button");
-    edit.type = "button";
-    edit.className = "ghost-button memory-action";
-    edit.textContent = "修改";
-    edit.addEventListener("click", async () => {
-      const next = window.prompt("修改这条记忆（最多 240 字）：", item.content);
-      if (next === null) return;
-      try {
-        const response = await fetch("/api/memory/" + item.id, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content: next }),
-        });
-        const data = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(errorDetail(data, "修改失败，请稍后再试。"));
-        setMemoryStatus("记忆已更新。", false);
-        await loadMemory();
-      } catch (error) {
-        setMemoryStatus(error.message || "修改失败，请稍后再试。", true);
-      }
-    });
     const del = document.createElement("button");
     del.type = "button";
     del.className = "ghost-button memory-action";
@@ -322,7 +299,6 @@
       }
     });
     li.appendChild(text);
-    li.appendChild(edit);
     li.appendChild(del);
     return li;
   }
@@ -383,28 +359,36 @@
       memoryList.textContent = "";
       items.forEach((item) => memoryList.appendChild(renderMemoryItem(item)));
       memoryEmpty.hidden = items.length > 0;
+      if (memoryEnabledToggle) memoryEnabledToggle.checked = data.enabled !== false;
     } catch (_error) {
       setMemoryStatus("长期记忆暂时读不到，请稍后再试。", true);
     }
   }
 
-  async function createMemory(event) {
-    event.preventDefault();
-    const content = memoryInput.value.trim();
-    if (!content) return;
+  async function updateMemoryEnabled() {
+    if (!memoryEnabledToggle) return;
+    const enabled = Boolean(memoryEnabledToggle.checked);
+    memoryEnabledToggle.disabled = true;
     try {
-      const response = await fetch("/api/memory", {
-        method: "POST",
+      const response = await fetch("/api/memory/settings", {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content, kind: memoryKind.value }),
+        body: JSON.stringify({ enabled }),
       });
       const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(errorDetail(data, "没能保存这条记忆。"));
-      memoryInput.value = "";
-      setMemoryStatus(data.created ? "已记住。" : "这条已经在记忆里了。", false);
-      await loadMemory();
+      if (!response.ok) throw new Error(errorDetail(data, "记忆开关没有保存成功。"));
+      memoryEnabledToggle.checked = Boolean(data.enabled);
+      setMemoryStatus(
+        data.enabled
+          ? "自动记忆已开启：在聊天里自然说起长期偏好就会自动记住。"
+          : "自动记忆已关闭：不再自动写入或引用记忆，已有条目仍保留。",
+        false,
+      );
     } catch (error) {
-      setMemoryStatus(error.message || "没能保存这条记忆。", true);
+      memoryEnabledToggle.checked = !enabled;
+      setMemoryStatus(error.message || "记忆开关没有保存成功。", true);
+    } finally {
+      memoryEnabledToggle.disabled = false;
     }
   }
 
@@ -466,7 +450,7 @@
   ttsVolume.addEventListener("change", onVoiceChange);
   exportDataBtn.addEventListener("click", exportMyData);
   deleteAccountBtn.addEventListener("click", deleteMyAccount);
-  if (memoryForm) memoryForm.addEventListener("submit", createMemory);
+  if (memoryEnabledToggle) memoryEnabledToggle.addEventListener("change", updateMemoryEnabled);
   if (saveSensitiveConsent) {
     saveSensitiveConsent.addEventListener("click", saveSensitiveConsentState);
   }

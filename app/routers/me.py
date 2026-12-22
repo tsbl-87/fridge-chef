@@ -85,6 +85,7 @@ def export_my_data(
         "tdee_updated_at",
         "sensitive_consent_version",
         "sensitive_consent_at",
+        "memory_enabled",
     )
     custom_recipes = list(
         session.exec(select(Recipe).where(Recipe.owner_id == user_id)).all()

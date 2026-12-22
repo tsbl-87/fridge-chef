@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
@@ -12,6 +12,7 @@ from app.database import get_session
 from app.deps import get_current_user
 from app.models import User
 from app.services import user_memory
+from app.services.audit import record_audit
 
 router = APIRouter(prefix="/api/memory", tags=["memory"])
 
@@ -26,13 +27,24 @@ class MemoryUpdate(BaseModel):
     kind: str | None = None
 
 
+class MemorySettingsIn(BaseModel):
+    enabled: bool
+
+
 @router.get("", summary="我的长期记忆列表")
 def list_memory(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
     items = user_memory.list_user_memory(session, current_user.id or 0)
-    return {"items": [user_memory.memory_to_dict(item) for item in items[: user_memory.MAX_MEMORY_ITEMS]], "limit": user_memory.MAX_MEMORY_ITEMS}
+    return {
+        "enabled": bool(current_user.memory_enabled),
+        "items": [
+            user_memory.memory_to_dict(item)
+            for item in items[: user_memory.MAX_MEMORY_ITEMS]
+        ],
+        "limit": user_memory.MAX_MEMORY_ITEMS,
+    }
 
 
 @router.post("", status_code=201, summary="新增一条长期记忆")
@@ -48,6 +60,29 @@ def create_memory(
     except user_memory.MemoryError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"item": user_memory.memory_to_dict(item), "created": created}
+
+
+@router.patch("/settings", summary="打开或关闭长期记忆（自动记忆）")
+def update_memory_settings(
+    payload: MemorySettingsIn,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    """关闭只停止注入和写入，不删除已有记忆；重新开启后旧记忆继续生效。"""
+    if current_user.memory_enabled == payload.enabled:
+        return {"enabled": bool(current_user.memory_enabled)}
+    current_user.memory_enabled = payload.enabled
+    session.add(current_user)
+    session.commit()
+    record_audit(
+        session,
+        action="privacy.memory_enabled" if payload.enabled else "privacy.memory_disabled",
+        user_id=current_user.id,
+        request=request,
+        detail={"enabled": payload.enabled},
+    )
+    return {"enabled": bool(current_user.memory_enabled)}
 
 
 @router.patch("/{memory_id}", summary="修改一条长期记忆")

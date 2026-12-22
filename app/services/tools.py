@@ -1256,6 +1256,10 @@ def execute_tool(
     fn = TOOL_FUNCTIONS.get(name)
     if fn is None:
         return {"error": f"未知工具：{name}"}
+    if name in {"remember_user_fact", "forget_user_memory"} and not getattr(
+        current_user, "memory_enabled", True
+    ):
+        return {"error": "长期记忆已被用户关闭；不能读取、写入或删除记忆。"}
     if arguments is None:
         arguments = {}
     if not isinstance(arguments, dict):

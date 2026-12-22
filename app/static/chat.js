@@ -32,6 +32,7 @@
   const chatStatus = $("chatStatus");
   const voiceLabel = $("voiceLabel");
   const topbarNewChatBtn = $("topbarNewChatBtn");
+  const memoryToggleBtn = $("memoryToggleBtn");
   const conversationHead = $("conversationHead");
   const conversationTitle = $("conversationTitle");
   const sidebarToggleBtn = $("sidebarToggleBtn");
@@ -1163,6 +1164,51 @@
     }
   }
 
+  function setMemoryToggle(enabled) {
+    if (!memoryToggleBtn) return;
+    memoryToggleBtn.setAttribute("aria-pressed", String(enabled));
+    memoryToggleBtn.textContent = enabled ? "记忆：开" : "记忆：关";
+    memoryToggleBtn.title = enabled
+      ? "长期记忆已开启：会自动记住并参考你的长期偏好"
+      : "长期记忆已关闭：不自动写入、不引用已有记忆";
+  }
+
+  async function loadMemoryToggle() {
+    if (!memoryToggleBtn) return;
+    try {
+      const response = await fetch("/api/memory", { headers: authHeaders() });
+      if (!response.ok) return;
+      const data = await response.json();
+      setMemoryToggle(data.enabled !== false);
+    } catch (_error) {
+      // 读不到时保留按钮当前状态，不阻止聊天。
+    }
+  }
+
+  async function toggleMemoryFromChat() {
+    if (!memoryToggleBtn) return;
+    const next = memoryToggleBtn.getAttribute("aria-pressed") !== "true";
+    memoryToggleBtn.disabled = true;
+    try {
+      const response = await fetch("/api/memory/settings", {
+        method: "PATCH",
+        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: next }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error("memory toggle failed");
+      const enabled = Boolean(data.enabled);
+      setMemoryToggle(enabled);
+      chatStatus.textContent = enabled
+        ? "长期记忆已开启：后续聊天会自动记住并参考你的长期偏好。"
+        : "长期记忆已关闭：不再自动写入或引用记忆，已有条目仍保留。";
+    } catch (_error) {
+      chatStatus.textContent = "记忆开关没有保存成功，请稍后再试。";
+    } finally {
+      memoryToggleBtn.disabled = false;
+    }
+  }
+
   async function showChat(username) {
     authPanel.hidden = true;
     chatPanel.hidden = false;
@@ -1175,6 +1221,7 @@
     showEmptyNote("还没开始聊", "先问一句「今天吃什么」吧。");
     void loadHomeSuggestions();
     void loadDirection();
+    void loadMemoryToggle();
     await loadHistory();
     if (!messageInput.value.trim()) applyPromptFromUrl();
     messageInput.focus();
@@ -1598,6 +1645,7 @@
   }
 
   newChatBtn.addEventListener("click", startNewChat);
+  if (memoryToggleBtn) memoryToggleBtn.addEventListener("click", toggleMemoryFromChat);
   if (topbarNewChatBtn) topbarNewChatBtn.addEventListener("click", startNewChat);
 
   logoutBtn.addEventListener("click", async () => {

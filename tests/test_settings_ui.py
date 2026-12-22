@@ -30,12 +30,13 @@ def test_settings_page_controls_and_defaults() -> None:
         'id="exportDataBtn"',
         'id="deleteAccountBtn"',
         'id="privacyStatus"',
-        'id="memoryForm"',
+        'id="memoryEnabledToggle"',
         'id="memoryList"',
-        'id="memoryInput"',
+        'id="memoryStatus"',
         'id="sensitiveConsentToggle"',
         'id="saveSensitiveConsent"',
-        "我的记忆",
+        "长期记忆",
+        "自动记忆（长期记忆）",
         "敏感信息处理单独同意",
         "普通（默认）",
         "/static/locales.js",
@@ -43,6 +44,8 @@ def test_settings_page_controls_and_defaults() -> None:
         "/static/settings.js",
     ):
         assert token in page.text
+    assert 'id="memoryForm"' not in page.text
+    assert 'id="memoryInput"' not in page.text
     assert client.get("/static/settings.js").status_code == 200
     assert client.get("/static/settings.css").status_code == 200
     assert client.get("/static/i18n.js").status_code == 200

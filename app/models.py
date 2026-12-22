@@ -53,6 +53,8 @@ class User(SQLModel, table=True):
     # 敏感个人信息（健康档案/过敏/慢病等）单独同意的版本与时间；空 = 未同意。
     sensitive_consent_version: str | None = None
     sensitive_consent_at: datetime | None = None
+    # 长期记忆总开关：开启时自动注入并在对话里自动记录稳定偏好；关闭时不注入、不写。
+    memory_enabled: bool = True
 
 
 class PantryItem(SQLModel, table=True):

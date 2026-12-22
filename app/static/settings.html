@@ -112,21 +112,15 @@
       </section>
 
       <section class="settings-section" aria-labelledby="memoryHeading" id="memorySection">
-        <h2 id="memoryHeading">我的记忆</h2>
-        <p class="settings-hint">FridgeChef 只会记住你明确说过、要它记住的长期偏好（例如「不吃香菜」「周一三五健身」）。这里可以逐条查看、修改或删除。</p>
-        <p id="memoryEmpty" class="settings-hint">还没有长期记忆。在聊天里说「记住……」就会出现在这里。</p>
+        <h2 id="memoryHeading">长期记忆</h2>
+        <p class="settings-hint">开启后，FridgeChef 会在聊天里自动记住你自然说出的长期偏好、忌口、目标或习惯（例如「我不吃香菜」「我在减脂」），并在后续对话里自动参考，不需要在设置里手动输入。</p>
+        <p class="settings-hint">关闭只停止自动写入和引用，不删除已经保存的记忆；仍可逐条删除。</p>
+        <label class="consent-check memory-toggle" for="memoryEnabledToggle">
+          <input id="memoryEnabledToggle" type="checkbox" role="switch">
+          <span>自动记忆（长期记忆）</span>
+        </label>
+        <p id="memoryEmpty" class="settings-hint">还没有自动记住的内容。在聊天里自然说起就会出现在这里。</p>
         <ul id="memoryList" class="memory-list" aria-live="polite"></ul>
-        <form id="memoryForm" class="memory-form">
-          <label for="memoryInput">添加一条记忆</label>
-          <input id="memoryInput" type="text" maxlength="240" required placeholder="例如：我不吃香菜">
-          <select id="memoryKind" aria-label="记忆类型">
-            <option value="preference">偏好</option>
-            <option value="fact">事实</option>
-            <option value="goal">目标</option>
-            <option value="routine">习惯</option>
-          </select>
-          <button class="ghost-button" type="submit">记住</button>
-        </form>
         <p id="memoryStatus" class="settings-status" role="status" aria-live="polite"></p>
       </section>
 

@@ -859,13 +859,27 @@ async def run_agent(
     engine = session.get_bind()
     user_id = current_user.id or 0
     exercise_recommended = False
+    memory_enabled = bool(getattr(current_user, "memory_enabled", True))
+    active_tools = [
+        tool
+        for tool in TOOLS
+        if memory_enabled
+        or str(tool.get("function", {}).get("name", ""))
+        not in {"remember_user_fact", "forget_user_memory"}
+    ]
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system_prompt()},
         *((history or [])[-10:]),
         {"role": "user", "content": message},
     ]
-    if memory_block:
+    if memory_block and memory_enabled:
         messages[0]["content"] += memory_block
+    elif not memory_enabled:
+        messages[0]["content"] += (
+            "\n\n【长期记忆已关闭】用户已在设置里关闭长期记忆：不要调用 "
+            "remember_user_fact / forget_user_memory，也不要声称已经记住；仍可根据当前"
+            "对话里用户刚说出的信息回答。"
+        )
     plan = turn_planner.build_turn_plan(message, current_user)
     if plan is not None:
         messages[0]["content"] += plan.to_prompt()
@@ -899,7 +913,7 @@ async def run_agent(
                         text_parts = []
                         first_token_ms = None
                         try:
-                            stream = llm.stream_chat(messages, tools=TOOLS)
+                            stream = llm.stream_chat(messages, tools=active_tools)
                             async for delta in stream:
                                 if first_token_ms is None:
                                     first_token_ms = (time.perf_counter() - stream_started) * 1000

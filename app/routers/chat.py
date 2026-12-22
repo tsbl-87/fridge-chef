@@ -117,8 +117,11 @@ async def chat(
         ).all()
         history = [{"role": m.role, "content": m.content} for m in reversed(rows)]
 
-    memory_items = user_memory.list_user_memory(session, user_id)[: user_memory.MAX_MEMORY_ITEMS]
-    memory_block = user_memory.memory_prompt_block(memory_items)
+    if getattr(current_user, "memory_enabled", True):
+        memory_items = user_memory.list_user_memory(session, user_id)[: user_memory.MAX_MEMORY_ITEMS]
+        memory_block = user_memory.memory_prompt_block(memory_items)
+    else:
+        memory_block = ""
 
     bind = session.get_bind()
     # StreamingResponse 的生成器在依赖清理之后才运行，这里自己开新 session。
