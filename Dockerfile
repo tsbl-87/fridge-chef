@@ -1,14 +1,13 @@
-FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONUTF8=1 \
     DATABASE_URL=sqlite:////app/data/fridgechef.db
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \
-    && rm -rf /var/lib/apt/lists/* \
-    && groupadd --system app && useradd --system --gid app --home /app app
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ffmpeg \
+    && addgroup -S app && adduser -S -G app -h /app app
 
 WORKDIR /app
 COPY requirements.lock ./
