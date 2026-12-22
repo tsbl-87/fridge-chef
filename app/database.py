@@ -95,10 +95,12 @@ def _sqlite_init_lock(target_engine: Engine) -> Generator[None, None, None]:
         if os.name == "nt":
             import msvcrt
 
+            # msvcrt 的 typeshed 存根带平台保护，Linux 上检查时属性不可见；运行期仅在 nt 分支导入。
+            msvcrt_module = cast(Any, msvcrt)
             while True:
                 try:
                     os.lseek(fd, 0, os.SEEK_SET)
-                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    msvcrt_module.locking(fd, msvcrt_module.LK_NBLCK, 1)
                     break
                 except OSError:
                     if time.monotonic() >= deadline:
@@ -108,7 +110,7 @@ def _sqlite_init_lock(target_engine: Engine) -> Generator[None, None, None]:
                 yield
             finally:
                 os.lseek(fd, 0, os.SEEK_SET)
-                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                msvcrt_module.locking(fd, msvcrt_module.LK_UNLCK, 1)
         else:
             import fcntl
 
