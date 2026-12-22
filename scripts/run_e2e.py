@@ -151,6 +151,7 @@ def main() -> int:
             }
         )
         failed: list[str] = []
+        skipped: list[str] = []
         for name in selected:
             print(f"=== {name} ===", flush=True)
             started = time.monotonic()
@@ -167,14 +168,18 @@ def main() -> int:
             elapsed = time.monotonic() - started
             if result.stdout.strip():
                 print(result.stdout.rstrip())
-            if result.returncode != 0:
+            if result.returncode == 77:
+                skipped.append(name)
+                print(f"SKIP {name} ({elapsed:.1f}s)", flush=True)
+            elif result.returncode != 0:
                 failed.append(name)
                 if result.stderr.strip():
                     print(result.stderr.rstrip(), file=sys.stderr)
                 print(f"FAIL {name} ({elapsed:.1f}s)", flush=True)
             else:
                 print(f"PASS {name} ({elapsed:.1f}s)", flush=True)
-        print(f"E2E 汇总：{len(selected) - len(failed)}/{len(selected)} 通过")
+        passed = len(selected) - len(failed) - len(skipped)
+        print(f"E2E 汇总：{passed}/{len(selected)} 通过，{len(skipped)} 跳过")
         if failed:
             print("失败：" + "、".join(failed), file=sys.stderr)
             return 1

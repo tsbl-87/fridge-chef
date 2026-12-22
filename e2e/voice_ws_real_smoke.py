@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import base64
 import json
+import sys
 import time
 import urllib.parse
 import urllib.request
@@ -15,6 +16,8 @@ from websockets.sync.client import connect
 
 ROOT = Path(__file__).resolve().parents[1]
 WAV = ROOT / "tests" / "fixtures" / "voice_zh.wav"
+sys.path.insert(0, str(ROOT))
+from app.services import local_speech  # noqa: E402
 
 
 def api(method: str, path: str, body=None, token=None):
@@ -29,6 +32,9 @@ def api(method: str, path: str, body=None, token=None):
 
 
 def main() -> None:
+    if not local_speech.available():
+        print("SKIP: 本机没有可用的本地语音识别引擎（System.Speech 仅 Windows），跳过真实语音 E2E")
+        raise SystemExit(77)
     username = "voicewsreal" + str(int(time.time() * 1000))[-8:]
     token = api("POST", "/api/auth/register", {"username": username, "password": "secret123"})["access_token"]
     wav = WAV.read_bytes()
