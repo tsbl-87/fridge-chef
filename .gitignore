@@ -44,3 +44,7 @@ node_modules/
 
 # Local USDA FDC source downloads / index (rebuild with scripts/data/*)
 .fdc_cache/
+
+# mutmut 变异测试工作区/缓存
+.mutants/
+mutants/

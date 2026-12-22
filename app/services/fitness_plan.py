@@ -9,6 +9,8 @@ from __future__ import annotations
 import copy
 import random
 import re
+import time
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date, timedelta
@@ -16,7 +18,7 @@ from typing import Any
 
 from sqlmodel import Session, col, select
 
-from app.models import PantryItem, Recipe, User
+from app.models import Favorite, PantryItem, Recipe, User
 from app.services.favorite_profile import build_favorite_profile
 from app.services.fitness import (
     ACTIVITY_LABELS,
@@ -1194,6 +1196,33 @@ def _build_fitness_meal_plan_core(
     }
 
 
+_WEEKLY_PLAN_CACHE: OrderedDict[tuple[Any, ...], tuple[float, dict[str, Any]]] = OrderedDict()
+_WEEKLY_PLAN_CACHE_TTL = 120.0
+_WEEKLY_PLAN_CACHE_MAX = 32
+
+
+def clear_meal_plan_cache() -> None:
+    """测试/运维显式清空周计划进程内缓存。"""
+    _WEEKLY_PLAN_CACHE.clear()
+
+
+def _weekly_cache_key(session: Session, user: User, day_type: str | None) -> tuple[Any, ...]:
+    """键含用户全部规划字段、当日日期、菜谱/收藏快照；TTL 120s 内返回副本避免串数据。"""
+    snapshot = tuple(sorted(
+        (key, repr(value)) for key, value in user.model_dump(exclude={"username", "password_hash", "created_at", "updated_at"}).items()
+    ))
+    recipe_rows = session.exec(select(Recipe).order_by(col(Recipe.id))).all()
+    recipes_sig = hash(tuple(
+        (row.id, row.title, row.calories_kcal, row.protein_g, row.carbs_g, row.fat_g) for row in recipe_rows
+    ))
+    if user.id is not None:
+        favorites = session.exec(select(Favorite).order_by(col(Favorite.id))).all()
+        favorite_ids = tuple(int(item.recipe_id) for item in favorites)
+    else:
+        favorite_ids = ()
+    return (snapshot, day_type, date.today().isoformat(), recipes_sig, favorite_ids)
+
+
 def build_weekly_meal_plan(
     session: Session,
     user: User,
@@ -1204,6 +1233,11 @@ def build_weekly_meal_plan(
     targets = targets_for_user(user)
     if targets is None:
         raise FitnessPlanError("先完善身体档案里的性别、年龄、身高、体重和活动量，再生成周度食谱")
+    cache_key = _weekly_cache_key(session, user, day_type)
+    cached = _WEEKLY_PLAN_CACHE.get(cache_key)
+    if cached is not None and time.monotonic() - cached[0] < _WEEKLY_PLAN_CACHE_TTL:
+        _WEEKLY_PLAN_CACHE.move_to_end(cache_key)
+        return copy.deepcopy(cached[1])
     training_count = user.training_days_per_week
     if training_count is None:
         training_count = 3 if profile_direction(user) == "fitness" else 0
@@ -1292,7 +1326,7 @@ def build_weekly_meal_plan(
         and not bool(day.get("plan_checks", {}).get("partial"))
         for day in days
     )
-    return {
+    result = {
         "scope": "week",
         "start_date": start.isoformat(),
         "end_date": (start + timedelta(days=6)).isoformat(),
@@ -1314,6 +1348,16 @@ def build_weekly_meal_plan(
         "note": "周度食谱是 7 天参考搭配，不是必须照吃的处方；同一天可替换为收藏或手头食材。",
         "disclaimer": "营养数字为估算，仅供参考；不构成医疗诊断、治疗方案或专业处方。",
     }
+    _WEEKLY_PLAN_CACHE[cache_key] = (time.monotonic(), copy.deepcopy(result))
+    _WEEKLY_PLAN_CACHE.move_to_end(cache_key)
+    while len(_WEEKLY_PLAN_CACHE) > _WEEKLY_PLAN_CACHE_MAX:
+        _WEEKLY_PLAN_CACHE.popitem(last=False)
+    return result
+
+
+def _weekly_plan_cache_info() -> dict[str, Any]:
+    """缓存观测：条数/TTL。不暴露任何用户内容。"""
+    return {"entries": len(_WEEKLY_PLAN_CACHE), "ttl_seconds": _WEEKLY_PLAN_CACHE_TTL, "max_entries": _WEEKLY_PLAN_CACHE_MAX}
 
 
 def _mark_training_day_fallback(plan: dict[str, Any]) -> dict[str, Any]:

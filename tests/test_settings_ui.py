@@ -118,3 +118,18 @@ def test_locale_catalog_has_complete_major_languages() -> None:
     i18n_js = client.get("/static/i18n.js").text
     for token in ("ensureLocale", "localeScriptLoading", "/static/locales/", "function setLanguage"):
         assert token in i18n_js
+
+
+
+def test_all_locales_preserve_placeholders() -> None:
+    import re
+
+    locales = Path(__file__).resolve().parents[1] / "app" / "static" / "locales"
+    placeholder = re.compile(r"\{[A-Za-z_]\w*\}")
+    for path in sorted(locales.glob("*.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        assert len(data) == 506
+        for key, value in data.items():
+            # 键是中文源文案、值是译文；位占符必须原样保留（不因翻译丢参数或重命名变量）。
+            assert placeholder.findall(value) == placeholder.findall(key), (path.stem, key)
+            assert value.strip()

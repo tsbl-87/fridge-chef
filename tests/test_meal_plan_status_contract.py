@@ -103,3 +103,40 @@ def test_weekly_status_rolls_up_all_days(db) -> None:
         day["plan_checks"]["gl_education_warning_count"] for day in week["days"]
     )
     assert len({tuple(m["recipe_id"] for m in day["meals"]) for day in week["days"]}) == 7
+
+
+def test_weekly_plan_cache_is_copy_safe_and_invalidates_on_profile_change(db, monkeypatch) -> None:
+    from app.services import fitness_plan as fp
+
+    fp.clear_meal_plan_cache()
+    user = _user(db, "contract_cache", sex="male", age=30, height_cm=175, weight_kg=70,
+                 activity_level="moderate", goal="maintain", profile_direction="medical",
+                 fitness_goals=[], chronic_tags=["hypertension"])
+    calls = {"n": 0}
+    original = fp.build_fitness_meal_plan
+
+    def counted(*args, **kwargs):
+        calls["n"] += 1
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(fp, "build_fitness_meal_plan", counted)
+    try:
+        first = fp.build_weekly_meal_plan(db, user)
+        assert calls["n"] > 0
+        assert fp._weekly_plan_cache_info()["entries"] == 1
+        calls["n"] = 0
+        second = fp.build_weekly_meal_plan(db, user)
+        assert calls["n"] == 0  # 命中缓存，不再重新求解
+        assert second == first and second is not first  # 返回深拷贝
+        second["days"][0]["meals"].clear()
+        third = fp.build_weekly_meal_plan(db, user)
+        assert third["days"][0]["meals"]  # 外部改动不会污染缓存
+        user.weight_kg = 72
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        calls["n"] = 0
+        fp.build_weekly_meal_plan(db, user)
+        assert calls["n"] > 0  # 档案变化 → 缓存键变化 → 重新生成
+    finally:
+        fp.clear_meal_plan_cache()
