@@ -13,6 +13,7 @@ from sqlmodel import Session, create_engine, select
 from app.database import get_session, init_db
 from app.main import app
 from app.models import Recipe, User
+from app.routers import ws as ws_module
 from app.services import agent as agent_module
 from app.services import tools as tools_mod
 from app.services import video_meal
@@ -178,6 +179,8 @@ def test_video_error_and_partial_branches(monkeypatch, tmp_path) -> None:
 
 def test_ws_branch_errors_and_rate_limit(env, monkeypatch) -> None:
     client, engine = env
+    # WS 入口的 _user_from_token 使用模块级 engine；显式指向本用例内存库，避免依赖全局连接/执行顺序。
+    monkeypatch.setattr(ws_module, "engine", engine)
     _, uid = _profile_user(client, "WS覆盖")
     res = client.post("/api/auth/login", json={"username": "WS覆盖", "password": "secret123"})
     token = res.json()["access_token"]
