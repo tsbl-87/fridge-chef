@@ -49,7 +49,6 @@ def main() -> None:
         page = browser.new_page(viewport={"width": 1280, "height": 1000})
         errors: list[str] = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
-        page.on("dialog", lambda dialog: dialog.accept("事实不准"))
         page.add_init_script(f"localStorage.setItem('fridgechef_token', {token!r});")
         page.goto(BASE + "/ui", wait_until="networkidle")
         page.wait_for_selector("#chatPanel:not([hidden])")
@@ -63,6 +62,7 @@ def main() -> None:
         down_box = down.bounding_box()
         assert up_box and up_box["height"] >= 44 and down_box and down_box["height"] >= 44
         down.click()
+        page.get_by_role("button", name="事实不准").click()
         wait_for_function(
             page,
             "document.querySelector('.message-feedback .feedback-status').textContent.includes('已记下')",

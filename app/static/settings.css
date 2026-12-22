@@ -467,3 +467,16 @@
   background: var(--paper, #fff);
   color: inherit;
 }
+
+.consent-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  line-height: 1.5;
+}
+
+.consent-check input {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+}

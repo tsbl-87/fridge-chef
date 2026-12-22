@@ -54,6 +54,9 @@
   const memoryKind = $("memoryKind");
   const memoryStatus = $("memoryStatus");
   const memoryEmpty = $("memoryEmpty");
+  const sensitiveConsentToggle = $("sensitiveConsentToggle");
+  const saveSensitiveConsent = $("saveSensitiveConsent");
+  const sensitiveConsentStatus = $("sensitiveConsentStatus");
 
   function currentLanguage() {
     const saved = localStorage.getItem(LANGUAGE_KEY) || "zh-CN";
@@ -324,6 +327,51 @@
     return li;
   }
 
+  function setConsentStatus(message, isError) {
+    sensitiveConsentStatus.textContent = message;
+    sensitiveConsentStatus.style.color = isError ? "#8f2c22" : "";
+  }
+
+  async function loadSensitiveConsent() {
+    if (!sensitiveConsentToggle) return;
+    try {
+      const response = await fetch("/api/consent/sensitive");
+      if (response.status === 401) return;
+      if (!response.ok) throw new Error("consent unavailable");
+      const data = await response.json();
+      sensitiveConsentToggle.checked = Boolean(data.granted);
+      setConsentStatus(
+        data.granted ? "已单独同意（" + data.policy_version + "）" : "尚未同意；请先阅读说明再勾选保存。",
+        false,
+      );
+    } catch (_error) {
+      setConsentStatus("同意状态暂时读不到，请稍后再试。", true);
+    }
+  }
+
+  async function saveSensitiveConsentState() {
+    if (!saveSensitiveConsent) return;
+    saveSensitiveConsent.disabled = true;
+    try {
+      const response = await fetch("/api/consent/sensitive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ granted: Boolean(sensitiveConsentToggle.checked) }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(errorDetail(data, "同意状态没有保存成功。"));
+      setConsentStatus(
+        data.granted ? "已记录单独同意。你可以随时撤回。" : "已撤回同意（不影响撤回前的处理）。",
+        false,
+      );
+      await loadSensitiveConsent();
+    } catch (error) {
+      setConsentStatus(error.message || "同意状态没有保存成功。", true);
+    } finally {
+      saveSensitiveConsent.disabled = false;
+    }
+  }
+
   async function loadMemory() {
     if (!memoryList) return;
     try {
@@ -419,6 +467,9 @@
   exportDataBtn.addEventListener("click", exportMyData);
   deleteAccountBtn.addEventListener("click", deleteMyAccount);
   if (memoryForm) memoryForm.addEventListener("submit", createMemory);
+  if (saveSensitiveConsent) {
+    saveSensitiveConsent.addEventListener("click", saveSensitiveConsentState);
+  }
 
   window.addEventListener("storage", (event) => {
     if (event.key === SPEAK_KEY || event.key === VOLUME_KEY) syncVoiceControls();
@@ -431,5 +482,6 @@
   syncLanguageControls();
   syncVoiceControls();
   loadCurrentMode();
+  loadSensitiveConsent();
   loadMemory();
 })();

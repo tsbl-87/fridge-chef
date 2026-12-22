@@ -83,6 +83,8 @@ def export_my_data(
         "adaptive_tdee_kcal",
         "tdee_confidence",
         "tdee_updated_at",
+        "sensitive_consent_version",
+        "sensitive_consent_at",
     )
     custom_recipes = list(
         session.exec(select(Recipe).where(Recipe.owner_id == user_id)).all()

@@ -17,7 +17,7 @@ from app.config import settings
 
 # 与 migrations/versions/ 下的 revision 对应。
 ALEMBIC_BASELINE_REVISION = "0001_baseline"
-ALEMBIC_HEAD_REVISION = "0008_user_memory"
+ALEMBIC_HEAD_REVISION = "0009_sensitive_consent"
 ALEMBIC_PRIOR_REVISIONS = {
     ALEMBIC_BASELINE_REVISION,
     "0002_audit_event",
@@ -26,6 +26,7 @@ ALEMBIC_PRIOR_REVISIONS = {
     "0005_step_images",
     "0006_sdd_full_coverage",
     "0007_hardening",
+    "0008_user_memory",
 }
 
 
@@ -217,6 +218,14 @@ def _migrate_sqlite(target_engine: Engine) -> None:
         if "token_version" not in columns:
             conn.exec_driver_sql(
                 "ALTER TABLE user ADD COLUMN token_version INTEGER DEFAULT 0"
+            )
+        if "sensitive_consent_version" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE user ADD COLUMN sensitive_consent_version VARCHAR"
+            )
+        if "sensitive_consent_at" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE user ADD COLUMN sensitive_consent_at DATETIME"
             )
         if "tdee_confidence" not in columns:
             conn.exec_driver_sql(

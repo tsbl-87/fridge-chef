@@ -49,6 +49,10 @@ def _tool_summary(name: str, result: Any) -> str:
         return f"返回 {result.get('count', 0)} 道菜"
     if name == "get_recipe":
         return f"已读菜谱「{result.get('title', '')}」"
+    if name == "query_nutrition":
+        if isinstance(result, dict) and result.get("found"):
+            return "营养查询（GI/嘌呤/添加糖为本地估算，非精确值）"
+        return "本地营养库没有命中"
     if name == "add_shopping_items":
         return f"已加入购物清单 {result.get('count', 0)} 项"
     if name == "create_reminder":

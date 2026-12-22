@@ -50,6 +50,9 @@ class User(SQLModel, table=True):
     tdee_updated_at: datetime | None = None
     # access token 版本：登出全部设备时 +1，旧 access token 的 ver 不匹配即失效
     token_version: int = 0
+    # 敏感个人信息（健康档案/过敏/慢病等）单独同意的版本与时间；空 = 未同意。
+    sensitive_consent_version: str | None = None
+    sensitive_consent_at: datetime | None = None
 
 
 class PantryItem(SQLModel, table=True):

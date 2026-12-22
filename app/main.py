@@ -19,6 +19,7 @@ from app.database import engine, init_db
 from app.middleware import security_and_request_log_middleware
 from app.routers.auth import router as auth_router
 from app.routers.chat import router as chat_router
+from app.routers.consent import router as consent_router
 from app.routers.cook_history import router as cook_history_router
 from app.routers.exercise import router as exercise_router
 from app.routers.feedback import router as feedback_router
@@ -170,6 +171,7 @@ app.include_router(recipe_rag_router)
 app.include_router(cook_history_router)
 app.include_router(shopping_router)
 app.include_router(chat_router)
+app.include_router(consent_router)
 app.include_router(web_router)
 app.include_router(food_data_router)
 app.include_router(exercise_router)

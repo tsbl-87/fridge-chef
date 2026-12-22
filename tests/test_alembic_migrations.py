@@ -56,7 +56,8 @@ def test_single_head_and_baseline_chain() -> None:
     assert script.get_revision("0003_adaptive_tdee").down_revision == "0002_audit_event"
     assert script.get_revision("0004_ai_quota_reservation").down_revision == "0003_adaptive_tdee"
     assert script.get_revision("0005_step_images").down_revision == "0004_ai_quota_reservation"
-    assert head.down_revision == "0007_hardening"
+    assert head.down_revision == "0008_user_memory"
+    assert script.get_revision("0008_user_memory").down_revision == "0007_hardening"
     assert script.get_revision("0007_hardening").down_revision == "0006_sdd_full_coverage"
     revisions = [revision.revision for revision in script.walk_revisions("base", "heads")]
     assert revisions[-1] == ALEMBIC_BASELINE_REVISION

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session
 
+from app.config import settings
 from app.database import get_session
 from app.deps import get_current_user
 from app.models import User
@@ -67,6 +68,11 @@ def put_profile(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> ProfileResponse:
+    if settings.app_env.strip().lower() in {"production", "prod"} and not current_user.sensitive_consent_version:
+        raise HTTPException(
+            status_code=403,
+            detail="请先在设置页勾选并保存「敏感个人信息处理单独同意」，再填写健康档案。",
+        )
     current_user.sex = payload.sex
     current_user.age = payload.age
     current_user.height_cm = payload.height_cm

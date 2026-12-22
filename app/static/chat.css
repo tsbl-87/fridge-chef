@@ -1527,3 +1527,7 @@ p {
     max-height: 38vh;
   }
 }
+
+.feedback-reasons{display:inline-flex;flex-wrap:wrap;gap:.35rem;align-items:center}
+.feedback-reasons[hidden]{display:none}
+.feedback-button.feedback-reason{font-size:.8rem;padding:.3rem .55rem}

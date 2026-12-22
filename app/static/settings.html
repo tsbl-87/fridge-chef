@@ -102,6 +102,16 @@
         <p id="privacyStatus" class="settings-status" role="status" aria-live="polite"></p>
       </section>
 
+      <section class="settings-section" aria-labelledby="consentHeading" id="consentSection">
+        <h2 id="consentHeading">敏感信息处理单独同意</h2>
+        <p class="settings-hint">健康档案、过敏原、慢病标签、饮食和体重记录等属于敏感个人信息。为提供饮食管理与安全过滤，需要你单独同意；可随时撤回，撤回不影响撤回前的处理。</p>
+        <label class="consent-check"><input id="sensitiveConsentToggle" type="checkbox"> 我已阅读并同意 FridgeChef 处理我的敏感个人信息</label>
+        <div class="settings-actions">
+          <button id="saveSensitiveConsent" class="ghost-button" type="button">保存同意</button>
+        </div>
+        <p id="sensitiveConsentStatus" class="settings-status" role="status" aria-live="polite"></p>
+      </section>
+
       <section class="settings-section" aria-labelledby="memoryHeading" id="memorySection">
         <h2 id="memoryHeading">我的记忆</h2>
         <p class="settings-hint">FridgeChef 只会记住你明确说过、要它记住的长期偏好（例如「不吃香菜」「周一三五健身」）。这里可以逐条查看、修改或删除。</p>

@@ -975,16 +975,35 @@
     }
 
     up.addEventListener("click", () => { void submit(true); });
+    const reasonRow = document.createElement("span");
+    reasonRow.className = "feedback-reasons";
+    reasonRow.hidden = true;
+    reasonRow.setAttribute("role", "group");
+    reasonRow.setAttribute("aria-label", "没帮助的原因（可选）");
+    for (const reason of ["事实不准", "不合口味", "太长", "听不懂", "其他"]) {
+      const reasonButton = document.createElement("button");
+      reasonButton.type = "button";
+      reasonButton.className = "feedback-button feedback-reason";
+      reasonButton.textContent = reason;
+      reasonButton.addEventListener("click", () => {
+        reasonRow.hidden = true;
+        void submit(false, reason);
+      });
+      reasonRow.appendChild(reasonButton);
+    }
+    const skipReason = document.createElement("button");
+    skipReason.type = "button";
+    skipReason.className = "feedback-button feedback-reason";
+    skipReason.textContent = "跳过原因";
+    skipReason.addEventListener("click", () => {
+      reasonRow.hidden = true;
+      void submit(false, "");
+    });
+    reasonRow.appendChild(skipReason);
     down.addEventListener("click", () => {
-      const reason = window.prompt(
-        "可选：哪方面没帮到？（事实不准 / 不合口味 / 太长 / 听不懂 / 其他，可留空）",
-        "",
-      );
-      if (reason === null) {
-        down.disabled = false;
-        return;
-      }
-      void submit(false, reason.trim().slice(0, 120));
+      if (wrap.dataset.submitted === "1") return;
+      reasonRow.hidden = false;
+      status.textContent = "可选一个原因，也可以跳过。";
     });
 
     const replay = document.createElement("button");
@@ -1028,7 +1047,7 @@
       }
     });
 
-    wrap.append(copy, replay, label, up, down, status);
+    wrap.append(copy, replay, label, up, down, status, reasonRow);
     bubble.appendChild(wrap);
   }
 
