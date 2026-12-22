@@ -1,0 +1,549 @@
+{
+  "recorded_at": "2026-12-22T19:57:27+08:00",
+  "repository": "https://github.com/tsbl-87/fridge-chef",
+  "scope": "GitHub CI two red jobs on main 6c4e11e: root causes, fixes and real hosted verification",
+  "base_commit": "6c4e11eb8fc6332ca3f9905b8d7dbd81d4623841",
+  "fix_commits": [
+    {
+      "sha": "eabfa89ec44bca62b2b346d368d94565fcb39924",
+      "title": "fix(ci): install ffmpeg and decouple video tests from host tools",
+      "changes": [
+        ".github/workflows/ci.yml test job: install ffmpeg (apt-get, --no-install-recommends)",
+        "tests/test_remediation_coverage.py: monkeypatch video_meal._binary via _fake_video_tool in both error-branch tests; add test_video_binary_missing_raises",
+        ".github/workflows/ci.yml supply-chain job: keep --strict, add --ignore-vuln CVE-2026-137940 for pillow 13.0.0 (documented risk acceptance, docs/35 section 2)"
+      ]
+    },
+    {
+      "sha": "00cdeeaaa717de0c28c6bbff3e9b9f2d2e962c32",
+      "title": "fix(ci): skip Windows-only local speech E2E when engine is unavailable",
+      "changes": [
+        "e2e/voice_ws_real_smoke.py: if app.services.local_speech.available() is false print SKIP and SystemExit(77)",
+        "scripts/run_e2e.py: exit code 77 counts as skipped, not failed; summary prints passed/total + skipped"
+      ]
+    }
+  ],
+  "ci_runs": [
+    {
+      "run_id": 51032758748,
+      "head_sha": "6c4e11eb8fc6332ca3f9905b8d7dbd81d4623841",
+      "event": "push",
+      "status": "completed",
+      "conclusion": "failure",
+      "html_url": "https://github.com/tsbl-87/fridge-chef/actions/runs/51032758748",
+      "observed_failure": {
+        "test": "step 10 pytest: 1 failed, 718 passed, 3 skipped; tests/test_remediation_coverage.py::test_video_error_and_partial_branches -> _average_hash -> _binary raised VideoMealError because GitHub Ubuntu runner has no ffmpeg/ffprobe",
+        "supply-chain": "step 4 pip-audit -r requirements.lock --strict: pillow 13.0.0 CVE-2026-137940, no fix version, exit 1"
+      },
+      "jobs": {
+        "test": {
+          "job_id": 157560727857,
+          "status": "completed",
+          "conclusion": "failure",
+          "started_at": "2026-12-22T10:21:34Z",
+          "completed_at": "2026-12-22T10:25:34Z",
+          "html_url": "https://github.com/tsbl-87/fridge-chef/actions/runs/51032758748/job/157560727857",
+          "steps": [
+            {
+              "number": 1,
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "number": 2,
+              "name": "Initialize containers",
+              "conclusion": "success"
+            },
+            {
+              "number": 3,
+              "name": "Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 4,
+              "name": "Run actions/setup-python@v5",
+              "conclusion": "success"
+            },
+            {
+              "number": 5,
+              "name": "Run actions/setup-node@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 6,
+              "name": "Install dependencies",
+              "conclusion": "success"
+            },
+            {
+              "number": 7,
+              "name": "Install Chromium",
+              "conclusion": "success"
+            },
+            {
+              "number": 8,
+              "name": "Frontend lint (ESLint)",
+              "conclusion": "success"
+            },
+            {
+              "number": 9,
+              "name": "Static checks (ruff E/F/I/UP/B + mypy baseline + JS syntax)",
+              "conclusion": "success"
+            },
+            {
+              "number": 10,
+              "name": "Unit, contract and golden evaluation tests with branch coverage",
+              "conclusion": "failure"
+            },
+            {
+              "number": 11,
+              "name": "Start seeded server and run Playwright smoke",
+              "conclusion": "skipped"
+            },
+            {
+              "number": 19,
+              "name": "Post Run actions/setup-node@v4",
+              "conclusion": "skipped"
+            },
+            {
+              "number": 20,
+              "name": "Post Run actions/setup-python@v5",
+              "conclusion": "skipped"
+            },
+            {
+              "number": 21,
+              "name": "Post Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 22,
+              "name": "Stop containers",
+              "conclusion": "success"
+            },
+            {
+              "number": 23,
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        },
+        "supply-chain": {
+          "job_id": 157560728386,
+          "status": "completed",
+          "conclusion": "failure",
+          "started_at": "2026-12-22T10:21:19Z",
+          "completed_at": "2026-12-22T10:21:39Z",
+          "html_url": "https://github.com/tsbl-87/fridge-chef/actions/runs/51032758748/job/157560728386",
+          "steps": [
+            {
+              "number": 1,
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "number": 2,
+              "name": "Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 3,
+              "name": "Run actions/setup-python@v5",
+              "conclusion": "success"
+            },
+            {
+              "number": 4,
+              "name": "Audit locked dependencies and regenerate SBOM",
+              "conclusion": "failure"
+            },
+            {
+              "number": 7,
+              "name": "Post Run actions/setup-python@v5",
+              "conclusion": "skipped"
+            },
+            {
+              "number": 8,
+              "name": "Post Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 9,
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "run_id": 51040072388,
+      "head_sha": "eabfa89ec44bca62b2b346d368d94565fcb39924",
+      "event": "push",
+      "status": "completed",
+      "conclusion": "failure",
+      "html_url": "https://github.com/tsbl-87/fridge-chef/actions/runs/51040072388",
+      "observed_failure": {
+        "test": "steps 10/11 success (pytest+coverage gate passed with ffmpeg installed); step 12 Playwright smoke failed: E2E 30/31, e2e/voice_ws_real_smoke.py got speech_unavailable ('这台电脑没有可用的本地语音识别引擎') on Linux (System.Speech is Windows-only)",
+        "supply-chain": "success"
+      },
+      "jobs": {
+        "test": {
+          "job_id": 157585737369,
+          "status": "completed",
+          "conclusion": "failure",
+          "started_at": "2026-12-22T10:58:45Z",
+          "completed_at": "2026-12-22T11:06:37Z",
+          "html_url": "https://github.com/tsbl-87/fridge-chef/actions/runs/51040072388/job/157585737369",
+          "steps": [
+            {
+              "number": 1,
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "number": 2,
+              "name": "Initialize containers",
+              "conclusion": "success"
+            },
+            {
+              "number": 3,
+              "name": "Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 4,
+              "name": "Run actions/setup-python@v5",
+              "conclusion": "success"
+            },
+            {
+              "number": 5,
+              "name": "Run actions/setup-node@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 6,
+              "name": "Install dependencies",
+              "conclusion": "success"
+            },
+            {
+              "number": 7,
+              "name": "Install Chromium",
+              "conclusion": "success"
+            },
+            {
+              "number": 8,
+              "name": "Install ffmpeg for video keyframe tests",
+              "conclusion": "success"
+            },
+            {
+              "number": 9,
+              "name": "Frontend lint (ESLint)",
+              "conclusion": "success"
+            },
+            {
+              "number": 10,
+              "name": "Static checks (ruff E/F/I/UP/B + mypy baseline + JS syntax)",
+              "conclusion": "success"
+            },
+            {
+              "number": 11,
+              "name": "Unit, contract and golden evaluation tests with branch coverage",
+              "conclusion": "success"
+            },
+            {
+              "number": 12,
+              "name": "Start seeded server and run Playwright smoke",
+              "conclusion": "failure"
+            },
+            {
+              "number": 21,
+              "name": "Post Run actions/setup-node@v4",
+              "conclusion": "skipped"
+            },
+            {
+              "number": 22,
+              "name": "Post Run actions/setup-python@v5",
+              "conclusion": "skipped"
+            },
+            {
+              "number": 23,
+              "name": "Post Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 24,
+              "name": "Stop containers",
+              "conclusion": "success"
+            },
+            {
+              "number": 25,
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        },
+        "supply-chain": {
+          "job_id": 157585738082,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-22T10:58:45Z",
+          "completed_at": "2026-12-22T10:59:14Z",
+          "html_url": "https://github.com/tsbl-87/fridge-chef/actions/runs/51040072388/job/157585738082",
+          "steps": [
+            {
+              "number": 1,
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "number": 2,
+              "name": "Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 3,
+              "name": "Run actions/setup-python@v5",
+              "conclusion": "success"
+            },
+            {
+              "number": 4,
+              "name": "Audit locked dependencies and regenerate SBOM",
+              "conclusion": "success"
+            },
+            {
+              "number": 7,
+              "name": "Post Run actions/setup-python@v5",
+              "conclusion": "success"
+            },
+            {
+              "number": 8,
+              "name": "Post Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 9,
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "run_id": 51049882605,
+      "head_sha": "00cdeeaaa717de0c28c6bbff3e9b9f2d2e962c32",
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-22T11:49:17Z",
+      "updated_at": "2026-12-22T11:55:48Z",
+      "html_url": "https://github.com/tsbl-87/fridge-chef/actions/runs/51049882605",
+      "key_results": {
+        "test": {
+          "pytest": "721 passed, 2 skipped, 2 warnings in 129.09s",
+          "coverage_gate": "语句覆盖 93.80%（门槛 93.00%）；分支覆盖 88.38%（门槛 87.00%）；综合 92.42%",
+          "e2e": "E2E 汇总：30/31 通过，1 跳过 (SKIP voice_ws_real_smoke.py: System.Speech only Windows)",
+          "static": "ruff All checks passed; mypy Success: no issues found in 73 source files"
+        },
+        "supply-chain": {
+          "pip_audit": "No known vulnerabilities found, 1 ignored",
+          "waived_id": "CVE-2026-137940",
+          "sbom": "cyclonedx-bom==9.0.2 regenerate + validate + git diff --exit-code passed"
+        }
+      },
+      "jobs": {
+        "supply-chain": {
+          "job_id": 157619014589,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-22T11:49:25Z",
+          "completed_at": "2026-12-22T11:49:49Z",
+          "html_url": "https://github.com/tsbl-87/fridge-chef/actions/runs/51049882605/job/157619014589",
+          "steps": [
+            {
+              "number": 1,
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "number": 2,
+              "name": "Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 3,
+              "name": "Run actions/setup-python@v5",
+              "conclusion": "success"
+            },
+            {
+              "number": 4,
+              "name": "Audit locked dependencies and regenerate SBOM",
+              "conclusion": "success"
+            },
+            {
+              "number": 7,
+              "name": "Post Run actions/setup-python@v5",
+              "conclusion": "success"
+            },
+            {
+              "number": 8,
+              "name": "Post Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 9,
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        },
+        "test": {
+          "job_id": 157619015080,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-22T11:49:23Z",
+          "completed_at": "2026-12-22T11:55:47Z",
+          "html_url": "https://github.com/tsbl-87/fridge-chef/actions/runs/51049882605/job/157619015080",
+          "steps": [
+            {
+              "number": 1,
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "number": 2,
+              "name": "Initialize containers",
+              "conclusion": "success"
+            },
+            {
+              "number": 3,
+              "name": "Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 4,
+              "name": "Run actions/setup-python@v5",
+              "conclusion": "success"
+            },
+            {
+              "number": 5,
+              "name": "Run actions/setup-node@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 6,
+              "name": "Install dependencies",
+              "conclusion": "success"
+            },
+            {
+              "number": 7,
+              "name": "Install Chromium",
+              "conclusion": "success"
+            },
+            {
+              "number": 8,
+              "name": "Install ffmpeg for video keyframe tests",
+              "conclusion": "success"
+            },
+            {
+              "number": 9,
+              "name": "Frontend lint (ESLint)",
+              "conclusion": "success"
+            },
+            {
+              "number": 10,
+              "name": "Static checks (ruff E/F/I/UP/B + mypy baseline + JS syntax)",
+              "conclusion": "success"
+            },
+            {
+              "number": 11,
+              "name": "Unit, contract and golden evaluation tests with branch coverage",
+              "conclusion": "success"
+            },
+            {
+              "number": 12,
+              "name": "Start seeded server and run Playwright smoke",
+              "conclusion": "success"
+            },
+            {
+              "number": 21,
+              "name": "Post Run actions/setup-node@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 22,
+              "name": "Post Run actions/setup-python@v5",
+              "conclusion": "success"
+            },
+            {
+              "number": 23,
+              "name": "Post Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "number": 24,
+              "name": "Stop containers",
+              "conclusion": "success"
+            },
+            {
+              "number": 25,
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "waiver": {
+    "id": "CVE-2026-137940",
+    "package": "pillow",
+    "version": "13.0.0",
+    "fix_versions": [],
+    "adjacent_gid": "GHSA-rr9w-vmjp-9cg9",
+    "scope": "supply-chain job only: --strict kept; only this ID is ignored, any other known vulnerability still fails the job",
+    "mitigation_doc": "docs/32-四项残余专项-2026-12-22.md §5.1; docs/35-CI两处红修复与Pillow审计豁免-2026-12-22.md §2",
+    "mitigation_tests": "tests/test_pillow_cve_mitigation.py (6 tests)",
+    "summary": "ImageMath integer DIV_I/MOD_I on mode-I image; app AST has no ImageMath reference; upload whitelist rejects TIFF (JPEG/PNG/WEBP only) and enforces pixel limits. Dependency remains vulnerable; not fixed.",
+    "exit_condition": "upgrade Pillow and remove --ignore-vuln once a fixed release/advisory exists; re-review by 2027-03-31 and on any dependency/image-path change"
+  },
+  "local_verification": {
+    "host": "Windows, Python 3.12.15 .venv, real PostgreSQL 16 @127.0.0.1:55432 and Redis @127.0.0.1:56379",
+    "pytest": {
+      "passed": 721,
+      "skipped": 2,
+      "duration_seconds": 237.71
+    },
+    "coverage": {
+      "statements_pct": 93.83,
+      "branches_pct": 88.41,
+      "combined_pct": 92.45
+    },
+    "no_ffmpeg_simulation": "after hiding ffmpeg/ffprobe via shutil.which: 3 related tests passed before fix reproduced the failure at video_meal._average_hash -> _binary",
+    "pip_audit_before": {
+      "exit": 1,
+      "finding": "pillow 13.0.0 CVE-2026-137940, no fix version"
+    },
+    "pip_audit_after_ignore": {
+      "exit": 0,
+      "output": "No known vulnerabilities found, 1 ignored"
+    },
+    "sbom_regen": "cyclonedx-bom==9.0.2 regenerated docs/sbom/requirements.cdx.json with --output-reproducible --validate: no git diff",
+    "windows_e2e_note": "full Windows E2E was not rerun this round. Running e2e/voice_ws_real_smoke.py alone on this host returned speech_unavailable ('本地语音识别暂时不可用') even though local_speech.available() was True; historical 31/31 is not claimed as a fresh result. The skip path (exit 77) was verified with a temporary sentinel E2E: SKIP __tmp_skip_smoke.py / E2E 汇总：0/1 通过，1 跳过."
+  },
+  "evidence_files_workspace": [
+    "fc-continue/ci312-pytest.log",
+    "fc-continue/ci312-coverage-gate.log",
+    "fc-continue/ci312.coverage",
+    "fc-continue/pip-audit-before.txt",
+    "fc-continue/job-test-eabfa89.log",
+    "fc-continue/jobs-a-final.json",
+    "fc-continue/run-b.json",
+    "fc-continue/jobs-b.json",
+    "fc-continue/ci-logs-final-test.log",
+    "fc-continue/ci-logs-final-supply.log"
+  ],
+  "notes": [
+    "CI green does not mean Pillow is fixed; the single documented waiver remains.",
+    "GitHub Linux E2E is 30 passed + 1 explicitly skipped (Windows-only real speech), not 31/31.",
+    "Real-user value, nutrition/clinical external review, mutation score, Alpine all-package HIGH and third-party audit remain unchanged external/engineering gaps (docs/32, docs/33).",
+    "Gitee Go latest remote run could not be independently read back in this round (no token/login); not claimed as verified."
+  ]
+}
