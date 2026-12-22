@@ -1,0 +1,73 @@
+{
+  "generated_at": "2026-12-22T17:49:36+08:00",
+  "purpose": "Record readiness and real execution attempt of the GitHub Actions OIDC keyless release workflow chosen as route B.",
+  "repository": "https://github.com/tsbl-87/fridge-chef",
+  "visibility": "private",
+  "workflow": {
+    "name": "Release image to GHCR with keyless signature",
+    "path": ".github/workflows/release.yml",
+    "id": 463697407,
+    "state": "active",
+    "commit": "ae67ad006f0e1f65843a51e2b180e3883e9c8599",
+    "triggers": ["workflow_dispatch", "push tags v*"],
+    "permissions": {"contents": "read", "packages": "write", "id-token": "write"},
+    "image": "ghcr.io/tsbl-87/fridge-chef",
+    "tag": "sha-${{ github.sha }}",
+    "expected_certificate_identity_on_main": "https://github.com/tsbl-87/fridge-chef/.github/workflows/release.yml@refs/heads/main",
+    "expected_oidc_issuer": "https://token.actions.githubusercontent.com",
+    "actions_pinned_to_commit": {
+      "actions/checkout": "11d5960a326750d5838078e36cf38b85af677262 (v4.4.0)",
+      "docker/setup-buildx-action": "8d2750c68a42422c14e847fe6c8ac0403b4cbd6f (v3.12.0)",
+      "docker/login-action": "c94ce9fb468520275223c153574b00df6fe4bcc9 (v3.7.0)",
+      "docker/build-push-action": "10e90e3645eae34f1e60eeb005ba3a3d33f178e8 (v6.19.2)",
+      "sigstore/cosign-installer": "7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 (v3.10.1)"
+    },
+    "cosign_release": "v3.1.7",
+    "static_validation": "Parsed with PyYAML in project .venv; git diff --check clean. Actionlint download was blocked, so no actionlint runner result is claimed. Real GitHub-hosted execution did not reach any step."
+  },
+  "dispatch": {
+    "at": "2026-12-22T09:48:35Z",
+    "ref": "main",
+    "http_status": 204
+  },
+  "runs": [
+    {
+      "id": 51026282423,
+      "name": "CI",
+      "event": "push",
+      "head_sha": "ae67ad006f0e1f65843a51e2b180e3883e9c8599",
+      "created_at": "2026-12-22T09:48:25Z",
+      "updated_at": "2026-12-22T09:48:40Z",
+      "status": "completed",
+      "conclusion": "failure",
+      "html_url": "https://github.com/tsbl-87/fridge-chef/actions/runs/51026282423",
+      "jobs": [
+        {"id": 157538623958, "name": "supply-chain", "status": "completed", "conclusion": "failure", "runner_name": "", "steps": []},
+        {"id": 157538624434, "name": "test", "status": "completed", "conclusion": "failure", "runner_name": "", "steps": []}
+      ]
+    },
+    {
+      "id": 51026315854,
+      "name": "Release image to GHCR with keyless signature",
+      "event": "workflow_dispatch",
+      "head_sha": "ae67ad006f0e1f65843a51e2b180e3883e9c8599",
+      "created_at": "2026-12-22T09:48:35Z",
+      "updated_at": "2026-12-22T09:48:46Z",
+      "status": "completed",
+      "conclusion": "failure",
+      "html_url": "https://github.com/tsbl-87/fridge-chef/actions/runs/51026315854",
+      "jobs": [
+        {"id": 157538751697, "name": "Build, push and sign image", "status": "completed", "conclusion": "failure", "runner_name": "", "steps": []}
+      ]
+    }
+  ],
+  "failure_root_cause": "GitHub check-run annotation on the release job and both CI jobs: The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings",
+  "failure_root_cause_source": "GitHub REST API GET /repos/tsbl-87/fridge-chef/check-runs/{job_id}/annotations for jobs 157538751697, 157538623958, 157538624434",
+  "outcome": {
+    "ghcr_image_pushed": false,
+    "keyless_signature_created": false,
+    "status": "blocked_before_runner",
+    "note": "No workflow step executed. The release workflow is ready but no trusted signature exists yet; existing signing/ evidence still describes only the old Debian tar local blob signature."
+  },
+  "required_user_action": "In GitHub account tsbl-87: resolve failed payments / raise Actions spending limit under Settings -> Billing & plans (https://github.com/settings/billing), or explicitly authorize a visibility/runner change such as making this repository public to use free standard hosted runners for public repositories. Then re-dispatch the release workflow on main. Do not change repo visibility or billing on the user's behalf without explicit consent."
+}
