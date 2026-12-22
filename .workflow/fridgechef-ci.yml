@@ -2,8 +2,9 @@ version: "1.0"
 name: fridgechef-ci
 displayName: FridgeChef 托管检查
 
-# Gitee Go 社区版提供的是旧式云端构建机；先做环境探针，确认 Python/Node 与网络，
-# 再决定能否直接跑 3.12 的本地门禁（不改 GitHub Actions 的 ubuntu-latest 3.12 配置）。
+# 真实托管质量门禁：Gitee Go 的 build@python 云主机先用 3.9 引导 Node 24 与
+# Python 3.12（见 scripts/gitee_go_gate.sh），然后跑与本地同款的 lint、JS 单测/
+# 覆盖率、ruff/mypy、秘密扫描、Python 全量单测与分支覆盖率门禁。
 triggers:
   push:
     branches:
@@ -16,30 +17,14 @@ triggers:
 
 stages:
   - stage:
-    name: probe
-    displayName: 环境探针
+    name: hosted_gate
+    displayName: 托管质量门禁
     strategy: naturally
     trigger: auto
     steps:
       - step: build@python
-        name: probe_python
-        displayName: Python 构建机探针
+        name: quality_gate
+        displayName: Node 24 + Python 3.12 实际检查
         pythonVersion: "3.9"
         commands:
-          - echo "=== python ==="
-          - python3 --version
-          - python3 -m pip --version
-          - echo "=== node ==="
-          - node --version || true
-          - npm --version || true
-          - echo "=== tools ==="
-          - git --version || true
-          - which curl || true
-          - which docker || true
-          - echo "=== os ==="
-          - cat /etc/os-release | head -4
-          - uname -a
-          - echo "=== workspace ==="
-          - pwd
-          - ls -la | head -20
-          - echo "=== probe done ==="
+          - bash scripts/gitee_go_gate.sh
