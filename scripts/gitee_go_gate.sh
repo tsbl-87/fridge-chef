@@ -12,6 +12,15 @@ export UV_INDEX_URL="${UV_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
 export UV_PYTHON_INSTALL_MIRROR="${UV_PYTHON_INSTALL_MIRROR:-https://mirror.nju.edu.cn/github-release/astral-sh/python-build-standalone/}"
 export npm_config_registry="${npm_config_registry:-https://registry.npmmirror.com}"
 
+download() {
+  # 云主机有 curl 时优先 curl；本地容器/精简镜像无 curl 时用 Python urllib 兜底。
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 3 --retry-delay 2 "$1" -o "$2"
+  else
+    python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' "$1" "$2"
+  fi
+}
+
 echo "=== 0. Gitee Go hosted gate: build machine ==="
 uname -a || true
 python3 --version || true
@@ -28,8 +37,8 @@ NODE_DIST="node-${NODE_VERSION}-linux-${NODE_ARCH}"
 NODE_HOME="$HOME/.local/${NODE_DIST}"
 mkdir -p "$HOME/.local"
 if [ ! -x "$NODE_HOME/bin/node" ]; then
-  curl -fsSL --retry 3 --retry-delay 2 "https://npmmirror.com/mirrors/node/${NODE_VERSION}/${NODE_DIST}.tar.gz" -o /tmp/fridgechef-node.tar.gz \
-    || curl -fsSL --retry 3 --retry-delay 2 "https://nodejs.org/dist/${NODE_VERSION}/${NODE_DIST}.tar.gz" -o /tmp/fridgechef-node.tar.gz
+  download "https://npmmirror.com/mirrors/node/${NODE_VERSION}/${NODE_DIST}.tar.gz" /tmp/fridgechef-node.tar.gz \
+    || download "https://nodejs.org/dist/${NODE_VERSION}/${NODE_DIST}.tar.gz" /tmp/fridgechef-node.tar.gz
   tar -xzf /tmp/fridgechef-node.tar.gz -C "$HOME/.local"
 fi
 export PATH="$NODE_HOME/bin:$HOME/.local/bin:$PATH"

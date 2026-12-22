@@ -9,3 +9,5 @@
 *.mp3 binary
 *.wav binary
 *.mp4 binary
+*.sh text eol=lf
+*.yml text eol=lf
