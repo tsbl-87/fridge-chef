@@ -41,7 +41,6 @@
       link("/ui/pantry", "我的冰箱"),
       link("/ui/shopping", "购物清单"),
       link("/ui/profile", "健身档案"),
-      link("/ui/tools", "识图与录入"),
       link("/ui/health-rules", "慢病规则"),
       link("/ui/recipes/new", "制定菜谱"),
       link("/ui/my-recipes", "我的菜谱"),
