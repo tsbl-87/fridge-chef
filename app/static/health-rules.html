@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>慢病饮食规则 · FridgeChef</title>
+  <title>病例录入 · FridgeChef</title>
   <link rel="stylesheet" href="/static/shared.css">
   <link rel="stylesheet" href="/static/app-nav.css">
   <link rel="stylesheet" href="/static/sdd.css">
@@ -26,12 +26,12 @@
 
   <main id="mainContent" class="page-shell sdd-page" tabindex="-1">
     <header class="sdd-intro">
-      <p class="section-kicker">慢病饮食规则</p>
-      <h1>把你的忌口，变成每餐的提醒</h1>
-      <p class="sdd-lede">勾选你的慢病标签后，记录饮食、制定食谱和餐前校验都会按每日上限提醒。这是通用饮食参考，不替代医生，不调整药物。</p>
+      <p class="section-kicker">病例录入</p>
+      <h1>录入你的病例，生成每餐的提醒</h1>
+      <p class="sdd-lede">选择你确诊的慢病情况并填写病例/医嘱饮食说明；保存后，记录饮食、制定食谱和餐前校验会按每日参考上限提醒。这是通用饮食参考，不替代医生，不调整药物。</p>
     </header>
 
-    <div id="rulesLoading" class="paper-card sdd-card" role="status">正在读取你的规则…</div>
+    <div id="rulesLoading" class="paper-card sdd-card" role="status">正在读取你的病例…</div>
     <div id="rulesError" class="paper-card sdd-card is-error" role="alert" hidden>
       <p id="rulesErrorText"></p>
       <button id="rulesRetryBtn" class="ghost-button" type="button">重新加载</button>
@@ -39,19 +39,22 @@
 
     <div id="rulesPage" hidden>
       <section class="paper-card sdd-card" aria-labelledby="tagsHeading">
-        <p class="section-kicker">我的慢病标签</p>
-        <h2 id="tagsHeading">选择适用的情况（可多选）</h2>
+        <p class="section-kicker">我的病例</p>
+        <h2 id="tagsHeading">选择确诊的慢病情况（可多选）</h2>
         <div id="chronicOptions" class="sdd-options"></div>
+        <label for="caseNotes">病例说明 / 医嘱饮食说明（可选）</label>
+        <textarea id="caseNotes" rows="3" maxlength="500" placeholder="例如：2型糖尿病，医生建议少喝含糖饮料；高血压，少盐"></textarea>
+        <p class="field-hint">只填你确认过的病例和医嘱信息，最多 500 字；急症或用药问题请直接咨询医生。</p>
         <div class="sdd-actions">
-          <button id="saveTagsBtn" class="primary-button" type="button">保存慢病标签</button>
+          <button id="saveTagsBtn" class="primary-button" type="button">保存病例</button>
         </div>
         <p id="tagsStatus" class="form-status" role="status" aria-live="polite"></p>
       </section>
 
       <div class="sdd-grid">
         <section class="paper-card sdd-card" aria-labelledby="limitsHeading">
-          <p class="section-kicker">每日上限</p>
-          <h2 id="limitsHeading">你的参考上限</h2>
+        <p class="section-kicker">基于病例的每日提醒</p>
+        <h2 id="limitsHeading">你的参考上限</h2>
           <ul id="limitsList" class="sdd-list"></ul>
           <p class="field-hint">上限为通用参考，会随你的档案与标签变化；嘌呤和部分风险值是估算。</p>
         </section>
@@ -71,7 +74,7 @@
 
       <section class="paper-card sdd-card" aria-labelledby="reviewHeading">
         <p class="section-kicker">最近 7 天</p>
-        <h2 id="reviewHeading">周度风险复盘</h2>
+        <h2 id="reviewHeading">近期饮食风险复盘</h2>
         <div id="riskReviewSummary" class="sdd-numbers"></div>
         <ul id="riskReviewAdvice" class="sdd-list"></ul>
         <p id="riskReviewScrollHint" class="sdd-scroll-hint">表格较宽时，可左右滑动查看；键盘聚焦表格区域后可用方向键横向滚动。</p>

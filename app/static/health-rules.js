@@ -77,7 +77,7 @@
     if (!shown) {
       list.appendChild(listItem(enabled
         ? tr("当前标签没有额外数值上限，按通用饮食原则即可。")
-        : tr("先勾选慢病标签并保存，才会出现对应的每日上限。")));
+        : tr("先勾选病例情况并保存，才会出现对应的每日上限。")));
     }
   }
 
@@ -144,7 +144,7 @@
     const box = $("redBlackLists");
     clear(box);
     if (!data || !data.enabled) {
-      box.textContent = tr((data && data.message) || "先在档案里选择慢病标签，再查看红黑榜。");
+      box.textContent = tr((data && data.message) || "先在病例录入里选择慢病情况，再查看红黑榜。");
       return;
     }
     const tagCount = Array.isArray(data.tags) ? data.tags.length : (data.lists || []).length;
@@ -157,7 +157,7 @@
       strong.textContent = tr("多病共存提示");
       const text = document.createElement("span");
       let message = tagCount > 1
-        ? tr("你勾选了多个慢病标签：任一标签需限制的食材已从所有红榜中移除，不会同时出现在红榜和黑榜。")
+        ? tr("你勾选了多个病例情况：任一情况需限制的食材已从所有红榜中移除，不会同时出现在红榜和黑榜。")
         : "";
       if (conflicts.length) {
         if (message) message += " ";
@@ -272,6 +272,7 @@
         api("/api/medical/risk-review"),
       ]);
       currentTags = Array.isArray(rules.tags) ? rules.tags : [];
+      $("caseNotes").value = rules.medical_notes || "";
       renderOptions(rules.options || []);
       renderLimits(rules.limits || {}, currentTags.length > 0);
       renderAdvice(rules.meal_order_advice || []);
@@ -292,23 +293,25 @@
 
   $("saveTagsBtn").addEventListener("click", async () => {
     const box = $("chronicOptions");
-    const box2 = $("chronicOptions");
     const tags = Array.from(box.querySelectorAll("input:checked")).map((el) => el.value);
-    box2.querySelectorAll("input").forEach((el) => { el.disabled = true; });
+    const caseNotes = $("caseNotes");
+    box.querySelectorAll("input").forEach((el) => { el.disabled = true; });
+    caseNotes.disabled = true;
     $("saveTagsBtn").disabled = true;
     setStatus(tr("正在保存…"), "");
     try {
       await api("/api/medical/chronic-tags", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tags }),
+        body: JSON.stringify({ tags, medical_notes: caseNotes.value }),
       });
-      setStatus(tr("慢病标签已保存。"), "success");
+      setStatus(tr("病例已保存。"), "success");
       await loadAll();
     } catch (error) {
       setStatus(error.message || tr("保存失败，请稍后再试。"), "error");
     } finally {
       $("saveTagsBtn").disabled = false;
+      caseNotes.disabled = false;
       box.querySelectorAll("input").forEach((el) => { el.disabled = false; });
     }
   });

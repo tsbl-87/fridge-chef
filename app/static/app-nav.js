@@ -11,7 +11,7 @@
     nav.id = "appMobileNav";
     nav.className = "app-mobile-nav";
     nav.setAttribute("aria-label", "常用工具导航");
-    for (const [href, text] of [["/ui/tools", "识图与录入"], ["/ui/health-rules", "慢病规则"]]) {
+    for (const [href, text] of [["/ui/tools", "识图与录入"], ["/ui/health-rules", "病例录入"]]) {
       const anchor = document.createElement("a");
       anchor.href = href;
       anchor.textContent = text;
@@ -41,7 +41,7 @@
       link("/ui/pantry", "我的冰箱"),
       link("/ui/shopping", "购物清单"),
       link("/ui/profile", "健身档案"),
-      link("/ui/health-rules", "慢病规则"),
+      link("/ui/health-rules", "病例录入"),
       link("/ui/recipes/new", "制定菜谱"),
       link("/ui/my-recipes", "我的菜谱"),
       link("/ui/recipe/1", "菜谱步骤朗读"),

@@ -59,7 +59,7 @@ def main():
             "/ui/pantry": "我的冰箱",
             "/ui/shopping": "购物清单",
             "/ui/profile": "健身档案",
-            "/ui/health-rules": "慢病规则",
+            "/ui/health-rules": "病例录入",
             "/ui/recipes/new": "制定菜谱",
             "/ui/my-recipes": "我的菜谱",
             "/ui/recipe/1": "菜谱步骤朗读",

@@ -111,6 +111,34 @@ def test_sdd_profile_chronic_tags_and_day_type_targets(client_ctx) -> None:
     assert invalid.status_code == 422
 
 
+def test_case_entry_saves_medical_notes_with_chronic_tags(client_ctx) -> None:
+    client, _ = client_ctx
+    headers, _ = _register(client, "病例录入用户")
+    _profile(client, headers)
+    saved = client.post(
+        "/api/medical/chronic-tags",
+        headers=headers,
+        json={"tags": ["高血压"], "medical_notes": " 医嘱：少盐，按时复诊  "},
+    )
+    assert saved.status_code == 200, saved.text
+    body = saved.json()
+    assert body["tags"] == ["hypertension"]
+    assert body["medical_notes"] == "医嘱：少盐，按时复诊"
+    assert body["message"] == "已保存病例。"
+    rules = client.get("/api/medical/rules", headers=headers).json()
+    assert rules["medical_notes"] == "医嘱：少盐，按时复诊"
+    profile = client.get("/api/profile", headers=headers).json()["profile"]
+    assert profile["medical_notes"] == "医嘱：少盐，按时复诊"
+
+    cleared = client.post(
+        "/api/medical/chronic-tags", headers=headers, json={"tags": [], "medical_notes": ""}
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["medical_notes"] == ""
+    assert cleared.json()["message"] == "已清空病例。"
+    assert client.get("/api/profile", headers=headers).json()["profile"]["medical_notes"] is None
+
+
 def test_sdd_meal_crud_macros_risk_flags_and_progress(client_ctx) -> None:
     client, _ = client_ctx
     headers, _ = _register(client, "慢病记餐用户")

@@ -46,11 +46,12 @@ def test_sdd_health_rules_page_and_script_contract() -> None:
     page = client.get("/ui/health-rules")
     assert page.status_code == 200
     for token in (
-        'id="chronicOptions"', 'id="saveTagsBtn"', 'id="limitsList"', 'id="orderAdvice"',
+        'id="chronicOptions"', 'id="caseNotes"', 'id="saveTagsBtn"', 'id="limitsList"', 'id="orderAdvice"',
         'id="redBlackLists"', 'id="riskReviewSummary"', 'id="riskReviewDays"',
         'role="region"', 'tabindex="0"', 'aria-label="最近 7 天慢病风险明细"',
         'id="riskReviewScrollHint"', 'class="skip-link"', 'id="mainContent"',
         "/static/health-rules.js", "/static/sdd.css",
+        "病例录入", "病例说明 / 医嘱饮食说明",
     ):
         assert token in page.text, token
     script = client.get("/static/health-rules.js").text
@@ -58,6 +59,7 @@ def test_sdd_health_rules_page_and_script_contract() -> None:
         "/api/medical/rules", "/api/medical/chronic-tags", "/api/medical/red-black-list",
         "/api/medical/risk-review", "红榜", "黑榜", "exceeded_days", "meal_order_advice",
         "sdd-food-item", "sdd-food-reason", "conflicts", "多病共存提示",
+        'medical_notes: caseNotes.value', "病例已保存。",
     ):
         assert token in script, token
 

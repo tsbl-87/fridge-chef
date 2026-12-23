@@ -158,7 +158,7 @@
     try {
       const data = await api("/api/medical/risk-review");
       if (!data.enabled) {
-        $("monthlyRisk").textContent = tr("还没有设置慢病标签；可以在「慢病规则」里勾选后查看周度风险复盘。");
+        $("monthlyRisk").textContent = tr("还没有设置慢病标签；可以在「病例录入」里选择后查看近期风险复盘。");
         return;
       }
       const exceeded = data.exceeded_days || {};
@@ -167,7 +167,7 @@
       if (exceeded.sodium_mg) parts.push(tr("钠超限 {days} 天", { days: exceeded.sodium_mg }));
       if (exceeded.purine_mg) parts.push(tr("嘌呤超限 {days} 天", { days: exceeded.purine_mg }));
       if (exceeded.fat_g) parts.push(tr("脂肪超限 {days} 天", { days: exceeded.fat_g }));
-      $("monthlyRisk").textContent = tr("最近 7 天慢病风险复盘：{parts}。详见「慢病规则」页。", {
+        $("monthlyRisk").textContent = tr("最近 7 天慢病风险复盘：{parts}。详见「病例录入」页。", {
         parts: parts.join(tr("、")) || tr("没有超限记录"),
       });
     } catch (_error) { /* 不遮挡月报 */ }

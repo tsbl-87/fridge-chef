@@ -47,6 +47,7 @@ class MealRiskPreview(BaseModel):
 
 class ChronicTagsUpdate(BaseModel):
     tags: list[str] = Field(default_factory=list, max_length=4)
+    medical_notes: str | None = Field(default=None, max_length=500)
 
 
 @router.get("/rules", summary="慢病规则配置、上限、进餐顺序建议")
@@ -60,6 +61,7 @@ def medical_rules(current_user: User = Depends(get_current_user)) -> dict:
         "options": options,
         "tags": tags,
         "tag_labels": chronic_labels(tags),
+        "medical_notes": current_user.medical_notes or "",
         "limits": day_limits(current_user),
         "meal_order_advice": meal_order_advice(current_user),
         "disclaimer": MEDICAL_DISCLAIMER,
@@ -79,6 +81,8 @@ def set_chronic_tags(
         current_user.chronic_tags = normalize_chronic_tags(payload.tags)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if payload.medical_notes is not None:
+        current_user.medical_notes = payload.medical_notes.strip() or None
     session.add(current_user)
     session.commit()
     session.refresh(current_user)
@@ -87,9 +91,10 @@ def set_chronic_tags(
         "saved": True,
         "tags": tags,
         "tag_labels": chronic_labels(tags),
+        "medical_notes": current_user.medical_notes or "",
         "limits": day_limits(current_user),
         "meal_order_advice": meal_order_advice(current_user),
-        "message": "已保存慢病标签。" if tags else "已清空慢病标签。",
+        "message": "已保存病例。" if tags or current_user.medical_notes else "已清空病例。",
         "disclaimer": MEDICAL_DISCLAIMER,
     }
 
