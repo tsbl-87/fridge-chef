@@ -27,6 +27,7 @@
     <symbol id="icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c.7-3.8 3.7-6 7.5-6s6.8 2.2 7.5 6"/></symbol>
     <symbol id="icon-book" viewBox="0 0 24 24"><path d="M4 5c2.8-.8 5.4-.5 8 1 2.6-1.5 5.2-1.8 8-1v14c-2.8-.8-5.4-.5-8 1-2.6-1.5-5.2-1.8-8-1V5Z"/><path d="M12 6v14"/></symbol>
     <symbol id="icon-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M4 20h4L18 10l-4-4L4 16v4Z"/><path d="m13 7 4 4"/></symbol>
   </svg>
 
   <div class="app-shell">
@@ -49,6 +50,10 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-new"></use></svg>
           <span>新对话</span>
         </button>
+        <div id="conversationNav" class="sidebar-conversations" hidden>
+          <p class="sidebar-section-label">最近对话</p>
+          <div id="conversationList" class="conversation-list" role="list" aria-label="最近对话"></div>
+        </div>
         <a class="side-item" href="/ui/progress">
           <svg class="icon" aria-hidden="true"><use href="#icon-overview"></use></svg>
           <span>健康总览</span>

@@ -7,7 +7,7 @@ from app.main import app
 client = TestClient(app)
 
 
-def test_mode_switch_resets_chat_with_mode_guide_and_clears_history() -> None:
+def test_mode_switch_resets_chat_with_mode_guide_and_keeps_history_list() -> None:
     js = client.get("/static/chat.js").text
     for token in (
         "DIRECTION_GUIDES",
@@ -18,8 +18,9 @@ def test_mode_switch_resets_chat_with_mode_guide_and_clears_history() -> None:
         "showModeGuide",
         "已开启新的对话",
         "showEmptyNote(guide.title, guide.text)",
-        'method: "DELETE"',
         "conversationTitleFromText",
+        "activeConversationId = null",
+        "renderConversations",
         "模式对话",
     ):
         assert token in js, token

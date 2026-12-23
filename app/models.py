@@ -154,11 +154,25 @@ class CookHistory(SQLModel, table=True):
     cooked_at: datetime = Field(default_factory=utcnow)
 
 
+class Conversation(SQLModel, table=True):
+    """一条可回到的对话：名称来自首条用户提问，支持手动重命名。"""
+
+    __tablename__ = "conversation"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    title: str = Field(default="新对话", max_length=40)
+    title_is_auto: bool = Field(default=True)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
 class ChatMessage(SQLModel, table=True):
     __tablename__ = "chat_message"
 
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id", index=True)
+    conversation_id: int | None = Field(default=None, index=True)
     role: str  # user / assistant
     content: str
     created_at: datetime = Field(default_factory=utcnow)

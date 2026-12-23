@@ -1665,3 +1665,117 @@ body.is-authenticated .chat-home.is-chatting > #messages {
 body.is-authenticated .chat-home > :not(#messages) {
   flex: 0 0 auto;
 }
+
+/* Sidebar conversation history: titles auto-named from the first user message, click to open, pencil to rename. */
+.sidebar-conversations {
+  min-width: 0;
+  margin: 4px 0 6px;
+  padding: 6px 0 8px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.sidebar-section-label {
+  margin: 0 12px 6px;
+  color: #66776a;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.conversation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(26vh, 220px);
+  padding-right: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.conversation-row {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  border-radius: 10px;
+}
+
+.conversation-row:hover {
+  background: #e9f0eb;
+}
+
+.conversation-row.is-active {
+  background: #e3efe7;
+}
+
+.conversation-open {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 4px 7px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #2d3e32;
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.conversation-open:hover {
+  background: transparent;
+}
+
+.conversation-open[aria-current="true"] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.conversation-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation-rename {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #526459;
+  opacity: 0.55;
+}
+
+.conversation-rename:hover,
+.conversation-rename:focus-visible {
+  background: #dce9df;
+  color: var(--ink);
+  opacity: 1;
+}
+
+.conversation-rename .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.conversation-rename-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid var(--green);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.4;
+}

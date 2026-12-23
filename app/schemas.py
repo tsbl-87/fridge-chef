@@ -137,6 +137,7 @@ class ChatHistoryItem(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
+    conversation_id: int | None = Field(default=None, ge=1)
     history: list[ChatHistoryItem] | None = Field(default=None, max_length=20)
 
     @field_validator("message")
@@ -145,6 +146,18 @@ class ChatRequest(BaseModel):
         value = value.strip()
         if not value:
             raise ValueError("message 不能为空")
+        return value
+
+
+class ConversationRename(BaseModel):
+    title: str = Field(min_length=1, max_length=40)
+
+    @field_validator("title")
+    @classmethod
+    def strip_title(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("对话名称不能为空")
         return value
 
 

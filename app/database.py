@@ -17,7 +17,7 @@ from app.config import settings
 
 # 与 migrations/versions/ 下的 revision 对应。
 ALEMBIC_BASELINE_REVISION = "0001_baseline"
-ALEMBIC_HEAD_REVISION = "0010_memory_toggle"
+ALEMBIC_HEAD_REVISION = "0011_conversations"
 ALEMBIC_PRIOR_REVISIONS = {
     ALEMBIC_BASELINE_REVISION,
     "0002_audit_event",
@@ -28,6 +28,7 @@ ALEMBIC_PRIOR_REVISIONS = {
     "0007_hardening",
     "0008_user_memory",
     "0009_sensitive_consent",
+    "0010_memory_toggle",
 }
 
 
@@ -147,6 +148,9 @@ def init_db(target_engine: Engine | None = None) -> None:
         SQLModel.metadata.create_all(target)
         if target.dialect.name == "sqlite":
             _migrate_sqlite(target)
+            from app.services.conversations import backfill_legacy_conversations
+
+            backfill_legacy_conversations(target)
             _rebuild_sqlite_user_autoincrement(target)
         ensure_alembic_version(target, allow_prior_stamp=target.dialect.name == "sqlite")
 
@@ -321,6 +325,18 @@ def _migrate_sqlite(target_engine: Engine) -> None:
             conn.exec_driver_sql(
                 "ALTER TABLE food_nutrition ADD COLUMN source VARCHAR DEFAULT '本地估算（课程演示近似值，非权威成分表）'"
             )
+        chat_columns = {
+            row[1] for row in conn.exec_driver_sql("PRAGMA table_info(chat_message)").fetchall()
+        }
+        if "conversation_id" not in chat_columns:
+            conn.exec_driver_sql("ALTER TABLE chat_message ADD COLUMN conversation_id INTEGER")
+        conn.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_chat_message_conversation_id "
+            "ON chat_message (conversation_id)"
+        )
+        conn.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_conversation_user_id ON conversation (user_id)"
+        )
 
 
 def _rebuild_sqlite_user_autoincrement(target_engine: Engine) -> None:

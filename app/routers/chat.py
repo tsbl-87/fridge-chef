@@ -6,15 +6,16 @@ import json
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, desc
 from sqlmodel import Session, col, select
 
 from app.database import get_session
 from app.deps import get_current_user
-from app.models import ChatMessage, User
-from app.schemas import ChatRequest
+from app.models import ChatMessage, Conversation, User
+from app.schemas import ChatRequest, ConversationRename
+from app.services import conversations as conversation_service
 from app.services import user_memory
 from app.services.agent import run_agent
 from app.services.ai_usage import enforce_ai_quota, release_ai_reservation_async
@@ -69,15 +70,76 @@ async def get_home_suggestions(
     return await build_home_suggestions_ai(session, current_user)
 
 
+def _conversation_out(conversation: Conversation) -> dict[str, Any]:
+    return {
+        "id": conversation.id,
+        "title": conversation.title,
+        "title_is_auto": conversation.title_is_auto,
+        "created_at": conversation.created_at,
+        "updated_at": conversation.updated_at,
+    }
+
+
+@router.get("/conversations", summary="我的对话列表（按最近更新排序）")
+def list_my_conversations(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> list[dict[str, Any]]:
+    rows = conversation_service.list_conversations(session, current_user.id or 0)
+    return [_conversation_out(row) for row in rows]
+
+
+@router.post("/conversations", status_code=201, summary="新建一个空对话")
+def create_my_conversation(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    conversation = conversation_service.create_conversation(session, current_user.id or 0)
+    return _conversation_out(conversation)
+
+
+@router.patch("/conversations/{conversation_id}", summary="重命名我的对话")
+def rename_my_conversation(
+    conversation_id: int,
+    payload: ConversationRename,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    conversation = conversation_service.owned_conversation(
+        session, current_user.id or 0, conversation_id
+    )
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="对话不存在")
+    conversation.title = payload.title
+    conversation.title_is_auto = False
+    session.add(conversation)
+    session.commit()
+    session.refresh(conversation)
+    return _conversation_out(conversation)
+
+
 @router.get("/history", response_model=list[ChatMessage], summary="我的聊天记录")
 def get_chat_history(
     limit: int = Query(default=50, ge=1, le=200),
+    conversation_id: int | None = Query(default=None, ge=1),
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> list[ChatMessage]:
+    user_id = current_user.id or 0
+    if conversation_id is None:
+        conversation = conversation_service.latest_conversation(session, user_id)
+    else:
+        conversation = conversation_service.owned_conversation(session, user_id, conversation_id)
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="对话不存在")
+    if conversation is None or conversation.id is None:
+        return []
     rows = session.exec(
         select(ChatMessage)
-        .where(ChatMessage.user_id == current_user.id)
+        .where(
+            ChatMessage.user_id == user_id,
+            ChatMessage.conversation_id == conversation.id,
+        )
         .order_by(desc(col(ChatMessage.id)))
         .limit(limit)
     ).all()
@@ -86,10 +148,25 @@ def get_chat_history(
 
 @router.delete("/history", summary="清空我的聊天记录")
 def clear_chat_history(
+    conversation_id: int | None = Query(default=None, ge=1),
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict[str, bool]:
-    session.exec(delete(ChatMessage).where(col(ChatMessage.user_id) == current_user.id))
+    user_id = current_user.id or 0
+    if conversation_id is None:
+        session.exec(delete(ChatMessage).where(col(ChatMessage.user_id) == user_id))
+        session.exec(delete(Conversation).where(col(Conversation.user_id) == user_id))
+    else:
+        conversation = conversation_service.owned_conversation(session, user_id, conversation_id)
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="对话不存在")
+        session.exec(
+            delete(ChatMessage).where(
+                col(ChatMessage.user_id) == user_id,
+                col(ChatMessage.conversation_id) == conversation_id,
+            )
+        )
+        session.delete(conversation)
     session.commit()
     return {"ok": True}
 
@@ -101,9 +178,24 @@ async def chat(
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
     user_id = current_user.id or 0
+    user_snapshot = current_user.model_copy(deep=True)
+    # Resolve conversation before enforcing quota so a bad conversation_id doesn't consume budget.
+    conversation: Conversation | None
+    if payload.conversation_id is not None:
+        conversation = conversation_service.owned_conversation(
+            session, user_id, payload.conversation_id
+        )
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="对话不存在")
+    else:
+        # Backward-compatible single-thread behavior: continue the user's latest conversation.
+        conversation = conversation_service.latest_conversation(session, user_id)
+
     quota = await enforce_ai_quota(session.get_bind(), user_id)
     reservation_id = quota.get("reservation_id") if isinstance(quota, dict) else None
-    user_snapshot = current_user.model_copy(deep=True)
+    if conversation is None:
+        conversation = conversation_service.create_conversation(session, user_id)
+    conversation_id = int(conversation.id or 0)
     message = payload.message
 
     if payload.history is not None:
@@ -111,13 +203,16 @@ async def chat(
     else:
         rows = session.exec(
             select(ChatMessage)
-            .where(ChatMessage.user_id == user_id)
+            .where(
+                ChatMessage.user_id == user_id,
+                ChatMessage.conversation_id == conversation_id,
+            )
             .order_by(desc(col(ChatMessage.id)))
             .limit(10)
         ).all()
         history = [{"role": m.role, "content": m.content} for m in reversed(rows)]
 
-    if getattr(current_user, "memory_enabled", True):
+    if getattr(user_snapshot, "memory_enabled", True):
         memory_items = user_memory.list_user_memory(session, user_id)[: user_memory.MAX_MEMORY_ITEMS]
         memory_block = user_memory.memory_prompt_block(memory_items)
     else:
@@ -132,7 +227,17 @@ async def chat(
         tools_used: list[str] = []
         try:
             with Session(bind) as db:
-                db.add(ChatMessage(user_id=user_id, role="user", content=message))
+                conv = db.get(Conversation, conversation_id)
+                if conv is not None:
+                    conversation_service.maybe_set_auto_title(db, conv, message)
+                    conversation_service.touch_conversation(conv)
+                    db.add(conv)
+                db.add(ChatMessage(
+                    user_id=user_id,
+                    conversation_id=conversation_id,
+                    role="user",
+                    content=message,
+                ))
                 db.commit()
 
                 async for event in run_agent(
@@ -174,18 +279,28 @@ async def chat(
                         assistant_message_id = None
                         if final_content:
                             assistant_message = ChatMessage(
-                                user_id=user_id, role="assistant", content=final_content
+                                user_id=user_id,
+                                conversation_id=conversation_id,
+                                role="assistant",
+                                content=final_content,
                             )
                             db.add(assistant_message)
+                            conv = db.get(Conversation, conversation_id)
+                            if conv is not None:
+                                conversation_service.touch_conversation(conv)
+                                db.add(conv)
                             db.commit()
                             db.refresh(assistant_message)
                             assistant_message_id = assistant_message.id
+                        conv = db.get(Conversation, conversation_id)
                         yield _sse({
                             "type": "final",
                             "content": final_content,
                             "tools_used": tools_used,
                             "engine": engine,
                             "message_id": assistant_message_id,
+                            "conversation_id": conversation_id,
+                            "conversation_title": conv.title if conv is not None else "新对话",
                         })
                         yield "data: [DONE]\n\n"
                         return
@@ -198,8 +313,15 @@ async def chat(
                 try:
                     with Session(bind) as db:
                         db.add(ChatMessage(
-                            user_id=user_id, role="assistant", content="".join(assistant_parts)
+                            user_id=user_id,
+                            conversation_id=conversation_id,
+                            role="assistant",
+                            content="".join(assistant_parts),
                         ))
+                        conv = db.get(Conversation, conversation_id)
+                        if conv is not None:
+                            conversation_service.touch_conversation(conv)
+                            db.add(conv)
                         db.commit()
                 except Exception:  # noqa: BLE001
                     pass

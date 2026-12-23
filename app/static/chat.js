@@ -41,6 +41,8 @@
   const sidebarCloseBtn = $("sidebarCloseBtn");
   const sidebarBackdrop = $("sidebarBackdrop");
   const appSidebar = $("appSidebar");
+  const conversationNav = $("conversationNav");
+  const conversationList = $("conversationList");
   const directionTabs = Array.from(document.querySelectorAll("[data-direction]"));
   const modeStatus = $("modeStatus");
   const DIRECTION_LABELS = { fitness: "健身", healthy: "普通", medical: "医疗健康" };
@@ -79,6 +81,9 @@
   let speakingBubble = null;
   let currentDirection = "healthy";
   let directionSwitching = false;
+  let conversations = [];
+  let activeConversationId = null;
+  let editingConversationId = null;
   let suggestionState = "loading";
   let suggestionSets = { chat: [], plan: [] };
   let suggestionRequestId = 0;
@@ -393,6 +398,10 @@
     stopSpeaking();
     resetHomeSuggestions();
     setVoiceStatus("");
+    conversations = [];
+    activeConversationId = null;
+    editingConversationId = null;
+    renderConversations();
     chatPanel.hidden = true;
     userBox.hidden = true;
     authPanel.hidden = false;
@@ -1000,6 +1009,208 @@
     return compact.length > 18 ? compact.slice(0, 18) + "…" : compact;
   }
 
+  function findConversation(id) {
+    return conversations.find((item) => Number(item.id) === Number(id)) || null;
+  }
+
+  function renderConversations() {
+    if (!conversationList || !conversationNav) return;
+    conversationNav.hidden = conversations.length === 0;
+    conversationList.replaceChildren();
+    for (const conversation of conversations) {
+      const isActive = Number(conversation.id) === Number(activeConversationId);
+      const row = document.createElement("div");
+      row.className = "conversation-row" + (isActive ? " is-active" : "");
+      row.dataset.conversationId = String(conversation.id);
+      row.setAttribute("role", "listitem");
+      if (Number(conversation.id) === Number(editingConversationId)) {
+        const input = document.createElement("input");
+        input.type = "text";
+        input.className = "conversation-rename-input";
+        input.maxLength = 40;
+        input.value = conversation.title || "";
+        input.setAttribute("aria-label", "重命名对话");
+        let cancelled = false;
+        input.addEventListener("click", (event) => event.stopPropagation());
+        input.addEventListener("keydown", (event) => {
+          if (event.isComposing) return;
+          if (event.key === "Enter") {
+            event.preventDefault();
+            input.blur();
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            cancelled = true;
+            editingConversationId = null;
+            renderConversations();
+            const button = conversationList.querySelector(
+              '[data-conversation-id="' + String(conversation.id) + '"] .conversation-rename',
+            );
+            if (button) button.focus();
+          }
+        });
+        input.addEventListener("blur", () => {
+          if (cancelled) return;
+          void finishRenameConversation(conversation.id, input.value);
+        });
+        row.appendChild(input);
+      } else {
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "conversation-open";
+        open.title = conversation.title || "新对话";
+        open.setAttribute("aria-label", "打开对话：" + (conversation.title || "新对话"));
+        if (isActive) open.setAttribute("aria-current", "true");
+        const title = document.createElement("span");
+        title.className = "conversation-title";
+        title.textContent = conversation.title || "新对话";
+        open.appendChild(title);
+        open.addEventListener("click", () => void selectConversation(conversation.id));
+        row.appendChild(open);
+
+        const rename = document.createElement("button");
+        rename.type = "button";
+        rename.className = "conversation-rename";
+        rename.title = "重命名";
+        rename.setAttribute("aria-label", "重命名对话：" + (conversation.title || "新对话"));
+        rename.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#icon-edit"></use></svg>';
+        rename.addEventListener("click", (event) => {
+          event.stopPropagation();
+          beginRenameConversation(conversation.id);
+        });
+        row.appendChild(rename);
+      }
+      conversationList.appendChild(row);
+    }
+  }
+
+  function beginRenameConversation(id) {
+    if (busy || editingConversationId !== null || !findConversation(id)) return;
+    editingConversationId = Number(id);
+    renderConversations();
+    const input = conversationList && conversationList.querySelector(".conversation-rename-input");
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  }
+
+  async function finishRenameConversation(id, value) {
+    const conversation = findConversation(id);
+    editingConversationId = null;
+    if (!conversation) {
+      renderConversations();
+      return;
+    }
+    const previousTitle = conversation.title;
+    const nextTitle = String(value || "").trim().slice(0, 40);
+    if (!nextTitle || nextTitle === previousTitle) {
+      renderConversations();
+      return;
+    }
+    try {
+      const response = await fetch("/api/chat/conversations/" + encodeURIComponent(String(id)), {
+        method: "PATCH",
+        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify({ title: nextTitle }),
+      });
+      if (response.status === 401) {
+        showAuth();
+        chatStatus.textContent = "登录已过期，请重新登录。";
+        return;
+      }
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(errorText(data));
+      const index = conversations.findIndex((item) => Number(item.id) === Number(id));
+      if (index >= 0) conversations[index] = { ...conversations[index], ...data };
+      chatStatus.textContent = "对话已重命名。";
+    } catch (error) {
+      const holder = findConversation(id);
+      if (holder) holder.title = previousTitle;
+      chatStatus.textContent = (error && error.message) || "重命名失败，请稍后再试。";
+    } finally {
+      renderConversations();
+      syncConversationChrome();
+    }
+  }
+
+  async function loadConversations({ selectLatest = false } = {}) {
+    try {
+      const response = await fetch("/api/chat/conversations", {
+        headers: authHeaders(),
+        cache: "no-store",
+      });
+      if (response.status === 401) {
+        showAuth();
+        chatStatus.textContent = "登录已过期，请重新登录。";
+        return [];
+      }
+      if (!response.ok) return conversations;
+      const rows = await response.json();
+      conversations = Array.isArray(rows) ? rows : [];
+    } catch (_error) {
+      return conversations;
+    }
+    if (selectLatest && !activeConversationId && conversations.length > 0) {
+      activeConversationId = Number(conversations[0].id);
+    }
+    if (activeConversationId && !findConversation(activeConversationId)) activeConversationId = null;
+    renderConversations();
+    syncConversationChrome();
+    return conversations;
+  }
+
+  async function selectConversation(id) {
+    if (busy || editingConversationId !== null) return;
+    const conversation = findConversation(id);
+    if (!conversation) return;
+    if (Number(activeConversationId) === Number(id)) {
+      if (document.body.classList.contains("sidebar-open")) setSidebarOpen(false);
+      return;
+    }
+    stopSpeaking();
+    activeConversationId = Number(id);
+    clearMessages();
+    renderConversations();
+    syncConversationChrome();
+    await loadHistory(activeConversationId);
+    if (document.body.classList.contains("sidebar-open")) setSidebarOpen(false);
+    messageInput.focus();
+  }
+
+  async function ensureConversationForMessage() {
+    if (activeConversationId) return activeConversationId;
+    const response = await fetch("/api/chat/conversations", {
+      method: "POST",
+      headers: authHeaders(),
+    });
+    if (response.status === 401) {
+      showAuth();
+      throw new Error("登录已过期，请重新登录。");
+    }
+    const data = await readJson(response);
+    if (!response.ok) throw new Error(errorText(data));
+    activeConversationId = Number(data.id);
+    conversations = [data, ...conversations.filter((item) => Number(item.id) !== Number(data.id))];
+    editingConversationId = null;
+    renderConversations();
+    syncConversationChrome();
+    return activeConversationId;
+  }
+
+  function applyConversationMeta(id, title) {
+    if (!id) return;
+    activeConversationId = Number(id);
+    let conversation = findConversation(id);
+    if (!conversation) {
+      conversation = { id: Number(id), title: title || "新对话", title_is_auto: true };
+      conversations.unshift(conversation);
+    } else if (title) {
+      conversation.title = title;
+    }
+    renderConversations();
+    syncConversationChrome();
+  }
+
   function syncConversationChrome() {
     const hasMessages = Boolean(messagesBox.querySelector(".message-row"));
     chatPanel.classList.toggle("is-chatting", hasMessages);
@@ -1008,7 +1219,11 @@
     if (!conversationTitle) return;
     const firstUser = messagesBox.querySelector(".message-row.is-user .message-bubble p");
     const raw = (firstUser && firstUser.textContent ? firstUser.textContent : "").trim();
-    const title = conversationTitleFromText(raw);
+    const activeConversation = findConversation(activeConversationId);
+    const activeTitle = activeConversation && activeConversation.title && activeConversation.title !== "新对话"
+      ? activeConversation.title
+      : "";
+    const title = activeTitle || conversationTitleFromText(raw);
     conversationTitle.textContent = hasMessages
       ? (title || (DIRECTION_LABELS[currentDirection] || "普通") + "模式对话")
       : "新的对话";
@@ -1251,13 +1466,23 @@
     scrollMessages();
   }
 
-  async function loadHistory() {
-    const response = await fetch("/api/chat/history?limit=50", {
+  async function loadHistory(conversationId = activeConversationId) {
+    if (!conversationId) return;
+    const response = await fetch(
+      "/api/chat/history?limit=50&conversation_id=" + encodeURIComponent(String(conversationId)),
+      {
       headers: authHeaders(),
-    });
+      },
+    );
     if (response.status === 401) {
       showAuth();
       authError.textContent = "登录已过期，请重新登录。";
+      return;
+    }
+    if (response.status === 404) {
+      activeConversationId = null;
+      renderConversations();
+      syncConversationChrome();
       return;
     }
     if (!response.ok) return;
@@ -1325,13 +1550,18 @@
     setVoiceStatus("");
     updateVoiceUi();
     clearMessages();
+    conversations = [];
+    activeConversationId = null;
+    editingConversationId = null;
+    renderConversations();
     // Initial home has no transcript/empty-note block; the hero, mode tabs and suggestion
     // chips are the start state. Mode guides/new-chat notes are shown later explicitly.
     messagesBox.hidden = true;
     void loadHomeSuggestions();
     void loadDirection();
     void loadMemoryToggle();
-    await loadHistory();
+    await loadConversations({ selectLatest: true });
+    if (activeConversationId) await loadHistory(activeConversationId);
     if (!messageInput.value.trim()) applyPromptFromUrl();
     messageInput.focus();
   }
@@ -1437,6 +1667,9 @@
         contentParagraph.textContent = plainAssistantText(finalText);
       }
       if (data.message_id) attachFeedbackControls(bubble, data.message_id);
+      if (data.conversation_id) {
+        applyConversationMeta(data.conversation_id, data.conversation_title);
+      }
     }
     scrollMessages();
     return finalText;
@@ -1450,16 +1683,27 @@
       return;
     }
     stopSpeaking();
+    setBusy(true);
+    if (!activeConversationId) {
+      try {
+        await ensureConversationForMessage();
+      } catch (error) {
+        setBusy(false);
+        chatStatus.textContent = (error && error.message) || "新对话创建失败，请稍后重试。";
+        messageInput.focus();
+        return;
+      }
+    }
+    const conversationId = activeConversationId;
     addMessage("user", message);
     messageInput.value = "";
     setVoiceStatus("");
     const bubble = addMessage("assistant", "");
-    setBusy(true);
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { ...authHeaders(), "Content-Type": "application/json" },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, conversation_id: conversationId }),
       });
       if (response.status === 401) {
         showAuth();
@@ -1485,6 +1729,7 @@
       setBusy(false);
       messageInput.focus();
       void loadDirection();
+      await loadConversations();
     }
   }
 
@@ -1645,16 +1890,13 @@
 
   async function resetConversationForDirection(direction) {
     stopSpeaking();
-    try {
-      const response = await fetch("/api/chat/history", {
-        method: "DELETE",
-        headers: authHeaders(),
-      });
-      if (!response.ok) return false;
-    } catch (_error) {
-      return false;
-    }
+    // Multi-conversation: switching direction starts a fresh draft but keeps old conversations
+    // in the sidebar. The new conversation is persisted on the first sent message.
+    activeConversationId = null;
+    editingConversationId = null;
     clearMessages();
+    renderConversations();
+    syncConversationChrome();
     showModeGuide(direction);
     return true;
   }
@@ -1782,20 +2024,15 @@
 
   async function startNewChat() {
     if (busy) return;
-    if (!window.confirm("清空聊天记录并开始新对话？")) return;
     stopSpeaking();
-    try {
-      const response = await fetch("/api/chat/history", {
-        method: "DELETE",
-        headers: authHeaders(),
-      });
-      if (!response.ok) throw new Error("清空失败");
-      clearMessages();
-      showEmptyNote("新的一页", "想问点什么？");
-      messageInput.focus();
-    } catch (_error) {
-      chatStatus.textContent = "清空聊天记录失败，请稍后重试。";
-    }
+    activeConversationId = null;
+    editingConversationId = null;
+    clearMessages();
+    renderConversations();
+    syncConversationChrome();
+    showEmptyNote("新的一页", "想问点什么？");
+    if (document.body.classList.contains("sidebar-open")) setSidebarOpen(false);
+    messageInput.focus();
   }
 
   newChatBtn.addEventListener("click", startNewChat);
