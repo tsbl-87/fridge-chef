@@ -1003,6 +1003,7 @@
   function syncConversationChrome() {
     const hasMessages = Boolean(messagesBox.querySelector(".message-row"));
     chatPanel.classList.toggle("is-chatting", hasMessages);
+    if (!hasMessages) messagesBox.hidden = true;
     if (conversationHead) conversationHead.hidden = !hasMessages;
     if (!conversationTitle) return;
     const firstUser = messagesBox.querySelector(".message-row.is-user .message-bubble p");
@@ -1324,7 +1325,9 @@
     setVoiceStatus("");
     updateVoiceUi();
     clearMessages();
-    showEmptyNote("还没开始聊", "先问一句「今天吃什么」吧。");
+    // Initial home has no transcript/empty-note block; the hero, mode tabs and suggestion
+    // chips are the start state. Mode guides/new-chat notes are shown later explicitly.
+    messagesBox.hidden = true;
     void loadHomeSuggestions();
     void loadDirection();
     void loadMemoryToggle();
