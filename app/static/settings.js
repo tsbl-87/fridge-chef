@@ -55,6 +55,178 @@
   const sensitiveConsentToggle = $("sensitiveConsentToggle");
   const saveSensitiveConsent = $("saveSensitiveConsent");
   const sensitiveConsentStatus = $("sensitiveConsentStatus");
+  const settingsTabs = Array.from(document.querySelectorAll('.settings-category[role="tab"]'));
+  const appearanceRadios = Array.from(document.querySelectorAll('input[name="settingsFontScale"]'));
+  const reduceMotionToggle = $("reduceMotionToggle");
+  const appearanceStatus = $("appearanceStatus");
+  const settingsUsername = $("settingsUsername");
+  const settingsAvatar = $("settingsAvatar");
+  const settingsProfileMode = $("settingsProfileMode");
+  const settingsProfileSummary = $("settingsProfileSummary");
+  const profileNameForm = $("profileNameForm");
+  const settingsUsernameInput = $("settingsUsernameInput");
+  const saveUsernameBtn = $("saveUsernameBtn");
+  const profileAccountStatus = $("profileAccountStatus");
+  const SETTINGS_CATEGORIES = ["general", "profile", "appearance", "privacy"];
+  let loadedUsername = "";
+
+  function categoryFromHash() {
+    const hash = window.location.hash.replace(/^#/, "");
+    return SETTINGS_CATEGORIES.includes(hash) ? hash : "general";
+  }
+
+  function activateSettingsCategory(category, { focus = false, updateHash = true } = {}) {
+    const active = SETTINGS_CATEGORIES.includes(category) ? category : "general";
+    for (const tab of settingsTabs) {
+      const isActive = tab.dataset.settingsCategory === active;
+      tab.classList.toggle("is-active", isActive);
+      tab.setAttribute("aria-selected", String(isActive));
+      tab.tabIndex = isActive ? 0 : -1;
+      const panel = $(tab.getAttribute("aria-controls"));
+      if (panel) panel.hidden = !isActive;
+      if (isActive && focus) tab.focus();
+    }
+    if (updateHash) {
+      const suffix = active === "general" ? "" : "#" + active;
+      window.history.replaceState(null, "", window.location.pathname + window.location.search + suffix);
+    }
+  }
+
+  settingsTabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => activateSettingsCategory(tab.dataset.settingsCategory));
+    tab.addEventListener("keydown", (event) => {
+      let next = null;
+      if (event.key === "ArrowDown" || event.key === "ArrowRight") next = (index + 1) % settingsTabs.length;
+      if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = (index - 1 + settingsTabs.length) % settingsTabs.length;
+      if (event.key === "Home") next = 0;
+      if (event.key === "End") next = settingsTabs.length - 1;
+      if (next === null) return;
+      event.preventDefault();
+      activateSettingsCategory(settingsTabs[next].dataset.settingsCategory, { focus: true });
+    });
+  });
+  window.addEventListener("hashchange", () => activateSettingsCategory(categoryFromHash(), { updateHash: false }));
+  activateSettingsCategory(categoryFromHash(), { updateHash: false });
+
+  function setAppearanceStatus(message) {
+    if (appearanceStatus) appearanceStatus.textContent = message;
+  }
+
+  function syncAppearanceControls() {
+    const state = window.FridgeChefAppearance
+      ? window.FridgeChefAppearance.readState()
+      : { fontScale: "standard", reduceMotion: false };
+    appearanceRadios.forEach((radio) => { radio.checked = radio.value === state.fontScale; });
+    if (reduceMotionToggle) reduceMotionToggle.checked = Boolean(state.reduceMotion);
+  }
+
+  function updateFontScale() {
+    const selected = appearanceRadios.find((radio) => radio.checked);
+    if (window.FridgeChefAppearance) {
+      window.FridgeChefAppearance.setFontScale(selected ? selected.value : "standard");
+    }
+    setAppearanceStatus("界面字号已更新，这台设备上的其他页面也会同步生效。");
+  }
+
+  function updateReduceMotion() {
+    if (!reduceMotionToggle) return;
+    if (window.FridgeChefAppearance) {
+      window.FridgeChefAppearance.setReduceMotion(Boolean(reduceMotionToggle.checked));
+    }
+    setAppearanceStatus(
+      reduceMotionToggle.checked ? "已减少动效。" : "已恢复页面动画与过渡。",
+    );
+  }
+
+  appearanceRadios.forEach((radio) => radio.addEventListener("change", updateFontScale));
+  if (reduceMotionToggle) reduceMotionToggle.addEventListener("change", updateReduceMotion);
+
+  function setProfileAccountStatus(message, isError) {
+    if (!profileAccountStatus) return;
+    profileAccountStatus.textContent = message;
+    profileAccountStatus.style.color = isError ? "#8f2c22" : "";
+  }
+
+  function profileSummaryText(data) {
+    const profile = data && data.profile;
+    if (!profile) return "尚未填写，去健身档案完善后会显示摘要";
+    const parts = [];
+    const height = Number(profile.height_cm);
+    const weight = Number(profile.weight_kg);
+    const kcal = Number(data.targets && data.targets.calorie_target_kcal);
+    if (Number.isFinite(height)) parts.push("身高 " + height + " cm");
+    if (Number.isFinite(weight)) parts.push("体重 " + weight + " kg");
+    if (Number.isFinite(kcal) && kcal > 0) parts.push("每日目标 " + Math.round(kcal) + " kcal");
+    return parts.length ? parts.join(" · ") : "已填写";
+  }
+
+  async function loadProfileHome() {
+    try {
+      const response = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!response.ok) throw new Error("account unavailable");
+      const data = await response.json();
+      loadedUsername = data.username || "";
+      if (settingsUsername) settingsUsername.textContent = loadedUsername || "未命名";
+      if (settingsAvatar) settingsAvatar.textContent = (loadedUsername.trim().slice(0, 1) || "FC").toUpperCase();
+      if (settingsUsernameInput) {
+        settingsUsernameInput.value = loadedUsername;
+        settingsUsernameInput.disabled = false;
+      }
+      if (saveUsernameBtn) saveUsernameBtn.disabled = !loadedUsername;
+    } catch (_error) {
+      if (settingsUsername) settingsUsername.textContent = "未登录";
+      if (settingsUsernameInput) settingsUsernameInput.disabled = true;
+      if (saveUsernameBtn) saveUsernameBtn.disabled = true;
+      setProfileAccountStatus("登录后可以查看账号并修改用户名。", true);
+    }
+    try {
+      const response = await fetch("/api/profile", { cache: "no-store" });
+      if (!response.ok) throw new Error("profile unavailable");
+      const data = await response.json();
+      if (settingsProfileMode) settingsProfileMode.textContent = modeFromProfile(data).label;
+      if (settingsProfileSummary) settingsProfileSummary.textContent = profileSummaryText(data);
+    } catch (_error) {
+      if (settingsProfileMode) settingsProfileMode.textContent = "暂时读不到";
+      if (settingsProfileSummary) settingsProfileSummary.textContent = "暂时读不到，去健身档案里看看。";
+    }
+  }
+
+  async function saveProfileName(event) {
+    if (event) event.preventDefault();
+    if (!settingsUsernameInput || !saveUsernameBtn) return;
+    const next = settingsUsernameInput.value.trim();
+    if (next.length < 1 || next.length > 20) {
+      setProfileAccountStatus("用户名需要 1–20 个字。", true);
+      settingsUsernameInput.focus();
+      return;
+    }
+    if (next === loadedUsername) {
+      setProfileAccountStatus("用户名没有变化。", false);
+      return;
+    }
+    saveUsernameBtn.disabled = true;
+    setProfileAccountStatus("正在保存用户名…", false);
+    try {
+      const response = await fetch("/api/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: next }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(errorDetail(data, response.status === 401 ? "登录已过期，请重新登录。" : "用户名没有保存成功。"));
+      }
+      loadedUsername = (data && data.username) || next;
+      if (settingsUsername) settingsUsername.textContent = loadedUsername;
+      settingsUsernameInput.value = loadedUsername;
+      if (settingsAvatar) settingsAvatar.textContent = (loadedUsername.trim().slice(0, 1) || "FC").toUpperCase();
+      setProfileAccountStatus("用户名已更新。下次登录请使用新用户名。", false);
+    } catch (error) {
+      setProfileAccountStatus(error.message || "用户名没有保存成功。", true);
+    } finally {
+      saveUsernameBtn.disabled = false;
+    }
+  }
 
   function currentLanguage() {
     const saved = localStorage.getItem(LANGUAGE_KEY) || "zh-CN";
@@ -448,6 +620,7 @@
     ttsVolumeValue.textContent = ttsVolume.value + "%";
   });
   ttsVolume.addEventListener("change", onVoiceChange);
+  if (profileNameForm) profileNameForm.addEventListener("submit", saveProfileName);
   exportDataBtn.addEventListener("click", exportMyData);
   deleteAccountBtn.addEventListener("click", deleteMyAccount);
   if (memoryEnabledToggle) memoryEnabledToggle.addEventListener("change", updateMemoryEnabled);
@@ -457,15 +630,23 @@
 
   window.addEventListener("storage", (event) => {
     if (event.key === SPEAK_KEY || event.key === VOLUME_KEY) syncVoiceControls();
+    if (event.key === "fridgechef_font_scale" || event.key === "fridgechef_reduce_motion") {
+      syncAppearanceControls();
+    }
   });
-  window.addEventListener("pageshow", syncVoiceControls);
+  window.addEventListener("pageshow", () => {
+    syncVoiceControls();
+    syncAppearanceControls();
+  });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) syncVoiceControls();
   });
 
   syncLanguageControls();
   syncVoiceControls();
+  syncAppearanceControls();
   loadCurrentMode();
+  loadProfileHome();
   loadSensitiveConsent();
   loadMemory();
 })();

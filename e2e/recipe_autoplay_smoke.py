@@ -122,7 +122,7 @@ def main():
         settings.goto(BASE + "/ui/settings", wait_until="networkidle")
         toggle = settings.locator("#autoSpeakToggle")
         assert not toggle.is_checked()
-        settings.locator("label.switch-row").click()
+        settings.locator("label.switch-row:has(#autoSpeakToggle)").click()
         assert toggle.is_checked()
         wait_for_function(page, "window.__spoken.length >= 3", timeout=5000)
         wait_for_function(page, "document.getElementById('ttsStatus').textContent === '做完了'", timeout=3000)

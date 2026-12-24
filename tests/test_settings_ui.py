@@ -90,6 +90,75 @@ def test_settings_script_persists_preferences() -> None:
         assert token in js
 
 
+def test_settings_center_has_general_profile_and_appearance_categories() -> None:
+    page = client.get("/ui/settings").text
+    for token in (
+        'role="tablist"',
+        'id="settingsTab-general"',
+        'id="settingsTab-profile"',
+        'id="settingsTab-appearance"',
+        'id="settingsTab-privacy"',
+        "通用",
+        "个人主页",
+        "外观",
+        "隐私与数据",
+        'id="settingsPanel-general"',
+        'id="settingsPanel-profile"',
+        'id="settingsPanel-appearance"',
+        'id="settingsPanel-privacy"',
+        'id="settingsUsername"',
+        'id="settingsUsernameInput"',
+        'id="profileNameForm"',
+        'id="saveUsernameBtn"',
+        'id="settingsProfileSummary"',
+        'id="fontScaleStandard"',
+        'id="fontScaleLarge"',
+        'id="reduceMotionToggle"',
+        'id="appearanceStatus"',
+        "/static/app-nav.css",
+        "/static/app-nav.js",
+        "/static/appearance.css",
+        "/static/appearance.js",
+    ):
+        assert token in page
+    assert "套餐与积分" not in page
+    assert "快捷键" not in page
+
+    js = client.get("/static/settings.js").text
+    for token in (
+        "activateSettingsCategory",
+        "FridgeChefAppearance",
+        "syncAppearanceControls",
+        "saveProfileName",
+        "/api/auth/me",
+        "settingsFontScale",
+        "reduceMotionToggle",
+    ):
+        assert token in js
+    appearance_js = client.get("/static/appearance.js").text
+    for token in (
+        "fridgechef_font_scale",
+        "fridgechef_reduce_motion",
+        "root.dataset.fontScale",
+        "root.dataset.reduceMotion",
+    ):
+        assert token in appearance_js
+    appearance_css = client.get("/static/appearance.css").text
+    for token in ('html[data-font-scale="large"]', 'html[data-reduce-motion="1"]'):
+        assert token in appearance_css
+
+
+def test_appearance_preferences_are_loaded_on_every_page() -> None:
+    for url in (
+        "/ui", "/ui/settings", "/ui/profile", "/ui/progress", "/ui/recipe/1",
+        "/ui/favorites", "/ui/my-recipes", "/ui/recipes/new", "/ui/report",
+        "/ui/shopping", "/ui/health-rules", "/ui/tools",
+    ):
+        html = client.get(url).text
+        assert "/static/appearance.js" in html, url
+        assert "/static/appearance.css" in html, url
+
+
 def test_locale_catalog_has_complete_major_languages() -> None:
     locales = Path(__file__).resolve().parents[1] / "app" / "static" / "locales"
     files = sorted(locales.glob("*.json"))

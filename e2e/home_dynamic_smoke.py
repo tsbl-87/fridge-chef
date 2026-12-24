@@ -136,7 +136,7 @@ def main():
           } catch (_error) { return false; }
         }""")
 
-        page.locator("label.switch-row").click()
+        page.locator("label.switch-row:has(#autoSpeakToggle)").click()
         assert not toggle.is_checked()
         assert page.evaluate("localStorage.getItem('fridgechef_auto_speak')") == "0"
         if spy_ok:
@@ -152,7 +152,7 @@ def main():
         recipe_page.goto(BASE + "/ui/recipe/1", wait_until="networkidle")
         recipe_page.wait_for_selector("#recipeContent:not([hidden])")
         assert recipe_page.locator("#startBtn").is_disabled()
-        page.locator("label.switch-row").click()
+        page.locator("label.switch-row:has(#autoSpeakToggle)").click()
         assert page.locator("#autoSpeakToggle").is_checked()
         wait_for_function(recipe_page,
             "!document.getElementById('ttsStatus').textContent.includes('关闭')", timeout=3000

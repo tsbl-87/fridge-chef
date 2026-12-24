@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>设置 · FridgeChef</title>
   <link rel="stylesheet" href="/static/shared.css">
+  <link rel="stylesheet" href="/static/app-nav.css">
   <link rel="stylesheet" href="/static/settings.css">
+  <link rel="stylesheet" href="/static/appearance.css">
+  <script src="/static/appearance.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#mainContent">跳到主要内容</a>
@@ -27,108 +30,243 @@
     <header class="settings-intro">
       <p class="section-kicker">设置</p>
       <h1>把习惯调成你的</h1>
-      <p class="settings-lede">语言和语言播报会保存在这台设备上，下次打开还会记得。</p>
+      <p class="settings-lede">语言、语音、个人主页与页面外观，都收在这里。通用设置和外观偏好保存在这台设备上，下次打开还会记得。</p>
     </header>
 
-    <div class="paper-card settings-card">
-      <section class="settings-section" aria-labelledby="languageHeading">
-        <div class="language-heading">
-          <div>
-            <h2 id="languageHeading">语言</h2>
-            <p id="languageHint" class="settings-hint">选择界面文字和语音播报使用的语言。</p>
+    <div class="settings-layout">
+      <nav class="settings-category-nav" aria-label="设置分类" role="tablist" aria-orientation="vertical">
+        <button id="settingsTab-general" class="settings-category is-active" type="button" role="tab"
+                aria-selected="true" aria-controls="settingsPanel-general" data-settings-category="general">
+          <svg class="settings-category-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7 4v10l-7 4-7-4V7z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>通用</span>
+        </button>
+        <button id="settingsTab-profile" class="settings-category" type="button" role="tab"
+                aria-selected="false" aria-controls="settingsPanel-profile" data-settings-category="profile" tabindex="-1">
+          <svg class="settings-category-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+          <span>个人主页</span>
+        </button>
+        <button id="settingsTab-appearance" class="settings-category" type="button" role="tab"
+                aria-selected="false" aria-controls="settingsPanel-appearance" data-settings-category="appearance" tabindex="-1">
+          <svg class="settings-category-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.4 0-1.1.9-2 2-2h2c1.7 0 3-1.3 3-3 0-4.1-3.7-8.5-8-8.5Z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="9" r="1"/></svg>
+          <span>外观</span>
+        </button>
+        <button id="settingsTab-privacy" class="settings-category" type="button" role="tab"
+                aria-selected="false" aria-controls="settingsPanel-privacy" data-settings-category="privacy" tabindex="-1">
+          <svg class="settings-category-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+          <span>隐私与数据</span>
+        </button>
+      </nav>
+
+      <div class="settings-content">
+        <section id="settingsPanel-general" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-general">
+          <div class="paper-card settings-card">
+            <section class="settings-section" aria-labelledby="languageHeading">
+              <div class="language-heading">
+                <div>
+                  <h2 id="languageHeading">语言</h2>
+                  <p id="languageHint" class="settings-hint">选择界面文字和语音播报使用的语言。</p>
+                </div>
+                <div class="language-picker" id="languagePicker">
+                  <button id="languageButton" class="language-button" type="button" role="combobox"
+                          aria-haspopup="listbox" aria-expanded="false" aria-controls="languageMenu"
+                          aria-labelledby="languageHeading languageCurrent">
+                    <span id="languageCurrent">简体中文</span>
+                    <span class="language-chevron" aria-hidden="true">⌄</span>
+                  </button>
+                  <div id="languageMenu" class="language-menu" hidden>
+                    <label for="languageSearch" class="sr-only">搜索语言</label>
+                    <input id="languageSearch" class="language-search" type="search"
+                           placeholder="搜索语言" autocomplete="off" spellcheck="false">
+                    <ul id="languageList" class="language-list" role="listbox"
+                        aria-labelledby="languageHeading"></ul>
+                    <p id="languageNoResults" class="language-empty" hidden>没有匹配的语言</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-section" aria-labelledby="ttsHeading">
+              <h2 id="ttsHeading">语音播报</h2>
+              <p class="settings-hint">控制小胜回复的自动朗读、菜谱步骤的默认播放和播报音量。设置保存在这台设备上，所有页面实时生效。</p>
+
+              <label class="switch-row">
+                <span>
+                  <span class="setting-label">自动朗读</span>
+                  <span class="setting-sub">默认开启。聊天回复自动朗读，进入菜谱页自动播放步骤；仍可手动暂停、下一步或重新朗读。</span>
+                </span>
+                <span class="switch">
+                  <input id="autoSpeakToggle" type="checkbox" checked>
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <div class="volume-row">
+                <label for="ttsVolume">播报音量</label>
+                <input id="ttsVolume" type="range" min="0" max="100" step="5" value="100">
+                <output id="ttsVolumeValue" for="ttsVolume">100%</output>
+              </div>
+            </section>
+
+            <section class="settings-section" aria-labelledby="modeHeading">
+              <h2 id="modeHeading">当前模式</h2>
+              <p id="currentMode" class="settings-mode">普通（默认）</p>
+              <p id="modeDetail" class="settings-hint">默认是普通模式。要切换健身或医疗健康，去聊天里说「选健身目标」或「医疗健康」。</p>
+              <a class="ghost-button settings-mode-link" href="/ui?prompt=我要选择健身目标">去聊天里切换模式</a>
+            </section>
+
+            <section class="settings-section" aria-labelledby="runtimeHeading">
+              <h2 id="runtimeHeading">运行模式</h2>
+              <p class="settings-mode">需要联网</p>
+              <p class="settings-hint">页面可以离线打开，但需要连接网络后才能使用。断网时所有功能会暂时不可用，恢复网络后自动恢复。</p>
+            </section>
+
+            <p id="settingsStatus" class="settings-status" role="status" aria-live="polite"></p>
           </div>
-          <div class="language-picker" id="languagePicker">
-            <button id="languageButton" class="language-button" type="button" role="combobox"
-                    aria-haspopup="listbox" aria-expanded="false" aria-controls="languageMenu"
-                    aria-labelledby="languageHeading languageCurrent">
-              <span id="languageCurrent">简体中文</span>
-              <span class="language-chevron" aria-hidden="true">⌄</span>
-            </button>
-            <div id="languageMenu" class="language-menu" hidden>
-              <label for="languageSearch" class="sr-only">搜索语言</label>
-              <input id="languageSearch" class="language-search" type="search"
-                     placeholder="搜索语言" autocomplete="off" spellcheck="false">
-              <ul id="languageList" class="language-list" role="listbox"
-                  aria-labelledby="languageHeading"></ul>
-              <p id="languageNoResults" class="language-empty" hidden>没有匹配的语言</p>
-            </div>
+        </section>
+
+        <section id="settingsPanel-profile" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-profile" hidden>
+          <div class="paper-card settings-card">
+            <section class="settings-section settings-profile-section" aria-labelledby="personalHeading">
+              <div class="settings-profile-head">
+                <div id="settingsAvatar" class="settings-avatar" aria-hidden="true">FC</div>
+                <div class="settings-profile-heading">
+                  <h2 id="personalHeading">个人主页</h2>
+                  <p class="settings-hint">管理你的账号名称，查看档案摘要并快速前往个人页面。</p>
+                </div>
+              </div>
+
+              <dl class="settings-facts">
+                <div class="settings-fact">
+                  <dt>当前账号</dt>
+                  <dd id="settingsUsername">正在读取…</dd>
+                </div>
+                <div class="settings-fact">
+                  <dt>当前模式</dt>
+                  <dd id="settingsProfileMode">正在读取…</dd>
+                </div>
+                <div class="settings-fact settings-fact-wide">
+                  <dt>健康档案</dt>
+                  <dd id="settingsProfileSummary">正在读取…</dd>
+                </div>
+              </dl>
+
+              <form id="profileNameForm" class="settings-name-form" novalidate>
+                <label for="settingsUsernameInput">用户名</label>
+                <div class="settings-name-row">
+                  <input id="settingsUsernameInput" name="username" type="text" maxlength="20" minlength="1"
+                         autocomplete="username" placeholder="1–20 个字" required>
+                  <button id="saveUsernameBtn" class="ghost-button" type="submit">保存用户名</button>
+                </div>
+                <p class="settings-hint">1–20 个字。用户名同时是登录名，修改后请用新用户名登录。</p>
+                <p id="profileAccountStatus" class="settings-status" role="status" aria-live="polite"></p>
+              </form>
+
+              <div class="settings-profile-links" aria-label="个人页面入口">
+                <a class="settings-profile-link" href="/ui/profile">
+                  <strong>健身档案</strong>
+                  <span>身高、体重、目标与饮食偏好</span>
+                </a>
+                <a class="settings-profile-link" href="/ui/progress">
+                  <strong>健康总览</strong>
+                  <span>今日摄入、营养进度与记录</span>
+                </a>
+                <a class="settings-profile-link" href="/ui/favorites">
+                  <strong>我的收藏</strong>
+                  <span>常做的菜谱与收藏</span>
+                </a>
+                <a class="settings-profile-link" href="/ui/shopping">
+                  <strong>购物清单</strong>
+                  <span>要补的食材一眼看清</span>
+                </a>
+              </div>
+            </section>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section class="settings-section" aria-labelledby="ttsHeading">
-        <h2 id="ttsHeading">语音播报</h2>
-        <p class="settings-hint">控制小胜回复的自动朗读、菜谱步骤的默认播放和播报音量。设置保存在这台设备上，所有页面实时生效。</p>
+        <section id="settingsPanel-appearance" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-appearance" hidden>
+          <div class="paper-card settings-card">
+            <section class="settings-section" aria-labelledby="fontScaleHeading">
+              <h2 id="fontScaleHeading">界面字号</h2>
+              <p class="settings-hint">调整文字显示的舒适度，保存后在这台设备的其他页面也会同步生效。</p>
+              <fieldset class="settings-choice-group">
+                <legend class="sr-only">界面字号</legend>
+                <label class="settings-choice">
+                  <input id="fontScaleStandard" type="radio" name="settingsFontScale" value="standard" checked>
+                  <span>
+                    <strong>标准</strong>
+                    <small>默认大小，信息更紧凑</small>
+                  </span>
+                </label>
+                <label class="settings-choice">
+                  <input id="fontScaleLarge" type="radio" name="settingsFontScale" value="large">
+                  <span>
+                    <strong>偏大</strong>
+                    <small>文字更大，阅读更轻松</small>
+                  </span>
+                </label>
+              </fieldset>
+            </section>
 
-        <label class="switch-row">
-          <span>
-            <span class="setting-label">自动朗读</span>
-            <span class="setting-sub">默认开启。聊天回复自动朗读，进入菜谱页自动播放步骤；仍可手动暂停、下一步或重新朗读。</span>
-          </span>
-          <span class="switch">
-            <input id="autoSpeakToggle" type="checkbox" checked>
-            <span class="switch-track" aria-hidden="true"></span>
-          </span>
-        </label>
+            <section class="settings-section" aria-labelledby="motionHeading">
+              <h2 id="motionHeading">动态效果</h2>
+              <p class="settings-hint">控制页面切换与提示的动画幅度，不影响对话内容和功能使用。</p>
+              <label class="switch-row">
+                <span>
+                  <span class="setting-label">减少动效</span>
+                  <span class="setting-sub">关闭大部分动画与过渡，更适合容易受动态效果干扰的时候。</span>
+                </span>
+                <span class="switch">
+                  <input id="reduceMotionToggle" type="checkbox">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+            </section>
 
-        <div class="volume-row">
-          <label for="ttsVolume">播报音量</label>
-          <input id="ttsVolume" type="range" min="0" max="100" step="5" value="100">
-          <output id="ttsVolumeValue" for="ttsVolume">100%</output>
-        </div>
-      </section>
+            <p id="appearanceStatus" class="settings-status" role="status" aria-live="polite"></p>
+          </div>
+        </section>
 
-      <section class="settings-section" aria-labelledby="modeHeading">
-        <h2 id="modeHeading">当前模式</h2>
-        <p id="currentMode" class="settings-mode">普通（默认）</p>
-        <p id="modeDetail" class="settings-hint">默认是普通模式。要切换健身或医疗健康，去聊天里说「选健身目标」或「医疗健康」。</p>
-        <a class="ghost-button settings-mode-link" href="/ui?prompt=我要选择健身目标">去聊天里切换模式</a>
-      </section>
+        <section id="settingsPanel-privacy" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-privacy" hidden>
+          <div class="paper-card settings-card">
+            <section class="settings-section" aria-labelledby="privacyHeading">
+              <h2 id="privacyHeading">我的数据</h2>
+              <p class="settings-hint">导出你的档案、记录与聊天，或永久删除账号及其个人数据。删除后无法恢复。</p>
+              <div class="settings-actions">
+                <button id="exportDataBtn" class="ghost-button" type="button">导出我的数据</button>
+                <button id="deleteAccountBtn" class="ghost-button settings-danger" type="button">删除账号</button>
+              </div>
+              <p id="privacyStatus" class="settings-status" role="status" aria-live="polite"></p>
+            </section>
 
-      <section class="settings-section" aria-labelledby="runtimeHeading">
-        <h2 id="runtimeHeading">运行模式</h2>
-        <p class="settings-mode">需要联网</p>
-        <p class="settings-hint">页面可以离线打开，但需要连接网络后才能使用。断网时所有功能会暂时不可用，恢复网络后自动恢复。</p>
-      </section>
+            <section class="settings-section" aria-labelledby="consentHeading" id="consentSection">
+              <h2 id="consentHeading">敏感信息处理单独同意</h2>
+              <p class="settings-hint">健康档案、过敏原、慢病标签、饮食和体重记录等属于敏感个人信息。为提供饮食管理与安全过滤，需要你单独同意；可随时撤回，撤回不影响撤回前的处理。</p>
+              <label class="consent-check"><input id="sensitiveConsentToggle" type="checkbox"> 我已阅读并同意 FridgeChef 处理我的敏感个人信息</label>
+              <div class="settings-actions">
+                <button id="saveSensitiveConsent" class="ghost-button" type="button">保存同意</button>
+              </div>
+              <p id="sensitiveConsentStatus" class="settings-status" role="status" aria-live="polite"></p>
+            </section>
 
-      <section class="settings-section" aria-labelledby="privacyHeading">
-        <h2 id="privacyHeading">我的数据</h2>
-        <p class="settings-hint">导出你的档案、记录与聊天，或永久删除账号及其个人数据。删除后无法恢复。</p>
-        <div class="settings-actions">
-          <button id="exportDataBtn" class="ghost-button" type="button">导出我的数据</button>
-          <button id="deleteAccountBtn" class="ghost-button settings-danger" type="button">删除账号</button>
-        </div>
-        <p id="privacyStatus" class="settings-status" role="status" aria-live="polite"></p>
-      </section>
-
-      <section class="settings-section" aria-labelledby="consentHeading" id="consentSection">
-        <h2 id="consentHeading">敏感信息处理单独同意</h2>
-        <p class="settings-hint">健康档案、过敏原、慢病标签、饮食和体重记录等属于敏感个人信息。为提供饮食管理与安全过滤，需要你单独同意；可随时撤回，撤回不影响撤回前的处理。</p>
-        <label class="consent-check"><input id="sensitiveConsentToggle" type="checkbox"> 我已阅读并同意 FridgeChef 处理我的敏感个人信息</label>
-        <div class="settings-actions">
-          <button id="saveSensitiveConsent" class="ghost-button" type="button">保存同意</button>
-        </div>
-        <p id="sensitiveConsentStatus" class="settings-status" role="status" aria-live="polite"></p>
-      </section>
-
-      <section class="settings-section" aria-labelledby="memoryHeading" id="memorySection">
-        <h2 id="memoryHeading">长期记忆</h2>
-        <p class="settings-hint">开启后，FridgeChef 会在聊天里自动记住你自然说出的长期偏好、忌口、目标或习惯（例如「我不吃香菜」「我在减脂」），并在后续对话里自动参考，不需要在设置里手动输入。</p>
-        <p class="settings-hint">关闭只停止自动写入和引用，不删除已经保存的记忆；仍可逐条删除。</p>
-        <label class="consent-check memory-toggle" for="memoryEnabledToggle">
-          <input id="memoryEnabledToggle" type="checkbox" role="switch">
-          <span>自动记忆（长期记忆）</span>
-        </label>
-        <p id="memoryEmpty" class="settings-hint">还没有自动记住的内容。在聊天里自然说起就会出现在这里。</p>
-        <ul id="memoryList" class="memory-list" aria-live="polite"></ul>
-        <p id="memoryStatus" class="settings-status" role="status" aria-live="polite"></p>
-      </section>
-
-      <p id="settingsStatus" class="settings-status" role="status" aria-live="polite"></p>
+            <section class="settings-section" aria-labelledby="memoryHeading" id="memorySection">
+              <h2 id="memoryHeading">长期记忆</h2>
+              <p class="settings-hint">开启后，FridgeChef 会在聊天里自动记住你自然说出的长期偏好、忌口、目标或习惯（例如「我不吃香菜」「我在减脂」），并在后续对话里自动参考，不需要在设置里手动输入。</p>
+              <p class="settings-hint">关闭只停止自动写入和引用，不删除已经保存的记忆；仍可逐条删除。</p>
+              <label class="consent-check memory-toggle" for="memoryEnabledToggle">
+                <input id="memoryEnabledToggle" type="checkbox" role="switch">
+                <span>自动记忆（长期记忆）</span>
+              </label>
+              <p id="memoryEmpty" class="settings-hint">还没有自动记住的内容。在聊天里自然说起就会出现在这里。</p>
+              <ul id="memoryList" class="memory-list" aria-live="polite"></ul>
+              <p id="memoryStatus" class="settings-status" role="status" aria-live="polite"></p>
+            </section>
+          </div>
+        </section>
+      </div>
     </div>
   </main>
 
-  <footer class="site-footer">FridgeChef · 语言、播报和模式，都可以自己选</footer>
+  <footer class="site-footer">FridgeChef · 语言、播报、个人主页和外观，都可以自己选</footer>
   <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
     <div class="offline-card">
       <p class="offline-kicker">当前离线</p>
@@ -143,5 +281,6 @@
   <script src="/static/online-gate.js" defer></script>
   <script src="/static/auth-session.js" defer></script>
   <script src="/static/settings.js" defer></script>
+  <script src="/static/app-nav.js" defer></script>
 </body>
 </html>

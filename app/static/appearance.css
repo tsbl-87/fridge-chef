@@ -1,0 +1,17 @@
+/* 全站外观偏好（由 appearance.js 在首次绘制前应用）。 */
+html[data-font-scale="large"] {
+  font-size: 112.5%;
+}
+
+html[data-font-scale="large"] body {
+  font-size: 1rem;
+}
+
+html[data-reduce-motion="1"] *,
+html[data-reduce-motion="1"] *::before,
+html[data-reduce-motion="1"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
