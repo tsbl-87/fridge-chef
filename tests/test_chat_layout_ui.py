@@ -27,6 +27,14 @@ def test_chat_layout_css_contract() -> None:
         ".chat-home.is-chatting .more-prompts",
     ):
         assert selector in css
+    # 底部控件组（免责声明→输入框→语音快问/状态）贴屏；语音快问在输入框下方。
+    assert "body.is-authenticated .chat-home > .chat-bottom {" in css
+    assert "margin-top: auto;" in css
+    assert "position: sticky;" in css
+    assert "bottom: 0;" in css
+    assert "background: var(--bg);" in css
+    assert "body.is-authenticated .chat-home > .chat-bottom > .composer" in css
+    assert "body.is-authenticated .chat-home > .chat-bottom > .chat-options" in css
     assert "body.is-authenticated {\n  height: 100dvh;\n  overflow: hidden;\n}" in css
 
 

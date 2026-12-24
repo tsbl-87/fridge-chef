@@ -27,6 +27,7 @@ def _geom(page):
                   docH: document.documentElement.scrollHeight,
                   docW: document.documentElement.scrollWidth,
                   mode: box('.mode-switch'), composer: box('.composer'),
+                  options: box('.chat-options'), voiceStatus: box('#voiceStatus'),
                   messages: box('#messages'), quick: box('#quickPrompts')};
         }"""
     )
@@ -34,9 +35,13 @@ def _geom(page):
 
 def _assert_composer_bottom(g, label):
     assert g["composer"] and g["composer"]["display"] != "none", label
-    assert g["composer"]["bottom"] <= g["vh"] + 1, (label, g["composer"], g["vh"])
-    # Composer is pinned at the viewport bottom (10px bottom breathing room in the layout).
-    assert g["composer"]["bottom"] >= g["vh"] - 20, (label, g["composer"], g["vh"])
+    options = g["options"]
+    assert options and options["display"] != "none", label
+    # 语音快问/停止朗读位于输入框下方，整个底部控件组贴屏、10px 呼吸空间。
+    assert options["y"] >= g["composer"]["bottom"] - 1, (label, options, g["composer"])
+    assert options["bottom"] <= g["vh"] + 1, (label, options, g["vh"])
+    assert g["voiceStatus"]["bottom"] <= g["vh"] + 1, (label, g["voiceStatus"], g["vh"])
+    assert g["voiceStatus"]["bottom"] >= g["vh"] - 20, (label, g["voiceStatus"], g["vh"])
     assert g["scrollY"] == 0 and g["docH"] <= g["vh"] + 1, (label, g["scrollY"], g["docH"], g["vh"])
 
 
@@ -72,7 +77,7 @@ def main():
         _assert_composer_bottom(g0, "initial")
         assert g0["quick"]["y"] < g0["composer"]["y"]
         page.screenshot(path=str(SHOTS / "chat-layout-initial.png"))
-        print("PASS: initial shows mode tabs and composer is pinned to viewport bottom")
+        print("PASS: initial shows mode tabs, composer and 语音快问 below it, bottom group pinned to viewport")
 
         reply = "已收到第 N 条消息。这是一段用于撑高消息区的回复。\n" + ("营养搭配要按目标与忌口来，卡片会显示热量和蛋白质。" * 5)
         counter = {"n": 0}
@@ -107,7 +112,7 @@ def main():
         assert page.locator("#quickPrompts").is_hidden()
         assert page.locator("#quickPromptsHeading").is_hidden()
         assert page.locator(".more-prompts").is_hidden()
-        print("PASS: first sent message hides mode tabs and recommendation cards; composer stays pinned at bottom")
+        print("PASS: first sent message hides mode tabs and recommendation cards; bottom controls stay pinned")
 
         # More messages: only the transcript gets taller/scrolls; page itself never scrolls.
         for i in range(2, 8):
@@ -124,7 +129,7 @@ def main():
         assert page.locator("#messageInput").is_visible()
         assert page.locator("#quickPrompts").is_hidden()
         page.screenshot(path=str(SHOTS / "chat-layout-scrolled.png"))
-        print("PASS: messages area scrolls independently, page scroll is 0, composer remains at bottom")
+        print("PASS: messages area scrolls independently, page scroll is 0, bottom controls remain placed")
 
         # This mocked /api/chat never reaches the server, so reload has no server history:
         # the page is a fresh initial state again (tabs visible, composer pinned).
@@ -180,9 +185,10 @@ def main():
             "getComputedStyle(document.documentElement).getPropertyValue('--viewport-safe-bottom').trim() === '40px'",
         )
         gt = _geom(page)
-        assert gt["composer"]["bottom"] <= gt["vh"] - 50 + 1, (gt["composer"], gt["vh"])
-        assert gt["composer"]["bottom"] >= gt["vh"] - 60, (gt["composer"], gt["vh"])
-        print("PASS: taskbar overlap lifts composer above the 40px covered strip")
+        assert gt["voiceStatus"]["bottom"] <= gt["vh"] - 50 + 1, (gt["voiceStatus"], gt["vh"])
+        assert gt["voiceStatus"]["bottom"] >= gt["vh"] - 60, (gt["voiceStatus"], gt["vh"])
+        assert gt["options"]["y"] >= gt["composer"]["bottom"] - 1, (gt["options"], gt["composer"])
+        print("PASS: taskbar overlap lifts the bottom controls above the 40px covered strip")
 
         assert errors == [], errors
         browser.close()

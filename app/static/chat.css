@@ -1609,7 +1609,7 @@ body.is-authenticated .chat-home {
   height: 100%;
   min-height: 0;
   padding-top: clamp(20px, 5vh, 64px);
-  padding-bottom: calc(10px + var(--viewport-safe-bottom, 0px));
+  padding-bottom: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -1619,28 +1619,28 @@ body.is-authenticated .chat-home.is-chatting {
   overflow: hidden;
 }
 
-body.is-authenticated .chat-home > .chat-options {
-  order: 20;
+/* 底部控件组：免责声明 → 输入框 → 语音快问/语音状态。
+   组本身贴底（长页面滚动时也保持可见），语音快问位于输入框下方。 */
+body.is-authenticated .chat-home > .chat-bottom {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
   margin-top: auto;
-}
-
-body.is-authenticated .chat-home > #voiceStatus {
-  order: 21;
-}
-
-body.is-authenticated .chat-home > .disclaimer {
-  order: 22;
-}
-
-body.is-authenticated .chat-home > .composer {
-  order: 23;
+  padding-bottom: calc(10px + var(--viewport-safe-bottom, 0px));
   position: sticky;
   bottom: 0;
   z-index: 4;
+  background: var(--bg);
 }
 
-body.is-authenticated .chat-home > #chatStatus {
-  order: 24;
+body.is-authenticated .chat-home > .chat-bottom > .composer {
+  position: static;
+}
+
+body.is-authenticated .chat-home > .chat-bottom > .chat-options {
+  margin-top: 4px;
 }
 
 /* One message sent (or history loaded): hide the three mode tabs. New chat / mode switch
