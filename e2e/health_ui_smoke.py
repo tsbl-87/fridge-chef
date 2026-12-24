@@ -112,6 +112,9 @@ def main():
         )
         assert page.locator("#chatPanel").evaluate("(el) => el.classList.contains('is-chatting')")
         assert page.locator("#chatHeading").is_hidden()
+        assert page.locator("#quickPrompts").is_hidden()
+        assert page.locator("#quickPromptsHeading").is_hidden()
+        assert page.locator(".more-prompts").is_hidden()
         assert page.locator("#conversationHead").is_visible()
         bubble_style = page.locator(".message-row.is-assistant .message-bubble").evaluate(
             "(el) => { const s = getComputedStyle(el); return { bg: s.backgroundColor, border: s.borderTopWidth }; }"

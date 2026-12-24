@@ -21,6 +21,12 @@ def test_chat_layout_css_contract() -> None:
     # Tabs are visible in the initial state; .is-chatting (set after the first user message) hides them.
     assert ".chat-home.is-chatting .mode-switch {" in css
     assert "display: none;" in css
+    for selector in (
+        ".chat-home.is-chatting .prompt-heading",
+        ".chat-home.is-chatting .quick-prompts",
+        ".chat-home.is-chatting .more-prompts",
+    ):
+        assert selector in css
     assert "body.is-authenticated {\n  height: 100dvh;\n  overflow: hidden;\n}" in css
 
 

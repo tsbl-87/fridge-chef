@@ -104,7 +104,10 @@ def main():
         g1 = _geom(page)
         _assert_composer_bottom(g1, "after first message")
         assert g1["messages"]["display"] != "none" and g1["messages"]["overflowY"] == "auto"
-        print("PASS: first sent message hides mode tabs; composer stays pinned at bottom")
+        assert page.locator("#quickPrompts").is_hidden()
+        assert page.locator("#quickPromptsHeading").is_hidden()
+        assert page.locator(".more-prompts").is_hidden()
+        print("PASS: first sent message hides mode tabs and recommendation cards; composer stays pinned at bottom")
 
         # More messages: only the transcript gets taller/scrolls; page itself never scrolls.
         for i in range(2, 8):
@@ -119,7 +122,7 @@ def main():
         assert g2["messages"]["scrollTop"] > 0, g2["messages"]
         assert g2["messages"]["scrollTop"] + g2["messages"]["clientHeight"] >= g2["messages"]["scrollHeight"] - 4
         assert page.locator("#messageInput").is_visible()
-        assert page.locator("#quickPrompts").is_visible()
+        assert page.locator("#quickPrompts").is_hidden()
         page.screenshot(path=str(SHOTS / "chat-layout-scrolled.png"))
         print("PASS: messages area scrolls independently, page scroll is 0, composer remains at bottom")
 
@@ -142,7 +145,10 @@ def main():
         assert page.locator(".mode-switch").is_visible()
         g4 = _geom(page)
         _assert_composer_bottom(g4, "new chat initial")
-        print("PASS: new chat restores mode tabs for the initial state")
+        assert page.locator("#quickPrompts").is_visible()
+        assert page.locator("#quickPromptsHeading").is_visible()
+        assert page.locator(".more-prompts").is_visible()
+        print("PASS: new chat restores mode tabs and recommendation cards for the initial state")
 
         # Mobile viewport: no horizontal overflow and same pinned composer / tab behavior.
         page.set_viewport_size({"width": 375, "height": 812})
@@ -157,7 +163,8 @@ def main():
         gm2 = _geom(page)
         assert gm2["docW"] <= gm2["vw"], (gm2["docW"], gm2["vw"])
         _assert_composer_bottom(gm2, "mobile after message")
-        print("PASS: mobile layout has no horizontal overflow, same tab/composer behavior")
+        assert page.locator("#quickPrompts").is_hidden()
+        print("PASS: mobile layout has no horizontal overflow, same tab/composer/recommendation behavior")
 
         # Simulate a Windows window whose outer bottom sits 40px below the work area
         # (e.g. window/fullscreen extending under the taskbar): composer must lift 40px.

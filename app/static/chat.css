@@ -1649,6 +1649,14 @@ body.is-authenticated .chat-home > #chatStatus {
   display: none;
 }
 
+/* After the first user message, keep only the conversation (home recommendations
+   belong to the empty state); they return with 新对话/模式切换. */
+.chat-home.is-chatting .prompt-heading,
+.chat-home.is-chatting .quick-prompts,
+.chat-home.is-chatting .more-prompts {
+  display: none;
+}
+
 body.is-authenticated .chat-home.is-chatting > #messages {
   flex: 1 1 auto;
   min-height: 0;
