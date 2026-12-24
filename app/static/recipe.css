@@ -541,3 +541,35 @@
     border-left: 1px solid #d7e2da;
   }
 }
+
+/* 菜谱详情一屏工作台：页面壳体固定为一屏，超出内容在中间滚动区用鼠标滚轮查看。 */
+@media (min-width: 1024px) {
+  body.has-shared-nav {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body.has-shared-nav > .recipe-page {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 24px clamp(24px, 3vw, 52px) 28px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+
+  body.has-shared-nav > .recipe-page > .recipe-card,
+  body.has-shared-nav > .recipe-page > .page-disclaimer {
+    width: min(100%, 1500px);
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  body.has-shared-nav > .site-footer {
+    flex: 0 0 auto;
+  }
+}

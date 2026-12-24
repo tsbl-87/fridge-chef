@@ -75,6 +75,28 @@ def main():
         print("PASS: desktop shows the wide kitchen workbench with the current step synced to step 3")
 
         page.screenshot(path=str(SHOTS / "recipe-autoplay.png"), full_page=True)
+        # 菜谱页桌面端固定为一屏工作台：页面本身不滚，长内容在 main 内用滚轮查看。
+        viewport = page.evaluate(
+            """() => {
+              const main = document.querySelector('.recipe-page');
+              const footer = document.querySelector('.site-footer');
+              return {
+                innerHeight, docScroll: document.documentElement.scrollHeight,
+                bodyScroll: document.body.scrollHeight, overflowY: getComputedStyle(main).overflowY,
+                mainClient: main.clientHeight, mainScroll: main.scrollHeight,
+                footerBottom: footer.getBoundingClientRect().bottom
+              };
+            }"""
+        )
+        assert viewport["docScroll"] <= viewport["innerHeight"] + 1, viewport
+        assert viewport["bodyScroll"] <= viewport["innerHeight"] + 1, viewport
+        assert viewport["overflowY"] == "auto" and viewport["mainScroll"] > viewport["mainClient"], viewport
+        assert viewport["footerBottom"] <= viewport["innerHeight"] + 1, viewport
+        page.mouse.move(700, 420)
+        page.mouse.wheel(0, 620)
+        wait_for_function(page, "document.querySelector('.recipe-page').scrollTop > 0")
+        assert page.evaluate("window.scrollY") == 0
+        print("PASS: recipe desktop is one viewport; overflow scrolls inside main with the wheel")
 
         page.click("#favoriteBtn")
         wait_for_function(page, "document.getElementById('favoriteBtn').textContent === '已收藏'")
