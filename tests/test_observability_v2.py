@@ -307,20 +307,20 @@ def test_agent_records_tool_calls_and_llm_errors_in_metrics(api, monkeypatch) ->
     headers, _ = _register(client, "指标代理用户")
     metrics.reset()
     fake = _FakeLLM([
-        _FakeStream([], "tool_calls", [ToolCall("c1", "get_pantry", "{}")], None),
+        _FakeStream([], "tool_calls", [ToolCall("c1", "get_fitness_profile", "{}")], None),
         _FakeStream(["完成"], "stop", None, {"prompt_tokens": 3, "completion_tokens": 2}),
     ])
     monkeypatch.setattr(agent_module, "LLMClient", lambda: fake)
-    response = client.post("/api/chat", headers=headers, json={"message": "冰箱里有什么"})
+    response = client.post("/api/chat", headers=headers, json={"message": "我的目标是什么"})
     assert response.status_code == 200
     assert '"final"' in response.text
     snap = metrics.snapshot()
     assert snap["tools"]["calls"] == 1
-    assert snap["tools"]["by_name"]["get_pantry"] == 1
+    assert snap["tools"]["by_name"]["get_fitness_profile"] == 1
     assert snap["tools"]["errors"] == 0
     assert snap["llm"]["errors_total"] == 0
 
     monkeypatch.setattr(agent_module, "LLMClient", lambda: _RaisingLLM())
-    fallback = client.post("/api/chat", headers=headers, json={"message": "冰箱里有什么"})
+    fallback = client.post("/api/chat", headers=headers, json={"message": "我的目标是什么"})
     assert fallback.status_code == 200
     assert metrics.snapshot()["llm"]["errors"]["LLMError"] == 1

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""T-185：健康总览页显示到点提醒与快过期食材，并可手动标记提醒已读。"""
+"""健康总览页显示到点提醒，并可手动标记提醒已读（冰箱临期功能已删除）。"""
 
 from __future__ import annotations
 
@@ -31,14 +31,8 @@ def main() -> None:
         "text": "今晚记得喝水",
         "remind_at": (now - datetime.timedelta(minutes=5)).isoformat(),
     }, token)
-    api("POST", "/api/pantry/items", {
-        "name": "番茄",
-        "quantity": 2,
-        "unit": "个",
-        "expires_at": (datetime.date.today() + datetime.timedelta(days=1)).isoformat(),
-    }, token)
     before = api("GET", "/api/reminders?limit=20", token=token)
-    assert len(before["due"]) == 1 and len(before["expiring"]) >= 1, before
+    assert len(before["due"]) == 1, before
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -51,22 +45,21 @@ def main() -> None:
         page.wait_for_selector("#reminderCard:not([hidden])")
         wait_for_function(page, "document.getElementById('reminderCard').innerText.includes('今晚记得喝水')")
         card_text = page.locator("#reminderCard").inner_text()
-        assert "该看看冰箱了" in card_text
+        assert "到点提醒" in card_text
         assert "今晚记得喝水" in card_text
-        assert "番茄" in card_text and "明天" not in card_text
-        assert "快过期食材" in card_text
+        assert "冰箱" not in card_text
+        assert page.locator("#reminderExpiringList").count() == 0
         assert page.locator("#reminderDueList .reminder-item").count() == 1
         assert page.locator("#reminderDueList .reminder-done-button").get_attribute("aria-label") == (
             "把提醒标记为已读：今晚记得喝水"
         )
         page.get_by_role("button", name="把提醒标记为已读：今晚记得喝水").click()
         wait_for_function(page, "document.querySelectorAll('#reminderDueList .reminder-item').length === 0")
-        assert "已标记为已读" in page.locator("#reminderStatus").inner_text()
-        assert "番茄" in page.locator("#reminderExpiringList").inner_text()
+        wait_for_function(page, "document.getElementById('reminderCard').hidden === true")
         after = api("GET", "/api/reminders?limit=20", token=token)
-        assert after["due"] == [] and after["expiring"], after
+        assert after["due"] == [], after
         assert not errors, errors
-        print("PASS: reminders and expiring pantry items are visible and due reminder can be marked read")
+        print("PASS: due reminder is visible and can be marked read; no fridge expiry block")
         browser.close()
 
 

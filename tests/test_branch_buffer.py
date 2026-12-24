@@ -528,7 +528,7 @@ def test_home_suggestion_ai_rejects_bad_items_and_keeps_rule_base(db) -> None:
 def test_home_suggestions_rule_base_supports_medical_direction(db) -> None:
     user = _user(db, username="医疗首页建议", profile_direction="medical")
     out = hs.build_home_suggestions(db, user)
-    assert out["suggestions"][2]["label"] == "清淡怎么吃"
+    assert out["suggestions"][1]["label"] == "清淡怎么吃"
     assert any("医疗健康模式" in line for line in out["rotating_copy"])
 
 

@@ -115,7 +115,7 @@ def test_recipe_scale_servings_scales_ingredients_and_nutrition(ctx) -> None:
     ).status_code == 422
 
 
-def test_substitution_advice_uses_given_ingredients_or_pantry(ctx) -> None:
+def test_substitution_advice_uses_given_ingredients(ctx) -> None:
     client, _ = ctx
     headers = _register(client)
     tomato_egg = _find(client, headers, "番茄炒蛋")
@@ -139,14 +139,11 @@ def test_substitution_advice_uses_given_ingredients_or_pantry(ctx) -> None:
     assert complete.json()["all_available"] is True
     assert complete.json()["missing"] == []
 
-    assert client.post(
-        "/api/pantry/items", headers=headers, json={"name": "鸡蛋", "quantity": 1, "unit": "个"}
-    ).status_code == 201
-    from_pantry = client.get(
+    without_have = client.get(
         f"/api/recipes/{tomato_egg['id']}/substitutions", headers=headers
     )
-    assert from_pantry.status_code == 200
-    assert {"番茄", "葱"} <= {row["name"] for row in from_pantry.json()["missing"]}
+    assert without_have.status_code == 200
+    assert {"鸡蛋", "番茄", "葱"} <= {row["name"] for row in without_have.json()["missing"]}
 
     assert client.get(f"/api/recipes/{tomato_egg['id']}/substitutions").status_code == 401
     assert client.get(

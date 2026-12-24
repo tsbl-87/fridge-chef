@@ -48,8 +48,6 @@
   const reminderCard = $("reminderCard");
   const reminderDueWrap = $("reminderDueWrap");
   const reminderDueList = $("reminderDueList");
-  const reminderExpiringWrap = $("reminderExpiringWrap");
-  const reminderExpiringList = $("reminderExpiringList");
   const reminderStatus = $("reminderStatus");
 
   const MEAL_LABELS = {
@@ -181,7 +179,7 @@
     progressDate.textContent = formatLongDate(data.date);
     targetMissing.hidden = hasTargets;
     recommendHint.textContent = hasTargets
-      ? "按你的健身目标和冰箱里的食材，先看 3 道菜。"
+      ? "按你的健身目标、口味和收藏，先看 3 道菜。"
       : "还缺健身档案。点「按目标推荐」会提示先补全档案。";
 
     if (!hasTargets) {
@@ -582,14 +580,6 @@
     });
   }
 
-  function expiringWhen(daysLeft) {
-    const days = Number(daysLeft);
-    if (!Number.isFinite(days)) return "快过期";
-    if (days < 0) return "已过期 " + Math.abs(days) + " 天";
-    if (days === 0) return "今天到期";
-    return days + " 天后到期";
-  }
-
   async function dismissReminder(reminderId, button) {
     button.disabled = true;
     button.textContent = "正在标记…";
@@ -606,12 +596,9 @@
 
   function renderReminders(data) {
     const due = Array.isArray(data && data.due) ? data.due : [];
-    const expiring = Array.isArray(data && data.expiring) ? data.expiring : [];
     reminderDueList.textContent = "";
-    reminderExpiringList.textContent = "";
-    reminderCard.hidden = due.length === 0 && expiring.length === 0;
+    reminderCard.hidden = due.length === 0;
     reminderDueWrap.hidden = due.length === 0;
-    reminderExpiringWrap.hidden = expiring.length === 0;
     for (const item of due) {
       const li = document.createElement("li");
       li.className = "reminder-item";
@@ -633,23 +620,6 @@
       button.addEventListener("click", () => { void dismissReminder(item.id, button); });
       li.append(copy, button);
       reminderDueList.appendChild(li);
-    }
-    for (const item of expiring) {
-      const li = document.createElement("li");
-      li.className = "reminder-item";
-      const copy = document.createElement("div");
-      copy.className = "reminder-copy";
-      const text = document.createElement("p");
-      text.className = "reminder-text";
-      const quantity = Number(item.quantity);
-      const amount = Number.isFinite(quantity) ? quantity + (item.unit || "") : "";
-      text.textContent = [item.name || "食材", amount].filter(Boolean).join(" · ");
-      const meta = document.createElement("span");
-      meta.className = "reminder-meta";
-      meta.textContent = expiringWhen(item.days_left);
-      copy.append(text, meta);
-      li.appendChild(copy);
-      reminderExpiringList.appendChild(li);
     }
   }
 

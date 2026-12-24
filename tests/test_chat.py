@@ -104,32 +104,31 @@ def test_chat_requires_auth(ctx) -> None:
 def test_chat_sse_with_fake_llm(ctx, monkeypatch) -> None:
     client, engine = ctx
     headers = _register(client)
-    assert client.post("/api/pantry/items", headers=headers, json={"name": "鸡蛋"}).status_code == 201
 
     fake = FakeLLM([
-        FakeStream([], "tool_calls", [ToolCall("call_1", "get_pantry", "{}")]),
-        FakeStream(["你的冰箱里有鸡蛋。"], "stop"),
+        FakeStream([], "tool_calls", [ToolCall("call_1", "get_fitness_profile", "{}")]),
+        FakeStream(["你的饮食方向是普通。"], "stop"),
     ])
     monkeypatch.setattr(agent_module, "LLMClient", lambda: fake)
 
-    response = client.post("/api/chat", headers=headers, json={"message": "我的冰箱有什么？"})
+    response = client.post("/api/chat", headers=headers, json={"message": "我的饮食方向是什么？"})
     assert response.status_code == 200
     events, _ = _sse_events(response)
     types = [e["type"] for e in events]
     assert types == ["tool_call", "delta", "final"]
-    assert events[0]["name"] == "get_pantry"
-    assert "1 种食材" in events[0]["summary"]
-    assert events[1]["content"] == "你的冰箱里有鸡蛋。"
-    assert events[2]["content"] == "你的冰箱里有鸡蛋。"
-    assert events[2]["tools_used"] == ["get_pantry"]
+    assert events[0]["name"] == "get_fitness_profile"
+    assert events[0]["summary"] == "已完成"
+    assert events[1]["content"] == "你的饮食方向是普通。"
+    assert events[2]["content"] == "你的饮食方向是普通。"
+    assert events[2]["tools_used"] == ["get_fitness_profile"]
     assert events[2]["engine"] == "llm"
 
     # 消息已持久化
     with Session(engine) as session:
         rows = session.exec(select(ChatMessage).order_by(ChatMessage.id)).all()
         assert [r.role for r in rows] == ["user", "assistant"]
-        assert rows[0].content == "我的冰箱有什么？"
-        assert rows[1].content == "你的冰箱里有鸡蛋。"
+        assert rows[0].content == "我的饮食方向是什么？"
+        assert rows[1].content == "你的饮食方向是普通。"
 
     hist = client.get("/api/chat/history", headers=headers).json()
     assert [m["role"] for m in hist] == ["user", "assistant"]

@@ -251,24 +251,9 @@
   });
 
   // ---------------- 食材新鲜度 ----------------
-  let freshData = null;
   const freshBtn = $("freshBtn");
   const freshStatus = $("freshStatus");
   const freshResult = $("freshResult");
-  const freshSaveBtn = $("freshSaveBtn");
-  const freshAddToPantry = $("freshAddToPantry");
-
-  freshAddToPantry.addEventListener("change", () => {
-    if (!freshData) return;
-    freshSaveBtn.disabled = !freshAddToPantry.checked;
-    setStatus(
-      freshStatus,
-      freshAddToPantry.checked
-        ? tr("已勾选加入我的冰箱，可继续核对后保存。")
-        : tr("已取消“加入我的冰箱”；重新勾选后可保存。"),
-      "",
-    );
-  });
 
   freshBtn.addEventListener("click", async () => {
     if (!requireConsent(freshStatus)) return;
@@ -282,11 +267,9 @@
     try {
       const data = await requestJson("/api/vision/freshness", { method: "POST", body: fd });
       if (!data.recognized) {
-        freshData = null;
         setStatus(freshStatus, tr(data.notice || "没看清食材，请重拍或手动判断。"), "error");
         return;
       }
-      freshData = data;
       $("freshResultTitle").textContent = tr("{food} · {label}", {
         food: data.food_name,
         label: tr(data.freshness_label),
@@ -304,62 +287,16 @@
         [tr("可信度"), data.confidence || "—"],
       ]);
       $("freshAdvice").textContent = (data.advice || "") + (data.storage_tip ? " " + tr("保存建议：") + data.storage_tip : "");
-      $("freshEditName").value = textValue("freshEditName", data.food_name);
-      $("freshEditQty").value = textValue("freshEditQty", $("freshQty").value || 1);
-      $("freshEditUnit").value = textValue("freshEditUnit", $("freshUnit").value.trim() || tr("份"));
-      freshAddToPantry.checked = true;
-      freshSaveBtn.hidden = !(data.safe_to_eat && data.freshness_level !== "spoiled");
-      freshSaveBtn.disabled = false;
-      freshSaveBtn.textContent = tr("一键加入我的冰箱");
       freshResult.hidden = false;
       setStatus(
         freshStatus,
-        tr(data.notice || "识别完成；保存前可核对/修改名称、数量和单位。"),
+        tr(data.notice || "识别完成。"),
         data.safe_to_eat ? "success" : "error",
       );
     } catch (error) {
       setStatus(freshStatus, error.message || tr("识别失败，请稍后再试。"), "error");
     } finally {
       freshBtn.disabled = false;
-    }
-  });
-
-  freshSaveBtn.addEventListener("click", async () => {
-    if (!freshData) return;
-    if (!freshAddToPantry.checked) {
-      setStatus(freshStatus, tr("请先勾选“加入我的冰箱”，或取消本次保存。"), "error");
-      freshAddToPantry.focus();
-      return;
-    }
-    try {
-      const name = readText("freshEditName", "保存名称", 50);
-      const quantity = readNumber("freshEditQty", "保存数量", { min: 0.1, max: 10000 });
-      const unit = readText("freshEditUnit", "保存单位", 20);
-      freshSaveBtn.disabled = true;
-      const item = await requestJson("/api/pantry/items", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          quantity,
-          unit,
-          category: "食材",
-          expires_at: freshData.suggested_expires_at || null,
-        }),
-      });
-      setStatus(
-        freshStatus,
-        tr("已加入「我的冰箱」：{name}（{quantity} {unit}）。", {
-          name: item.name,
-          quantity: fmt(item.quantity),
-          unit: item.unit,
-        }),
-        "success",
-      );
-      freshSaveBtn.textContent = tr("已加入冰箱");
-    } catch (error) {
-      freshSaveBtn.disabled = false;
-      setStatus(freshStatus, error.message || tr("加入冰箱失败，请稍后再试。"), "error");
     }
   });
 

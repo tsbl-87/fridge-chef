@@ -44,11 +44,6 @@ def _register(client: TestClient, username: str = "龙") -> dict[str, str]:
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-def _add_pantry(client: TestClient, headers: dict[str, str], *names: str) -> None:
-    for name in names:
-        assert client.post("/api/pantry/items", headers=headers, json={"name": name}).status_code == 201
-
-
 def test_list_and_detail_need_auth(ctx) -> None:
     client, _ = ctx
     assert client.get("/api/recipes").status_code == 401
@@ -171,19 +166,22 @@ def test_python_filter_fallback_remains_behaviorally_identical(ctx) -> None:
     assert [row.id for row in fallback] == [row["id"] for row in sql_path]
 
 
-def test_recommend_empty_pantry_400(ctx) -> None:
+def test_recommend_without_ingredients_returns_general(ctx) -> None:
     client, _ = ctx
     headers = _register(client)
     response = client.post("/api/recipes/recommend", headers=headers, json={})
-    assert response.status_code == 400
-    assert "先添加食材" in response.json()["detail"]
+    assert response.status_code == 200
+    assert response.json()["recommendations"]
 
 
 def test_recommend_returns_three(ctx) -> None:
     client, _ = ctx
     headers = _register(client)
-    _add_pantry(client, headers, "番茄", "鸡蛋")
-    response = client.post("/api/recipes/recommend", headers=headers, json={"limit": 3})
+    response = client.post(
+        "/api/recipes/recommend",
+        headers=headers,
+        json={"limit": 3, "extra_ingredients": ["番茄", "鸡蛋"]},
+    )
     assert response.status_code == 200
     body = response.json()
     assert body["engine"] == "rule"
@@ -200,18 +198,18 @@ def test_recommend_returns_three(ctx) -> None:
 def test_recommend_max_time(ctx) -> None:
     client, _ = ctx
     headers = _register(client)
-    _add_pantry(client, headers, "番茄", "鸡蛋")
     response = client.post(
-        "/api/recipes/recommend", headers=headers, json={"max_time_minutes": 10}
+        "/api/recipes/recommend",
+        headers=headers,
+        json={"max_time_minutes": 10, "extra_ingredients": ["番茄", "鸡蛋"]},
     )
     assert response.status_code == 200
     assert all(r["recipe"]["time_minutes"] <= 10 for r in response.json()["recommendations"])
 
 
-def test_recommend_extra_not_written_to_pantry(ctx) -> None:
+def test_recommend_extra_ingredients_are_used(ctx) -> None:
     client, _ = ctx
     headers = _register(client)
-    _add_pantry(client, headers, "鸡蛋")
     response = client.post(
         "/api/recipes/recommend",
         headers=headers,
@@ -221,14 +219,11 @@ def test_recommend_extra_not_written_to_pantry(ctx) -> None:
     recs = response.json()["recommendations"]
     assert recs and recs[0]["recipe"]["title"] == "红烧牛肉"
     assert any("牛肉" in r["recipe"]["title"] for r in recs)
-    names = [r["name"] for r in client.get("/api/pantry/items", headers=headers).json()]
-    assert names == ["鸡蛋"]
 
 
 def test_goal_and_allergen(ctx) -> None:
     client, _ = ctx
     headers = _register(client)
-    _add_pantry(client, headers, "花生米")
     response = client.post(
         "/api/recipes/recommend",
         headers=headers,

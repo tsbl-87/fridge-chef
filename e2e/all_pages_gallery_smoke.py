@@ -22,7 +22,6 @@ PAGES = [
     ("04-profile", "/ui/profile", "健身档案"),
     ("05-progress", "/ui/progress", "健康总览"),
     ("06-report", "/ui/report", "周报"),
-    ("07-pantry", "/ui/pantry", "我的冰箱"),
     ("08-shopping", "/ui/shopping", "购物清单"),
     ("09-create-recipe", "/ui/recipes/new", "制定菜谱"),
     ("10-my-recipes", "/ui/my-recipes", "我的菜谱"),

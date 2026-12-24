@@ -30,9 +30,9 @@ def main():
         page.wait_for_selector("#chatPanel:not([hidden])")
         page.wait_for_selector("#quickPrompts .prompt-chip")
         assert page.locator("#quickPrompts .prompt-chip").count() == 3
-        assert page.locator("#quickPrompts .prompt-chip").first.inner_text() == "看看冰箱"
-        assert page.locator("#quickPrompts .prompt-chip").nth(1).inner_text() == "今天吃什么"
-        assert page.locator("#quickPrompts .prompt-chip").nth(2).inner_text() == "营养建议"
+        assert page.locator("#quickPrompts .prompt-chip").first.inner_text() == "今天吃什么"
+        assert page.locator("#quickPrompts .prompt-chip").nth(1).inner_text() == "营养建议"
+        assert page.locator("#quickPrompts .prompt-chip").nth(2).inner_text() == "来道新菜"
         assert page.locator("#recommendationRotator").is_visible()
         assert page.locator("#recommendationCopy").inner_text().strip()
         assert page.locator("#recommendationDots button").count() >= 2

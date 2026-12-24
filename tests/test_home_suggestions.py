@@ -49,25 +49,24 @@ def test_fresh_user_gets_default_dynamic_suggestions_and_copy(ctx) -> None:
     client, _ = ctx
     headers = _register(client)
     data = client.get("/api/chat/suggestions", headers=headers).json()
-    assert [item["label"] for item in data["suggestions"]] == ["看看冰箱", "今天吃什么", "营养建议"]
+    assert [item["label"] for item in data["suggestions"]] == ["今天吃什么", "营养建议", "来道新菜"]
     assert [item["label"] for item in data["plan_suggestions"]] == ["安排今天的三餐", "减脂怎么吃", "列采购清单"]
-    assert data["suggestions"][0]["prompt"] == "我的冰箱里现在有什么？"
+    assert data["suggestions"][0]["prompt"] == "今天吃什么？推荐 3 道菜"
+    assert data["suggestions"][2]["prompt"] == "给我推荐一道适合我的新菜"
     assert data["plan_suggestions"][0]["prompt"] == "帮我安排今天的健康饮食计划"
     assert all(item["icon"] for item in data["suggestions"])
     assert len(data["rotating_copy"]) >= 2
     assert "怎么吃" in data["rotating_copy"][-2] or "每一餐" in data["rotating_copy"][-1]
     assert data["context"] == {
-        "pantry_count": 0,
         "favorite_count": 0,
         "goal_label": "",
         "profile_direction": "healthy",
     }
 
 
-def test_suggestions_reflect_pantry_favorites_and_fitness_goal(ctx) -> None:
+def test_suggestions_reflect_favorites_and_fitness_goal(ctx) -> None:
     client, _ = ctx
     headers = _register(client)
-    assert client.post("/api/pantry/items", headers=headers, json={"name": "番茄"}).status_code == 201
     rows = client.get("/api/recipes", headers=headers).json()
     recipe_id = next(row["id"] for row in rows if row["title"] == "番茄炒蛋")
     assert client.post(
@@ -84,15 +83,14 @@ def test_suggestions_reflect_pantry_favorites_and_fitness_goal(ctx) -> None:
     assert profile.status_code == 200
 
     data = client.get("/api/chat/suggestions", headers=headers).json()
-    assert data["context"]["pantry_count"] == 1
+    assert "pantry_count" not in data["context"]
     assert data["context"]["favorite_count"] == 1
     assert data["context"]["goal_label"] == "减脂"
-    assert data["suggestions"][0]["label"] == "清冰箱做一道"
-    assert data["suggestions"][1]["label"] == "按收藏来一道"
-    assert data["suggestions"][2]["label"] == "减脂怎么吃"
+    assert data["suggestions"][0]["label"] == "按收藏来一道"
+    assert data["suggestions"][1]["label"] == "减脂怎么吃"
+    assert data["suggestions"][2]["label"] == "来道新菜"
     assert data["plan_suggestions"][0]["label"] == "按减脂排三餐"
     assert any("收藏了 1 道菜" in line for line in data["rotating_copy"])
-    assert any("1 种食材" in line for line in data["rotating_copy"])
     assert any("减脂" in line for line in data["rotating_copy"])
 
 
@@ -113,7 +111,6 @@ def test_home_markup_has_state_containers_but_no_hardcoded_suggestions() -> None
     assert 'id="sidebarPromptItems"' not in html
     for href in (
         "/ui/report",
-        "/ui/pantry",
         "/ui/shopping",
         "/ui/profile",
         "/ui/recipes/new",
@@ -121,6 +118,7 @@ def test_home_markup_has_state_containers_but_no_hardcoded_suggestions() -> None
         "/ui/recipe/1",
     ):
         assert f'href="{href}"' in html
+    assert 'href="/ui/pantry"' not in html
     js = client.get("/static/chat.js").text
     for token in (
         "/api/chat/suggestions",
@@ -195,7 +193,7 @@ def test_home_suggestions_use_llm_personalization_and_cache(ctx, monkeypatch) ->
                 calls.append(messages)
                 return ('{"suggestions":['
                         '{"label":"清淡晚餐","prompt":"按清淡口味推荐晚餐","icon":"bowl"},'
-                        '{"label":"看看冰箱","prompt":"看看我的冰箱","icon":"fridge"},'
+                        '{"label":"清淡晚餐","prompt":"按清淡口味推荐晚餐","icon":"leaf"},'
                         '{"label":"高蛋白","prompt":"推荐高蛋白的一餐","icon":"leaf"}],'
                         '"plan_suggestions":['
                         '{"label":"安排三餐","prompt":"安排今天的清淡三餐","icon":"bowl"},'

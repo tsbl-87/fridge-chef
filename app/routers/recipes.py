@@ -13,7 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.database import get_session
 from app.deps import get_current_user
-from app.models import CookHistory, Favorite, MealLog, PantryItem, Recipe, RecipeRating, User
+from app.models import CookHistory, Favorite, MealLog, Recipe, RecipeRating, User
 from app.schemas import (
     CookingQuestionRequest,
     FavoriteGroupCreate,
@@ -315,14 +315,7 @@ def recommend(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict:
-    pantry_names = list(
-        session.exec(
-            select(PantryItem.name).where(PantryItem.user_id == current_user.id)
-        ).all()
-    )
     extra = [name.strip() for name in payload.extra_ingredients if name and name.strip()]
-    if not pantry_names and not extra:
-        raise HTTPException(status_code=400, detail="先添加食材")
 
     recipes = list(
         session.exec(
@@ -349,7 +342,7 @@ def recommend(
 
     rows = recommend_recipes(
         recipes,
-        pantry_names,
+        extra,
         limit=payload.limit,
         max_time_minutes=payload.max_time_minutes,
         goal=goal,
@@ -746,12 +739,6 @@ def substitution_options(
             text = part.strip()
             if text and text not in available:
                 available.append(text)
-    if not available:
-        available = list(
-            session.exec(
-                select(PantryItem.name).where(PantryItem.user_id == current_user.id)
-            ).all()
-        )
     return substitution_advice(recipe, available)
 
 

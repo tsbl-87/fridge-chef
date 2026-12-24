@@ -36,7 +36,6 @@ def test_tool_schemas() -> None:
     names = {t["function"]["name"] for t in TOOLS}
     assert names == set(TOOL_FUNCTIONS)
     assert names == {
-        "get_pantry", "add_pantry_items", "remove_pantry_item",
         "recommend_recipes", "get_recipe", "add_shopping_items", "create_reminder",
     "search_food_data", "web_search", "fetch_webpage", "recommend_exercises", "get_daily_fitness_advice",
         "get_fitness_profile", "log_meal", "get_daily_progress", "log_weight",
@@ -51,51 +50,22 @@ def test_tool_schemas() -> None:
     assert all("user_id" not in t["function"]["parameters"]["properties"] for t in TOOLS)
 
 
-def test_pantry_tools_and_isolation() -> None:
+def test_pantry_tools_are_no_longer_exposed() -> None:
     session = _session()
     me = _user(session, "龙")
-    other = _user(session, "别人")
-    session.add(PantryItem(user_id=other.id, name="牛奶"))
-    session.commit()
-
-    assert execute_tool("get_pantry", {}, current_user=me, session=session) == []
-    result = execute_tool(
-        "add_pantry_items",
-        {"items": [{"name": "鸡蛋", "quantity": 3, "unit": "个"}, {"name": "番茄"}]},
-        current_user=me, session=session,
-    )
-    assert result["count"] == 2
-    names = [i["name"] for i in execute_tool("get_pantry", {}, current_user=me, session=session)]
-    assert names == ["番茄", "鸡蛋"] or set(names) == {"鸡蛋", "番茄"}
-
-    # 不能删别人的数据
-    err = execute_tool("remove_pantry_item", {"name": "牛奶"}, current_user=me, session=session)
-    assert "error" in err
-    assert execute_tool("get_pantry", {}, current_user=other, session=session)[0]["name"] == "牛奶"
-
-    ok = execute_tool("remove_pantry_item", {"name": "鸡蛋"}, current_user=me, session=session)
-    assert ok["removed"] == "鸡蛋"
-    assert execute_tool("remove_pantry_item", {"name": "不存在"}, current_user=me, session=session)["error"]
-
-    bad = execute_tool("add_pantry_items", {"items": [{"name": "   "}]}, current_user=me, session=session)
-    assert "error" in bad
-    # 模型想塞 user_id 也不行（函数不接受）
-    spoof = execute_tool(
-        "add_pantry_items", {"items": [{"name": "土豆"}], "user_id": other.id},
-        current_user=me, session=session,
-    )
-    assert "error" in spoof
+    for removed in ("get_pantry", "add_pantry_items", "remove_pantry_item"):
+        assert removed not in TOOL_FUNCTIONS
+        assert "error" in execute_tool(removed, {}, current_user=me, session=session)
 
 
 def test_recommend_and_get_recipe() -> None:
     session = _session()
     me = _user(session)
-    execute_tool(
-        "add_pantry_items",
-        {"items": [{"name": "番茄"}, {"name": "鸡蛋"}]},
+    result = execute_tool(
+        "recommend_recipes",
+        {"limit": 3, "extra_ingredients": ["番茄", "鸡蛋"]},
         current_user=me, session=session,
     )
-    result = execute_tool("recommend_recipes", {"limit": 3}, current_user=me, session=session)
     assert result["count"] == 3
     recs = result["recommendations"]
     assert recs[0]["recipe"]["title"] == "西红柿蛋花汤"

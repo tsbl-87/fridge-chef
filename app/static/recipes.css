@@ -19,8 +19,7 @@
 a[href],
 button:not(:disabled),
 input[type="checkbox"],
-select,
-.pantry-pick {
+select {
   cursor: pointer;
 }
 
@@ -141,37 +140,6 @@ button:disabled {
   color: var(--muted);
   font-size: 0.82rem;
   line-height: 1.6;
-}
-
-.pantry-picks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.pantry-pick {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 6px 11px;
-  border: 1px solid #7e8f82;
-  border-radius: 8px;
-  background: #ffffff;
-}
-
-.pantry-pick:has(input:checked) {
-  border-color: var(--green);
-  background: var(--green-soft);
-  font-weight: 700;
-}
-
-.pantry-pick input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--green);
 }
 
 .inline-empty {
@@ -857,4 +825,3 @@ button:disabled {
 }
 
 .recipe-top-action { margin-top: 14px; }
-

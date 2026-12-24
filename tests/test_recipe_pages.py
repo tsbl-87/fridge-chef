@@ -14,8 +14,6 @@ def test_create_recipe_page_has_full_flow_controls() -> None:
     for token in (
         'id="createWorkspace"',
         'id="ingredientForm"',
-        'id="pantryList"',
-        'id="pantryEmpty"',
         'id="extraIngredients"',
         'id="goalSelect"',
         'id="servingsInput"',
@@ -49,15 +47,14 @@ def test_create_recipe_page_has_full_flow_controls() -> None:
         "/static/create-recipe.js",
     ):
         assert token in page.text
-    assert "冰箱里有的" in page.text
-    assert "冰箱里没有的，也可以写" in page.text
+    assert "想吃的 / 手边的食材" in page.text
+    assert "冰箱" not in page.text
     assert "预览并调整" in page.text
     assert "营养数据为估算，仅供参考，不构成医疗建议。" in page.text
     assert 'href="/ui/my-recipes"' in page.text
 
     script = client.get("/static/create-recipe.js").text
     for token in (
-        'api("/api/pantry/items")',
         'api("/api/recipes/generate"',
         'api("/api/recipes/custom"',
         'method: "POST"',
@@ -73,6 +70,8 @@ def test_create_recipe_page_has_full_flow_controls() -> None:
         "draftReferenceList",
     ):
         assert token in script
+    assert "/api/pantry" not in script
+    assert "冰箱" not in script
 
 
 def test_my_recipes_page_lists_views_and_deletes() -> None:

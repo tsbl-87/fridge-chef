@@ -26,7 +26,7 @@ from app.models import (
     WeightLog,
     utcnow,
 )
-from app.schemas import MealLogCreate, PantryItemCreate
+from app.schemas import MealLogCreate
 from app.services import fitness as fitness_service
 from app.services import food_data as food_data_service
 from app.services import user_memory as user_memory_service
@@ -95,77 +95,6 @@ def _recipe_detail(recipe: Recipe) -> dict[str, Any]:
     return data
 
 
-def get_pantry(*, current_user: User, session: Session) -> list[dict[str, Any]]:
-    items = list(
-        session.exec(
-            select(PantryItem).where(PantryItem.user_id == current_user.id)
-        ).all()
-    )
-    items.sort(
-        key=lambda i: (
-            i.expires_at is None,
-            i.expires_at or date.max,
-            i.id or 0,
-        )
-    )
-    return [
-        {
-            "id": i.id,
-            "name": i.name,
-            "quantity": i.quantity,
-            "unit": i.unit,
-            "category": i.category,
-            "expires_at": _iso(i.expires_at),
-        }
-        for i in items
-    ]
-
-
-def add_pantry_items(
-    *, current_user: User, session: Session, items: list[dict[str, Any]]
-) -> dict[str, Any]:
-    if not isinstance(items, list) or not items:
-        raise ToolError("items 不能为空")
-    if len(items) > 30:
-        raise ToolError("一次最多加 30 个食材")
-    created: list[PantryItem] = []
-    for raw in items:
-        try:
-            payload = PantryItemCreate.model_validate(raw)
-        except ValidationError as exc:
-            raise ToolError(f"食材参数不对：{exc.errors()[0].get('msg', '参数错误')}") from exc
-        item = PantryItem(user_id=current_user.id or 0, **payload.model_dump())
-        session.add(item)
-        created.append(item)
-    session.commit()
-    for item in created:
-        session.refresh(item)
-    return {
-        "count": len(created),
-        "items": [
-            {"id": i.id, "name": i.name, "quantity": i.quantity, "unit": i.unit}
-            for i in created
-        ],
-    }
-
-
-def remove_pantry_item(*, current_user: User, session: Session, name: str) -> dict[str, Any]:
-    target = (name or "").strip()
-    if not target:
-        raise ToolError("要删除的食材名不能为空")
-    item = session.exec(
-        select(PantryItem)
-        .where(PantryItem.user_id == current_user.id, PantryItem.name == target)
-        .order_by(PantryItem.id)  # type: ignore[arg-type]
-    ).first()
-    if item is None:
-        raise ToolError(f"冰箱里没有找到「{target}」")
-    removed_id = item.id
-    session.delete(item)
-    session.commit()
-    return {"removed": target, "id": removed_id}
-
-
 def recommend_recipes(
     *,
     current_user: User,
@@ -176,14 +105,7 @@ def recommend_recipes(
     extra_ingredients: list[str] | None = None,
     taste: list[str] | None = None,
 ) -> dict[str, Any]:
-    pantry_names = [
-        i for i in session.exec(
-            select(PantryItem.name).where(PantryItem.user_id == current_user.id)
-        ).all()
-    ]
     extra = [x.strip() for x in (extra_ingredients or []) if x and x.strip()]
-    if not pantry_names and not extra:
-        raise ToolError("冰箱里还没有食材，请先添加食材")
 
     recipes = list(
         session.exec(
@@ -195,7 +117,7 @@ def recommend_recipes(
     context = build_nutrition_context(current_user, goal_override=goal or current_user.goal)
     rows = _engine_recommend(
         recipes,
-        pantry_names,
+        extra,
         limit=max(1, min(int(limit or 3), 10)),
         max_time_minutes=max_time_minutes,
         goal=goal or current_user.goal,
@@ -1212,9 +1134,6 @@ def forget_user_memory(
 
 
 TOOL_FUNCTIONS: dict[str, Callable[..., Any]] = {
-    "get_pantry": get_pantry,
-    "add_pantry_items": add_pantry_items,
-    "remove_pantry_item": remove_pantry_item,
     "recommend_recipes": recommend_recipes,
     "get_recipe": get_recipe,
     "generate_recipe": generate_recipe,
@@ -1361,35 +1280,10 @@ def _tool(
     }
 
 
-_PANTRY_ITEM_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "name": {"type": "string", "description": "食材名，如 鸡蛋"},
-        "quantity": {"type": "number", "description": "数量，默认 1"},
-        "unit": {"type": "string", "description": "单位，如 个/克/把"},
-        "expires_at": {"type": "string", "description": "过期日 YYYY-MM-DD（可空）"},
-        "category": {"type": "string", "description": "分类，可空"},
-    },
-    "required": ["name"],
-}
-
 TOOLS = [
-    _tool("get_pantry", "读当前用户冰箱里的食材清单。", {}),
-    _tool(
-        "add_pantry_items",
-        "把食材加入当前用户的冰箱（批量）。",
-        {"items": {"type": "array", "items": _PANTRY_ITEM_SCHEMA}},
-        ["items"],
-    ),
-    _tool(
-        "remove_pantry_item",
-        "按名字从当前用户的冰箱里删掉一条食材。",
-        {"name": {"type": "string"}},
-        ["name"],
-    ),
     _tool(
         "recommend_recipes",
-        "按用户冰箱的食材推荐菜谱（可带健身目标、口味、额外想吃的食材）。",
+        "按健身目标、口味和额外食材推荐菜谱。",
         {
             "limit": {"type": "integer", "description": "返回道数，默认 3"},
             "max_time_minutes": {"type": "integer", "description": "最长用时，分钟"},

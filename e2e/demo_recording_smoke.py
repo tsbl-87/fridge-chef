@@ -51,8 +51,6 @@ def main() -> None:
             page.screenshot(path=str(ROOT / "docs" / "demo" / "walkthrough-recipe.png"))
             page.goto(BASE + "/ui/progress", wait_until="networkidle")
             page.wait_for_timeout(2500)
-            page.goto(BASE + "/ui/pantry", wait_until="networkidle")
-            page.wait_for_timeout(2500)
             page.goto(BASE + "/ui/settings", wait_until="networkidle")
             page.wait_for_timeout(2500)
             page.goto(BASE + "/ui", wait_until="networkidle")

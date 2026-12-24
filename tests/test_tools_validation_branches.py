@@ -37,17 +37,6 @@ def test_add_shopping_items_validation_branches(db) -> None:
     assert ok["count"] == 1
 
 
-def test_add_pantry_items_and_remove_branches(db) -> None:
-    session, user = db
-    for items in ([], "not-list", [{}]):
-        with pytest.raises(tools.ToolError):
-            tools.add_pantry_items(current_user=user, session=session, items=items)
-    with pytest.raises(tools.ToolError):
-        tools.remove_pantry_item(current_user=user, session=session, name="  ")
-    with pytest.raises(tools.ToolError):
-        tools.remove_pantry_item(current_user=user, session=session, name="不存在的食材")
-
-
 def test_recommend_exercises_and_daily_advice_validation_branches(db) -> None:
     session, user = db
     for kwargs in ({}, {"goal": "bad"}, {"goal": "maintain", "level": "bad"}, {"goal": "maintain", "max_time_minutes": 1}):
@@ -79,7 +68,6 @@ def test_reminder_weight_and_mode_validation_branches(db) -> None:
     assert "医疗健康" in medical["message"]
 
 
-def test_recommend_recipes_without_pantry_raises(db) -> None:
+def test_recommend_recipes_without_ingredients_returns_general(db) -> None:
     session, user = db
-    with pytest.raises(tools.ToolError):
-        tools.recommend_recipes(current_user=user, session=session)
+    assert tools.recommend_recipes(current_user=user, session=session)["count"] >= 1

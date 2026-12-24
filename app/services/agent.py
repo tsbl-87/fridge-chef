@@ -14,7 +14,7 @@ import anyio
 from sqlalchemy import or_
 from sqlmodel import Session, col, select
 
-from app.models import PantryItem, Recipe, User
+from app.models import Recipe, User
 from app.services import exercise_engine, fitness_advice, tracing, turn_planner
 from app.services import fitness as fitness_service
 from app.services import food_data as food_data_service
@@ -711,11 +711,6 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
         if web_answer is not None:
             return web_answer
 
-    pantry_names = list(
-        session.exec(
-            select(PantryItem.name).where(PantryItem.user_id == current_user.id)
-        ).all()
-    )
     recipes = list(
         session.exec(
             select(Recipe).where(
@@ -750,23 +745,12 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
                 all_names.append(str(ing["name"]))
     mentioned = list(dict.fromkeys(n for n in all_names if n and n in (message or "")))
 
-    available = list(dict.fromkeys([*pantry_names, *mentioned]))
-    if not available:
-        web_answer = _web_fallback_answer(message)
-        if web_answer is not None:
-            return web_answer
-        text = (
-            "AI 服务暂时不可用，已用本地规则。你的冰箱里还没有食材，"
-            "先添加食材（或告诉我你想吃什么）我再推荐。"
-        )
-        return {"text": text, "engine": "rule", "recommendations": []}
-
     from app.services.nutrition_context import build_nutrition_context
 
     diet_context = build_nutrition_context(current_user)
     rows = recommend_recipes(
         recipes,
-        pantry_names,
+        mentioned,
         limit=3,
         goal=message_goal or current_user.goal,
         extra_ingredients=mentioned,
@@ -778,7 +762,7 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
         web_answer = _web_fallback_answer(message)
         if web_answer is not None:
             return web_answer
-        text = "AI 服务暂时不可用，已用本地规则。按现在这些食材，我暂时没找到合适的菜谱。"
+        text = "AI 服务暂时不可用，已用本地规则。暂时没找到合适的菜谱，可以告诉我想吃什么或手边有哪些食材。"
         return {"text": text, "engine": "rule", "recommendations": []}
 
     lines = ["AI 服务暂时不可用，已用本地规则给你推荐："]

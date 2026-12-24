@@ -148,7 +148,7 @@ def test_disabled_memory_is_not_injected_and_memory_tools_filtered() -> None:
         tool_names = {t["function"]["name"] for t in llm.tools_seen[0]}
         assert "remember_user_fact" not in tool_names
         assert "forget_user_memory" not in tool_names
-        assert "get_pantry" in tool_names
+        assert "get_fitness_profile" in tool_names
 
 
 def test_memory_prompt_block_always_includes_auto_rule() -> None:

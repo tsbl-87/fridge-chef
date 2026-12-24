@@ -33,8 +33,6 @@ def main() -> None:
         "taste_prefs": ["香辣"],
     }
     api("PUT", "/api/profile", profile, token)
-    for name in ("鸡蛋", "番茄"):
-        api("POST", "/api/pantry/items", {"name": name, "quantity": 1, "unit": "份"}, token)
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)

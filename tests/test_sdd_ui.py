@@ -12,14 +12,13 @@ def test_sdd_tools_page_and_script_contract() -> None:
     assert page.status_code == 200 and "text/html" in page.headers["content-type"]
     for token in (
         'id="ocrPhoto"', 'id="ocrServing"', 'id="ocrMealType"', 'id="ocrBtn"', 'id="ocrResult"',
-        'id="ocrSaveBtn"', 'id="freshPhoto"', 'id="freshBtn"', 'id="freshSaveBtn"',
+        'id="ocrSaveBtn"', 'id="freshPhoto"', 'id="freshBtn"',
         'id="videoFile"', 'id="videoBtn"', 'id="videoResult"', 'id="videoSaveBtn"',
         'id="mealPhoto"', 'id="mealPhotoBtn"', 'id="mealPhotoSaveBtn"',
         'id="visionConsent"', 'id="ocrEditName"', 'id="ocrEditMealType"',
         'id="ocrEditServing"', 'id="ocrEditCalories"', 'id="ocrEditProtein"',
         'id="ocrEditCarbs"', 'id="ocrEditFat"', 'id="ocrEditSodium"',
-        'id="ocrEditAddedSugar"', 'id="freshEditName"', 'id="freshEditQty"',
-        'id="freshEditUnit"', 'id="freshAddToPantry"', 'id="videoEditName"',
+        'id="ocrEditAddedSugar"', 'id="videoEditName"',
         'id="videoEditMealType"', 'id="videoEditServings"', 'id="videoEditCalories"',
         'id="videoEditProtein"', 'id="videoEditCarbs"', 'id="videoEditFat"',
         'id="mealPhotoEditName"', 'id="mealPhotoEditMealType"',
@@ -31,14 +30,18 @@ def test_sdd_tools_page_and_script_contract() -> None:
         "/static/tools.js", "/static/sdd.css", "/static/app-nav.js",
     ):
         assert token in page.text, token
+    for removed in ('freshSaveBtn', 'freshEditName', 'freshEditQty', 'freshEditUnit', 'freshAddToPantry'):
+        assert removed not in page.text, removed
     script = client.get("/static/tools.js").text
     for token in (
         "/api/vision/ocr", "/api/vision/freshness", "/api/vision/video-meal", "/api/vision/meal-photo",
-        "/api/fitness/meals", "/api/pantry/items", 'source: "ocr"', 'source: "video"', 'source: "photo"',
+        "/api/fitness/meals", 'source: "ocr"', 'source: "video"', 'source: "photo"',
         "visionConsent", "requireConsent", "readNumber", "ocrEditSodium",
-        "freshEditName", "videoEditServings", "mealPhotoEditServings",
+        "videoEditServings", "mealPhotoEditServings",
     ):
         assert token in script, token
+    assert "/api/pantry" not in script
+    assert "freshSaveBtn" not in script
     assert client.get("/static/sdd.css").status_code == 200
 
 
@@ -127,7 +130,7 @@ def test_sdd_ws_speak_text_uses_server_speak_text() -> None:
 def test_sdd_shared_accessibility_i18n_and_style_contracts() -> None:
     pages = (
         "/ui", "/ui/progress", "/ui/report", "/ui/recipe/1", "/ui/tools", "/ui/health-rules",
-        "/ui/profile", "/ui/pantry", "/ui/shopping", "/ui/settings", "/ui/recipes/new",
+        "/ui/profile", "/ui/shopping", "/ui/settings", "/ui/recipes/new",
         "/ui/my-recipes", "/ui/favorites",
     )
     for path in pages:

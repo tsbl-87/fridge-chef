@@ -6,7 +6,7 @@ import anyio
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
-from app.models import PantryItem, User
+from app.models import User
 from app.services import agent as agent_module
 from app.services.agent import fallback_chat, run_agent
 from app.services.llm import LLMNotConfigured, ToolCall
@@ -58,8 +58,6 @@ def _ctx():
     session.add(user)
     session.commit()
     session.refresh(user)
-    session.add(PantryItem(user_id=user.id, name="鸡蛋"))
-    session.commit()
     return session, user
 
 
@@ -70,8 +68,8 @@ async def _collect(agen):
 def test_agent_tool_call_then_text() -> None:
     session, user = _ctx()
     llm = FakeLLM([
-        FakeStream(["我先看看冰箱。"], "tool_calls", [ToolCall("call_1", "get_pantry", "{}")]),
-        FakeStream(["有鸡蛋，可以做番茄炒蛋。"], "stop"),
+        FakeStream(["我先看你的档案。"], "tool_calls", [ToolCall("call_1", "get_fitness_profile", "{}")]),
+        FakeStream(["你的方向是普通。"], "stop"),
     ])
 
     events = anyio.run(
@@ -79,8 +77,8 @@ def test_agent_tool_call_then_text() -> None:
     )
     types = [e["type"] for e in events]
     assert types == ["text", "tool_call", "text", "done"]
-    assert events[1]["name"] == "get_pantry"
-    assert events[1]["result"][0]["name"] == "鸡蛋"
+    assert events[1]["name"] == "get_fitness_profile"
+    assert events[1]["result"]["direction"] == "healthy"
     assert events[-1]["finish_reason"] == "stop"
     assert len(llm.calls) == 2
     # 第 2 次调用前，messages 里已经有 assistant tool_calls + tool 结果
@@ -88,15 +86,15 @@ def test_agent_tool_call_then_text() -> None:
     assert roles[:2] == ["system", "user"]
     assert "tool" in roles
     tool_msg = [m for m in llm.calls[1] if m["role"] == "tool"][0]
-    assert "鸡蛋" in tool_msg["content"]
+    assert "direction" in tool_msg["content"]
 
 
 def test_agent_max_three_rounds() -> None:
     session, user = _ctx()
     llm = FakeLLM([
-        FakeStream(["先查"], "tool_calls", [ToolCall("c1", "get_pantry", "{}")]),
-        FakeStream(["再查"], "tool_calls", [ToolCall("c2", "get_pantry", "{}")]),
-        FakeStream(["还查"], "tool_calls", [ToolCall("c3", "get_pantry", "{}")]),
+        FakeStream(["先查"], "tool_calls", [ToolCall("c1", "get_fitness_profile", "{}")]),
+        FakeStream(["再查"], "tool_calls", [ToolCall("c2", "get_fitness_profile", "{}")]),
+        FakeStream(["还查"], "tool_calls", [ToolCall("c3", "get_fitness_profile", "{}")]),
     ])
     events = anyio.run(
         lambda: _collect(run_agent("x", current_user=user, session=session, client=llm))
@@ -109,7 +107,7 @@ def test_agent_max_three_rounds() -> None:
 def test_agent_bad_tool_arguments_turn_into_error_and_continue() -> None:
     session, user = _ctx()
     llm = FakeLLM([
-        FakeStream([], "tool_calls", [ToolCall("c1", "get_pantry", "{bad json")]),
+        FakeStream([], "tool_calls", [ToolCall("c1", "get_fitness_profile", "{bad json")]),
         FakeStream(["抱歉，我再试一次。"], "stop"),
     ])
     events = anyio.run(

@@ -40,12 +40,6 @@ def _tool_summary(name: str, result: Any) -> str:
     """给前端显示的一句话工具摘要（不泄漏内部细节）。"""
     if isinstance(result, dict) and result.get("error"):
         return f"出错：{str(result['error'])[:80]}"
-    if name == "get_pantry":
-        return f"冰箱里有 {len(result)} 种食材" if isinstance(result, list) else "读取了冰箱"
-    if name == "add_pantry_items":
-        return f"已添加 {result.get('count', 0)} 个食材"
-    if name == "remove_pantry_item":
-        return f"已删除「{result.get('removed', '')}」"
     if name == "recommend_recipes":
         return f"返回 {result.get('count', 0)} 道菜"
     if name == "get_recipe":
@@ -66,7 +60,7 @@ async def get_home_suggestions(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
-    """按当前用户的食材、收藏、目标和模式生成，不给未登录用户编造个性化建议。"""
+    """按当前用户的收藏、目标和模式生成，不给未登录用户编造个性化建议。"""
     return await build_home_suggestions_ai(session, current_user)
 
 

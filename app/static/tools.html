@@ -93,13 +93,9 @@
       <section class="paper-card sdd-card" aria-labelledby="freshTitle">
         <p class="section-kicker">食材新鲜度</p>
         <h2 id="freshTitle">看看食材还新不新鲜</h2>
-        <p class="field-hint">只根据照片外观给出分级、食用与保存建议和大致剩余天数；不能替代闻气味、摸质地和核对保质期。识别后可核对/修改名称、数量、单位和是否加入冰箱。</p>
+        <p class="field-hint">只根据照片外观给出分级、食用与保存建议和大致剩余天数；不能替代闻气味、摸质地和核对保质期。</p>
         <label for="freshPhoto">食材照片（蔬菜 / 肉类）</label>
         <input id="freshPhoto" type="file" accept="image/jpeg,image/png,image/webp">
-        <div class="sdd-row">
-          <label for="freshQty">数量<input id="freshQty" type="number" min="0.1" step="0.1" value="1" inputmode="decimal"></label>
-          <label for="freshUnit">单位<input id="freshUnit" type="text" maxlength="20" value="份"></label>
-        </div>
         <div class="sdd-actions">
           <button id="freshBtn" class="primary-button" type="button">识别新鲜度</button>
         </div>
@@ -108,19 +104,6 @@
           <h3 id="freshResultTitle"></h3>
           <div id="freshNumbers" class="sdd-numbers"></div>
           <div id="freshAdvice"></div>
-          <fieldset class="sdd-edit-set">
-            <legend>保存前核对/修改</legend>
-            <div class="sdd-edit-grid">
-              <label for="freshEditName">保存名称<input id="freshEditName" type="text" maxlength="50" required></label>
-              <label for="freshEditQty">保存数量<input id="freshEditQty" type="number" min="0.1" max="10000" step="0.1" inputmode="decimal" required></label>
-              <label for="freshEditUnit">保存单位<input id="freshEditUnit" type="text" maxlength="20" required></label>
-            </div>
-            <label class="sdd-consent sdd-consent-inline" for="freshAddToPantry">
-              <input id="freshAddToPantry" type="checkbox" checked>
-              <span>加入我的冰箱</span>
-            </label>
-          </fieldset>
-          <button id="freshSaveBtn" class="primary-button" type="button">一键加入我的冰箱</button>
         </div>
       </section>
 

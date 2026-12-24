@@ -139,7 +139,7 @@ def test_chat_creates_child_spans_for_llm_and_tools(api, exporter, monkeypatch) 
     assert registered.status_code == 201
     headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
     fake = FakeLLM([
-        FakeStream([], "tool_calls", [ToolCall("c1", "get_pantry", "{}")], None),
+        FakeStream([], "tool_calls", [ToolCall("c1", "get_fitness_profile", "{}")], None),
         FakeStream(
             ["完成"], "stop", None,
             {"prompt_tokens": 7, "completion_tokens": 3, "prompt_cache_hit_tokens": 2},
@@ -147,7 +147,7 @@ def test_chat_creates_child_spans_for_llm_and_tools(api, exporter, monkeypatch) 
     ])
     monkeypatch.setattr(agent_module, "LLMClient", lambda: fake)
     exporter.clear()
-    response = client.post("/api/chat", headers=headers, json={"message": "冰箱里有什么"})
+    response = client.post("/api/chat", headers=headers, json={"message": "我的目标是什么"})
     assert response.status_code == 200
     trace_id = response.headers.get("X-Trace-ID")
     assert trace_id
@@ -155,10 +155,10 @@ def test_chat_creates_child_spans_for_llm_and_tools(api, exporter, monkeypatch) 
     assert "POST /api/chat" in grouped
     llm_spans = grouped.get("llm.chat", [])
     assert len(llm_spans) == 2
-    tool_spans = grouped.get("tool.get_pantry", [])
+    tool_spans = grouped.get("tool.get_fitness_profile", [])
     assert len(tool_spans) == 1
     tool = tool_spans[0]
-    assert tool.attributes["tool.name"] == "get_pantry"
+    assert tool.attributes["tool.name"] == "get_fitness_profile"
     assert tool.attributes["tool.ok"] is True
     assert "tool.duration_ms" in tool.attributes
     usage_span = next(
@@ -171,7 +171,7 @@ def test_chat_creates_child_spans_for_llm_and_tools(api, exporter, monkeypatch) 
     all_trace_ids = {
         format(s.context.trace_id, "032x")
         for s in exporter.get_finished_spans()
-        if s.name in {"POST /api/chat", "llm.chat", "tool.get_pantry"}
+        if s.name in {"POST /api/chat", "llm.chat", "tool.get_fitness_profile"}
     }
     assert all_trace_ids == {trace_id}
     # 所有子 span 在同一个请求 trace 下且都有父 span（server span 是根）。

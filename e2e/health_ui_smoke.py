@@ -56,7 +56,6 @@ def main():
         expected_links = {
             "/ui/progress": "健康总览",
             "/ui/report": "周报",
-            "/ui/pantry": "我的冰箱",
             "/ui/shopping": "购物清单",
             "/ui/profile": "健身档案",
             "/ui/health-rules": "病例录入",
@@ -90,7 +89,7 @@ def main():
             if route.request.method != "POST":
                 route.continue_()
                 return
-            reply = "已收到快捷问法，正在为你查看冰箱。"
+            reply = "已收到快捷问法，正在为你整理建议。"
             body = "".join(
                 "data: " + json.dumps(item, ensure_ascii=False) + "\n\n"
                 for item in (

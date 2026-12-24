@@ -63,8 +63,6 @@ def main():
     assert saved["profile"]["allergens"] == ["花生"]
     assert saved["profile"]["dietary_restrictions"] == ["不吃牛肉"]
     assert saved["profile"]["medical_notes"] == "医嘱：避免含糖饮料"
-    api("POST", "/api/pantry/items", {"name": "番茄", "quantity": 1, "unit": "份"}, token)
-    api("POST", "/api/pantry/items", {"name": "鸡胸肉", "quantity": 1, "unit": "份"}, token)
     print("PASS: profile API stores allergens, dietary restrictions and medical notes")
 
     with sync_playwright() as p:
@@ -99,11 +97,11 @@ def main():
         page.route("**/api/recipes/generate", handle_generate)
         page.goto(BASE + "/ui/recipes/new", wait_until="networkidle")
         page.wait_for_selector("#createWorkspace:not([hidden])")
-        page.locator('.pantry-pick input[value="番茄"]').check()
-        page.locator('.pantry-pick input[value="鸡胸肉"]').check()
+        page.fill("#extraIngredients", "番茄、鸡胸肉")
         page.click("#generateBtn")
         page.wait_for_selector("#recipeEditor:not([hidden])")
-        assert request_body["ingredients"] == ["番茄", "鸡胸肉"]
+        assert request_body["ingredients"] == []
+        assert request_body["extra_ingredients"] == ["番茄", "鸡胸肉"]
         assert "增肌" in page.locator("#draftPersonalization").inner_text()
         assert "2844" in page.locator("#draftPersonalization").inner_text()
         assert "营养特点" in page.locator("#draftNutritionNotes").inner_text()

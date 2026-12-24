@@ -28,13 +28,13 @@
     <header class="recipe-intro">
       <p class="section-kicker">制定菜谱</p>
       <h1>把想吃的，写成一道菜</h1>
-      <p class="recipe-lede">勾上冰箱里有的，再写下想吃的。生成后可以先改用料、步骤和营养，满意了再收进「我的菜谱」。</p>
+      <p class="recipe-lede">写下想吃的或手边有的食材。生成后可以先改用料、步骤和营养，满意了再收进「我的菜谱」。</p>
       <div class="recipe-top-action">
         <button id="generateTopBtn" class="primary-button" type="submit" form="ingredientForm">生成菜谱</button>
       </div>
     </header>
 
-    <p id="createLoading" class="paper-card recipe-state" role="status">正在读取冰箱食材…</p>
+    <p id="createLoading" class="paper-card recipe-state" role="status">正在准备菜谱工作台…</p>
 
     <div id="createError" class="paper-card recipe-state is-error" role="alert" hidden>
       <p id="createErrorText"></p>
@@ -52,7 +52,7 @@
 
           <fieldset class="ingredient-pick-group">
             <legend>拍一张菜图（可选）</legend>
-            <p class="picker-help">上传菜图，识别结果会填到下面「冰箱里没有的，也可以写」里，你可以改；不会改动你的冰箱。</p>
+            <p class="picker-help">上传菜图，识别结果会填到下面的食材框里，你可以改。</p>
             <div class="file-field">
               <span id="dishPhotoFileHint" class="file-field-label">菜图（JPG / PNG / WebP，≤8MB）</span>
               <div class="file-picker-row">
@@ -65,15 +65,8 @@
             <p id="dishPhotoStatus" class="form-status" role="status" aria-live="polite"></p>
           </fieldset>
 
-          <fieldset class="ingredient-pick-group">
-            <legend>冰箱里有的</legend>
-            <p class="picker-help">勾上现在有的，可以多选。</p>
-            <div id="pantryList" class="pantry-picks"></div>
-            <p id="pantryEmpty" class="inline-empty" hidden>冰箱里还没有食材。你还可以在下面写想吃的。</p>
-          </fieldset>
-
           <div class="recipe-field">
-            <label for="extraIngredients">冰箱里没有的，也可以写</label>
+            <label for="extraIngredients">想吃的 / 手边的食材</label>
             <textarea id="extraIngredients" rows="2" maxlength="500" placeholder="比如：牛腩、番茄、土豆"></textarea>
             <p class="picker-help">用逗号、顿号或换行分开。</p>
           </div>
@@ -212,7 +205,7 @@
     </div>
   </main>
 
-  <footer class="site-footer">FridgeChef · 把冰箱里的下一顿，先想好</footer>
+  <footer class="site-footer">FridgeChef · 把下一顿，先想好</footer>
   <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
     <div class="offline-card">
       <p class="offline-kicker">当前离线</p>

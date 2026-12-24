@@ -7,8 +7,6 @@
   const errorBox = $("createError");
   const errorText = $("createErrorText");
   const workspace = $("createWorkspace");
-  const pantryList = $("pantryList");
-  const pantryEmpty = $("pantryEmpty");
   const ingredientForm = $("ingredientForm");
   const extraIngredients = $("extraIngredients");
   const goalSelect = $("goalSelect");
@@ -47,7 +45,6 @@
   const state = {
     draft: null,
     savedId: null,
-    pantry: [],
   };
   let stepSequence = 0;
 
@@ -94,27 +91,6 @@
     return data;
   }
 
-  function renderPantry() {
-    pantryList.textContent = "";
-    const items = Array.isArray(state.pantry) ? state.pantry : [];
-    pantryEmpty.hidden = items.length > 0;
-    for (const item of items) {
-      const name = String(item.name || "").trim();
-      if (!name) continue;
-      const label = document.createElement("label");
-      label.className = "pantry-pick";
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.name = "pantry";
-      checkbox.value = name;
-      checkbox.id = "pantry-" + String(item.id);
-      const text = document.createElement("span");
-      text.textContent = name;
-      label.append(checkbox, text);
-      pantryList.appendChild(label);
-    }
-  }
-
   function parseExtraIngredients(value) {
     const seen = new Set();
     const names = [];
@@ -126,12 +102,6 @@
       }
     }
     return names;
-  }
-
-  function checkedPantry() {
-    return Array.from(pantryList.querySelectorAll('input[type="checkbox"]:checked'))
-      .map((item) => item.value)
-      .filter(Boolean);
   }
 
   function makeIngredientRow(ingredient) {
@@ -346,33 +316,23 @@
     };
   }
 
-  async function loadPage() {
-    loading.hidden = false;
+  function loadPage() {
     errorBox.hidden = true;
-    workspace.hidden = true;
-    try {
-      const pantry = await api("/api/pantry/items");
-      state.pantry = Array.isArray(pantry) ? pantry : [];
-      loading.hidden = true;
-      workspace.hidden = false;
-      renderPantry();
-    } catch (error) {
-      showError(error.message || "冰箱食材没有加载出来，请稍后重试。");
-    }
+    loading.hidden = true;
+    workspace.hidden = false;
   }
 
   ingredientForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     setStatus(generateStatus, "", "");
-    const ingredients = checkedPantry();
     const extra = parseExtraIngredients(extraIngredients.value);
-    if (!ingredients.length && !extra.length) {
-      setStatus(generateStatus, "先勾一样冰箱食材，或在下面写一个想吃的。", "error");
+    if (!extra.length) {
+      setStatus(generateStatus, "先写一两样想吃的或手边的食材。", "error");
       extraIngredients.focus();
       return;
     }
     if (extra.length > 30) {
-      setStatus(generateStatus, "冰箱外的食材最多写 30 样。", "error");
+      setStatus(generateStatus, "食材最多写 30 样。", "error");
       extraIngredients.focus();
       return;
     }
@@ -394,7 +354,7 @@
       const draft = await api("/api/recipes/generate", {
         method: "POST",
         body: JSON.stringify({
-          ingredients,
+          ingredients: [],
           extra_ingredients: extra,
           goal: goalSelect.value || null,
           cuisine: cuisineInput.value.trim() || null,

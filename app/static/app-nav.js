@@ -38,7 +38,6 @@
       link("/ui", "新对话"),
       link("/ui/progress", "健康总览"),
       link("/ui/report", "周报"),
-      link("/ui/pantry", "我的冰箱"),
       link("/ui/shopping", "购物清单"),
       link("/ui/profile", "健身档案"),
       link("/ui/health-rules", "病例录入"),

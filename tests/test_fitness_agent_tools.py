@@ -274,18 +274,13 @@ def test_fallback_fitness_progress_meal_and_weight() -> None:
 def test_fallback_fitness_recommend_goal_and_missing_profile() -> None:
     session = _session()
     user = _user(session)
-    session.add_all([
-        PantryItem(user_id=user.id, name="番茄"),
-        PantryItem(user_id=user.id, name="鸡蛋"),
-    ])
-    session.commit()
-    answer = fallback_chat("我在减脂，冰箱里这些能做什么", current_user=user, session=session)
+    answer = fallback_chat("我在减脂，鸡蛋和番茄能做什么", current_user=user, session=session)
     assert answer["engine"] == "rule"
     assert answer["recommendations"]
     assert "kcal" in answer["text"] and "蛋白" in answer["text"]
 
     no_profile = _user(session, "没档案", with_profile=False)
-    blocked = fallback_chat("我在减脂，冰箱里的鸡蛋能做什么", current_user=no_profile, session=session)
+    blocked = fallback_chat("我在减脂，鸡蛋能做什么", current_user=no_profile, session=session)
     assert "健身档案" in blocked["text"]
     assert "算不出" in blocked["text"]
     assert blocked["recommendations"] == []

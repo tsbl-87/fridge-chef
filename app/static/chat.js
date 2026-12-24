@@ -97,16 +97,15 @@
   const COPY_INTERVAL_MS = 6500;
   const SUGGESTION_SLOW_MS = 8000;
   const FALLBACK_HOME_SUGGESTIONS = [
-    { id: "fallback-pantry", label: "看看冰箱", prompt: "我的冰箱里现在有什么？", icon: "fridge" },
     { id: "fallback-today", label: "今天吃什么", prompt: "今天吃什么？推荐 3 道菜", icon: "bowl" },
     { id: "fallback-nutrition", label: "营养建议", prompt: "帮我看看今天的营养情况", icon: "leaf" },
+    { id: "fallback-new-dish", label: "来道新菜", prompt: "给我推荐一道适合我的新菜", icon: "bowl" },
   ];
   const FALLBACK_ROTATING_COPY = [
     "告诉我想吃什么、手边有什么，或者今天的目标，我来帮你收窄选择。",
     "每一餐都算数，不用一次就想得很完美。",
   ];
   const PROMPT_ICONS = {
-    fridge: "#icon-fridge",
     bowl: "#icon-bowl",
     leaf: "#icon-leaf",
     bookmark: "#icon-bookmark",
@@ -1375,9 +1374,6 @@
   }
 
   const TOOL_LABELS = {
-    get_pantry: "查看冰箱",
-    add_pantry_items: "添加食材",
-    remove_pantry_item: "删除食材",
     recommend_recipes: "推荐菜谱",
     get_recipe: "读取菜谱",
     generate_recipe: "生成菜谱",

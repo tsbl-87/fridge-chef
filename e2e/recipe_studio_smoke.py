@@ -46,8 +46,6 @@ DRAFT = {
 def main():
     username = "ui49" + str(int(time.time() * 1000))[-8:]
     token = api("POST", "/api/auth/register", {"username": username, "password": "secret123"})["access_token"]
-    for name in ("鸡蛋", "番茄"):
-        api("POST", "/api/pantry/items", {"name": name, "quantity": 1, "unit": "份"}, token)
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -65,29 +63,29 @@ def main():
         page.route("**/api/recipes/generate", handle_generate)
         page.goto(BASE + "/ui/recipes/new", wait_until="networkidle")
         page.wait_for_selector("#createWorkspace:not([hidden])")
-        assert page.locator(".pantry-pick").count() == 2
-        print("PASS: pantry checkboxes render from real GET /api/pantry/items")
+        assert page.locator("#extraIngredients").is_visible()
+        assert page.locator(".pantry-pick").count() == 0
+        assert "冰箱" not in page.locator("body").inner_text()
+        print("PASS: fridge picker is gone; free-text ingredient input is shown")
 
         page.click("#generateBtn")
-        assert "先勾一样冰箱食材" in page.locator("#generateStatus").inner_text()
+        assert "先写一两样想吃的或手边的食材" in page.locator("#generateStatus").inner_text()
         print("PASS: empty ingredient submit is blocked with an actionable message")
 
-        page.locator('.pantry-pick input[value="鸡蛋"]').check()
-        page.locator('.pantry-pick input[value="番茄"]').check()
-        page.fill("#extraIngredients", "牛腩、土豆\n牛腩")
+        page.fill("#extraIngredients", "鸡蛋、番茄、牛腩、土豆\n牛腩")
         page.select_option("#goalSelect", "gain_muscle")
         page.fill("#cuisineInput", "家常")
         page.click("#generateBtn")
         page.wait_for_selector("#recipeEditor:not([hidden])")
-        assert request_body["ingredients"] == ["鸡蛋", "番茄"]
-        assert request_body["extra_ingredients"] == ["牛腩", "土豆"]
+        assert request_body["ingredients"] == []
+        assert request_body["extra_ingredients"] == ["鸡蛋", "番茄", "牛腩", "土豆"]
         assert request_body["goal"] == "gain_muscle"
         assert request_body["cuisine"] == "家常"
         assert request_body["servings"] == 2
         assert page.locator("#draftTitle").input_value() == "番茄牛腩小锅"
         assert page.locator("#ingredientRows .ingredient-edit-row").count() == 3
         assert page.locator("#stepRows .step-edit-row").count() == 3
-        print("PASS: generate request carries pantry/extra/goal/cuisine/servings and preview is editable")
+        print("PASS: generate request carries free-text ingredients/goal/cuisine/servings and preview is editable")
 
         page.fill("#draftTitle", "我改过的番茄牛腩小锅")
         page.click("#addStepBtn")
@@ -176,12 +174,12 @@ def main():
         page2.route("**/api/recipes/generate", fail_generate)
         page2.goto(BASE + "/ui/recipes/new", wait_until="networkidle")
         page2.wait_for_selector("#createWorkspace:not([hidden])")
-        page2.locator(".pantry-pick input").first.check()
+        page2.fill("#extraIngredients", "鸡蛋")
         page2.click("#generateBtn")
         wait_for_function(page2, "document.getElementById('generateStatus').textContent.includes('生成失败，请重试')")
         assert page2.locator("#recipeEditor").is_hidden()
-        assert page2.locator('.pantry-pick input').first.is_checked()
-        print("PASS: 502 generation failure is announced; selected ingredients remain intact")
+        assert page2.locator("#extraIngredients").input_value() == "鸡蛋"
+        print("PASS: 502 generation failure is announced; typed ingredients remain intact")
 
         assert errors == [], errors
         browser.close()

@@ -18,7 +18,7 @@ import anyio
 from sqlmodel import Session, select
 
 from app.config import settings
-from app.models import Favorite, PantryItem, Recipe, User
+from app.models import Favorite, Recipe, User
 from app.services.ai_usage import (
     record_ai_usage_async,
     release_ai_reservation_async,
@@ -34,9 +34,6 @@ def _item(item_id: str, label: str, prompt: str, icon: str) -> dict[str, str]:
 
 def build_home_suggestions(session: Session, user: User) -> dict[str, Any]:
     user_id = user.id or 0
-    pantry_count = len(
-        session.exec(select(PantryItem).where(PantryItem.user_id == user_id)).all()
-    )
     favorite_count = len(
         session.exec(select(Favorite).where(Favorite.user_id == user_id)).all()
     )
@@ -44,16 +41,6 @@ def build_home_suggestions(session: Session, user: User) -> dict[str, Any]:
     goal = getattr(user, "goal", None) or ""
     goal_label = GOAL_LABELS.get(goal, "") if direction == "fitness" and selected_fitness_goals(user) else ""
     protein_target = getattr(user, "protein_target_g", None) or 0
-
-    if pantry_count:
-        pantry = _item(
-            "pantry",
-            "清冰箱做一道",
-            "用我冰箱里的食材，推荐 3 道今天能做的菜",
-            "fridge",
-        )
-    else:
-        pantry = _item("pantry", "看看冰箱", "我的冰箱里现在有什么？", "fridge")
 
     if favorite_count:
         today = _item(
@@ -81,6 +68,7 @@ def build_home_suggestions(session: Session, user: User) -> dict[str, Any]:
         )
     else:
         nutrition = _item("nutrition", "营养建议", "帮我看看今天的营养情况", "leaf")
+    new_dish = _item("new-dish", "来道新菜", "给我推荐一道适合我的新菜", "bowl")
 
     plan_one = _item("plan-main", "安排今天的三餐", "帮我安排今天的健康饮食计划", "bowl")
     if goal_label:
@@ -96,8 +84,6 @@ def build_home_suggestions(session: Session, user: User) -> dict[str, Any]:
     copy: list[str] = []
     if favorite_count:
         copy.append(f"你收藏了 {favorite_count} 道菜，今天要不要从收藏里挑一道？")
-    if pantry_count:
-        copy.append(f"冰箱里记着 {pantry_count} 种食材，先看看这些能搭配出什么。")
     if goal_label:
         copy.append(f"{goal_label}阶段，三餐别忘了蛋白质和蔬菜。")
     if protein_target:
@@ -108,11 +94,10 @@ def build_home_suggestions(session: Session, user: User) -> dict[str, Any]:
     copy.append("每一餐都算数，不用一次就想得很完美。")
 
     return {
-        "suggestions": [pantry, today, nutrition],
+        "suggestions": [today, nutrition, new_dish],
         "plan_suggestions": [plan_one, plan_two, plan_three],
         "rotating_copy": copy[:4],
         "context": {
-            "pantry_count": pantry_count,
             "favorite_count": favorite_count,
             "goal_label": goal_label,
             "profile_direction": direction,
@@ -123,7 +108,7 @@ def build_home_suggestions(session: Session, user: User) -> dict[str, Any]:
 logger = logging.getLogger(__name__)
 _SUGGESTION_CACHE: dict[tuple[int, int], tuple[str, float, dict[str, Any]]] = {}
 _CACHE_SECONDS = 300
-_ALLOWED_ICONS = {"fridge", "bowl", "leaf", "bookmark"}
+_ALLOWED_ICONS = {"bowl", "leaf", "bookmark"}
 
 
 def _clean_text(value: Any, limit: int) -> str:
@@ -135,11 +120,6 @@ def _clean_text(value: Any, limit: int) -> str:
 def _personal_context(session: Session, user: User) -> dict[str, Any]:
     """只把生成首页问法需要的最少资料交给模型；不发送账号、密码、聊天历史。"""
     uid = user.id or 0
-    pantry = [
-        row for row in session.exec(
-            select(PantryItem.name).where(PantryItem.user_id == uid).limit(10)
-        ).all() if row
-    ]
     favorite_ids = list(session.exec(
         select(Favorite.recipe_id).where(Favorite.user_id == uid).limit(6)
     ).all())
@@ -155,7 +135,6 @@ def _personal_context(session: Session, user: User) -> dict[str, Any]:
         "taste_prefs": list(getattr(user, "taste_prefs", None) or [])[:8],
         "dietary_restrictions": list(getattr(user, "dietary_restrictions", None) or [])[:8],
         "allergens": list(getattr(user, "allergens", None) or [])[:8],
-        "pantry": pantry,
         "favorite_titles": favorites,
         "calorie_target_kcal": getattr(user, "daily_calorie_target", None),
         "protein_target_g": getattr(user, "protein_target_g", None),
@@ -244,12 +223,12 @@ async def build_home_suggestions_ai(
     llm = client or LLMClient(timeout=settings.home_suggestions_ai_timeout_seconds)
     owns_client = client is None
     prompt = (
-        "你是小胜，FridgeChef 的首页导览编辑（不要自称冰箱管家或冰箱助手）。根据下面真实用户资料，改写首页的 3 个快捷问法、"
+        "你是小胜，健康饮食管家的首页导览编辑。根据下面真实用户资料，改写首页的 3 个快捷问法、"
         "3 个计划快捷问法和 2–4 句轮播文案，并给一句可朗读的播报文案。\n"
-        "只返回严格 JSON：{\"suggestions\":[{\"label\":\"中文短标签，不超过12字\",\"prompt\":\"用户点后发送的完整中文问题\",\"icon\":\"fridge|bowl|leaf\"}],"
+        "只返回严格 JSON：{\"suggestions\":[{\"label\":\"中文短标签，不超过12字\",\"prompt\":\"用户点后发送的完整中文问题\",\"icon\":\"bowl|leaf|bookmark\"}],"
         "\"plan_suggestions\":[...同样三项...],\"rotating_copy\":[\"温暖、具体、不超过36字\"],\"broadcast\":\"不超过50字的语音播报\"}。\n"
         "所有文案必须中文、纯文本、不用 Markdown 星号、不用英文内部字段名/枚举/工具名。"
-        "不得编造用户没有的食材、收藏、目标或营养数字；没有食材时提醒记录冰箱。"
+        "不得编造用户没有的收藏、目标或营养数字。"
         "可以引用用户真实有偏好口味/忌口/目标；不要给诊断或疗效承诺。\n"
         f"用户资料：{json.dumps(context, ensure_ascii=False)}"
     )

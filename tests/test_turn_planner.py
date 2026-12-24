@@ -90,10 +90,10 @@ def test_planner_replans_once_when_required_tool_missing(monkeypatch) -> None:
     plan = turn_planner.TurnPlan(
         kind="test_plan",
         goal="测试",
-        required_tools=("get_pantry",),
-        steps=("调用 get_pantry",),
-        verification=("成功调用 get_pantry",),
-        replan_hint="请调用 get_pantry。",
+        required_tools=("get_fitness_profile",),
+        steps=("调用 get_fitness_profile",),
+        verification=("成功调用 get_fitness_profile",),
+        replan_hint="请调用 get_fitness_profile。",
     )
     monkeypatch.setattr(turn_planner, "build_turn_plan", lambda message, user=None: plan)
     engine = create_engine(
@@ -107,8 +107,8 @@ def test_planner_replans_once_when_required_tool_missing(monkeypatch) -> None:
         session.refresh(user)
         llm = _LLM([
             _Stream(["先直接回答"]),
-            _Stream(["查一下"], "tool_calls", [_ToolCall("c1", "get_pantry", "{}")]),
-            _Stream(["冰箱里有鸡蛋。"]),
+            _Stream(["查一下"], "tool_calls", [_ToolCall("c1", "get_fitness_profile", "{}")]),
+            _Stream(["档案已读取。"]),
         ])
         before = metrics.snapshot().get("plans", {}).get("checks", 0)
 
@@ -125,7 +125,7 @@ def test_planner_replans_once_when_required_tool_missing(monkeypatch) -> None:
         assert any("显式计划" in str(call[0]["content"]) for call in llm.calls)
         assert any("工作计划校验未通过" in str(m.get("content", "")) for m in llm.calls[1])
         assert events[-1]["type"] == "done" and events[-1]["finish_reason"] == "stop"
-        assert "冰箱里有鸡蛋" in "".join(e.get("text", "") for e in events)
+        assert "档案已读取" in "".join(e.get("text", "") for e in events)
         snapshot = metrics.snapshot()["plans"]
         assert snapshot["checks"] >= before + 1
 
@@ -141,7 +141,7 @@ def test_planner_prompt_appears_in_real_week_plan_request() -> None:
         session.commit()
         session.refresh(user)
         llm = _LLM([
-            _Stream(["我先看看"], "tool_calls", [_ToolCall(f"c{i}", "get_pantry", "{}")])
+            _Stream(["我先看看"], "tool_calls", [_ToolCall(f"c{i}", "get_fitness_profile", "{}")])
             for i in range(4)
         ])
 

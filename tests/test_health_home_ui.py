@@ -53,7 +53,6 @@ def test_shared_sidebar_links_every_function_page_instead_of_chat_prompts() -> N
     for href in (
         "/ui/progress",
         "/ui/report",
-        "/ui/pantry",
         "/ui/shopping",
         "/ui/profile",
         "/ui/recipes/new",
@@ -64,6 +63,7 @@ def test_shared_sidebar_links_every_function_page_instead_of_chat_prompts() -> N
     ):
         assert f'link("{href}",' in script
     assert 'link("/ui?prompt=' not in script
+    assert 'link("/ui/pantry"' not in script
     assert "减脂怎么办" not in script
     assert "app-nav-more" not in script
     assert 'link("/ui/tools", "识图与录入")' not in script
