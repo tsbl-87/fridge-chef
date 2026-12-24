@@ -23,6 +23,8 @@
   const voiceStatus = $("voiceStatus");
   const stopSpeakBtn = $("stopSpeakBtn");
   const quickPrompts = $("quickPrompts");
+  const quickPromptsHeading = $("quickPromptsHeading");
+  const morePrompts = document.querySelector(".more-prompts");
   const morePromptsList = $("morePromptsList");
   const defaultMorePromptsHtml = morePromptsList ? morePromptsList.innerHTML : "";
   const recommendationRotator = $("recommendationRotator");
@@ -63,6 +65,9 @@
 
   let mode = "login";
   let busy = false;
+  // 用户已向 AI 提问（含不写聊天记录的语音快问）：让推荐区在提问瞬间隐藏，
+  // 不依赖 /api/chat 或 /api/chat/conversations 是否成功。
+  let askedSinceNewChat = false;
   let imageBusy = false;
   let voiceTranscript = "";
   let voiceState = "idle";
@@ -872,6 +877,8 @@
       setVoiceStatus("麦克风不可用，请用文字输入");
       return;
     }
+    askedSinceNewChat = true;
+    syncConversationChrome();
     stopSpeaking();
     wsVoiceState = "starting";
     const requestId = ++wsVoiceRequestId;
@@ -996,6 +1003,7 @@
   function clearMessages() {
     messagesBox.querySelectorAll(".message-row").forEach((el) => el.remove());
     removeEmptyNotes();
+    askedSinceNewChat = false;
     syncConversationChrome();
   }
 
@@ -1212,7 +1220,12 @@
 
   function syncConversationChrome() {
     const hasMessages = Boolean(messagesBox.querySelector(".message-row"));
-    chatPanel.classList.toggle("is-chatting", hasMessages);
+    const chatting = hasMessages || askedSinceNewChat;
+    chatPanel.classList.toggle("is-chatting", chatting);
+    // 提问后直接置 hidden，不再只靠 .is-chatting 的 CSS 规则（避免旧缓存/时序残留）。
+    for (const element of [quickPromptsHeading, quickPrompts, morePrompts]) {
+      if (element) element.hidden = chatting;
+    }
     if (!hasMessages) messagesBox.hidden = true;
     if (conversationHead) conversationHead.hidden = !hasMessages;
     if (!conversationTitle) return;
@@ -1678,6 +1691,8 @@
       messageInput.focus();
       return;
     }
+    askedSinceNewChat = true;
+    syncConversationChrome();
     stopSpeaking();
     setBusy(true);
     if (!activeConversationId) {

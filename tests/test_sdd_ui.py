@@ -147,8 +147,10 @@ def test_sdd_shared_accessibility_i18n_and_style_contracts() -> None:
     ):
         assert token in css, token
     gate_js = client.get("/static/online-gate.js").text
-    for token in ("setBackgroundInert", "aside", "trapTab", "previousFocus", "focusin"):
+    for token in ('fetch("/api/connectivity"', "dataset.connectivity", 'addEventListener("offline"'):
         assert token in gate_js, token
+    for forbidden in ("inert", "trapTab", "gate.hidden"):
+        assert forbidden not in gate_js, forbidden
     i18n = client.get("/static/i18n.js").text
     for token in (
         '"跳到主要内容"', '"识图与录入"', '"慢病规则"', "function interpolate",

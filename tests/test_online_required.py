@@ -1,5 +1,6 @@
-"""在线使用模式：页面可本地打开；断网时全局门禁锁定；联网检测用于恢复。"""
+"""打开网页即可使用：联网状态只做标记，不再显示门禁、不再锁定任何区域。"""
 
+import re
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -21,37 +22,37 @@ def test_connectivity_endpoint_reports_online_and_offline(monkeypatch) -> None:
     assert offline.status_code == 200
     assert offline.json()["online"] is False
     assert "离线" in offline.json()["message"]
-    assert "需要联网" in offline.json()["message"]
+    assert "页面照常可用" in offline.json()["message"]
 
 
-def test_offline_gate_present_on_all_pages() -> None:
+def test_gate_markup_is_hidden_by_default_on_all_pages() -> None:
     for url in ("/ui", "/ui/profile", "/ui/recipe/1", "/ui/settings"):
         html = client.get(url).text
-        assert 'id="offlineGate"' in html
-        assert 'aria-modal="true"' in html
-        assert 'id="offlineTitle"' in html
-        assert 'id="offlineRetryBtn"' in html
-        assert 'id="offlineRetryStatus"' in html
+        # 结构保留（避免动 12 个页面），但默认隐藏且永远不会被脚本显示。
+        assert re.search(r'id="offlineGate"[^>]*\bhidden\b', html), url
         assert '/static/online-gate.js' in html
     assert client.get("/static/online-gate.js").status_code == 200
 
 
-def test_gate_script_checks_connectivity_and_blocks_content() -> None:
+def test_connectivity_script_only_marks_state() -> None:
     js = client.get("/static/online-gate.js").text
     for token in (
         "navigator.onLine",
         'fetch("/api/connectivity"',
-        "setOffline",
-        "inert = offline",
-        "addEventListener(\"offline\"",
-        "addEventListener(\"online\"",
-        "gate.hidden = !offline",
+        "dataset.connectivity",
+        'addEventListener("offline"',
+        'addEventListener("online"',
     ):
         assert token in js
-    assert "FridgeChef 需要联网才能使用" in client.get("/ui").text
-    settings = client.get("/ui/settings").text
-    assert 'id="offlineGate"' in settings
-    assert "页面可以离线打开" not in settings
+    # 页面不再被锁定：无 inert、无焦点陷阱、无全屏门禁切换。
+    for forbidden in ("inert", "trapTab", "gate.hidden", "setBackgroundInert", "offlineRetryBtn"):
+        assert forbidden not in js, forbidden
+
+
+def test_shared_nav_does_not_inert_aside_on_offline() -> None:
+    js = client.get("/static/app-nav.js").text
+    assert "aside.inert" not in js
+    assert "document.body.prepend(aside)" in js
 
 
 def test_static_pages_do_not_load_remote_assets() -> None:

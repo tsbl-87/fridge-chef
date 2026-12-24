@@ -300,5 +300,5 @@ def connectivity() -> dict[str, object]:
     online = is_online()
     return {
         "online": online,
-        "message": "在线" if online else "当前离线：页面可以打开，但需要联网后才能使用",
+        "message": "在线" if online else "当前离线：页面照常可用，仅大模型与联网搜索不可用",
     }

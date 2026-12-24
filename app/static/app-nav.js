@@ -49,7 +49,6 @@
       link("/ui/settings", "设置"),
       '</div>',
     ].join("");
-    aside.inert = document.documentElement.dataset.connectivity === "offline";
     document.body.prepend(aside);
     const skipLink = document.querySelector("body > .skip-link");
     if (skipLink) document.body.prepend(skipLink);
