@@ -36,7 +36,9 @@ def main():
         assert page.locator("#settingsPanel-general").is_visible()
         assert page.locator("#settingsPanel-profile").is_hidden()
         assert page.locator("#settingsUsername").inner_text() == username
-        assert page.locator("#settingsProfileMode").inner_text() == "普通（默认）"
+        for removed in ("#currentMode", "#modeHeading", "#runtimeHeading", "#settingsProfileMode"):
+            assert page.locator(removed).count() == 0, removed
+        assert "当前模式" not in body_text and "运行模式" not in body_text
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.screenshot(path=str(SHOTS / "settings-center-general.png"), full_page=True)
         print("PASS: settings has 通用/个人主页/外观/隐私与数据, no 套餐与积分/快捷键; general is default")

@@ -26,7 +26,6 @@ def test_settings_page_controls_and_defaults() -> None:
         'id="autoSpeakToggle"',
         'id="ttsVolume"',
         'min="0" max="100" step="5" value="100"',
-        'id="currentMode"',
         'id="exportDataBtn"',
         'id="deleteAccountBtn"',
         'id="privacyStatus"',
@@ -38,7 +37,6 @@ def test_settings_page_controls_and_defaults() -> None:
         "长期记忆",
         "自动记忆（长期记忆）",
         "敏感信息处理单独同意",
-        "普通（默认）",
         "/static/locales.js",
         "/static/i18n.js",
         "/static/settings.js",
@@ -46,6 +44,8 @@ def test_settings_page_controls_and_defaults() -> None:
         assert token in page.text
     assert 'id="memoryForm"' not in page.text
     assert 'id="memoryInput"' not in page.text
+    for removed in ('id="currentMode"', 'id="modeDetail"', "当前模式", "运行模式", "去聊天里切换模式"):
+        assert removed not in page.text
     assert client.get("/static/settings.js").status_code == 200
     assert client.get("/static/settings.css").status_code == 200
     assert client.get("/static/i18n.js").status_code == 200
@@ -82,12 +82,12 @@ def test_settings_script_persists_preferences() -> None:
         "LANGUAGE_OPTIONS",
         "renderLanguageOptions",
         "languageSearch",
-        "loadCurrentMode",
         "exportMyData",
         "deleteMyAccount",
-        "普通（默认）",
     ):
         assert token in js
+    assert "loadCurrentMode" not in js
+    assert "modeFromProfile" not in js
 
 
 def test_settings_center_has_general_profile_and_appearance_categories() -> None:

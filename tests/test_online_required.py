@@ -50,8 +50,8 @@ def test_gate_script_checks_connectivity_and_blocks_content() -> None:
         assert token in js
     assert "FridgeChef 需要联网才能使用" in client.get("/ui").text
     settings = client.get("/ui/settings").text
-    assert "需要联网" in settings
-    assert "页面可以离线打开" in settings
+    assert 'id="offlineGate"' in settings
+    assert "页面可以离线打开" not in settings
 
 
 def test_static_pages_do_not_load_remote_assets() -> None:

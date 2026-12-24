@@ -36,8 +36,6 @@
   const ttsVolume = $("ttsVolume");
   const ttsVolumeValue = $("ttsVolumeValue");
   const status = $("settingsStatus");
-  const currentMode = $("currentMode");
-  const modeDetail = $("modeDetail");
   const languagePicker = $("languagePicker");
   const languageButton = $("languageButton");
   const languageCurrent = $("languageCurrent");
@@ -61,7 +59,6 @@
   const appearanceStatus = $("appearanceStatus");
   const settingsUsername = $("settingsUsername");
   const settingsAvatar = $("settingsAvatar");
-  const settingsProfileMode = $("settingsProfileMode");
   const settingsProfileSummary = $("settingsProfileSummary");
   const profileNameForm = $("profileNameForm");
   const settingsUsernameInput = $("settingsUsernameInput");
@@ -183,10 +180,8 @@
       const response = await fetch("/api/profile", { cache: "no-store" });
       if (!response.ok) throw new Error("profile unavailable");
       const data = await response.json();
-      if (settingsProfileMode) settingsProfileMode.textContent = modeFromProfile(data).label;
       if (settingsProfileSummary) settingsProfileSummary.textContent = profileSummaryText(data);
     } catch (_error) {
-      if (settingsProfileMode) settingsProfileMode.textContent = "暂时读不到";
       if (settingsProfileSummary) settingsProfileSummary.textContent = "暂时读不到，去健身档案里看看。";
     }
   }
@@ -324,7 +319,6 @@
     }
     syncLanguageControls();
     showStatus(labelFromDictionary("设置已保存。"));
-    loadCurrentMode();
   }
 
   function applyAndStoreVoice() {
@@ -337,47 +331,6 @@
 
   function onVoiceChange() {
     applyAndStoreVoice();
-  }
-
-  function setModeText(mode, detail) {
-    currentMode.textContent = mode;
-    modeDetail.textContent = detail;
-  }
-
-  function modeFromProfile(data) {
-    if (!data || !data.profile) {
-      return { label: labelFromDictionary("普通（默认）"), detail: labelFromDictionary("默认是普通模式。要切换健身或医疗健康，去聊天里说「选择健身目标」或「医疗健康」。") };
-    }
-    const direction = data.profile.direction;
-    if (direction === "fitness" && Array.isArray(data.profile.fitness_goals) && data.profile.fitness_goals.length) {
-      return {
-        label: labelFromDictionary("健身"),
-        detail: labelFromDictionary("当前已选健身目标；要改目标，去聊天里说「选择健身目标」。"),
-      };
-    }
-    if (direction === "medical") {
-      return {
-        label: labelFromDictionary("医疗健康"),
-        detail: labelFromDictionary("只做健康信息参考，不诊断、不开药、不能替代医生。要改模式，去聊天里说「医疗健康」或「选择健身目标」。"),
-      };
-    }
-    return {
-      label: labelFromDictionary("普通（默认）"),
-      detail: labelFromDictionary("默认是普通模式。要切换健身或医疗健康，去聊天里说「选择健身目标」或「医疗健康」。"),
-    };
-  }
-
-  async function loadCurrentMode() {
-    try {
-      const response = await fetch("/api/profile");
-      if (!response.ok) throw new Error("profile unavailable");
-      const data = await response.json();
-      const view = modeFromProfile(data);
-      setModeText(view.label, view.detail);
-    } catch (_error) {
-      const view = modeFromProfile(null);
-      setModeText(view.label, view.detail);
-    }
   }
 
   function setPrivacyStatus(message, isError) {
@@ -645,7 +598,6 @@
   syncLanguageControls();
   syncVoiceControls();
   syncAppearanceControls();
-  loadCurrentMode();
   loadProfileHome();
   loadSensitiveConsent();
   loadMemory();
