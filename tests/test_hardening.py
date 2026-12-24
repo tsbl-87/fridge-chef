@@ -67,6 +67,17 @@ def test_security_headers_and_request_id() -> None:
     assert "unsafe-inline" in docs.headers["Content-Security-Policy"]
 
 
+def test_ui_and_static_assets_revalidate_cache() -> None:
+    with TestClient(app) as client:
+        for path in ("/ui", "/ui/settings", "/static/chat.css", "/static/chat.html"):
+            response = client.get(path)
+            assert response.status_code == 200, path
+            assert response.headers.get("cache-control") == "no-cache", path
+        api = client.get("/api/health")
+        assert api.status_code == 200
+        assert "cache-control" not in api.headers
+
+
 def test_jwt_secret_missing_or_placeholder_rejected(monkeypatch) -> None:
     monkeypatch.delenv("JWT_SECRET", raising=False)
     with pytest.raises(ValidationError):

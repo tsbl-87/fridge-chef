@@ -165,6 +165,9 @@ async def security_and_request_log_middleware(
     response.headers.setdefault(
         "Content-Security-Policy", _DOCS_CSP if is_docs else _APP_CSP
     )
+    if request.url.path.startswith("/ui") or request.url.path.startswith("/static/") or is_docs:
+        # 页面壳与静态资源每次使用前按 ETag 重新验证，避免继续展示旧布局。
+        response.headers.setdefault("Cache-Control", "no-cache")
     if request.url.scheme == "https":
         response.headers.setdefault(
             "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
