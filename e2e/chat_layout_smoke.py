@@ -159,6 +159,24 @@ def main():
         _assert_composer_bottom(gm2, "mobile after message")
         print("PASS: mobile layout has no horizontal overflow, same tab/composer behavior")
 
+        # Simulate a Windows window whose outer bottom sits 40px below the work area
+        # (e.g. window/fullscreen extending under the taskbar): composer must lift 40px.
+        page.add_init_script(
+            "Object.defineProperty(window, 'screenY', {get: () => 0});"
+            "Object.defineProperty(window, 'outerHeight', {get: () => 940});"
+        )
+        page.set_viewport_size({"width": 1280, "height": 900})
+        page.reload(wait_until="networkidle")
+        page.wait_for_selector("#chatPanel:not([hidden])")
+        wait_for_function(
+            page,
+            "getComputedStyle(document.documentElement).getPropertyValue('--viewport-safe-bottom').trim() === '40px'",
+        )
+        gt = _geom(page)
+        assert gt["composer"]["bottom"] <= gt["vh"] - 50 + 1, (gt["composer"], gt["vh"])
+        assert gt["composer"]["bottom"] >= gt["vh"] - 60, (gt["composer"], gt["vh"])
+        print("PASS: taskbar overlap lifts composer above the 40px covered strip")
+
         assert errors == [], errors
         browser.close()
     print("ALL CHAT LAYOUT CHECKS PASSED")

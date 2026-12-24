@@ -1609,7 +1609,7 @@ body.is-authenticated .chat-home {
   height: 100%;
   min-height: 0;
   padding-top: clamp(20px, 5vh, 64px);
-  padding-bottom: 10px;
+  padding-bottom: calc(10px + var(--viewport-safe-bottom, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
 }

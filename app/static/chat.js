@@ -2070,6 +2070,26 @@
     recommendationRotator.addEventListener("focusout", scheduleCopyRotation);
   }
 
+  function syncViewportSafeBottom() {
+    // A non-maximized/full-screen browser window can extend under the Windows taskbar.
+    // If the outer window bottom is below the available work area, lift the pinned
+    // composer by that overlap instead of letting the taskbar cover it.
+    let overlap = 0;
+    try {
+      const screenTop = Number(window.screenY) || 0;
+      const availableHeight = Number(window.screen && window.screen.availHeight) || 0;
+      const outerHeight = Number(window.outerHeight) || 0;
+      overlap = Math.round(screenTop + outerHeight - availableHeight);
+    } catch (_error) {
+      overlap = 0;
+    }
+    if (!Number.isFinite(overlap) || overlap <= 0 || overlap > 160) overlap = 0;
+    document.documentElement.style.setProperty("--viewport-safe-bottom", overlap + "px");
+  }
+  window.addEventListener("resize", syncViewportSafeBottom);
+  window.addEventListener("focus", syncViewportSafeBottom);
+  syncViewportSafeBottom();
+
   setMode("login");
   setDirectionTabs("healthy");
   checkToken();
