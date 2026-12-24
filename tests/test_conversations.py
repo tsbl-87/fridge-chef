@@ -214,3 +214,11 @@ def test_export_and_delete_include_conversations(ctx, monkeypatch) -> None:
     with Session(ctx[1]) as session:
         assert session.exec(select(Conversation)).all() == []
         assert session.exec(select(ChatMessage)).all() == []
+
+
+def test_sidebar_conversation_list_is_below_function_links() -> None:
+    html = TestClient(app).get("/ui").text
+    favorites = html.index('href="/ui/favorites"')
+    conversations = html.index('id="conversationNav"')
+    assert favorites < conversations
+    assert conversations < html.index("</nav>", conversations)

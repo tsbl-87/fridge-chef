@@ -49,6 +49,13 @@ def main() -> None:
         assert page.locator(".conversation-row.is-active").count() == 1
         assert page.locator("#conversationTitle").inner_text() == "你好"
         assert page.locator(".mode-switch").is_hidden()
+        assert page.evaluate(
+            """() => {
+              const nav = document.getElementById('conversationNav');
+              const lastFunction = document.querySelector('#appSidebar a.side-item[href="/ui/favorites"]');
+              return !!(lastFunction.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING);
+            }"""
+        ), "conversation list should sit below the sidebar function links"
         print("PASS: first message auto-titles the conversation and marks it active")
 
         # New chat starts a fresh draft, does not delete the previous conversation, and asks no dialog.
