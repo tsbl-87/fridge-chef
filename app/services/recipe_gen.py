@@ -287,6 +287,7 @@ async def generate_recipe_draft(
     servings: int | None = None,
     context: NutritionContext | None = None,
     research_references: Sequence[dict[str, str]] | None = None,
+    prefer_high_quality_protein: bool = True,
     client: LLMClient | None = None,
     on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
 ) -> RecipeDraft:
@@ -307,6 +308,11 @@ async def generate_recipe_draft(
         context=context,
         research_references=research_references,
     )
+    if not prefer_high_quality_protein:
+        messages[0]["content"] += (
+            "\n\n【用户已关闭优质蛋白优先】不要以优质蛋白作为选材或描述上的优先条件；"
+            "按用户明确给出的食材、目标、限制与菜系正常生成即可。"
+        )
     avoid_terms = context.avoid_terms if context is not None else None
     last_error = "字段或格式不符合要求"
     try:

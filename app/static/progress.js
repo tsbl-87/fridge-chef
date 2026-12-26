@@ -306,10 +306,17 @@
       link.href = "/ui/recipe/" + encodeURIComponent(recipe.id);
       link.textContent = recipe.title || "未命名菜谱";
       title.appendChild(link);
+      const proteinBadge = document.createElement("span");
+      proteinBadge.className = "recommend-goal recommend-protein-badge";
+      if (row.protein_badge) {
+        proteinBadge.textContent = row.protein_badge;
+      }
       const fit = document.createElement("span");
       fit.className = "recommend-goal";
       fit.textContent = "目标匹配 " + Math.round((Number(row.goal_fit) || 0) * 100) + "%";
-      head.append(title, fit);
+      head.append(title);
+      if (row.protein_badge) head.append(proteinBadge);
+      head.append(fit);
 
       const rating = Number(recipe.rating_avg) || 0;
       const stars = rating > 0

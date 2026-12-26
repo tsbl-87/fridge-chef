@@ -13,7 +13,6 @@ from sqlmodel import Session, col, select
 from app.models import Recipe, User
 from app.services.favorite_profile import build_favorite_profile
 from app.services.nutrition_context import build_nutrition_context
-from app.services.protein_quality import high_quality_protein_fit
 from app.services.recipe_engine import rating_norm, recommend_recipes
 
 MEDICAL_REDLINE = "请及时咨询专业医生或注册营养师，我无法提供医疗诊断与治疗方案"
@@ -276,6 +275,9 @@ def build_health_diet_plan(
         exclude_ingredient_terms=list(context.avoid_terms),
         favorite_recipe_ids=profile["favorite_ids"],
         favorite_profile=profile,
+        prefer_high_quality_protein=bool(
+            getattr(user, "prefer_high_quality_protein", True)
+        ),
         diversify=False,
     )
     excluded: list[dict[str, Any]] = []
@@ -311,7 +313,7 @@ def build_health_diet_plan(
         key=lambda row: (
             tier_of(row),
             -_fiber_score(row["recipe"]) if code == "fiber" else 0,
-            -high_quality_protein_fit(row["recipe"]),
+            -float(row.get("protein_fit") or 0),
             -rating_norm(row["recipe"]),
             -float(row.get("profile_fit") or 0),
             row["recipe"].id or 0,
@@ -322,7 +324,7 @@ def build_health_diet_plan(
         recipe = row["recipe"]
         tier = tier_of(row)
         reason = _health_reason(row, config["label"], tier)
-        if tier != 0 and high_quality_protein_fit(recipe) > 0:
+        if tier != 0 and row.get("protein_badge"):
             reason += "；含优质蛋白主料，优先考虑"
         recommendations.append({
             "recipe_id": recipe.id,

@@ -354,6 +354,9 @@ def recommend(
         exclude_ingredient_terms=context.avoid_terms,
         favorite_recipe_ids=favorite_profile["favorite_ids"],
         favorite_profile=favorite_profile,
+        prefer_high_quality_protein=bool(
+            getattr(current_user, "prefer_high_quality_protein", True)
+        ),
     )
     result: dict = {"recommendations": rows, "engine": "rule"}
     if current_user.chronic_tags:
@@ -406,6 +409,9 @@ async def generate_recipe(
             servings=payload.servings,
             context=context,
             research_references=references,
+            prefer_high_quality_protein=bool(
+                getattr(current_user, "prefer_high_quality_protein", True)
+            ),
             on_usage=_collect_usage,
         )
         research_note = (

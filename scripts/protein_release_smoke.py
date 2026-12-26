@@ -61,7 +61,12 @@ def _main() -> int:
 
     session = requests.Session()
     if share_url:
-        entry = session.get(share_url, timeout=args.timeout, allow_redirects=True)
+        entry = session.get(
+            share_url,
+            timeout=args.timeout,
+            allow_redirects=True,
+            headers={"Accept": "text/html,application/xhtml+xml"},
+        )
         check("share_entry_200", entry.status_code == 200, entry.status_code)
         check("share_entry_title", "FridgeChef" in entry.text)
 
@@ -156,6 +161,16 @@ def _main() -> int:
             check(f"{name}_status", response.status_code == 200, response.status_code)
             check(f"{name}_count", len(rows) == payload.get("limit", 3), len(rows))
             check(f"{name}_top1", bool(titles) and titles[0] == expect_top1, titles[:3])
+            check(
+                f"{name}_protein_badge",
+                bool(rows)
+                and (
+                    rows[0].get("protein_badge") == "优质蛋白优先"
+                    if expected_positive
+                    else not rows[0].get("protein_badge")
+                ),
+                [row.get("protein_badge") for row in rows[:1]],
+            )
             if expected_positive:
                 check(
                     f"{name}_topn_protein",
@@ -207,6 +222,58 @@ def _main() -> int:
             "titles": wish_titles,
             "protein_fit": [row.get("protein_fit") for row in wish_rows],
         }
+
+        # 关闭偏好后：不加蛋白分、不显示徽标；并在 finally 中恢复账号原值。
+        pref_before = session.get(
+            f"{base_url}/api/me/preferences", params=params, headers=headers, timeout=args.timeout
+        )
+        check("preferences_get", pref_before.status_code == 200, pref_before.status_code)
+        original_pref = (
+            pref_before.json().get("prefer_high_quality_protein", True)
+            if pref_before.status_code == 200
+            else True
+        )
+        try:
+            disabled = session.patch(
+                f"{base_url}/api/me/preferences",
+                params=params,
+                headers=headers,
+                json={"prefer_high_quality_protein": False},
+                timeout=args.timeout,
+            )
+            check("preferences_disable", disabled.status_code == 200, disabled.status_code)
+            off_resp = session.post(
+                f"{base_url}/api/recipes/recommend",
+                params=params,
+                headers=headers,
+                json={"limit": 3, "goal": "maintain"},
+                timeout=args.timeout,
+            )
+            off_rows = off_resp.json().get("recommendations", []) if off_resp.status_code == 200 else []
+            off_titles = [row.get("recipe", {}).get("title") for row in off_rows]
+            check("preference_off_top1", bool(off_titles) and off_titles[0] == "蒸红薯", off_titles[:3])
+            check(
+                "preference_off_no_badge",
+                bool(off_rows) and off_rows[0].get("protein_badge") == "",
+                [row.get("protein_badge") for row in off_rows[:1]],
+            )
+            details["preference_off"] = {
+                "titles": off_titles,
+                "protein_fit": [row.get("protein_fit") for row in off_rows],
+                "protein_badge": [row.get("protein_badge") for row in off_rows],
+            }
+        finally:
+            if not original_pref:
+                # 原值就是关闭时保留原状；本脚本仅确保自己的临时关闭被撤销。
+                pass
+            restored = session.patch(
+                f"{base_url}/api/me/preferences",
+                params=params,
+                headers=headers,
+                json={"prefer_high_quality_protein": original_pref},
+                timeout=args.timeout,
+            )
+            check("preferences_restore", restored.status_code == 200, restored.status_code)
 
     failed = [name for name, ok in checks.items() if not ok]
     result = {

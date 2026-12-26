@@ -50,6 +50,8 @@
   const memoryEnabledToggle = $("memoryEnabledToggle");
   const memoryStatus = $("memoryStatus");
   const memoryEmpty = $("memoryEmpty");
+  const preferHighQualityProteinToggle = $("preferHighQualityProteinToggle");
+  const proteinPrefStatus = $("proteinPrefStatus");
   const sensitiveConsentToggle = $("sensitiveConsentToggle");
   const saveSensitiveConsent = $("saveSensitiveConsent");
   const sensitiveConsentStatus = $("sensitiveConsentStatus");
@@ -517,6 +519,52 @@
     }
   }
 
+  async function loadProteinPreference() {
+    if (!preferHighQualityProteinToggle) return;
+    try {
+      const response = await fetch("/api/me/preferences");
+      if (response.status === 401) return;
+      if (!response.ok) throw new Error("preferences unavailable");
+      const data = await response.json();
+      preferHighQualityProteinToggle.checked = data.prefer_high_quality_protein !== false;
+    } catch (_error) {
+      if (proteinPrefStatus) {
+        proteinPrefStatus.textContent = "推荐偏好暂时读不到，请稍后再试。";
+        proteinPrefStatus.style.color = "#8f2c22";
+      }
+    }
+  }
+
+  async function updateProteinPreference() {
+    if (!preferHighQualityProteinToggle) return;
+    const enabled = Boolean(preferHighQualityProteinToggle.checked);
+    preferHighQualityProteinToggle.disabled = true;
+    try {
+      const response = await fetch("/api/me/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prefer_high_quality_protein: enabled }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(errorDetail(data, "推荐偏好没有保存成功。"));
+      preferHighQualityProteinToggle.checked = Boolean(data.prefer_high_quality_protein);
+      if (proteinPrefStatus) {
+        proteinPrefStatus.textContent = data.prefer_high_quality_protein
+          ? "优质蛋白优先已开启：同等条件下会优先推荐并标注优质蛋白菜。"
+          : "优质蛋白优先已关闭：不再加蛋白排序分或显示优质蛋白优先标识。";
+        proteinPrefStatus.style.color = "";
+      }
+    } catch (error) {
+      preferHighQualityProteinToggle.checked = !enabled;
+      if (proteinPrefStatus) {
+        proteinPrefStatus.textContent = error.message || "推荐偏好没有保存成功。";
+        proteinPrefStatus.style.color = "#8f2c22";
+      }
+    } finally {
+      preferHighQualityProteinToggle.disabled = false;
+    }
+  }
+
   languageButton.addEventListener("click", () => {
     if (languageMenu.hidden) openLanguageMenu();
     else closeLanguageMenu(true);
@@ -577,6 +625,9 @@
   exportDataBtn.addEventListener("click", exportMyData);
   deleteAccountBtn.addEventListener("click", deleteMyAccount);
   if (memoryEnabledToggle) memoryEnabledToggle.addEventListener("change", updateMemoryEnabled);
+  if (preferHighQualityProteinToggle) {
+    preferHighQualityProteinToggle.addEventListener("change", updateProteinPreference);
+  }
   if (saveSensitiveConsent) {
     saveSensitiveConsent.addEventListener("click", saveSensitiveConsentState);
   }
@@ -601,4 +652,5 @@
   loadProfileHome();
   loadSensitiveConsent();
   loadMemory();
+  loadProteinPreference();
 })();

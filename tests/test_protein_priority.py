@@ -1,5 +1,8 @@
 """优质蛋白优先：数据化份量评分、小幅加分、可解释理由与安全边界。"""
 
+import json
+from pathlib import Path
+
 from app.models import Recipe
 from app.services.protein_quality import (
     high_quality_protein_fit,
@@ -138,3 +141,32 @@ def test_goal_and_safety_filters_still_take_priority() -> None:
 
     assert [row["recipe"].title for row in allergy_rows] == ["清炒西兰花"]
     assert [row["recipe"].title for row in avoid_rows] == ["清炒西兰花"]
+
+
+def test_preference_off_removes_bonus_badge_and_protein_reason() -> None:
+    chicken = make_recipe("鸡胸肉", [("鸡胸肉", "150", "g"), ("土豆", "1", "个")], protein=30)
+    potato = make_recipe("土豆", [("土豆", "1", "个")], protein=5)
+    on = recommend_recipes([chicken, potato], ["鸡胸肉", "土豆"], limit=1)
+    off = recommend_recipes(
+        [chicken, potato], ["鸡胸肉", "土豆"], limit=1, prefer_high_quality_protein=False
+    )
+    assert on[0]["recipe"].title == "鸡胸肉"
+    assert on[0]["protein_fit"] > 0 and on[0]["protein_badge"] == "优质蛋白优先"
+    assert off[0]["recipe"].title == "土豆"
+    assert off[0]["protein_fit"] == 0 and off[0]["protein_badge"] == ""
+    assert "优质蛋白主料" not in off[0]["reason"]
+
+
+def test_protein_quality_evidence_is_explicit() -> None:
+    data = json.loads(
+        (Path(__file__).resolve().parents[1] / "data" / "protein_quality.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    levels = [source["evidence_level"] for source in data["sources"]]
+    assert set(levels) <= {"usda_fdc", "local_estimate"}
+    assert levels.count("usda_fdc") == data["evidence_summary"]["verified_usda_fdc"] == 15
+    for source in data["sources"]:
+        assert source["protein_per_100g"] > 0
+        if source["evidence_level"] == "usda_fdc":
+            assert source["fdc_id"]

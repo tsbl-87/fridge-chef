@@ -1,0 +1,221 @@
+{
+  "summary": {
+    "total": 30,
+    "usda_fdc_verified": 15,
+    "local_estimate": 15
+  },
+  "problems": [],
+  "rows": [
+    {
+      "label": "鸡蛋",
+      "protein_per_100g": 12.6,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 171287；与本地食物营养库同值",
+      "fdc_id": 171287
+    },
+    {
+      "label": "豆腐",
+      "protein_per_100g": 8.08,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 172476；与本地食物营养库同值",
+      "fdc_id": 172476
+    },
+    {
+      "label": "豆干",
+      "protein_per_100g": 16.2,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示本地估算，暂无可靠 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    },
+    {
+      "label": "豆浆",
+      "protein_per_100g": 2.62,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 173768；与本地食物营养库同值",
+      "fdc_id": 173768
+    },
+    {
+      "label": "豆皮",
+      "protein_per_100g": 20.0,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    },
+    {
+      "label": "腐竹",
+      "protein_per_100g": 44.6,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    },
+    {
+      "label": "黄豆",
+      "protein_per_100g": 35.0,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    },
+    {
+      "label": "毛豆",
+      "protein_per_100g": 13.0,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    },
+    {
+      "label": "鹰嘴豆",
+      "protein_per_100g": 8.86,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 173757；与本地食物营养库同值",
+      "fdc_id": 173757
+    },
+    {
+      "label": "鸡胸肉",
+      "protein_per_100g": 22.5,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 2646170；与本地食物营养库同值",
+      "fdc_id": 2646170
+    },
+    {
+      "label": "鸡腿肉",
+      "protein_per_100g": 16.5,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 172385；与本地食物营养库同值",
+      "fdc_id": 172385
+    },
+    {
+      "label": "鸡翅",
+      "protein_per_100g": 17.5,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 172390；与本地食物营养库同值",
+      "fdc_id": 172390
+    },
+    {
+      "label": "鸡肉",
+      "protein_per_100g": 20.0,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    },
+    {
+      "label": "鸭肉",
+      "protein_per_100g": 19.0,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    },
+    {
+      "label": "牛腩",
+      "protein_per_100g": 17.9,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 168666；与本地食物营养库同值",
+      "fdc_id": 168666
+    },
+    {
+      "label": "牛里脊",
+      "protein_per_100g": 21.0,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    },
+    {
+      "label": "肥牛",
+      "protein_per_100g": 18.0,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    },
+    {
+      "label": "牛肉",
+      "protein_per_100g": 22.0,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 171776；与本地食物营养库同值",
+      "fdc_id": 171776
+    },
+    {
+      "label": "羊肉",
+      "protein_per_100g": 18.9,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 172481；与本地食物营养库同值",
+      "fdc_id": 172481
+    },
+    {
+      "label": "猪里脊",
+      "protein_per_100g": 20.6,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 168312；与本地食物营养库同值",
+      "fdc_id": 168312
+    },
+    {
+      "label": "鲈鱼",
+      "protein_per_100g": 18.9,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 174184；与本地食物营养库同值",
+      "fdc_id": 174184
+    },
+    {
+      "label": "三文鱼",
+      "protein_per_100g": 19.8,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 173686；与本地食物营养库同值",
+      "fdc_id": 173686
+    },
+    {
+      "label": "鳕鱼",
+      "protein_per_100g": 18.0,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    },
+    {
+      "label": "虾",
+      "protein_per_100g": 20.1,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 175179；与本地食物营养库同值",
+      "fdc_id": 175179
+    },
+    {
+      "label": "蟹",
+      "protein_per_100g": 17.0,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    },
+    {
+      "label": "贝类",
+      "protein_per_100g": 15.0,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    },
+    {
+      "label": "鱼类",
+      "protein_per_100g": 18.0,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    },
+    {
+      "label": "牛奶",
+      "protein_per_100g": 3.15,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 171265；与本地食物营养库同值",
+      "fdc_id": 171265
+    },
+    {
+      "label": "酸奶",
+      "protein_per_100g": 2.5,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示本地估算，暂无可靠 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    },
+    {
+      "label": "奶酪",
+      "protein_per_100g": 25.0,
+      "evidence_level": "local_estimate",
+      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "fdc_id": null
+    }
+  ],
+  "boundary": "USDA FDC 匹配仅用于每100g蛋白质数量级核对；份量换算与菜品总蛋白仍是课程估算，不构成医疗或营养权威意见。"
+}

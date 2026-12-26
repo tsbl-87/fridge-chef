@@ -757,6 +757,9 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
         taste_prefs=current_user.taste_prefs or [],
         exclude_allergens=current_user.allergens or [],
         exclude_ingredient_terms=diet_context.avoid_terms,
+        prefer_high_quality_protein=bool(
+            getattr(current_user, "prefer_high_quality_protein", True)
+        ),
     )
     if not rows:
         web_answer = _web_fallback_answer(message)
@@ -770,14 +773,16 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
     for i, row in enumerate(rows, 1):
         r = row["recipe"]
         miss = "、".join(row["missing_ingredients"]) or "无"
+        badge = f"【{row['protein_badge']}】" if row.get("protein_badge") else ""
         lines.append(
-            f"{i}. {r.title}（{r.time_minutes} 分钟，{r.calories_kcal} kcal，"
+            f"{i}. {badge}{r.title}（{r.time_minutes} 分钟，{r.calories_kcal} kcal，"
             f"蛋白 {r.protein_g:g} g；缺：{miss}）"
         )
         recs.append({
             "id": r.id, "title": r.title, "time_minutes": r.time_minutes,
             "calories_kcal": r.calories_kcal, "protein_g": r.protein_g,
             "match_score": row["match_score"],
+            "protein_badge": row.get("protein_badge") or "",
             "missing_ingredients": row["missing_ingredients"],
         })
     lines.append("（以上为本地规则推荐，营养为估算。）")
@@ -863,6 +868,12 @@ async def run_agent(
             "\n\n【长期记忆已关闭】用户已在设置里关闭长期记忆：不要调用 "
             "remember_user_fact / forget_user_memory，也不要声称已经记住；仍可根据当前"
             "对话里用户刚说出的信息回答。"
+        )
+    if not bool(getattr(current_user, "prefer_high_quality_protein", True)):
+        messages[0]["content"] += (
+            "\n\n【优质蛋白优先已关闭】用户已在设置里关闭优质蛋白优先偏好：不要按优质蛋白"
+            "给菜排序或在菜名旁加【优质蛋白优先】标签，也不要声称已按此偏好推荐；仍按用户的"
+            "明确食材、目标、口味、收藏与安全限制正常推荐。"
         )
     plan = turn_planner.build_turn_plan(message, current_user)
     if plan is not None:

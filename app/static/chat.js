@@ -1749,7 +1749,8 @@
     if (data.favorite_note) lines.push(data.favorite_note);
     for (const [index, item] of (data.recommendations || []).entries()) {
       const badge = item.badge ? "【" + item.badge + "】" : "";
-      let line = `${index + 1}. ${badge}${item.title}：${item.calories_kcal} kcal，蛋白质 ${item.protein_g} g`;
+      const proteinBadge = item.protein_badge ? "【" + item.protein_badge + "】" : "";
+      let line = `${index + 1}. ${badge}${proteinBadge}${item.title}：${item.calories_kcal} kcal，蛋白质 ${item.protein_g} g`;
       if (item.reason) line += "。" + item.reason;
       lines.push(line);
     }

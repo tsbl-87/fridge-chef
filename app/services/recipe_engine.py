@@ -117,6 +117,7 @@ def recommend_recipes(
     exclude_ingredient_terms: Sequence[str] | None = None,
     favorite_recipe_ids: Sequence[int] | None = None,
     favorite_profile: dict[str, Any] | None = None,
+    prefer_high_quality_protein: bool = True,
     diversify: bool = True,
 ) -> list[dict[str, Any]]:
     """返回排序后的推荐条目（每项含 recipe / 分数 / 匹配 / 缺料）。"""
@@ -152,8 +153,8 @@ def recommend_recipes(
         profile_fit = favorite_profile_fit(recipe, favorite_profile)
         is_favorite = recipe.id in favorite_ids
         protein_quality = high_quality_protein_quality(recipe)
-        pfit = protein_quality.fit
-        protein_sources = [hit.label for hit in protein_quality.sources]
+        pfit = protein_quality.fit if prefer_high_quality_protein else 0.0
+        protein_sources = [hit.label for hit in protein_quality.sources] if pfit > 0 else []
 
         if want_taste:
             total = 0.40 * mscore + 0.25 * (gfit if goal else 0.5) + 0.25 * (tfit or 0.0) + 0.10 * rnorm
@@ -187,6 +188,7 @@ def recommend_recipes(
             "taste_fit": None if tfit is None else round(tfit, 3),
             "rating_norm": round(rnorm, 3),
             "protein_fit": round(pfit, 3),
+            "protein_badge": "优质蛋白优先" if pfit > 0 else "",
             "wish_score": round(wish, 3),
             "profile_fit": profile_fit,
             "is_favorite": is_favorite,

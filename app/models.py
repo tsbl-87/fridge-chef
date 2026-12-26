@@ -55,6 +55,8 @@ class User(SQLModel, table=True):
     sensitive_consent_at: datetime | None = None
     # 长期记忆总开关：开启时自动注入并在对话里自动记录稳定偏好；关闭时不注入、不写。
     memory_enabled: bool = True
+    # 优质蛋白优先：开启时在既有优先级之后给真正含优质主料的菜小幅加分与标识；可随时关闭。
+    prefer_high_quality_protein: bool = True
 
 
 class PantryItem(SQLModel, table=True):

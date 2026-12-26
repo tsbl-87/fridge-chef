@@ -143,6 +143,9 @@ def recommend_from_image(
         exclude_ingredient_terms=list(context.avoid_terms),
         favorite_recipe_ids=profile["favorite_ids"],
         favorite_profile=profile,
+        prefer_high_quality_protein=bool(
+            getattr(user, "prefer_high_quality_protein", True)
+        ),
         diversify=True,
     )
     recommendations: list[dict] = []
@@ -163,6 +166,7 @@ def recommend_from_image(
             "badge": "你的收藏" if is_favorite else ("和你口味接近" if (row.get("profile_fit") or 0) >= 0.25 else "通用适配"),
             "reason": row.get("reason") or "",
             "protein_fit": row.get("protein_fit") or 0.0,
+            "protein_badge": row.get("protein_badge") or "",
             "matched_ingredients": row.get("matched_ingredients") or [],
             "missing_ingredients": row.get("missing_ingredients") or [],
         })

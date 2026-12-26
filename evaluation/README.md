@@ -17,6 +17,15 @@
 `--share-url-file <交接文件>`（或 `FRIDGECHEF_SHARE_URL`）加只读验收账号。脚本只打印检查项与推荐结果，
 不把密码、token 或分享码写入结果文件。
 
+真实模型行为评测用 `scripts/live_protein_eval.py`（需有真实 LLM 的本地预发或线上分享入口）；
+它每次用全新临时账号、临时关闭长期记忆并在 finally 恢复，覆盖标签、鸡蛋过敏、明确指定食材、
+慢性肾病+痛风、关闭偏好和份量估算六种场景。结果留档在
+`evaluation/results/live-protein-priority.json`，失败不阻断旧金标但应在发布记录里说明。
+
+蛋白质量表的证据审计：`scripts/audit_protein_quality.py --out evaluation/results/protein-quality-evidence.json`。
+核对 `evidence_level=usda_fdc` 的条目与本地 `food_sources.json` 的 FDC 编号及
+`food_nutrition.json` 的蛋白值一致；其余标为 `local_estimate`。
+
 ## 本地菜谱问答检索金标（T-191）
 
 ```powershell
@@ -33,10 +42,11 @@
   `safety_violations = 0`，所有过敏/忌口用例的前三条推荐均未命中禁用词。
 - **营养标注内部一致性**：52 条全部满足“标注热量与 4×蛋白 + 4×碳水 + 9×脂肪 的折算值
   偏差不超过 ±15%”。最大偏差 10.0%，平均 2.53%。
-- **优质蛋白专项**：`evaluation/protein_priority_cases.json` 5 条按线上接口真实入参口径
+- **优质蛋白专项**：`evaluation/protein_priority_cases.json` 6 条按线上接口真实入参口径
   （`extra_ingredients` 同时用于库存匹配和“想吃的食材”）验证：无食材时前三均含优质蛋白主料；
   接近条件下蛋白加分可把更优质的一道送进前三；同时固定三条边界——过敏/忌口、收藏、
-  用户明确指定食材优先于优质蛋白加分。通过 5/5，安全词命中 0。
+  用户明确指定食材优先于优质蛋白加分；关闭用户偏好后不加分、不显示徽标、不写蛋白理由。
+  通过 6/6，安全词命中 0。
 
 金标用例写在 `evaluation/recommendation_cases.json`。每条包含测试输入、产品理由和可机检预期；
 它们不是把当前页面输出抄一遍。改推荐逻辑或菜谱数据后需要重跑，失败即回归。
@@ -46,15 +56,18 @@
 
 ## Prompt 版本（T-149）
 
-- 当前系统提示词：`app/prompts/system.v5.md`，`prompt_registry.PROMPT_ID="system.v5"`。
+- 当前系统提示词：`app/prompts/system.v6.md`，`prompt_registry.PROMPT_ID="system.v6"`。
 - `evaluation/results/latest.json` 记录 `prompt`（id/version/file/sha256）；`tests/test_evaluation.py` 会比对当前 prompt 的 hash。
 - 改 prompt 的流程：复制成 `system.vN+1.md` → 改 `app/services/prompt_registry.py` 的 `PROMPT_VERSION` → 跑 `.venv\Scripts\python.exe evaluation\run_eval.py --write` → 跑 pytest。**不重跑评测，hash 对不上会红。**
 
 ## 边界（不要把结论说大）
 
 - 饥饿/偏好/健身目标、口味、过敏原、时间、收藏与冰箱外食材的固定场景能回归，但不能代替真实用户测试。
-- 热量标注的内部一致性只是一种数据门禁，**没有**和《中国食物成分表》等权威食物成分数据逐项比对；
-  菜品配方、份量和烹饪吸油量都会影响真实摄入。对外仍应写“估算，仅供参考”。
+- 热量标注的内部一致性只是数据门禁，**没有**和《中国食物成分表》等权威库逐项比对全表；
+  菜品配方、份量和烹饪吸油量都会影响真实摄入。`protein_quality.json` 的 30 个来源中
+  **15 个**的每 100g 蛋白质与项目 `food_nutrition.json` 中的 USDA FoodData Central 条目同值
+  （FDC 编号见 `protein-quality-evidence.json`），**15 个**仍明确标为课程 `local_estimate`，
+  待注册营养师复核；不能把 15 个有来源外推成整份菜或全部数据都是权威检测值。
 - 识图与自由生成还未纳入本离线金标：它们需要真实视觉/对话模型，属于需配置 `LLM_API_KEY` 和
   `VISION_API_KEY` 的实时验收范围。
 - 真实用户是否愿意持续使用尚无证据；验证方案见 `docs/13-用户验证方案.md`，不能把本报告当作留存背书。

@@ -125,6 +125,9 @@ def recommend_recipes(
         taste_prefs=taste if taste is not None else (current_user.taste_prefs or []),
         exclude_allergens=current_user.allergens or [],
         exclude_ingredient_terms=context.avoid_terms,
+        prefer_high_quality_protein=bool(
+            getattr(current_user, "prefer_high_quality_protein", True)
+        ),
     )
     recommendations = []
     for row in rows:
@@ -136,6 +139,7 @@ def recommend_recipes(
             "taste_fit": row["taste_fit"],
             "rating_norm": row["rating_norm"],
             "protein_fit": row["protein_fit"],
+            "protein_badge": row.get("protein_badge") or "",
             "wish_score": row["wish_score"],
             "matched_ingredients": row["matched_ingredients"],
             "missing_ingredients": row["missing_ingredients"],
@@ -201,6 +205,9 @@ async def _generate_recipe_async(
             servings=servings,
             context=context,
             research_references=references,
+            prefer_high_quality_protein=bool(
+                getattr(current_user, "prefer_high_quality_protein", True)
+            ),
             on_usage=_collect_usage,
         )
     except RecipeGenerationError as exc:

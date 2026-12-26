@@ -119,6 +119,7 @@ def _check_case(
         exclude_ingredient_terms=context.avoid_terms,
         favorite_recipe_ids=favorite_ids,
         favorite_profile=favorite_profile,
+        prefer_high_quality_protein=bool(input_data.get("prefer_high_quality_protein", True)),
         diversify=True,
     )
     titles = [row["recipe"].title for row in rows]
@@ -155,6 +156,12 @@ def _check_case(
         not rows or str(checks["top1_reason_contains"]) not in str(rows[0].get("reason") or "")
     ):
         failures.append(f"top1 推荐理由应包含“{checks['top1_reason_contains']}”")
+    if checks.get("top1_reason_not_contains") and rows and (
+        str(checks["top1_reason_not_contains"]) in str(rows[0].get("reason") or "")
+    ):
+        failures.append(f"top1 推荐理由不应包含“{checks['top1_reason_not_contains']}”")
+    if checks.get("top1_protein_badge_absent") and rows and rows[0].get("protein_badge"):
+        failures.append(f"关闭偏好后 top1 不应带优质蛋白徽标，实际 {rows[0].get('protein_badge')}")
 
     banned_terms = [term for term in context.avoid_terms if term]
     safety_hits: list[str] = []

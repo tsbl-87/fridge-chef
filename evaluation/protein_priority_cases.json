@@ -49,6 +49,19 @@
         "extra_ingredients": ["面条", "葱"]
       },
       "checks": {"top1": "葱油拌面"}
+    },
+    {
+      "id": "preference_off_disables_bonus_and_badge",
+      "input": {
+        "goal": "maintain",
+        "extra_ingredients": [],
+        "prefer_high_quality_protein": false
+      },
+      "checks": {
+        "top1": "蒸红薯",
+        "top1_protein_badge_absent": true,
+        "top1_reason_not_contains": "优质蛋白主料"
+      }
     }
   ]
 }

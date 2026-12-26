@@ -45,6 +45,14 @@ class DeleteAccountRequest(BaseModel):
     password: str = Field(min_length=1, max_length=72)
 
 
+class PreferencesOut(BaseModel):
+    prefer_high_quality_protein: bool
+
+
+class PreferencesUpdate(BaseModel):
+    prefer_high_quality_protein: bool
+
+
 def _dump_rows(rows: list[Any]) -> list[dict[str, Any]]:
     return [row.model_dump(mode="json") for row in rows]
 
@@ -87,6 +95,7 @@ def export_my_data(
         "sensitive_consent_version",
         "sensitive_consent_at",
         "memory_enabled",
+        "prefer_high_quality_protein",
     )
     custom_recipes = list(
         session.exec(select(Recipe).where(Recipe.owner_id == user_id)).all()
@@ -133,6 +142,39 @@ def my_audit_log(
         "count": len(events),
         "events": [event.model_dump(mode="json") for event in events],
     }
+
+
+@router.get("/preferences", response_model=PreferencesOut, summary="我的推荐偏好")
+def get_my_preferences(current_user: User = Depends(get_current_user)) -> PreferencesOut:
+    return PreferencesOut(
+        prefer_high_quality_protein=bool(getattr(current_user, "prefer_high_quality_protein", True))
+    )
+
+
+@router.patch("/preferences", response_model=PreferencesOut, summary="打开或关闭优质蛋白优先")
+def update_my_preferences(
+    payload: PreferencesUpdate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> PreferencesOut:
+    if bool(current_user.prefer_high_quality_protein) != payload.prefer_high_quality_protein:
+        current_user.prefer_high_quality_protein = payload.prefer_high_quality_protein
+        session.add(current_user)
+        session.commit()
+        session.refresh(current_user)
+        record_audit(
+            session,
+            action=(
+                "settings.protein_priority_enabled"
+                if payload.prefer_high_quality_protein
+                else "settings.protein_priority_disabled"
+            ),
+            user_id=current_user.id,
+            request=request,
+            detail={"prefer_high_quality_protein": payload.prefer_high_quality_protein},
+        )
+    return PreferencesOut(prefer_high_quality_protein=bool(current_user.prefer_high_quality_protein))
 
 
 @router.get("/ai-usage", summary="我的 AI token 日/月用量与预算")

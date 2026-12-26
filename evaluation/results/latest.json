@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-26T12:28:49+00:00",
+  "generated_at": "2026-12-26T12:56:31+00:00",
   "prompt": {
-    "id": "system.v5",
+    "id": "system.v6",
     "name": "system",
-    "version": "v5",
-    "file": "app/prompts/system.v5.md",
-    "sha256": "bb5964ba85997aeec2cb19a0d5ea974889ae2b1f154da8b86e826b24184c96ad"
+    "version": "v6",
+    "file": "app/prompts/system.v6.md",
+    "sha256": "d351a72a07f577822d85d6a009539ee14f241f1a30dfb71a5fab6b494e7a7dcb"
   },
   "recommendation": {
     "total": 18,
@@ -204,8 +204,8 @@
     ]
   },
   "protein_priority": {
-    "total": 5,
-    "passed": 5,
+    "total": 6,
+    "passed": 6,
     "pass_rate": 1.0,
     "safety_violations": 0,
     "safety_hits": [],
@@ -257,6 +257,16 @@
           "葱油拌面",
           "番茄炒蛋",
           "香煎鸡胸肉"
+        ],
+        "failures": []
+      },
+      {
+        "id": "preference_off_disables_bonus_and_badge",
+        "passed": true,
+        "titles": [
+          "蒸红薯",
+          "紫菜蛋花汤",
+          "青椒炒蛋"
         ],
         "failures": []
       }
