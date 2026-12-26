@@ -164,9 +164,13 @@ def test_protein_quality_evidence_is_explicit() -> None:
         )
     )
     levels = [source["evidence_level"] for source in data["sources"]]
-    assert set(levels) <= {"usda_fdc", "local_estimate"}
-    assert levels.count("usda_fdc") == data["evidence_summary"]["verified_usda_fdc"] == 15
+    assert set(levels) <= {"usda_fdc", "usda_fdc_proxy", "local_estimate"}
+    assert levels.count("usda_fdc") == data["evidence_summary"]["usda_fdc"] == 20
+    assert levels.count("usda_fdc_proxy") == data["evidence_summary"]["usda_fdc_proxy"] == 7
+    assert levels.count("local_estimate") == data["evidence_summary"]["local_estimate"] == 3
     for source in data["sources"]:
         assert source["protein_per_100g"] > 0
-        if source["evidence_level"] == "usda_fdc":
+        if source["evidence_level"] in {"usda_fdc", "usda_fdc_proxy"}:
             assert source["fdc_id"]
+        if source["evidence_level"] == "usda_fdc_proxy":
+            assert "代理" in source["evidence_note"]

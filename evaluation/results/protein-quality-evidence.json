@@ -1,221 +1,282 @@
 {
   "summary": {
     "total": 30,
-    "usda_fdc_verified": 15,
-    "local_estimate": 15
+    "usda_fdc_verified": 20,
+    "usda_fdc_proxy": 7,
+    "local_estimate": 3
   },
   "problems": [],
   "rows": [
     {
+      "key": "egg",
       "label": "鸡蛋",
       "protein_per_100g": 12.6,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 171287；与本地食物营养库同值",
-      "fdc_id": 171287
+      "fdc_id": 171287,
+      "evidence_description": null
     },
     {
+      "key": "tofu",
       "label": "豆腐",
       "protein_per_100g": 8.08,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 172476；与本地食物营养库同值",
-      "fdc_id": 172476
+      "fdc_id": 172476,
+      "evidence_description": null
     },
     {
+      "key": "dried_tofu",
       "label": "豆干",
-      "protein_per_100g": 16.2,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示本地估算，暂无可靠 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "protein_per_100g": 17.3,
+      "evidence_level": "usda_fdc_proxy",
+      "evidence_note": "USDA FoodData Central FDC 172475：Tofu, raw, firm, prepared with calcium sulfate（SR Legacy，每100g蛋白17.3g）；以 firm tofu 作为豆干/香干的代理条目；市售豆干水分更低，实际值会有差异。",
+      "fdc_id": 172475,
+      "evidence_description": "Tofu, raw, firm, prepared with calcium sulfate"
     },
     {
+      "key": "soy_milk",
       "label": "豆浆",
       "protein_per_100g": 2.62,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 173768；与本地食物营养库同值",
-      "fdc_id": 173768
+      "fdc_id": 173768,
+      "evidence_description": null
     },
     {
+      "key": "tofu_skin",
       "label": "豆皮",
       "protein_per_100g": 20.0,
       "evidence_level": "local_estimate",
       "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "fdc_id": null,
+      "evidence_description": null
     },
     {
+      "key": "yuba",
       "label": "腐竹",
       "protein_per_100g": 44.6,
       "evidence_level": "local_estimate",
       "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "fdc_id": null,
+      "evidence_description": null
     },
     {
+      "key": "soybean",
       "label": "黄豆",
-      "protein_per_100g": 35.0,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "protein_per_100g": 36.5,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 174270：Soybeans, mature seeds, raw（SR Legacy，每100g蛋白36.5g）；干黄豆（成熟大豆种子，生）。",
+      "fdc_id": 174270,
+      "evidence_description": "Soybeans, mature seeds, raw"
     },
     {
+      "key": "edamame",
       "label": "毛豆",
-      "protein_per_100g": 13.0,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "protein_per_100g": 11.9,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 168411：Edamame, frozen, prepared（SR Legacy，每100g蛋白11.9g）；冷冻熟制毛豆；生毛豆 FDC 168410 为 11.2g/100g。",
+      "fdc_id": 168411,
+      "evidence_description": "Edamame, frozen, prepared"
     },
     {
+      "key": "chickpea",
       "label": "鹰嘴豆",
       "protein_per_100g": 8.86,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 173757；与本地食物营养库同值",
-      "fdc_id": 173757
+      "fdc_id": 173757,
+      "evidence_description": null
     },
     {
+      "key": "chicken_breast",
       "label": "鸡胸肉",
       "protein_per_100g": 22.5,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 2646170；与本地食物营养库同值",
-      "fdc_id": 2646170
+      "fdc_id": 2646170,
+      "evidence_description": null
     },
     {
+      "key": "chicken_thigh",
       "label": "鸡腿肉",
       "protein_per_100g": 16.5,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 172385；与本地食物营养库同值",
-      "fdc_id": 172385
+      "fdc_id": 172385,
+      "evidence_description": null
     },
     {
+      "key": "chicken_wing",
       "label": "鸡翅",
       "protein_per_100g": 17.5,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 172390；与本地食物营养库同值",
-      "fdc_id": 172390
+      "fdc_id": 172390,
+      "evidence_description": null
     },
     {
+      "key": "chicken",
       "label": "鸡肉",
-      "protein_per_100g": 20.0,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "protein_per_100g": 21.4,
+      "evidence_level": "usda_fdc_proxy",
+      "evidence_note": "USDA FoodData Central FDC 171052：Chicken, broilers or fryers, meat only, raw（SR Legacy，每100g蛋白21.4g）；去皮鸡肉代理；带皮鸡肉条目更低，具体部位差异大。",
+      "fdc_id": 171052,
+      "evidence_description": "Chicken, broilers or fryers, meat only, raw"
     },
     {
+      "key": "duck",
       "label": "鸭肉",
-      "protein_per_100g": 19.0,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "protein_per_100g": 18.3,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 172410：Duck, domesticated, meat only, raw（SR Legacy，每100g蛋白18.3g）；家鸭去皮肉，生。",
+      "fdc_id": 172410,
+      "evidence_description": "Duck, domesticated, meat only, raw"
     },
     {
+      "key": "beef_brisket",
       "label": "牛腩",
       "protein_per_100g": 17.9,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 168666；与本地食物营养库同值",
-      "fdc_id": 168666
+      "fdc_id": 168666,
+      "evidence_description": null
     },
     {
+      "key": "beef_tenderloin",
       "label": "牛里脊",
-      "protein_per_100g": 21.0,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "protein_per_100g": 21.1,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 2727573：Beef, tenderloin steak, raw（Foundation，每100g蛋白21.1g）；牛里脊/牛柳（tenderloin steak，生）。",
+      "fdc_id": 2727573,
+      "evidence_description": "Beef, tenderloin steak, raw"
     },
     {
+      "key": "fat_beef",
       "label": "肥牛",
-      "protein_per_100g": 18.0,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "protein_per_100g": 18.7,
+      "evidence_level": "usda_fdc_proxy",
+      "evidence_note": "USDA FoodData Central FDC 2646172：Beef, ribeye, steak, boneless, choice, raw（Foundation，每100g蛋白18.7g）；以带脂肋眼牛排作为肥牛卷的代理；肥瘦比例会改变实际蛋白值。",
+      "fdc_id": 2646172,
+      "evidence_description": "Beef, ribeye, steak, boneless, choice, raw"
     },
     {
+      "key": "beef",
       "label": "牛肉",
       "protein_per_100g": 22.0,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 171776；与本地食物营养库同值",
-      "fdc_id": 171776
+      "fdc_id": 171776,
+      "evidence_description": null
     },
     {
+      "key": "lamb",
       "label": "羊肉",
       "protein_per_100g": 18.9,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 172481；与本地食物营养库同值",
-      "fdc_id": 172481
+      "fdc_id": 172481,
+      "evidence_description": null
     },
     {
+      "key": "pork_tenderloin",
       "label": "猪里脊",
       "protein_per_100g": 20.6,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 168312；与本地食物营养库同值",
-      "fdc_id": 168312
+      "fdc_id": 168312,
+      "evidence_description": null
     },
     {
+      "key": "sea_bass",
       "label": "鲈鱼",
       "protein_per_100g": 18.9,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 174184；与本地食物营养库同值",
-      "fdc_id": 174184
+      "fdc_id": 174184,
+      "evidence_description": null
     },
     {
+      "key": "salmon",
       "label": "三文鱼",
       "protein_per_100g": 19.8,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 173686；与本地食物营养库同值",
-      "fdc_id": 173686
+      "fdc_id": 173686,
+      "evidence_description": null
     },
     {
+      "key": "cod",
       "label": "鳕鱼",
-      "protein_per_100g": 18.0,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "protein_per_100g": 17.8,
+      "evidence_level": "usda_fdc_proxy",
+      "evidence_note": "USDA FoodData Central FDC 171955：Fish, cod, Atlantic, raw（SR Legacy，每100g蛋白17.8g）；以该条目代理通用鳕鱼；太平洋鳕鱼 FDC 174191 为 15.3g/100g，鳕鱼类并非单一物种。",
+      "fdc_id": 171955,
+      "evidence_description": "Fish, cod, Atlantic, raw"
     },
     {
+      "key": "shrimp",
       "label": "虾",
       "protein_per_100g": 20.1,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 175179；与本地食物营养库同值",
-      "fdc_id": 175179
+      "fdc_id": 175179,
+      "evidence_description": null
     },
     {
+      "key": "crab",
       "label": "蟹",
-      "protein_per_100g": 17.0,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "protein_per_100g": 18.06,
+      "evidence_level": "usda_fdc_proxy",
+      "evidence_note": "USDA FoodData Central FDC 174204：Crustaceans, crab, blue, raw（SR Legacy，每100g蛋白18.06g）；以蓝蟹生肉代理通用蟹/梭子蟹；珍宝蟹17.41、皇后蟹18.5、帝王蟹18.29，品种差异明显。",
+      "fdc_id": 174204,
+      "evidence_description": "Crustaceans, crab, blue, raw"
     },
     {
+      "key": "shellfish",
       "label": "贝类",
-      "protein_per_100g": 15.0,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "protein_per_100g": 14.67,
+      "evidence_level": "usda_fdc_proxy",
+      "evidence_note": "USDA FoodData Central FDC 174214：Mollusks, clam, mixed species, raw（SR Legacy，每100g蛋白14.67g）；以蛤蜊混合种生肉代理通用贝类；扇贝12.06、青口11.9、太平洋牡蛎9.45，差异明显。",
+      "fdc_id": 174214,
+      "evidence_description": "Mollusks, clam, mixed species, raw"
     },
     {
+      "key": "fish",
       "label": "鱼类",
       "protein_per_100g": 18.0,
       "evidence_level": "local_estimate",
       "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "fdc_id": null,
+      "evidence_description": null
     },
     {
+      "key": "milk",
       "label": "牛奶",
       "protein_per_100g": 3.15,
       "evidence_level": "usda_fdc",
       "evidence_note": "USDA FoodData Central FDC 171265；与本地食物营养库同值",
-      "fdc_id": 171265
+      "fdc_id": 171265,
+      "evidence_description": null
     },
     {
+      "key": "yogurt",
       "label": "酸奶",
-      "protein_per_100g": 2.5,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示本地估算，暂无可靠 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "protein_per_100g": 3.47,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 171284：Yogurt, plain, whole milk（SR Legacy，每100g蛋白3.47g）；原味全脂酸奶；市售含糖/风味酸奶与希腊酸奶差别大。",
+      "fdc_id": 171284,
+      "evidence_description": "Yogurt, plain, whole milk"
     },
     {
+      "key": "cheese",
       "label": "奶酪",
-      "protein_per_100g": 25.0,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null
+      "protein_per_100g": 22.2,
+      "evidence_level": "usda_fdc_proxy",
+      "evidence_note": "USDA FoodData Central FDC 170845：Cheese, mozzarella, whole milk（SR Legacy，每100g蛋白22.2g）；以全脂马苏里拉奶酪作为通用奶酪代理；切达等硬质奶酪可能更高，不能外推到所有奶酪。",
+      "fdc_id": 170845,
+      "evidence_description": "Cheese, mozzarella, whole milk"
     }
   ],
-  "boundary": "USDA FDC 匹配仅用于每100g蛋白质数量级核对；份量换算与菜品总蛋白仍是课程估算，不构成医疗或营养权威意见。"
+  "boundary": "usda_fdc/usda_fdc_proxy 仅用于每100g蛋白质数量级核对与代理说明；份量换算、菜品总蛋白和剩余 local_estimate 仍是课程估算，不构成医疗或营养权威意见。"
 }

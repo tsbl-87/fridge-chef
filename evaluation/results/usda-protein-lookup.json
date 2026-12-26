@@ -1,0 +1,115 @@
+{
+  "generated_at": "2026-12-26",
+  "source": "USDA FoodData Central Food Search API v1 (dataType=Foundation,SR Legacy; pageSize=50) + 官方 SR Legacy 全量 CSV (FoodData_Central_sr_legacy_food_csv_2018-04)",
+  "note": "从真实 FDC 搜索/官方 SR Legacy 数据中摘录的候选条目；蛋白取 FoodData Central nutrient id 1003（Protein，g/100g 可食部）。仅用于课程演示蛋白质量表的可追溯证据，不等于个体营养处方。",
+  "entries": {
+    "dried_tofu": {
+      "fdc_id": 172475,
+      "description": "Tofu, raw, firm, prepared with calcium sulfate",
+      "data_type": "SR Legacy",
+      "protein_per_100g": 17.3,
+      "query": "tofu firm",
+      "note": "以 firm tofu 作为豆干/香干的代理条目；市售豆干水分更低，实际值会有差异。",
+      "classification": "proxy"
+    },
+    "soybean": {
+      "fdc_id": 174270,
+      "description": "Soybeans, mature seeds, raw",
+      "data_type": "SR Legacy",
+      "protein_per_100g": 36.5,
+      "query": "soybeans mature seeds raw",
+      "note": "干黄豆（成熟大豆种子，生）。",
+      "classification": "direct"
+    },
+    "edamame": {
+      "fdc_id": 168411,
+      "description": "Edamame, frozen, prepared",
+      "data_type": "SR Legacy",
+      "protein_per_100g": 11.9,
+      "query": "edamame",
+      "note": "冷冻熟制毛豆；生毛豆 FDC 168410 为 11.2g/100g。",
+      "classification": "direct"
+    },
+    "chicken": {
+      "fdc_id": 171052,
+      "description": "Chicken, broilers or fryers, meat only, raw",
+      "data_type": "SR Legacy",
+      "protein_per_100g": 21.4,
+      "query": "chicken raw",
+      "note": "去皮鸡肉代理；带皮鸡肉条目更低，具体部位差异大。",
+      "classification": "proxy"
+    },
+    "duck": {
+      "fdc_id": 172410,
+      "description": "Duck, domesticated, meat only, raw",
+      "data_type": "SR Legacy",
+      "protein_per_100g": 18.3,
+      "query": "duck meat only raw",
+      "note": "家鸭去皮肉，生。",
+      "classification": "direct"
+    },
+    "beef_tenderloin": {
+      "fdc_id": 2727573,
+      "description": "Beef, tenderloin steak, raw",
+      "data_type": "Foundation",
+      "protein_per_100g": 21.1,
+      "query": "beef raw",
+      "note": "牛里脊/牛柳（tenderloin steak，生）。",
+      "classification": "direct"
+    },
+    "fat_beef": {
+      "fdc_id": 2646172,
+      "description": "Beef, ribeye, steak, boneless, choice, raw",
+      "data_type": "Foundation",
+      "protein_per_100g": 18.7,
+      "query": "beef raw",
+      "note": "以带脂肋眼牛排作为肥牛卷的代理；肥瘦比例会改变实际蛋白值。",
+      "classification": "proxy"
+    },
+    "cod": {
+      "fdc_id": 171955,
+      "description": "Fish, cod, Atlantic, raw",
+      "data_type": "SR Legacy",
+      "protein_per_100g": 17.8,
+      "query": "cod raw",
+      "note": "以该条目代理通用鳕鱼；太平洋鳕鱼 FDC 174191 为 15.3g/100g，鳕鱼类并非单一物种。",
+      "classification": "proxy"
+    },
+    "yogurt": {
+      "fdc_id": 171284,
+      "description": "Yogurt, plain, whole milk",
+      "data_type": "SR Legacy",
+      "protein_per_100g": 3.47,
+      "query": "yogurt plain whole milk",
+      "note": "原味全脂酸奶；市售含糖/风味酸奶与希腊酸奶差别大。",
+      "classification": "direct"
+    },
+    "cheese": {
+      "fdc_id": 170845,
+      "description": "Cheese, mozzarella, whole milk",
+      "data_type": "SR Legacy",
+      "protein_per_100g": 22.2,
+      "query": "yogurt plain whole milk",
+      "note": "以全脂马苏里拉奶酪作为通用奶酪代理；切达等硬质奶酪可能更高，不能外推到所有奶酪。",
+      "classification": "proxy"
+    },
+    "crab": {
+      "fdc_id": 174204,
+      "description": "Crustaceans, crab, blue, raw",
+      "data_type": "SR Legacy",
+      "protein_per_100g": 18.06,
+      "query": "SR Legacy full CSV: Crustaceans, crab, * raw",
+      "note": "以蓝蟹生肉代理通用蟹/梭子蟹；珍宝蟹 17.41、皇后蟹 18.5、帝王蟹 18.29，品种差异明显。",
+      "classification": "proxy"
+    },
+    "shellfish": {
+      "fdc_id": 174214,
+      "description": "Mollusks, clam, mixed species, raw",
+      "data_type": "SR Legacy",
+      "protein_per_100g": 14.67,
+      "query": "SR Legacy full CSV: Mollusks, * raw",
+      "note": "以蛤蜊混合种生肉代理通用贝类；扇贝 12.06、青口 11.9、太平洋牡蛎 9.45、蛤蜊 14.67，不能用单一值代表所有贝类。",
+      "classification": "proxy"
+    }
+  }
+}
