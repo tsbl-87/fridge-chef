@@ -1,0 +1,278 @@
+{
+  "version": "2026-12-26",
+  "target_per_serving_g": 20.0,
+  "note": "课程演示用估算口径：按常见食材的每 100g 蛋白量和常见份量换算，不是权威营养检测数据。sources 按顺序匹配，具体食材必须排在泛称之前。",
+  "sources": [
+    {
+      "key": "egg",
+      "label": "鸡蛋",
+      "group": "蛋类",
+      "aliases": ["鸡蛋", "蛋清", "鸡蛋白", "鸡蛋液"],
+      "protein_per_100g": 12.6,
+      "grams_per_unit": {"个": 50, "只": 50, "枚": 50},
+      "default_portion_grams": 50
+    },
+    {
+      "key": "tofu",
+      "label": "豆腐",
+      "group": "豆制品",
+      "aliases": ["豆腐", "嫩豆腐", "老豆腐", "北豆腐", "南豆腐"],
+      "protein_per_100g": 8.08,
+      "grams_per_unit": {"块": 300, "盒": 300},
+      "default_portion_grams": 150
+    },
+    {
+      "key": "dried_tofu",
+      "label": "豆干",
+      "group": "豆制品",
+      "aliases": ["豆干", "豆腐干", "香干"],
+      "protein_per_100g": 16.2,
+      "grams_per_unit": {"块": 50, "片": 20},
+      "default_portion_grams": 100
+    },
+    {
+      "key": "soy_milk",
+      "label": "豆浆",
+      "group": "豆制品",
+      "aliases": ["豆浆"],
+      "protein_per_100g": 2.62,
+      "grams_per_unit": {"杯": 250, "盒": 250},
+      "default_portion_grams": 250
+    },
+    {
+      "key": "tofu_skin",
+      "label": "豆皮",
+      "group": "豆制品",
+      "aliases": ["豆皮", "千张", "百叶"],
+      "protein_per_100g": 20.0,
+      "grams_per_unit": {"张": 50},
+      "default_portion_grams": 100
+    },
+    {
+      "key": "yuba",
+      "label": "腐竹",
+      "group": "豆制品",
+      "aliases": ["腐竹"],
+      "protein_per_100g": 44.6,
+      "grams_per_unit": {"根": 30},
+      "default_portion_grams": 60
+    },
+    {
+      "key": "soybean",
+      "label": "黄豆",
+      "group": "豆制品",
+      "aliases": ["黄豆", "大豆"],
+      "protein_per_100g": 35.0,
+      "grams_per_unit": {"把": 30},
+      "default_portion_grams": 50
+    },
+    {
+      "key": "edamame",
+      "label": "毛豆",
+      "group": "豆制品",
+      "aliases": ["毛豆"],
+      "protein_per_100g": 13.0,
+      "grams_per_unit": {"把": 50},
+      "default_portion_grams": 100
+    },
+    {
+      "key": "chickpea",
+      "label": "鹰嘴豆",
+      "group": "豆制品",
+      "aliases": ["鹰嘴豆", "熟鹰嘴豆"],
+      "protein_per_100g": 8.86,
+      "grams_per_unit": {"把": 30},
+      "default_portion_grams": 80
+    },
+    {
+      "key": "chicken_breast",
+      "label": "鸡胸肉",
+      "group": "禽肉",
+      "aliases": ["鸡胸肉", "鸡胸"],
+      "protein_per_100g": 22.5,
+      "grams_per_unit": {"块": 200, "片": 30},
+      "default_portion_grams": 150
+    },
+    {
+      "key": "chicken_thigh",
+      "label": "鸡腿肉",
+      "group": "禽肉",
+      "aliases": ["鸡腿肉", "鸡腿"],
+      "protein_per_100g": 16.5,
+      "grams_per_unit": {"个": 150, "只": 150},
+      "default_portion_grams": 150
+    },
+    {
+      "key": "chicken_wing",
+      "label": "鸡翅",
+      "group": "禽肉",
+      "aliases": ["鸡翅中", "鸡翅"],
+      "protein_per_100g": 17.5,
+      "grams_per_unit": {"个": 40, "只": 40},
+      "default_portion_grams": 80
+    },
+    {
+      "key": "chicken",
+      "label": "鸡肉",
+      "group": "禽肉",
+      "aliases": ["鸡肉"],
+      "protein_per_100g": 20.0,
+      "grams_per_unit": {},
+      "default_portion_grams": 100
+    },
+    {
+      "key": "duck",
+      "label": "鸭肉",
+      "group": "禽肉",
+      "aliases": ["鸭肉", "鸭胸"],
+      "protein_per_100g": 19.0,
+      "grams_per_unit": {"个": 150, "只": 150},
+      "default_portion_grams": 120
+    },
+    {
+      "key": "beef_brisket",
+      "label": "牛腩",
+      "group": "红肉",
+      "aliases": ["牛腩"],
+      "protein_per_100g": 17.9,
+      "grams_per_unit": {"块": 100},
+      "default_portion_grams": 100
+    },
+    {
+      "key": "beef_tenderloin",
+      "label": "牛里脊",
+      "group": "红肉",
+      "aliases": ["牛里脊", "牛柳"],
+      "protein_per_100g": 21.0,
+      "grams_per_unit": {"块": 100},
+      "default_portion_grams": 100
+    },
+    {
+      "key": "fat_beef",
+      "label": "肥牛",
+      "group": "红肉",
+      "aliases": ["肥牛"],
+      "protein_per_100g": 18.0,
+      "grams_per_unit": {"片": 15, "卷": 15},
+      "default_portion_grams": 100
+    },
+    {
+      "key": "beef",
+      "label": "牛肉",
+      "group": "红肉",
+      "aliases": ["牛肉", "牛肉末", "牛肉馅", "瘦牛肉"],
+      "protein_per_100g": 22.0,
+      "grams_per_unit": {"块": 100},
+      "default_portion_grams": 100
+    },
+    {
+      "key": "lamb",
+      "label": "羊肉",
+      "group": "红肉",
+      "aliases": ["羊肉", "羊排"],
+      "protein_per_100g": 18.9,
+      "grams_per_unit": {"块": 100},
+      "default_portion_grams": 100
+    },
+    {
+      "key": "pork_tenderloin",
+      "label": "猪里脊",
+      "group": "红肉",
+      "aliases": ["瘦猪肉", "猪里脊", "猪瘦肉", "猪里脊肉", "猪肉末", "猪肉馅", "里脊"],
+      "protein_per_100g": 20.6,
+      "grams_per_unit": {"块": 100},
+      "default_portion_grams": 100
+    },
+    {
+      "key": "sea_bass",
+      "label": "鲈鱼",
+      "group": "鱼虾",
+      "aliases": ["鲈鱼"],
+      "protein_per_100g": 18.9,
+      "grams_per_unit": {"条": 500, "块": 100},
+      "default_portion_grams": 150
+    },
+    {
+      "key": "salmon",
+      "label": "三文鱼",
+      "group": "鱼虾",
+      "aliases": ["三文鱼", "鲑鱼"],
+      "protein_per_100g": 19.8,
+      "grams_per_unit": {"块": 150, "片": 30},
+      "default_portion_grams": 150
+    },
+    {
+      "key": "cod",
+      "label": "鳕鱼",
+      "group": "鱼虾",
+      "aliases": ["鳕鱼"],
+      "protein_per_100g": 18.0,
+      "grams_per_unit": {"块": 120, "片": 30},
+      "default_portion_grams": 150
+    },
+    {
+      "key": "shrimp",
+      "label": "虾",
+      "group": "鱼虾",
+      "aliases": ["虾仁", "虾", "大虾", "基围虾", "明虾"],
+      "protein_per_100g": 20.1,
+      "grams_per_unit": {"只": 15, "个": 15},
+      "default_portion_grams": 100
+    },
+    {
+      "key": "crab",
+      "label": "蟹",
+      "group": "鱼虾",
+      "aliases": ["螃蟹", "蟹", "梭子蟹"],
+      "protein_per_100g": 17.0,
+      "grams_per_unit": {"只": 150, "个": 150},
+      "default_portion_grams": 150
+    },
+    {
+      "key": "shellfish",
+      "label": "贝类",
+      "group": "鱼虾",
+      "aliases": ["扇贝", "蛤蜊", "牡蛎", "生蚝", "花甲", "青口", "贝类"],
+      "protein_per_100g": 15.0,
+      "grams_per_unit": {"只": 20, "个": 20},
+      "default_portion_grams": 100
+    },
+    {
+      "key": "fish",
+      "label": "鱼类",
+      "group": "鱼虾",
+      "aliases": ["鱼肉", "鱼"],
+      "exclude_terms": ["鱼露", "鱼香"],
+      "protein_per_100g": 18.0,
+      "grams_per_unit": {"条": 500, "块": 100, "片": 30},
+      "default_portion_grams": 150
+    },
+    {
+      "key": "milk",
+      "label": "牛奶",
+      "group": "奶类",
+      "aliases": ["低脂奶", "脱脂奶", "纯牛奶", "鲜牛奶", "牛奶", "鲜奶"],
+      "protein_per_100g": 3.15,
+      "grams_per_unit": {"杯": 250, "盒": 250, "瓶": 250},
+      "default_portion_grams": 250
+    },
+    {
+      "key": "yogurt",
+      "label": "酸奶",
+      "group": "奶类",
+      "aliases": ["无糖酸奶", "酸奶"],
+      "protein_per_100g": 2.5,
+      "grams_per_unit": {"杯": 200, "盒": 200, "瓶": 200},
+      "default_portion_grams": 200
+    },
+    {
+      "key": "cheese",
+      "label": "奶酪",
+      "group": "奶类",
+      "aliases": ["奶酪", "芝士", "干酪"],
+      "protein_per_100g": 25.0,
+      "grams_per_unit": {"片": 20, "块": 20},
+      "default_portion_grams": 30
+    }
+  ]
+}

@@ -162,6 +162,7 @@ def recommend_from_image(
             "is_favorite": is_favorite,
             "badge": "你的收藏" if is_favorite else ("和你口味接近" if (row.get("profile_fit") or 0) >= 0.25 else "通用适配"),
             "reason": row.get("reason") or "",
+            "protein_fit": row.get("protein_fit") or 0.0,
             "matched_ingredients": row.get("matched_ingredients") or [],
             "missing_ingredients": row.get("missing_ingredients") or [],
         })

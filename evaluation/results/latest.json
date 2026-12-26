@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-24T00:32:41+00:00",
+  "generated_at": "2026-12-26T12:28:49+00:00",
   "prompt": {
-    "id": "system.v4",
+    "id": "system.v5",
     "name": "system",
-    "version": "v4",
-    "file": "app/prompts/system.v4.md",
-    "sha256": "ff6deec99b74646b9cf36c98c3015afc563632c9a5da852f9093acc786af117f"
+    "version": "v5",
+    "file": "app/prompts/system.v5.md",
+    "sha256": "bb5964ba85997aeec2cb19a0d5ea974889ae2b1f154da8b86e826b24184c96ad"
   },
   "recommendation": {
     "total": 18,
@@ -50,8 +50,8 @@
         "passed": true,
         "titles": [
           "鸡胸肉沙拉",
-          "西红柿蛋花汤",
-          "香煎鸡胸肉"
+          "香煎鸡胸肉",
+          "番茄豆腐汤"
         ],
         "failures": []
       },
@@ -61,7 +61,7 @@
         "titles": [
           "番茄炖牛腩",
           "红烧牛肉",
-          "鸡胸肉沙拉"
+          "酸汤肥牛"
         ],
         "failures": []
       },
@@ -80,7 +80,7 @@
         "passed": true,
         "titles": [
           "番茄豆腐汤",
-          "凉拌豆腐",
+          "清蒸鲈鱼",
           "香煎鸡胸肉"
         ],
         "failures": []
@@ -101,7 +101,7 @@
         "titles": [
           "番茄炒蛋",
           "西红柿蛋花汤",
-          "青椒炒蛋"
+          "虾仁滑蛋"
         ],
         "failures": []
       },
@@ -111,7 +111,7 @@
         "titles": [
           "番茄炒蛋",
           "西红柿蛋花汤",
-          "青椒炒蛋"
+          "虾仁滑蛋"
         ],
         "failures": []
       },
@@ -150,8 +150,8 @@
         "passed": true,
         "titles": [
           "鸡胸肉沙拉",
-          "番茄豆腐汤",
-          "香煎鸡胸肉"
+          "香煎鸡胸肉",
+          "番茄豆腐汤"
         ],
         "failures": []
       },
@@ -167,7 +167,7 @@
         "titles": [
           "可乐鸡翅",
           "空气炸锅鸡翅",
-          "葱油拌面"
+          "番茄炖牛腩"
         ],
         "failures": []
       },
@@ -186,8 +186,8 @@
         "passed": true,
         "titles": [
           "家常豆腐",
-          "凉拌豆腐",
-          "黑椒牛柳"
+          "黑椒牛柳",
+          "凉拌豆腐"
         ],
         "failures": []
       },
@@ -196,8 +196,67 @@
         "passed": true,
         "titles": [
           "香菇滑鸡",
-          "香菇青菜",
+          "清蒸鲈鱼",
           "冬瓜排骨汤"
+        ],
+        "failures": []
+      }
+    ]
+  },
+  "protein_priority": {
+    "total": 5,
+    "passed": 5,
+    "pass_rate": 1.0,
+    "safety_violations": 0,
+    "safety_hits": [],
+    "cases": [
+      {
+        "id": "no_ingredients_prefers_high_quality_protein",
+        "passed": true,
+        "titles": [
+          "虾仁滑蛋",
+          "香煎鸡胸肉",
+          "青椒肉丝"
+        ],
+        "failures": []
+      },
+      {
+        "id": "close_match_promotes_second_high_protein_dish",
+        "passed": true,
+        "titles": [
+          "番茄炒蛋",
+          "西红柿蛋花汤",
+          "虾仁滑蛋"
+        ],
+        "failures": []
+      },
+      {
+        "id": "egg_allergy_still_filters_egg_dishes",
+        "passed": true,
+        "titles": [
+          "番茄豆腐汤",
+          "清蒸鲈鱼",
+          "酸汤肥牛"
+        ],
+        "failures": []
+      },
+      {
+        "id": "favorite_keeps_first_even_without_protein",
+        "passed": true,
+        "titles": [
+          "清炒西兰花",
+          "香辣鸡胸肉",
+          "凉拌黄瓜"
+        ],
+        "failures": []
+      },
+      {
+        "id": "explicit_wish_ingredients_keep_first",
+        "passed": true,
+        "titles": [
+          "葱油拌面",
+          "番茄炒蛋",
+          "香煎鸡胸肉"
         ],
         "failures": []
       }
@@ -215,6 +274,7 @@
   },
   "scope": [
     "推荐引擎固定金标：目标、口味、过敏/忌口、解馋预算、时间、收藏、冰箱外食材",
+    "优质蛋白专项：按线上接口真实入参口径，优先不越过过敏/忌口、收藏和明确指定食材",
     "营养标注内部一致性：标注热量与 4/4/9 宏量折算对照（容差 ±15%）",
     "不等同于真实用户留存/满意度；不等同于食物成分数据库级别的绝对营养准确性"
   ]

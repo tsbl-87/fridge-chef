@@ -135,6 +135,7 @@ def recommend_recipes(
             "goal_fit": row["goal_fit"],
             "taste_fit": row["taste_fit"],
             "rating_norm": row["rating_norm"],
+            "protein_fit": row["protein_fit"],
             "wish_score": row["wish_score"],
             "matched_ingredients": row["matched_ingredients"],
             "missing_ingredients": row["missing_ingredients"],

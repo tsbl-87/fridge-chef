@@ -9,12 +9,16 @@ from evaluation.run_eval import evaluate_all
 def test_fixed_recommendation_and_nutrition_evaluation_passes() -> None:
     result = evaluate_all()
     recommendation = result["recommendation"]
+    protein_priority = result["protein_priority"]
     nutrition = result["nutrition"]
 
     assert recommendation["total"] == 18
     assert recommendation["passed"] == recommendation["total"]
     assert recommendation["safety_violations"] == 0
     assert recommendation["top1_hits"] == recommendation["top1_expectations"] == 16
+    assert protein_priority["total"] == 5
+    assert protein_priority["passed"] == protein_priority["total"]
+    assert protein_priority["safety_violations"] == 0
     assert recommendation["goal_coverage"] == [
         "body_recomp",
         "gain_muscle",
@@ -36,8 +40,9 @@ def test_committed_evaluation_result_matches_current_run() -> None:
     )
     fresh = evaluate_all()
     assert committed["recommendation"] == fresh["recommendation"]
+    assert committed["protein_priority"] == fresh["protein_priority"]
     assert committed["nutrition"] == fresh["nutrition"]
     assert committed["scope"] == fresh["scope"]
     # T-149：prompt 一变（hash 变）就必须重跑评测并 --write，否则这里会失败。
     assert committed["prompt"] == fresh["prompt"]
-    assert fresh["prompt"]["id"] == "system.v4"
+    assert fresh["prompt"]["id"] == "system.v5"

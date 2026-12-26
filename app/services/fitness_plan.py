@@ -41,6 +41,7 @@ from app.services.medical_rules import (
     recipe_risk_flags,
 )
 from app.services.nutrition_context import build_nutrition_context
+from app.services.protein_quality import high_quality_protein_fit
 from app.services.recipe_engine import recommend_recipes
 from app.services.recipe_helper import scale_recipe
 
@@ -851,6 +852,7 @@ def _build_fitness_meal_plan_core(
                     option["row"]["recipe"], target_kcal,
                     target_protein, target_carbs, target_fat,
                 ),
+                -high_quality_protein_fit(option["row"]["recipe"]),
                 -float(option["row"].get("goal_fit") or 0),
                 -float(option["row"].get("profile_fit") or 0),
                 -float(option["row"]["recipe"].tasty_score or 0),

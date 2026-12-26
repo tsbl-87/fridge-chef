@@ -1,0 +1,54 @@
+{
+  "description": "按线上 /api/recipes/recommend 的真实入参口径验证优质蛋白优先；extra_ingredients 同时作为库存匹配和用户想吃的食材，收藏画像按空收藏传入。",
+  "cases": [
+    {
+      "id": "no_ingredients_prefers_high_quality_protein",
+      "input": {"goal": "maintain", "extra_ingredients": []},
+      "checks": {
+        "top1": "虾仁滑蛋",
+        "top_n_protein_fit_positive": 3,
+        "top1_protein_fit_gte": 0.9,
+        "top1_reason_contains": "优质蛋白主料"
+      }
+    },
+    {
+      "id": "close_match_promotes_second_high_protein_dish",
+      "input": {
+        "goal": "lose_fat",
+        "max_time_minutes": 15,
+        "extra_ingredients": ["鸡蛋", "番茄", "葱"]
+      },
+      "checks": {
+        "top1": "番茄炒蛋",
+        "top3_contains": ["虾仁滑蛋"],
+        "top_n_protein_fit_positive": 3
+      }
+    },
+    {
+      "id": "egg_allergy_still_filters_egg_dishes",
+      "input": {
+        "goal": "lose_fat",
+        "extra_ingredients": ["番茄", "鸡蛋", "葱"],
+        "allergens": ["鸡蛋"]
+      },
+      "checks": {"top1": "番茄豆腐汤"}
+    },
+    {
+      "id": "favorite_keeps_first_even_without_protein",
+      "input": {
+        "goal": "lose_fat",
+        "extra_ingredients": ["西兰花", "蒜"],
+        "favorite_title": "清炒西兰花"
+      },
+      "checks": {"top1": "清炒西兰花"}
+    },
+    {
+      "id": "explicit_wish_ingredients_keep_first",
+      "input": {
+        "goal": "lose_fat",
+        "extra_ingredients": ["面条", "葱"]
+      },
+      "checks": {"top1": "葱油拌面"}
+    }
+  ]
+}

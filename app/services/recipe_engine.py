@@ -7,6 +7,7 @@ from typing import Any
 
 from app.models import Recipe
 from app.services.favorite_profile import favorite_profile_fit
+from app.services.protein_quality import high_quality_protein_quality
 
 
 def _norm(name: str) -> str:
@@ -98,6 +99,9 @@ def rating_norm(recipe: Recipe) -> float:
     return max(0.0, min(1.0, (recipe.tasty_score or 0) / 5))
 
 
+HIGH_QUALITY_PROTEIN_BONUS = 0.08
+
+
 def recommend_recipes(
     recipes: Sequence[Recipe],
     pantry_names: Iterable[str],
@@ -147,6 +151,9 @@ def recommend_recipes(
         wish = len(extra_set & used) / len(extra_set) if extra_set else 0.0
         profile_fit = favorite_profile_fit(recipe, favorite_profile)
         is_favorite = recipe.id in favorite_ids
+        protein_quality = high_quality_protein_quality(recipe)
+        pfit = protein_quality.fit
+        protein_sources = [hit.label for hit in protein_quality.sources]
 
         if want_taste:
             total = 0.40 * mscore + 0.25 * (gfit if goal else 0.5) + 0.25 * (tfit or 0.0) + 0.10 * rnorm
@@ -154,6 +161,7 @@ def recommend_recipes(
             total = 0.55 * mscore + 0.45 * gfit
         else:
             total = mscore
+        total += HIGH_QUALITY_PROTEIN_BONUS * pfit
 
         if not missing:
             reason = "现有食材能覆盖全部主料"
@@ -161,6 +169,12 @@ def recommend_recipes(
             reason = f"用上了 {len(matched)} 种现有食材，还差 {len(missing)} 种"
         else:
             reason = "现有食材还不够，可以先把它当作目标菜"
+        if protein_sources:
+            shown = "、".join(protein_sources[:2]) + ("等" if len(protein_sources) > 2 else "")
+            reason = (
+                f"含优质蛋白主料（{shown}，约{protein_quality.protein_g_per_serving:.0f}g/份）；"
+                + reason
+            )
         if is_favorite:
             reason = "你收藏过的菜；" + reason
         elif profile_fit is not None and profile_fit >= 0.3:
@@ -172,6 +186,7 @@ def recommend_recipes(
             "goal_fit": round(gfit, 3),
             "taste_fit": None if tfit is None else round(tfit, 3),
             "rating_norm": round(rnorm, 3),
+            "protein_fit": round(pfit, 3),
             "wish_score": round(wish, 3),
             "profile_fit": profile_fit,
             "is_favorite": is_favorite,

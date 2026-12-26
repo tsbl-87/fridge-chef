@@ -13,6 +13,7 @@ from sqlmodel import Session, col, select
 from app.models import Recipe, User
 from app.services.favorite_profile import build_favorite_profile
 from app.services.nutrition_context import build_nutrition_context
+from app.services.protein_quality import high_quality_protein_fit
 from app.services.recipe_engine import rating_norm, recommend_recipes
 
 MEDICAL_REDLINE = "请及时咨询专业医生或注册营养师，我无法提供医疗诊断与治疗方案"
@@ -310,6 +311,7 @@ def build_health_diet_plan(
         key=lambda row: (
             tier_of(row),
             -_fiber_score(row["recipe"]) if code == "fiber" else 0,
+            -high_quality_protein_fit(row["recipe"]),
             -rating_norm(row["recipe"]),
             -float(row.get("profile_fit") or 0),
             row["recipe"].id or 0,
@@ -319,6 +321,9 @@ def build_health_diet_plan(
     for row in allowed[:limit]:
         recipe = row["recipe"]
         tier = tier_of(row)
+        reason = _health_reason(row, config["label"], tier)
+        if tier != 0 and high_quality_protein_fit(recipe) > 0:
+            reason += "；含优质蛋白主料，优先考虑"
         recommendations.append({
             "recipe_id": recipe.id,
             "title": recipe.title,
@@ -333,7 +338,7 @@ def build_health_diet_plan(
             "flavor_tags": list(recipe.flavor_tags or []),
             "is_favorite": bool(row.get("is_favorite")),
             "tier": "favorite" if tier == 0 else "similar" if tier == 1 else "general",
-            "reason": _health_reason(row, config["label"], tier),
+            "reason": reason,
             "fiber_score": _fiber_score(recipe) if code == "fiber" else None,
         })
     return {

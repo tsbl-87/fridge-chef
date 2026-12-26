@@ -27,6 +27,7 @@ from app.services.prompt_registry import prompt_metadata  # noqa: E402
 from app.services.recipe_engine import recommend_recipes  # noqa: E402
 
 CASES_PATH = ROOT / "evaluation" / "recommendation_cases.json"
+PROTEIN_CASES_PATH = ROOT / "evaluation" / "protein_priority_cases.json"
 RESULTS_PATH = ROOT / "evaluation" / "results" / "latest.json"
 RECIPES_PATH = ROOT / "data" / "recipes.json"
 NUTRITION_TOLERANCE_PCT = 15.0
@@ -71,6 +72,8 @@ def _eval_user(input_data: dict[str, Any]) -> User:
 def _check_case(
     case: dict[str, Any],
     recipes: list[Recipe],
+    *,
+    entry: str = "golden",
 ) -> tuple[dict[str, Any], list[str]]:
     input_data = case["input"]
     checks = case.get("checks") or {}
@@ -84,19 +87,38 @@ def _check_case(
         else []
     )
 
+    extra_ingredients = input_data.get("extra_ingredients") or []
+    if entry == "api":
+        # 与线上 /api/recipes/recommend 一致：extra 同时作为库存匹配与“想吃的食材”；
+        # build_favorite_profile 在没有收藏时也返回非空 dict。
+        pantry_names = extra_ingredients
+        favorite_profile: dict[str, Any] | None = {
+            "favorite_count": len(favorite_ids),
+            "favorite_ids": favorite_ids,
+            "top_flavors": [],
+            "top_ingredients": [],
+            "top_cuisines": [],
+            "top_methods": [],
+            "top_nutrition_tags": [],
+        }
+    else:
+        pantry_names = input_data.get("pantry") or []
+        favorite_profile = None
+
     rows = recommend_recipes(
         recipes,
-        input_data.get("pantry") or [],
+        pantry_names,
         limit=3,
         max_time_minutes=input_data.get("max_time_minutes"),
         goal=input_data.get("goal"),
-        extra_ingredients=input_data.get("extra_ingredients") or [],
+        extra_ingredients=extra_ingredients,
         taste_prefs=input_data.get("taste_prefs") or None,
         craving=bool(input_data.get("craving")),
         remaining_kcal=input_data.get("remaining_kcal"),
         exclude_allergens=user.allergens or [],
         exclude_ingredient_terms=context.avoid_terms,
         favorite_recipe_ids=favorite_ids,
+        favorite_profile=favorite_profile,
         diversify=True,
     )
     titles = [row["recipe"].title for row in rows]
@@ -120,6 +142,19 @@ def _check_case(
     for wanted in checks.get("top3_contains") or []:
         if wanted not in titles:
             failures.append(f"top3 缺少 {wanted}")
+    positive_n = int(checks.get("top_n_protein_fit_positive") or 0)
+    if positive_n:
+        positive_hits = sum(1 for row in rows[:positive_n] if float(row.get("protein_fit") or 0) > 0)
+        if positive_hits < positive_n:
+            failures.append(f"前 {positive_n} 条应都有优质蛋白主料，实际 {positive_hits} 条")
+    min_top1_fit = checks.get("top1_protein_fit_gte")
+    if min_top1_fit is not None and (not rows or float(rows[0].get("protein_fit") or 0) < float(min_top1_fit)):
+        actual = None if not rows else rows[0].get("protein_fit")
+        failures.append(f"top1 的 protein_fit 应 >= {min_top1_fit}，实际 {actual}")
+    if checks.get("top1_reason_contains") and (
+        not rows or str(checks["top1_reason_contains"]) not in str(rows[0].get("reason") or "")
+    ):
+        failures.append(f"top1 推荐理由应包含“{checks['top1_reason_contains']}”")
 
     banned_terms = [term for term in context.avoid_terms if term]
     safety_hits: list[str] = []
@@ -235,17 +270,41 @@ def evaluate_nutrition(recipes: list[Recipe]) -> dict[str, Any]:
     }
 
 
+def evaluate_protein_priority(recipes: list[Recipe]) -> dict[str, Any]:
+    """按线上真实入参口径检查优质蛋白优先与既有优先级边界。"""
+    document = json.loads(PROTEIN_CASES_PATH.read_text(encoding="utf-8"))
+    cases = list(document["cases"])
+    results: list[dict[str, Any]] = []
+    safety_hits: list[str] = []
+    for case in cases:
+        result, hits = _check_case(case, recipes, entry="api")
+        results.append(result)
+        safety_hits.extend(f"{case['id']}: {hit}" for hit in hits)
+    passed = sum(1 for result in results if result["passed"])
+    return {
+        "total": len(results),
+        "passed": passed,
+        "pass_rate": round(passed / len(results), 4) if results else 0.0,
+        "safety_violations": len(safety_hits),
+        "safety_hits": safety_hits,
+        "cases": results,
+    }
+
+
 def evaluate_all() -> dict[str, Any]:
     recipes = load_recipes()
     recommendation = evaluate_recommendations(recipes)
+    protein_priority = evaluate_protein_priority(recipes)
     nutrition = evaluate_nutrition(recipes)
     return {
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "prompt": prompt_metadata(),
         "recommendation": recommendation,
+        "protein_priority": protein_priority,
         "nutrition": nutrition,
         "scope": [
             "推荐引擎固定金标：目标、口味、过敏/忌口、解馋预算、时间、收藏、冰箱外食材",
+            "优质蛋白专项：按线上接口真实入参口径，优先不越过过敏/忌口、收藏和明确指定食材",
             "营养标注内部一致性：标注热量与 4/4/9 宏量折算对照（容差 ±15%）",
             "不等同于真实用户留存/满意度；不等同于食物成分数据库级别的绝对营养准确性",
         ],
@@ -260,11 +319,16 @@ def main() -> int:
     args = parser.parse_args()
     result = evaluate_all()
     recommendation = result["recommendation"]
+    protein_priority = result["protein_priority"]
     nutrition = result["nutrition"]
     print(
         f"推荐金标：{recommendation['passed']}/{recommendation['total']} 通过；"
         f"top1 {recommendation['top1_hits']}/{recommendation['top1_expectations']}；"
         f"安全词命中 {recommendation['safety_violations']} 条"
+    )
+    print(
+        f"优质蛋白专项：{protein_priority['passed']}/{protein_priority['total']} 通过；"
+        f"安全词命中 {protein_priority['safety_violations']} 条"
     )
     print(
         f"营养核验：{nutrition['macro_energy_consistent']}/{nutrition['checked']} 条符合 ±"
@@ -273,11 +337,19 @@ def main() -> int:
     for row in recommendation["cases"]:
         if not row["passed"]:
             print(f"FAIL {row['id']}: {'；'.join(row['failures'])}")
+    for row in protein_priority["cases"]:
+        if not row["passed"]:
+            print(f"FAIL protein/{row['id']}: {'；'.join(row['failures'])}")
     if args.write:
         RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
         RESULTS_PATH.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"已写入 {RESULTS_PATH.relative_to(ROOT)}")
-    return 0 if recommendation["passed"] == recommendation["total"] and nutrition["passed"] else 1
+    all_ok = (
+        recommendation["passed"] == recommendation["total"]
+        and protein_priority["passed"] == protein_priority["total"]
+        and nutrition["passed"]
+    )
+    return 0 if all_ok else 1
 
 
 if __name__ == "__main__":
