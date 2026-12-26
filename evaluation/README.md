@@ -20,7 +20,8 @@
 真实模型行为评测用 `scripts/live_protein_eval.py`（需有真实 LLM 的本地预发或线上分享入口）；
 它每次用全新临时账号、临时关闭长期记忆并在 finally 恢复，覆盖标签、鸡蛋过敏、明确指定食材、
 慢性肾病+痛风、关闭偏好和份量估算六种场景。结果留档在
-`evaluation/results/live-protein-priority.json`，失败不阻断旧金标但应在发布记录里说明。
+`evaluation/results/live-protein-priority.json`；最近一次线上（v6，2026-12-26）为 **6/6**，
+临时账号评测后已删除。真实模型输出有随机性，单次 6/6 不能保证所有问法；失败不阻断旧金标但应在发布记录里说明。
 
 蛋白质量表的证据审计：`scripts/audit_protein_quality.py --out evaluation/results/protein-quality-evidence.json`。
 核对 `evidence_level=usda_fdc` 的条目与本地 `food_sources.json` 的 FDC 编号及
