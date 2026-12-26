@@ -1,0 +1,25 @@
+{
+  "generated_at": "2026-12-26",
+  "source": "中国疾病预防控制中心营养与健康所、中国营养学会 食物营养成分查询平台（数据来源于中国食物成分表）",
+  "note": "官方平台页面人工逐项核对，蛋白为每100克可食部含量。平台声明数据版权归营养与健康所；本课程仅引用数值并注明出处，不构成医疗或营养处方。",
+  "entries": {
+    "tofu_skin": {
+      "evidence_id": "345",
+      "food_name": "千张[百页]",
+      "protein_per_100g": 24.5,
+      "url": "https://nlc.chinanutri.cn/fq/foodinfo/345.html"
+    },
+    "yuba": {
+      "evidence_id": "344",
+      "food_name": "腐竹",
+      "protein_per_100g": 44.6,
+      "url": "https://nlc.chinanutri.cn/fq/foodinfo/344.html"
+    },
+    "tofu_skin_dry": {
+      "evidence_id": "342",
+      "food_name": "豆腐皮",
+      "protein_per_100g": 44.6,
+      "url": "https://nlc.chinanutri.cn/fq/foodinfo/342.html"
+    }
+  }
+}

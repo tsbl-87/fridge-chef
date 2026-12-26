@@ -1,7 +1,7 @@
 {
   "generated_at": "2026-12-26",
-  "source": "USDA FoodData Central Food Search API v1 (dataType=Foundation,SR Legacy; pageSize=50) + 官方 SR Legacy 全量 CSV (FoodData_Central_sr_legacy_food_csv_2018-04)",
-  "note": "从真实 FDC 搜索/官方 SR Legacy 数据中摘录的候选条目；蛋白取 FoodData Central nutrient id 1003（Protein，g/100g 可食部）。仅用于课程演示蛋白质量表的可追溯证据，不等于个体营养处方。",
+  "source": "USDA FoodData Central Food Search API v1 (Foundation,SR Legacy) + 官方 SR Legacy 全量 CSV (2018-04) + 官方 FNDDS 2021-2023 JSON (FoodData_Central_survey_food_json_2024-10-31.zip)",
+  "note": "从真实 FDC 搜索/官方 SR Legacy/FNDDS 数据中摘录的候选条目；蛋白取 FoodData Central nutrient id 1003（Protein，g/100g 可食部）。仅用于课程演示蛋白质量表的可追溯证据，不等于个体营养处方。",
   "entries": {
     "dried_tofu": {
       "fdc_id": 172475,
@@ -109,6 +109,15 @@
       "protein_per_100g": 14.67,
       "query": "SR Legacy full CSV: Mollusks, * raw",
       "note": "以蛤蜊混合种生肉代理通用贝类；扇贝 12.06、青口 11.9、太平洋牡蛎 9.45、蛤蜊 14.67，不能用单一值代表所有贝类。",
+      "classification": "proxy"
+    },
+    "fish": {
+      "fdc_id": 2706223,
+      "description": "Fish, raw",
+      "data_type": "FNDDS 2021-2023",
+      "protein_per_100g": 17.2,
+      "query": "FNDDS surveyDownload.json description search: Fish, raw",
+      "note": "以未细分生鱼代理通用鱼类；FNDDS Fish, NFS (FDC 2706224) 为 19.3g/100g，鱼种和烹饪方式差异大。",
       "classification": "proxy"
     }
   }

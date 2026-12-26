@@ -1,9 +1,10 @@
 {
   "summary": {
-    "total": 30,
+    "total": 31,
     "usda_fdc_verified": 20,
-    "usda_fdc_proxy": 7,
-    "local_estimate": 3
+    "usda_fdc_proxy": 8,
+    "cn_cdc": 3,
+    "local_estimate": 0
   },
   "problems": [],
   "rows": [
@@ -45,10 +46,19 @@
     },
     {
       "key": "tofu_skin",
-      "label": "豆皮",
-      "protein_per_100g": 20.0,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "label": "豆皮（千张）",
+      "protein_per_100g": 24.5,
+      "evidence_level": "cn_cdc",
+      "evidence_note": "中国疾病预防控制中心营养与健康所食物营养成分查询平台（中国食物成分表）：千张[百页]，每100g蛋白质24.5g。",
+      "fdc_id": null,
+      "evidence_description": null
+    },
+    {
+      "key": "tofu_skin_dry",
+      "label": "豆腐皮",
+      "protein_per_100g": 44.6,
+      "evidence_level": "cn_cdc",
+      "evidence_note": "中国疾病预防控制中心营养与健康所食物营养成分查询平台（中国食物成分表）：豆腐皮，每100g蛋白质44.6g。与千张[百页]24.5g是不同条目，按用户具体用词分别匹配。",
       "fdc_id": null,
       "evidence_description": null
     },
@@ -56,8 +66,8 @@
       "key": "yuba",
       "label": "腐竹",
       "protein_per_100g": 44.6,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
+      "evidence_level": "cn_cdc",
+      "evidence_note": "中国疾病预防控制中心营养与健康所食物营养成分查询平台（中国食物成分表）：腐竹，每100g蛋白质44.6g。",
       "fdc_id": null,
       "evidence_description": null
     },
@@ -244,11 +254,11 @@
     {
       "key": "fish",
       "label": "鱼类",
-      "protein_per_100g": 18.0,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核",
-      "fdc_id": null,
-      "evidence_description": null
+      "protein_per_100g": 17.2,
+      "evidence_level": "usda_fdc_proxy",
+      "evidence_note": "USDA FoodData Central FNDDS 2021-2023 FDC 2706223：Fish, raw（每100g蛋白17.2g）；以未细分生鱼代理通用鱼类；Fish, NFS (FDC 2706224) 为19.3g/100g，鱼种和烹饪方式差异大。",
+      "fdc_id": 2706223,
+      "evidence_description": "Fish, raw"
     },
     {
       "key": "milk",
@@ -278,5 +288,5 @@
       "evidence_description": "Cheese, mozzarella, whole milk"
     }
   ],
-  "boundary": "usda_fdc/usda_fdc_proxy 仅用于每100g蛋白质数量级核对与代理说明；份量换算、菜品总蛋白和剩余 local_estimate 仍是课程估算，不构成医疗或营养权威意见。"
+  "boundary": "usda_fdc/usda_fdc_proxy 仅用于每100g蛋白质数量级核对与代理说明；份量换算与菜品总蛋白仍是课程估算；USDA FDC proxy 与 cn_cdc 属来源可追溯但非个体化检测，不构成医疗或营养权威意见。"
 }

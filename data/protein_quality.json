@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-26.3",
+  "version": "2026-12-26.4",
   "target_per_serving_g": 20.0,
   "note": "课程演示用估算口径：按常见食材的每 100g 蛋白量和常见份量换算，不是个体营养检测数据。每项带 evidence_level；sources 按顺序匹配，具体食材必须排在泛称之前。",
   "sources": [
@@ -34,6 +34,18 @@
         "老豆腐",
         "北豆腐",
         "南豆腐"
+      ],
+      "exclude_terms": [
+        "豆干",
+        "豆腐干",
+        "香干",
+        "豆皮",
+        "千张",
+        "百叶",
+        "百页",
+        "豆腐皮",
+        "腐皮",
+        "腐竹"
       ],
       "protein_per_100g": 8.08,
       "grams_per_unit": {
@@ -84,20 +96,40 @@
     },
     {
       "key": "tofu_skin",
-      "label": "豆皮",
+      "label": "豆皮（千张）",
       "group": "豆制品",
       "aliases": [
         "豆皮",
         "千张",
         "百叶"
       ],
-      "protein_per_100g": 20.0,
+      "protein_per_100g": 24.5,
       "grams_per_unit": {
         "张": 50
       },
       "default_portion_grams": 100,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核"
+      "evidence_level": "cn_cdc",
+      "evidence_id": "345",
+      "evidence_url": "https://nlc.chinanutri.cn/fq/foodinfo/345.html",
+      "evidence_note": "中国疾病预防控制中心营养与健康所食物营养成分查询平台（中国食物成分表）：千张[百页]，每100g蛋白质24.5g。"
+    },
+    {
+      "key": "tofu_skin_dry",
+      "label": "豆腐皮",
+      "group": "豆制品",
+      "aliases": [
+        "豆腐皮",
+        "腐皮"
+      ],
+      "protein_per_100g": 44.6,
+      "grams_per_unit": {
+        "张": 50
+      },
+      "default_portion_grams": 50,
+      "evidence_level": "cn_cdc",
+      "evidence_id": "342",
+      "evidence_url": "https://nlc.chinanutri.cn/fq/foodinfo/342.html",
+      "evidence_note": "中国疾病预防控制中心营养与健康所食物营养成分查询平台（中国食物成分表）：豆腐皮，每100g蛋白质44.6g。与千张[百页]24.5g是不同条目，按用户具体用词分别匹配。"
     },
     {
       "key": "yuba",
@@ -111,8 +143,10 @@
         "根": 30
       },
       "default_portion_grams": 60,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核"
+      "evidence_level": "cn_cdc",
+      "evidence_id": "344",
+      "evidence_url": "https://nlc.chinanutri.cn/fq/foodinfo/344.html",
+      "evidence_note": "中国疾病预防控制中心营养与健康所食物营养成分查询平台（中国食物成分表）：腐竹，每100g蛋白质44.6g。"
     },
     {
       "key": "soybean",
@@ -494,15 +528,17 @@
         "鱼露",
         "鱼香"
       ],
-      "protein_per_100g": 18.0,
+      "protein_per_100g": 17.2,
       "grams_per_unit": {
         "条": 500,
         "块": 100,
         "片": 30
       },
       "default_portion_grams": 150,
-      "evidence_level": "local_estimate",
-      "evidence_note": "课程演示估算值，尚无逐项 USDA FDC 对应条目；待注册营养师复核"
+      "evidence_level": "usda_fdc_proxy",
+      "fdc_id": 2706223,
+      "evidence_description": "Fish, raw",
+      "evidence_note": "USDA FoodData Central FNDDS 2021-2023 FDC 2706223：Fish, raw（每100g蛋白17.2g）；以未细分生鱼代理通用鱼类；Fish, NFS (FDC 2706224) 为19.3g/100g，鱼种和烹饪方式差异大。"
     },
     {
       "key": "milk",
@@ -570,8 +606,9 @@
   ],
   "evidence_summary": {
     "usda_fdc": 20,
-    "usda_fdc_proxy": 7,
-    "local_estimate": 3,
-    "note": "usda_fdc 为同名/同种食材与 USDA FDC 对齐；usda_fdc_proxy 为有明确说明的代表条目；local_estimate 仍为课程估算。三类都不能替代个体营养处方。"
+    "usda_fdc_proxy": 8,
+    "cn_cdc": 3,
+    "local_estimate": 0,
+    "note": "usda_fdc 为同名/同种食材与 USDA FDC 对齐；usda_fdc_proxy 为有明确说明的 FDC 代表条目；cn_cdc 为中国疾控中心营养与健康所食物营养成分查询平台（中国食物成分表）页面逐项核对；已无未标注的课程估算。任何一项都不能替代个体营养处方。"
   }
 }

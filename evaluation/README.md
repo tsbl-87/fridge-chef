@@ -24,8 +24,10 @@
 临时账号评测后已删除。真实模型输出有随机性，单次 6/6 不能保证所有问法；失败不阻断旧金标但应在发布记录里说明。
 
 蛋白质量表的证据审计：`scripts/audit_protein_quality.py --out evaluation/results/protein-quality-evidence.json`。
-核对 `evidence_level=usda_fdc` 的条目与本地 `food_sources.json` 的 FDC 编号及
-`food_nutrition.json` 的蛋白值一致；其余标为 `local_estimate`。
+核对四类证据：`usda_fdc`（本地 `food_sources.json`/`food_nutrition.json` 或 `usda-protein-lookup.json`
+的 FDC 编号与蛋白值）、`usda_fdc_proxy`（台账必须标 proxy 且说明写明代理）、`cn_cdc`
+（中国疾控中心营养与健康所食物营养成分查询平台页面的 id/URL 与 `cncdc-protein-lookup.json` 一致）、
+`local_estimate`。任何审计问题都会非零退出。
 
 ## 本地菜谱问答检索金标（T-191）
 
@@ -64,14 +66,16 @@
 ## 边界（不要把结论说大）
 
 - 饥饿/偏好/健身目标、口味、过敏原、时间、收藏与冰箱外食材的固定场景能回归，但不能代替真实用户测试。
-- 热量标注的内部一致性只是数据门禁，**没有**和《中国食物成分表》等权威库逐项比对全表；
-  菜品配方、份量和烹饪吸油量都会影响真实摄入。`protein_quality.json` 的 30 个来源中
-  **20 个 `usda_fdc`**：每 100g 蛋白质与 USDA FoodData Central 条目同值（15 个与项目
-  `food_nutrition.json` 同名匹配，另 5 个由 2026-12-26 FDC 检索台账 `usda-protein-lookup.json` 留痕）；
-  **7 个 `usda_fdc_proxy`**：用明确标注的 FDC 代表条目代理通用食材（豆干/鸡肉/肥牛/鳕鱼/奶酪/蟹/贝类），
-  条目下写清品种或部位差异；**3 个 `local_estimate`**（豆皮、腐竹、鱼类）仍待注册营养师复核
-  （官方 SR Legacy 与 Foundation 数据集中未找到与腐竹/豆皮直接对应的条目）。
-  不能把 20 个直接条目或 7 个代理条目外推成整份菜或全部数据都是权威检测值。
+- 热量标注与整份菜总蛋白的内部一致性只是数据门禁，**没有**和权威库逐项比对全表；
+  菜品配方、份量和烹饪吸油量都会影响真实摄入。`protein_quality.json` 的 **31 个来源**中：
+  **20 个 `usda_fdc`**（15 个与本地 `food_nutrition.json` 的 USDA 值同名匹配，另 5 个见
+  `usda-protein-lookup.json`）；**8 个 `usda_fdc_proxy`**（豆干/鸡肉/肥牛/鳕鱼/奶酪/蟹/贝类，
+  以及 FNDDS 的 `Fish, raw` 代理通用鱼类；均已写明代理差异）；**3 个 `cn_cdc`**
+  （千张/百页 24.5g、豆腐皮 44.6g、腐竹 44.6g，逐项来自中国疾控中心营养与健康所食物营养成分
+  查询平台 `cncdc-protein-lookup.json`，其中旧“豆皮”按千张数据改为 24.5g，并新增独立“豆腐皮”
+  条目避免把两者混为 20g 估算）；`local_estimate` 为 0 个。
+  仍不能把来源可追溯外推成整份菜或个体化营养处方；千张、豆腐皮、腐竹的页面数值和别名口径
+  仍建议注册营养师复核。
 - 识图与自由生成还未纳入本离线金标：它们需要真实视觉/对话模型，属于需配置 `LLM_API_KEY` 和
   `VISION_API_KEY` 的实时验收范围。
 - 真实用户是否愿意持续使用尚无证据；验证方案见 `docs/13-用户验证方案.md`，不能把本报告当作留存背书。

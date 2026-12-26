@@ -164,13 +164,42 @@ def test_protein_quality_evidence_is_explicit() -> None:
         )
     )
     levels = [source["evidence_level"] for source in data["sources"]]
-    assert set(levels) <= {"usda_fdc", "usda_fdc_proxy", "local_estimate"}
+    assert set(levels) <= {"usda_fdc", "usda_fdc_proxy", "cn_cdc", "local_estimate"}
     assert levels.count("usda_fdc") == data["evidence_summary"]["usda_fdc"] == 20
-    assert levels.count("usda_fdc_proxy") == data["evidence_summary"]["usda_fdc_proxy"] == 7
-    assert levels.count("local_estimate") == data["evidence_summary"]["local_estimate"] == 3
+    assert levels.count("usda_fdc_proxy") == data["evidence_summary"]["usda_fdc_proxy"] == 8
+    assert levels.count("cn_cdc") == data["evidence_summary"]["cn_cdc"] == 3
+    assert levels.count("local_estimate") == data["evidence_summary"]["local_estimate"] == 0
+    assert len(levels) == 31
     for source in data["sources"]:
         assert source["protein_per_100g"] > 0
         if source["evidence_level"] in {"usda_fdc", "usda_fdc_proxy"}:
             assert source["fdc_id"]
         if source["evidence_level"] == "usda_fdc_proxy":
             assert "代理" in source["evidence_note"]
+        if source["evidence_level"] == "cn_cdc":
+            assert source["evidence_id"] and source["evidence_url"].startswith(
+                "https://nlc.chinanutri.cn/fq/foodinfo/"
+            )
+
+
+def test_cn_cdc_and_fndds_sources_distinguish_similar_names() -> None:
+    def quality_for(ingredient: str, amount: str = "100", unit: str = "g"):
+        recipe = make_recipe(
+            f"测试{ingredient}",
+            [(ingredient, amount, unit)],
+            protein=1,
+            servings=1,
+        )
+        return high_quality_protein_quality(recipe)
+
+    qianzhang = quality_for("千张")
+    doufupi = quality_for("豆腐皮")
+    yuba = quality_for("腐竹")
+    fish = quality_for("鱼肉")
+
+    assert qianzhang.sources[0].key == "tofu_skin"
+    assert qianzhang.protein_g_per_serving == 24.5
+    assert doufupi.sources[0].key == "tofu_skin_dry"
+    assert doufupi.protein_g_per_serving == 44.6
+    assert yuba.sources[0].key == "yuba" and yuba.protein_g_per_serving == 44.6
+    assert fish.sources[0].key == "fish" and fish.protein_g_per_serving == 17.2
