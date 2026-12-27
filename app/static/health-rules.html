@@ -22,8 +22,8 @@
       </div>
       <nav class="sdd-top-nav" aria-label="页面导航">
         <a class="ghost-button" href="/ui">返回聊天</a>
-        <a class="ghost-button" href="/ui/progress">健康总览</a>
-        <a class="ghost-button" href="/ui/report">周报</a>
+        <a class="ghost-button" href="/ui/health?tab=today">健康总览</a>
+        <a class="ghost-button" href="/ui/health?tab=week">周报</a>
       </nav>
     </div>
   </header>
@@ -69,7 +69,7 @@
         <p id="medicalTodayEmpty" class="medical-actions-empty" hidden></p>
         <div id="medicalTodaySaveWrap" class="medical-today-save" hidden>
           <button id="saveMedicalTodayBtn" class="primary-button" type="button">保存今天做到的行动</button>
-          <a class="medical-today-link" href="/ui/progress">去记录今天的一餐</a>
+          <a class="medical-today-link" href="/ui/health?tab=today">去记录今天的一餐</a>
         </div>
         <p id="medicalTodayStatusMsg" class="form-status" role="status" aria-live="polite"></p>
         <p id="medicalTodayWeek" class="medical-today-week"></p>

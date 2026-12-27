@@ -36,6 +36,9 @@ def main() -> None:
         page.wait_for_selector("#rulesPage:not([hidden])")
         assert page.locator(".sdd-intro .section-kicker").inner_text().strip() == "病例录入"
         assert "病例" in page.locator("h1").inner_text()
+        assert page.locator("#casePhoto").is_visible()
+        assert page.locator("#caseManualFields").is_hidden()
+        page.locator("#showManualCaseBtn").click()
         assert page.locator("#caseNotes").is_visible()
         assert page.locator("#chronicOptions input[type=checkbox]").count() == 4
         print("PASS: case-entry page and explanation field render")

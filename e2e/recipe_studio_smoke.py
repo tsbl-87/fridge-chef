@@ -103,7 +103,7 @@ def main():
             ".map(el => el.id || el.className)"
         )
         assert unlabeled == [], unlabeled
-        assert page.locator("h1").count() == 1
+        assert page.locator("h1:visible").count() == 1
         for width in (375, 768, 1024, 1280):
             page.set_viewport_size({"width": width, "height": 900})
             assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 0

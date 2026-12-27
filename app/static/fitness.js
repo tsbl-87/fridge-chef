@@ -221,19 +221,19 @@
   function appendGuide(parent, exercise) {
     parent.textContent = "";
     if (exercise.summary) parent.appendChild(make("p", "", exercise.summary));
-    parent.appendChild(make("h4", "", "做法"));
+    parent.appendChild(make("h3", "", "做法"));
     const stepList = make("ol");
     for (const step of exercise.steps || []) stepList.appendChild(make("li", "", step));
     parent.appendChild(stepList);
-    parent.appendChild(make("h4", "", "呼吸"));
+    parent.appendChild(make("h3", "", "呼吸"));
     parent.appendChild(make("p", "", exercise.breathing || "保持自然呼吸，不要憋气。"));
-    parent.appendChild(make("h4", "", "常见错误"));
+    parent.appendChild(make("h3", "", "常见错误"));
     appendList(parent, "ul", exercise.mistakes || []);
-    parent.appendChild(make("h4", "", "更轻松一点"));
+    parent.appendChild(make("h3", "", "更轻松一点"));
     parent.appendChild(make("p", "", exercise.easier || "减少幅度或组数。"));
-    parent.appendChild(make("h4", "", "想进阶一点"));
+    parent.appendChild(make("h3", "", "想进阶一点"));
     parent.appendChild(make("p", "", exercise.harder || "先把动作做稳，再慢慢加量。"));
-    parent.appendChild(make("h4", "", "安全提示"));
+    parent.appendChild(make("h3", "", "安全提示"));
     parent.appendChild(make("p", "", exercise.safety || "出现疼痛、头晕或胸闷立即停止。"));
   }
 

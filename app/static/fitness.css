@@ -306,7 +306,7 @@
   font-size: 0.93rem;
 }
 
-.fitness-item-body h4 {
+.fitness-item-body h3 {
   margin: 10px 0 3px;
   color: var(--ink);
   font-size: 0.9rem;
@@ -411,7 +411,7 @@
   cursor: pointer;
 }
 
-.player-howto h4 {
+.player-howto h3 {
   margin: 10px 0 3px;
   color: #fff;
 }
@@ -615,7 +615,7 @@
   font-size: 0.93rem;
 }
 
-.library-item-body h4 {
+.library-item-body h3 {
   margin: 10px 0 3px;
   color: var(--ink);
   font-size: 0.9rem;

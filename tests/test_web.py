@@ -174,12 +174,13 @@ def test_agent_web_tools_wrap_errors(monkeypatch) -> None:
         web_service, "search_web",
         lambda query, max_results=5: {"count": 0, "results": [], "query": query},
     )
-    ok = execute_tool("web_search", {"query": "x"}, current_user=None, session=None)
+    ok = execute_tool("web_lookup", {"query": "x"}, current_user=None, session=None)
     assert ok["count"] == 0
+    assert ok["mode"] == "search"
 
     def boom(*args, **kwargs):
         raise web_service.WebError("被拦截")
 
     monkeypatch.setattr(web_service, "search_web", boom)
-    bad = execute_tool("web_search", {"query": "x"}, current_user=None, session=None)
+    bad = execute_tool("web_lookup", {"query": "x"}, current_user=None, session=None)
     assert "联网搜索失败" in bad["error"]

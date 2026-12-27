@@ -61,7 +61,8 @@ def _tomato_egg(session: Session) -> Recipe:
 
 def test_fitness_tool_schemas_and_prompt() -> None:
     names = {tool["function"]["name"] for tool in TOOLS}
-    assert {"get_fitness_profile", "log_meal", "get_daily_progress", "log_weight"} <= names
+    assert {"get_fitness_profile", "log_meal", "get_health_report", "log_weight"} <= names
+    assert "get_daily_progress" not in names
     recommend = next(tool for tool in TOOLS if tool["function"]["name"] == "recommend_recipes")
     goal = recommend["function"]["parameters"]["properties"]["goal"]
     assert "lose_fat" in goal["enum"] and "gain_muscle" in goal["enum"]
@@ -97,7 +98,9 @@ def test_log_meal_and_daily_progress_tools() -> None:
     )
     assert session.exec(select(MealLog)).one().user_id == user.id
 
-    progress = execute_tool("get_daily_progress", {}, current_user=user, session=session)
+    progress = execute_tool(
+        "get_health_report", {"period": "day"}, current_user=user, session=session
+    )
     assert progress["meal_count"] == 1
     assert progress["meals"][0]["dish_name"] == "番茄炒蛋"
     assert progress["calories"]["consumed"] == 260.0
@@ -115,7 +118,8 @@ def test_log_meal_and_daily_progress_tools() -> None:
     assert manual["calories_kcal"] == 400
     assert manual["protein_g"] == 25
     assert execute_tool(
-        "get_daily_progress", {"date": "2026-12-16"}, current_user=user, session=session
+        "get_health_report", {"period": "day", "date": "2026-12-16"},
+        current_user=user, session=session,
     )["meal_count"] == 0
 
     assert "error" in execute_tool(
@@ -129,16 +133,20 @@ def test_log_meal_and_daily_progress_tools() -> None:
         current_user=user, session=session,
     )
     assert "error" in execute_tool(
-        "get_daily_progress", {"date": "2026/12/16"}, current_user=user, session=session
+        "get_health_report", {"period": "day", "date": "2026/12/16"},
+        current_user=user, session=session,
     )
 
     other = _user(session, "别人", with_profile=False)
-    empty = execute_tool("get_daily_progress", {}, current_user=other, session=session)
+    empty = execute_tool(
+        "get_health_report", {"period": "day"}, current_user=other, session=session
+    )
     assert empty["meal_count"] == 0
     assert empty["calories"]["target"] is None
     assert "message" in empty
     assert execute_tool(
-        "get_daily_progress", {"date": "2026-12-16"}, current_user=user, session=session
+        "get_health_report", {"period": "day", "date": "2026-12-16"},
+        current_user=user, session=session,
     )["date"] == "2026-12-16"
 
     private = Recipe(
@@ -229,7 +237,7 @@ def test_agent_executes_new_fitness_tools() -> None:
         FakeStream([], "tool_calls", [
             ToolCall("c1", "log_meal", f'{{"recipe_id": {recipe.id}, "meal_type": "lunch"}}')
         ]),
-        FakeStream([], "tool_calls", [ToolCall("c2", "get_daily_progress", "{}")]),
+        FakeStream([], "tool_calls", [ToolCall("c2", "get_health_report", '{"period": "day"}')]),
         FakeStream(["已经记上午餐，今天摄入 260 kcal。"]),
     ])
 
@@ -237,7 +245,7 @@ def test_agent_executes_new_fitness_tools() -> None:
         lambda: _collect(run_agent("记一下午餐的番茄炒蛋", current_user=user, session=session, client=llm))
     )
     tool_events = [event for event in events if event["type"] == "tool_call"]
-    assert [event["name"] for event in tool_events] == ["log_meal", "get_daily_progress"]
+    assert [event["name"] for event in tool_events] == ["log_meal", "get_health_report"]
     assert tool_events[0]["result"]["calories_kcal"] == 260
     assert tool_events[1]["result"]["meal_count"] == 1
     assert events[-1]["finish_reason"] == "stop"

@@ -41,9 +41,10 @@ def test_profile_page_and_controls() -> None:
 
 def test_chat_sidebar_links_to_profile_page() -> None:
     html = client.get("/ui").text
-    assert 'href="/ui/profile"' in html
+    assert 'href="/ui/fitness"' in html
+    assert 'href="/ui/profile"' not in html
     assert "更多工具" not in html
-    assert "健身档案" in html
+    assert "健身" in html
     assert 'data-prompt="我要选择健身目标"' in html
     assert 'data-prompt="我要切换到医疗健康模式"' in html
 

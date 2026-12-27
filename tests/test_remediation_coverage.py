@@ -57,25 +57,31 @@ def _profile_user(client: TestClient, name: str) -> tuple[dict[str, str], int]:
     return headers, int(res.json()["user"]["id"])
 
 
-def test_tool_wrappers_cover_success_and_error_branches(env) -> None:
+def test_tool_wrappers_cover_success_and_error_branches(env, monkeypatch) -> None:
     client, engine = env
     _, uid = _profile_user(client, "工具覆盖")
+    monkeypatch.setattr(
+        tools_mod.food_data_service,
+        "search_food_data",
+        lambda query, max_results=5: {"query": query, "count": 0, "results": []},
+    )
     with Session(engine) as session:
         user = session.get(User, uid)
         assert user is not None
-        assert execute_tool("query_nutrition", {"food_name": "鸡胸肉", "weight_g": 100}, current_user=user, session=session)["found"] is True
-        assert execute_tool("query_nutrition", {"food_name": "不存在食材xyz", "weight_g": 100}, current_user=user, session=session)["found"] is False
-        for bad in ({"food_name": "  "}, {"food_name": "鸡胸肉", "weight_g": 0}, {"food_name": "鸡胸肉", "weight_g": "abc"}):
-            assert "error" in execute_tool("query_nutrition", bad, current_user=user, session=session)
-        assert "error" in execute_tool("get_monthly_report", {"month": "2026-13"}, current_user=user, session=session)
-        assert execute_tool("get_monthly_report", {}, current_user=user, session=session)["month"]
-        assert "error" in execute_tool("get_weekly_report", {"date": "bad"}, current_user=user, session=session)
-        assert execute_tool("get_weekly_report", {}, current_user=user, session=session)["start_date"]
-        assert "error" in execute_tool("set_chronic_tags", {"tags": ["感冒"]}, current_user=user, session=session)
-        assert execute_tool("set_chronic_tags", {"tags": []}, current_user=user, session=session)["chronic_tags"] == []
-        assert execute_tool("get_health_rules", {}, current_user=user, session=session)
-        assert "error" in execute_tool("get_risk_review", {"date": "bad"}, current_user=user, session=session)
-        assert "days" in execute_tool("get_risk_review", {}, current_user=user, session=session)
+        assert execute_tool("lookup_nutrition", {"query": "鸡胸肉", "weight_g": 100}, current_user=user, session=session)["found"] is True
+        remote_miss = execute_tool("lookup_nutrition", {"query": "不存在食材xyz", "weight_g": 100}, current_user=user, session=session)
+        assert remote_miss["local_found"] is False and remote_miss["count"] == 0
+        for bad in ({"query": "  "}, {"query": "鸡胸肉", "weight_g": 0}, {"query": "鸡胸肉", "weight_g": "abc"}):
+            assert "error" in execute_tool("lookup_nutrition", bad, current_user=user, session=session)
+        assert "error" in execute_tool("get_health_report", {"period": "month", "month": "2026-13"}, current_user=user, session=session)
+        assert execute_tool("get_health_report", {"period": "month"}, current_user=user, session=session)["month"]
+        assert "error" in execute_tool("get_health_report", {"period": "week", "date": "bad"}, current_user=user, session=session)
+        assert execute_tool("get_health_report", {"period": "week"}, current_user=user, session=session)["start_date"]
+        assert "error" in execute_tool("health_rules", {"action": "set_tags", "tags": ["感冒"]}, current_user=user, session=session)
+        assert execute_tool("health_rules", {"action": "set_tags", "tags": []}, current_user=user, session=session)["chronic_tags"] == []
+        assert execute_tool("health_rules", {"action": "rules"}, current_user=user, session=session)
+        assert "error" in execute_tool("health_rules", {"action": "risk", "date": "bad"}, current_user=user, session=session)
+        assert "days" in execute_tool("health_rules", {"action": "risk"}, current_user=user, session=session)
         assert execute_tool("get_day_targets", {"day_type": "training"}, current_user=user, session=session)["targets"]
         assert "error" in execute_tool("get_day_targets", {"day_type": "bad"}, current_user=user, session=session)
         for kwargs in (
@@ -402,7 +408,7 @@ def test_tool_schema_validation_helpers_direct(monkeypatch, tmp_path) -> None:
     assert _validate_tool_value({"a": 1}, {"type": "object", "properties": {"a": {"type": "string"}}}, "x")
     assert _validate_tool_value({"a": "ok"}, {"type": "object", "properties": {"a": {"type": "string"}}}, "x") is None
     assert _validate_tool_arguments("no_such_tool", {}) is None
-    assert _validate_tool_arguments("query_nutrition", {})
+    assert _validate_tool_arguments("lookup_nutrition", {})
     path = tmp_path / "x.mp4"
     path.write_bytes(b"x")
     monkeypatch.setattr(video_meal, "_binary", _fake_video_tool)

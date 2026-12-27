@@ -448,7 +448,10 @@ def _tracking_fallback(
         if "昨天" in message:
             args["date"] = (date.today() - timedelta(days=1)).isoformat()
         result = execute_tool(
-            "get_daily_progress", args, current_user=current_user, session=session
+            "get_health_report",
+            {"period": "day", **args},
+            current_user=current_user,
+            session=session,
         )
         if "error" in result:
             return {"text": str(result["error"]), "engine": "rule", "recommendations": []}
@@ -560,7 +563,12 @@ def _sdd_fallback(message: str, *, current_user: User, session: Session) -> dict
         elif "上个月" in text or "上月" in text:
             previous_day = date.today().replace(day=1) - timedelta(days=1)
             month = f"{previous_day.year:04d}-{previous_day.month:02d}"
-        result = execute_tool("get_monthly_report", {"month": month} if month else {}, current_user=current_user, session=session)
+        result = execute_tool(
+            "get_health_report",
+            {"period": "month", **({"month": month} if month else {})},
+            current_user=current_user,
+            session=session,
+        )
         if isinstance(result, dict) and not result.get("error"):
             avg = result["daily_average"]
             due = result["recorded_days"]
@@ -577,7 +585,12 @@ def _sdd_fallback(message: str, *, current_user: User, session: Session) -> dict
             return {"text": head + (tail if tail else ""), "engine": "rule", "recommendations": []}
 
     if any(word in text for word in ("这周", "本周", "最近7天", "最近七天", "周报", "这一周")):
-        result = execute_tool("get_weekly_report", {}, current_user=current_user, session=session)
+        result = execute_tool(
+            "get_health_report",
+            {"period": "week"},
+            current_user=current_user,
+            session=session,
+        )
         if isinstance(result, dict) and not result.get("error"):
             meals = result.get("meals", {})
             lines = [
@@ -593,7 +606,12 @@ def _sdd_fallback(message: str, *, current_user: User, session: Session) -> dict
     grams_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:克|g|G)\s*([^\s，。？?]+)", text)
     if grams_match and any(word in text for word in ("多少", "热量", "蛋白", "碳水", "脂肪", "营养", "GI", "gi", "嘌呤", "钠")):
         name = re.sub(r"(的|里|中|有多少|多少)$", "", grams_match.group(2))
-        result = execute_tool("query_nutrition", {"food_name": name, "weight_g": float(grams_match.group(1))}, current_user=current_user, session=session)
+        result = execute_tool(
+            "lookup_nutrition",
+            {"query": name, "weight_g": float(grams_match.group(1))},
+            current_user=current_user,
+            session=session,
+        )
         if isinstance(result, dict) and result.get("found"):
             n = result["nutrition"]
             return {
@@ -604,7 +622,13 @@ def _sdd_fallback(message: str, *, current_user: User, session: Session) -> dict
                 ),
                 "engine": "rule", "recommendations": [],
             }
-        if isinstance(result, dict) and result.get("found") is False:
+        if isinstance(result, dict) and result.get("error"):
+            return {
+                "text": str(result["error"]),
+                "engine": "rule",
+                "recommendations": [],
+            }
+        if isinstance(result, dict) and not result.get("found"):
             return {"text": result.get("message", "本地营养库没有找到这个食物。"), "engine": "rule", "recommendations": []}
 
     # 慢病标签设置 / 查询 / 周度复盘
@@ -617,7 +641,12 @@ def _sdd_fallback(message: str, *, current_user: User, session: Session) -> dict
             tags = normalize_chronic_tags(detected)
         except ValueError:
             tags = detected
-        result = execute_tool("set_chronic_tags", {"tags": tags}, current_user=current_user, session=session)
+        result = execute_tool(
+            "health_rules",
+            {"action": "set_tags", "tags": tags},
+            current_user=current_user,
+            session=session,
+        )
         if isinstance(result, dict) and not result.get("error"):
             limits = result.get("limits", {})
             parts = [f"已设置慢病标签：{'、'.join(result.get('labels') or [])}。"]
@@ -633,7 +662,12 @@ def _sdd_fallback(message: str, *, current_user: User, session: Session) -> dict
             return {"text": "".join(parts), "engine": "rule", "recommendations": []}
 
     if any(word in text for word in ("风险复盘", "有没有超标", "超标天数", "周度风险", "控糖复盘", "控盐复盘")):
-        result = execute_tool("get_risk_review", {}, current_user=current_user, session=session)
+        result = execute_tool(
+            "health_rules",
+            {"action": "risk"},
+            current_user=current_user,
+            session=session,
+        )
         if isinstance(result, dict) and not result.get("error"):
             exceeded = result.get("exceeded_days", {})
             if not result.get("enabled"):
@@ -643,7 +677,12 @@ def _sdd_fallback(message: str, *, current_user: User, session: Session) -> dict
             return {"text": f"最近 7 天慢病风险复盘：{detail}。" + " ".join(result.get("advice", [])[:3]), "engine": "rule", "recommendations": []}
 
     if any(word in text for word in ("红黑榜", "能吃什么", "不能吃什么", "饮食原则", "怎么吃")) and (detected or any(word in text for word in ("糖尿病", "高血压", "痛风", "高血脂", "控糖", "控盐", "控脂", "降压"))):
-        result = execute_tool("get_health_rules", {}, current_user=current_user, session=session)
+        result = execute_tool(
+            "health_rules",
+            {"action": "rules"},
+            current_user=current_user,
+            session=session,
+        )
         if isinstance(result, dict) and not result.get("error"):
             if not result.get("chronic_tags"):
                 return {"text": "你还没有设置慢病标签；先在档案里勾选（或对我说“我有高血压 / 痛风 / 糖尿病”），我再给对应的红黑榜与上限。", "engine": "rule", "recommendations": []}
@@ -1124,8 +1163,7 @@ async def run_agent(
                     else:
                         tool_errors.append(call.name)
                     if (
-                        call.name
-                        in {"recommend_exercises", "get_daily_fitness_advice", "get_fitness_advice"}
+                        call.name == "get_fitness_advice"
                         and not (isinstance(result, dict) and result.get("error"))
                     ):
                         exercise_recommended = True

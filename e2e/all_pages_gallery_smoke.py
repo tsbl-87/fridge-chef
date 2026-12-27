@@ -19,13 +19,13 @@ OUT = ROOT / "docs" / "screenshots" / "pages"
 PAGES = [
     ("02-chat", "/ui", "聊天首页"),
     ("03-recipe", "/ui/recipe/1", "菜谱工作台"),
-    ("04-profile", "/ui/profile", "健身档案"),
-    ("05-progress", "/ui/progress", "健康总览"),
-    ("06-report", "/ui/report", "周报"),
-    ("08-shopping", "/ui/shopping", "购物清单"),
-    ("09-create-recipe", "/ui/recipes/new", "制定菜谱"),
-    ("10-my-recipes", "/ui/my-recipes", "我的菜谱"),
-    ("11-favorites", "/ui/favorites", "我的收藏"),
+    ("04-profile", "/ui/fitness?tab=profile", "健身档案"),
+    ("05-progress", "/ui/health?tab=today", "健康总览"),
+    ("06-report", "/ui/health?tab=week", "周报"),
+    ("08-shopping", "/ui/health?tab=shopping", "购物清单"),
+    ("09-create-recipe", "/ui/recipes?tab=create", "制定菜谱"),
+    ("10-my-recipes", "/ui/recipes?tab=mine", "我的菜谱"),
+    ("11-favorites", "/ui/recipes?tab=favorites", "我的收藏"),
     ("12-settings", "/ui/settings", "设置"),
 ]
 

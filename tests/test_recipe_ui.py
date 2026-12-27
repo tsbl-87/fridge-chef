@@ -24,9 +24,10 @@ def test_recipe_page_and_assets() -> None:
 
 def test_chat_sidebar_links_to_recipe_page() -> None:
     html = client.get("/ui").text
-    assert 'href="/ui/recipe/1"' in html
+    assert 'href="/ui/recipes"' in html
+    assert 'href="/ui/recipe/1"' not in html
     assert "更多工具" not in html
-    assert "菜谱步骤朗读" in html
+    assert "菜谱步骤朗读" not in html
 
 
 def test_tts_state_contract_in_script() -> None:

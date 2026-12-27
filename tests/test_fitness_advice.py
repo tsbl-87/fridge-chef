@@ -63,8 +63,8 @@ def test_daily_rotation_and_filters() -> None:
 def test_daily_advice_tool() -> None:
     user = User(username="日日练", password_hash="x", goal="gain_muscle")
     result = execute_tool(
-        "get_daily_fitness_advice",
-        {"date": "2026-12-17", "level": "beginner"},
+        "get_fitness_advice",
+        {"mode": "daily", "date": "2026-12-17", "level": "beginner"},
         current_user=user,
         session=None,
     )
@@ -72,7 +72,7 @@ def test_daily_advice_tool() -> None:
     assert result["goal"] == "gain_muscle"
     assert result["workout"]
     bad = execute_tool(
-        "get_daily_fitness_advice", {"date": "不是日期"},
+        "get_fitness_advice", {"mode": "daily", "date": "不是日期"},
         current_user=user, session=None,
     )
     assert "error" in bad

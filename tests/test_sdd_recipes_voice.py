@@ -169,7 +169,10 @@ def test_sdd_voice_text_parsing_tools_and_ws_commands(client_ctx) -> None:
         assert names == ["苹果", "牛奶"]
         assert parsed["items"][0]["weight_g"] == 200
         assert parsed["items"][1]["weight_g"] == 250
-        nutrition = execute_tool("query_nutrition", {"food_name": "鸡胸肉", "weight_g": 100}, current_user=user, session=session)
+        nutrition = execute_tool(
+            "lookup_nutrition", {"query": "鸡胸肉", "weight_g": 100},
+            current_user=user, session=session,
+        )
         # 鸡胸肉已替换为 USDA FDC Foundation 条目「Chicken, breast, boneless, skinless, raw」（每 100 g 蛋白 22.5 g）。
         assert nutrition["found"] is True and nutrition["nutrition"]["protein_g"] == 22.5
         plan_from_tool = execute_tool("build_meal_plan", {"scope": "meal", "meal_type": "breakfast"}, current_user=user, session=session)

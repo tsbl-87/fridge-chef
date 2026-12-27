@@ -2,6 +2,17 @@
 (() => {
   "use strict";
   const path = window.location.pathname;
+  const TOP_NAV = [
+    ["/ui", "新对话"],
+    ["/ui/health", "健康"],
+    ["/ui/fitness", "健身"],
+    ["/ui/recipes", "菜谱"],
+    ["/ui/health-rules", "病例录入"],
+    ["/ui/tools", "识图与录入"],
+  ];
+  const FOOT_NAV = [["/ui/settings", "设置"]];
+  const isCurrent = (href) => href === path
+    || (href === "/ui/recipes" && path.startsWith("/ui/recipe/"));
 
   function buildMobileToolsNav() {
     if (document.getElementById("appMobileNav")) return;
@@ -11,11 +22,11 @@
     nav.id = "appMobileNav";
     nav.className = "app-mobile-nav";
     nav.setAttribute("aria-label", "常用工具导航");
-    for (const [href, text] of [["/ui/fitness", "今天练什么"], ["/ui/tools", "识图与录入"], ["/ui/health-rules", "病例录入"]]) {
+    for (const [href, text] of [...TOP_NAV, ...FOOT_NAV]) {
       const anchor = document.createElement("a");
       anchor.href = href;
       anchor.textContent = text;
-      if (path === href) anchor.setAttribute("aria-current", "page");
+      if (isCurrent(href)) anchor.setAttribute("aria-current", "page");
       nav.appendChild(anchor);
     }
     headerInner.appendChild(nav);
@@ -35,19 +46,9 @@
       '    <span class="app-nav-brand-text"><strong>FridgeChef</strong><span>健康饮食管家</span></span>',
       '  </a>',
       '</div>',
-      link("/ui", "新对话"),
-      link("/ui/progress", "健康总览"),
-      link("/ui/fitness", "今天练什么"),
-      link("/ui/report", "周报"),
-      link("/ui/shopping", "购物清单"),
-      link("/ui/profile", "健身档案"),
-      link("/ui/health-rules", "病例录入"),
-      link("/ui/recipes/new", "制定菜谱"),
-      link("/ui/my-recipes", "我的菜谱"),
-      link("/ui/recipe/1", "菜谱步骤朗读"),
-      link("/ui/favorites", "我的收藏"),
+      ...TOP_NAV.map(([href, label]) => link(href, label)),
       '<div class="app-nav-foot">',
-      link("/ui/settings", "设置"),
+      ...FOOT_NAV.map(([href, label]) => link(href, label)),
       '</div>',
     ].join("");
     document.body.prepend(aside);
@@ -57,7 +58,7 @@
 
     for (const anchor of aside.querySelectorAll("a.app-nav-link")) {
       const url = new URL(anchor.href, window.location.href);
-      if (!url.search && url.pathname === path) anchor.setAttribute("aria-current", "page");
+      if (!url.search && isCurrent(url.pathname)) anchor.setAttribute("aria-current", "page");
     }
   }
   buildMobileToolsNav();

@@ -78,12 +78,14 @@ def test_disabled_memory_tool_is_rejected() -> None:
         session.commit()
         session.refresh(user)
         result = execute_tool(
-            "remember_user_fact", {"fact": "我不吃香菜"}, current_user=user, session=session
+            "manage_memory", {"action": "remember", "fact": "我不吃香菜"},
+            current_user=user, session=session,
         )
         assert "关闭" in result["error"]
         assert user_memory.list_user_memory(session, user.id or 0) == []
         denied = execute_tool(
-            "forget_user_memory", {"memory_id": 1}, current_user=user, session=session
+            "manage_memory", {"action": "forget", "memory_id": 1},
+            current_user=user, session=session,
         )
         assert "关闭" in denied["error"]
 
@@ -146,8 +148,6 @@ def test_disabled_memory_is_not_injected_and_memory_tools_filtered() -> None:
         assert "长期记忆已关闭" in system_content
         assert "【用户长期记忆】" not in system_content
         tool_names = {t["function"]["name"] for t in llm.tools_seen[0]}
-        assert "remember_user_fact" not in tool_names
-        assert "forget_user_memory" not in tool_names
         assert "manage_memory" not in tool_names
         assert "get_health_report" in tool_names
         assert "get_daily_progress" not in tool_names

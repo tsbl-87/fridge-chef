@@ -51,7 +51,7 @@ def test_create_recipe_page_has_full_flow_controls() -> None:
     assert "冰箱" not in page.text
     assert "预览并调整" in page.text
     assert "营养数据为估算，仅供参考，不构成医疗建议。" in page.text
-    assert 'href="/ui/my-recipes"' in page.text
+    assert 'href="/ui/recipes?tab=mine"' in page.text
     # 制定菜谱的目标允许明确选「无」：不按健身目标，仅本次生成生效。
     assert '<option value="none">无（不按健身目标）</option>' in page.text
     assert '跟随健身档案' in page.text
@@ -92,7 +92,7 @@ def test_my_recipes_page_lists_views_and_deletes() -> None:
         'id="myRetryBtn"',
         "/static/recipes.css",
         "/static/my-recipes.js",
-        'href="/ui/recipes/new"',
+        'href="/ui/recipes?tab=create"',
     ):
         assert token in page.text
     assert "营养数据为估算，仅供参考，不构成医疗建议。" in page.text
@@ -112,12 +112,15 @@ def test_my_recipes_page_lists_views_and_deletes() -> None:
 
 def test_chat_header_links_to_recipe_pages_and_assets_are_served() -> None:
     chat = client.get("/ui").text
-    assert 'href="/ui/recipes/new"' in chat
-    assert 'href="/ui/my-recipes"' in chat
-    assert 'href="/ui/favorites"' in chat
+    assert 'href="/ui/recipes"' in chat
+    assert 'href="/ui/recipes/new"' not in chat
+    assert 'href="/ui/my-recipes"' not in chat
+    assert 'href="/ui/favorites"' not in chat
     assert "更多工具" not in chat
-    assert client.get("/ui/recipes/new").status_code == 200
-    assert client.get("/ui/my-recipes").status_code == 200
+    assert client.get("/ui/recipes/new", follow_redirects=False).status_code == 307
+    assert client.get("/ui/my-recipes", follow_redirects=False).status_code == 307
+    assert client.get("/ui/favorites", follow_redirects=False).status_code == 307
+    assert client.get("/ui/recipes").status_code == 200
     for path in (
         "/static/recipes.css",
         "/static/create-recipe.js",

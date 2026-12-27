@@ -61,7 +61,7 @@ def main():
         wait_for_function(page, "document.getElementById('ttsStatus').textContent === '做完了'", timeout=3000)
         assert page.locator("#startBtn").inner_text() == "重新朗读"
         # 新导航壳：所有登录后页面（含菜谱页）共用同一套左侧栏。
-        assert page.locator("#sharedAppNav a[href='/ui/favorites']").count() == 1
+        assert page.locator("#sharedAppNav a[href='/ui/recipes']").count() == 1
         assert page.locator("#favoriteBtn").is_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.wait_for_selector("#kitchenCue:not([hidden])")

@@ -6,7 +6,7 @@
   const errorBox = $("reportError");
   const errorText = $("reportErrorText");
   const page = $("reportPage");
-  const retryBtn = $("retryBtn");
+  const retryBtn = $("reportRetryBtn");
 
   function readError(data, fallback) {
     if (data && typeof data.detail === "string") return data.detail;

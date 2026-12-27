@@ -13,6 +13,7 @@ from sqlmodel import Session, SQLModel, create_engine
 from app.database import get_session
 from app.main import app
 from app.services import food_data as food_data_service
+from app.services import tools as tools_module
 from app.services.tools import execute_tool
 
 USDA_PAYLOAD = {
@@ -137,13 +138,18 @@ def test_food_data_route_and_tool_contract(monkeypatch) -> None:
             assert bad.status_code == 502
             assert "营养数据库暂不可用" in bad.json()["detail"]
 
+            monkeypatch.setattr(
+                tools_module,
+                "_query_nutrition",
+                lambda **kwargs: {"found": False},
+            )
             wrapped = execute_tool(
-                "search_food_data",
+                "lookup_nutrition",
                 {"query": "apple"},
                 current_user=None,
                 session=None,
             )
-            assert "营养数据库查询失败" in wrapped["error"]
+            assert "营养数据库暂不可用" in wrapped["error"]
     finally:
         app.dependency_overrides.clear()
         engine.dispose()

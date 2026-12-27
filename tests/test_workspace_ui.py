@@ -1,0 +1,119 @@
+"""功能融合：三组页面真正合成工作区，旧地址带 tab 与查询参数跳转。"""
+
+from __future__ import annotations
+
+import re
+from urllib.parse import parse_qs, urlparse
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def _location(response) -> tuple[str, dict[str, list[str]]]:
+    assert response.status_code == 307
+    parsed = urlparse(response.headers["location"])
+    return parsed.path, parse_qs(parsed.query)
+
+
+def test_health_workspace_merges_today_report_and_shopping() -> None:
+    page = client.get("/ui/health")
+    assert page.status_code == 200
+    for token in (
+        'data-workspace-tab="today"', 'data-workspace-tab="week"', 'data-workspace-tab="shopping"',
+        'id="panel-today"', 'id="panel-week"', 'id="panel-shopping"',
+        'id="progressPage"', 'id="reportPage"', 'id="shoppingPage"',
+        'id="progressRetryBtn"', 'id="reportRetryBtn"', 'id="shoppingRetryBtn"',
+        "/static/workspace-tabs.js", "/static/workspace.css",
+    ):
+        assert token in page.text, token
+    assert "FridgeChef 需要联网才能使用" in page.text
+    assert page.text.count('id="offlineGate"') == 1
+
+
+def test_fitness_workspace_merges_today_and_profile() -> None:
+    page = client.get("/ui/fitness")
+    assert page.status_code == 200
+    for token in (
+        'data-workspace-tab="today"', 'data-workspace-tab="profile"',
+        'id="panel-today"', 'id="panel-profile"',
+        'id="fitnessPage"', 'id="profilePage"', 'id="profileForm"',
+        'id="lifecycleSection"', 'id="reminderScopeHint"',
+        "/static/fitness.js", "/static/profile.js", "/static/workspace-tabs.js",
+    ):
+        assert token in page.text, token
+    assert page.text.count('id="mainContent"') == 1
+    assert page.text.count('id="offlineGate"') == 1
+
+
+def test_recipes_workspace_merges_create_mine_and_favorites() -> None:
+    page = client.get("/ui/recipes")
+    assert page.status_code == 200
+    for token in (
+        'data-workspace-tab="create"', 'data-workspace-tab="mine"', 'data-workspace-tab="favorites"',
+        'id="panel-create"', 'id="panel-mine"', 'id="panel-favorites"',
+        'id="createWorkspace"', 'id="myContent"', 'id="favoritesContent"',
+        "/static/create-recipe.js", "/static/my-recipes.js", "/static/favorites.js",
+        "/static/cook-history.js", "/static/workspace-tabs.js",
+    ):
+        assert token in page.text, token
+    assert page.text.count('id="mainContent"') == 1
+    assert page.text.count('id="offlineGate"') == 1
+
+
+def test_workspace_pages_have_unique_ids() -> None:
+    for url in ("/ui/health", "/ui/fitness", "/ui/recipes"):
+        html = client.get(url).text
+        ids = re.findall(r'\bid="([^"]+)"', html)
+        assert len(ids) == len(set(ids)), (url, sorted({value for value in ids if ids.count(value) > 1}))
+
+
+def test_old_addresses_redirect_to_workspace_tabs_and_keep_query() -> None:
+    cases = {
+        "/ui/progress": ("/ui/health", "today"),
+        "/ui/report": ("/ui/health", "week"),
+        "/ui/shopping": ("/ui/health", "shopping"),
+        "/ui/profile": ("/ui/fitness", "profile"),
+        "/ui/recipes/new": ("/ui/recipes", "create"),
+        "/ui/my-recipes": ("/ui/recipes", "mine"),
+        "/ui/favorites": ("/ui/recipes", "favorites"),
+    }
+    for old, (path, tab) in cases.items():
+        location, query = _location(client.get(old, follow_redirects=False))
+        assert location == path, old
+        assert query["tab"] == [tab], old
+
+    location, query = _location(
+        client.get("/ui/progress?recipe=7&shareid=abc", follow_redirects=False)
+    )
+    assert location == "/ui/health"
+    assert query["tab"] == ["today"]
+    assert query["recipe"] == ["7"] and query["shareid"] == ["abc"]
+
+    location, query = _location(client.get("/ui/report?tab=today", follow_redirects=False))
+    assert location == "/ui/health" and query["tab"] == ["week"]
+
+
+def test_workspace_tabs_script_keeps_other_query_parameters() -> None:
+    js = client.get("/static/workspace-tabs.js").text
+    for token in (
+        "data-workspace-tab", "data-workspace-panel", "aria-selected",
+        "pushState", "popstate", "searchParams.set(\"tab\"", "hidden",
+        "ArrowRight", "ArrowLeft",
+    ):
+        assert token in js, token
+
+def test_top_level_navigation_only_exposes_merged_workspaces() -> None:
+    chat = client.get("/ui").text
+    for href in ("/ui/health", "/ui/fitness", "/ui/recipes", "/ui/health-rules", "/ui/tools", "/ui/settings"):
+        assert f'href="{href}"' in chat, href
+    for old in ("/ui/progress", "/ui/report", "/ui/shopping", "/ui/profile",
+                "/ui/favorites", "/ui/my-recipes", "/ui/recipes/new", "/ui/recipe/1"):
+        assert f'href="{old}"' not in chat, old
+    nav = client.get("/static/app-nav.js").text
+    assert '["/ui/health", "健康"]' in nav
+    assert '["/ui/fitness", "健身"]' in nav
+    assert '["/ui/recipes", "菜谱"]' in nav
+    assert '["/ui/tools", "识图与录入"]' in nav

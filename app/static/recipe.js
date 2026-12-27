@@ -120,7 +120,7 @@
     recipeTitle.textContent = recipe.title || "未命名菜谱";
     recipeDescription.textContent = recipe.description || "";
     recipeDescription.hidden = !recipe.description;
-    logMealLink.href = "/ui/progress?recipe=" + encodeURIComponent(recipe.id);
+    logMealLink.href = "/ui/health?tab=today&recipe=" + encodeURIComponent(recipe.id);
     logMealLink.hidden = false;
 
     const metaItems = [

@@ -52,7 +52,7 @@ def main() -> None:
         assert page.evaluate(
             """() => {
               const nav = document.getElementById('conversationNav');
-              const lastFunction = document.querySelector('#appSidebar a.side-item[href="/ui/favorites"]');
+              const lastFunction = document.querySelector('#appSidebar a.side-item[href="/ui/recipes"]');
               return !!(lastFunction.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING);
             }"""
         ), "conversation list should sit below the sidebar function links"

@@ -1,4 +1,4 @@
-"""聊天工具合并：新工具按动作分发，旧工具函数继续保留给内部调用。"""
+"""聊天工具合并：只暴露合并后的工具，旧能力降为私有实现。"""
 
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ def _user() -> User:
 
 def test_health_report_dispatches_by_period(monkeypatch) -> None:
     user = _user()
-    monkeypatch.setattr(tools_module, "get_daily_progress", lambda **kwargs: {"kind": "day", **kwargs})
-    monkeypatch.setattr(tools_module, "get_weekly_report", lambda **kwargs: {"kind": "week", **kwargs})
-    monkeypatch.setattr(tools_module, "get_monthly_report", lambda **kwargs: {"kind": "month", **kwargs})
+    monkeypatch.setattr(tools_module, "_get_daily_progress", lambda **kwargs: {"kind": "day", **kwargs})
+    monkeypatch.setattr(tools_module, "_get_weekly_report", lambda **kwargs: {"kind": "week", **kwargs})
+    monkeypatch.setattr(tools_module, "_get_monthly_report", lambda **kwargs: {"kind": "month", **kwargs})
     assert tools_module.get_health_report(
         current_user=user, session=None, period="day", date="2026-12-27"
     ) == {"kind": "day", "current_user": user, "session": None, "date": "2026-12-27", "period": "day"}
@@ -36,7 +36,7 @@ def test_lookup_nutrition_uses_local_then_usda(monkeypatch) -> None:
     usda_calls: list[tuple[str, int]] = []
     monkeypatch.setattr(
         tools_module,
-        "query_nutrition",
+        "_query_nutrition",
         lambda **kwargs: {"found": True, "weight_g": kwargs["weight_g"]},
     )
     local = tools_module.lookup_nutrition(
@@ -47,7 +47,7 @@ def test_lookup_nutrition_uses_local_then_usda(monkeypatch) -> None:
 
     monkeypatch.setattr(
         tools_module,
-        "query_nutrition",
+        "_query_nutrition",
         lambda **kwargs: {"found": False},
     )
     monkeypatch.setattr(
@@ -66,14 +66,14 @@ def test_lookup_nutrition_uses_local_then_usda(monkeypatch) -> None:
 
 def test_web_lookup_switches_between_search_and_page(monkeypatch) -> None:
     monkeypatch.setattr(
-        tools_module,
-        "web_search",
-        lambda **kwargs: {"query": kwargs["query"], "results": []},
+        tools_module.web_service,
+        "search_web",
+        lambda query, max_results=5: {"query": query, "results": []},
     )
     monkeypatch.setattr(
-        tools_module,
+        tools_module.web_service,
         "fetch_webpage",
-        lambda **kwargs: {"url": kwargs["url"], "text": "正文"},
+        lambda url: {"url": url, "text": "正文"},
     )
     search = tools_module.web_lookup(query="番茄炒蛋", current_user=None, session=None)
     page = tools_module.web_lookup(url="https://example.com/a", current_user=None, session=None)
@@ -87,12 +87,12 @@ def test_fitness_health_and_memory_actions(monkeypatch) -> None:
     user = _user()
     monkeypatch.setattr(
         tools_module,
-        "recommend_exercises",
+        "_recommend_exercises",
         lambda **kwargs: {"kind": "exercises", **kwargs},
     )
     monkeypatch.setattr(
         tools_module,
-        "get_daily_fitness_advice",
+        "_get_daily_fitness_advice",
         lambda **kwargs: {"kind": "daily", **kwargs},
     )
     assert tools_module.get_fitness_advice(
@@ -102,11 +102,11 @@ def test_fitness_health_and_memory_actions(monkeypatch) -> None:
         current_user=user, session=None, mode="daily", date="2026-12-27"
     )["kind"] == "daily"
 
-    monkeypatch.setattr(tools_module, "get_health_rules", lambda **kwargs: {"kind": "rules"})
-    monkeypatch.setattr(tools_module, "get_risk_review", lambda **kwargs: {"kind": "risk", **kwargs})
+    monkeypatch.setattr(tools_module, "_get_health_rules", lambda **kwargs: {"kind": "rules"})
+    monkeypatch.setattr(tools_module, "_get_risk_review", lambda **kwargs: {"kind": "risk", **kwargs})
     monkeypatch.setattr(
         tools_module,
-        "set_chronic_tags",
+        "_set_chronic_tags",
         lambda **kwargs: {"kind": "set_tags", **kwargs},
     )
     assert tools_module.health_rules(
@@ -122,12 +122,12 @@ def test_fitness_health_and_memory_actions(monkeypatch) -> None:
 
     monkeypatch.setattr(
         tools_module,
-        "remember_user_fact",
+        "_remember_user_fact",
         lambda **kwargs: {"action": "remember", **kwargs},
     )
     monkeypatch.setattr(
         tools_module,
-        "forget_user_memory",
+        "_forget_user_memory",
         lambda **kwargs: {"action": "forget", **kwargs},
     )
     remembered = tools_module.manage_memory(

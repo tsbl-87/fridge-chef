@@ -116,13 +116,16 @@ def test_sdd_progress_report_recipe_ui_hooks() -> None:
         assert token in replace_js, token
 
     nav = client.get("/static/app-nav.js").text
-    # 左侧共享导航不再重复「识图与录入」；窄屏顶部工具条仍保留 /ui/tools 入口。
+    # 顶层只保留合并后的工作区，不再出现旧的八个入口。
     assert "/ui/tools" in nav and "/ui/health-rules" in nav and "appMobileNav" in nav
-    assert 'link("/ui/tools", "识图与录入")' not in nav
+    assert '["/ui/tools", "识图与录入"]' in nav
+    for old in ("/ui/progress", "/ui/report", "/ui/shopping", "/ui/profile",
+                "/ui/favorites", "/ui/my-recipes", "/ui/recipes/new", "/ui/recipe/1"):
+        assert f'["{old}",' not in nav, old
     nav_css = client.get("/static/app-nav.css").text
     assert ".app-mobile-nav" in nav_css and "max-width: 1023px" in nav_css
     chat = client.get("/ui").text
-    assert 'href="/ui/tools"' not in chat and 'href="/ui/health-rules"' in chat
+    assert 'href="/ui/tools"' in chat and 'href="/ui/health-rules"' in chat
 
 
 def test_sdd_ws_speak_text_uses_server_speak_text() -> None:

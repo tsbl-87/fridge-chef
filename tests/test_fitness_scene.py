@@ -139,7 +139,8 @@ def test_set_fitness_scene_tool_persists_and_changes_plans() -> None:
     session = _session()
     user = _user(session)
     first = execute_tool(
-        "recommend_exercises", {"limit": 2}, current_user=user, session=session
+        "get_fitness_advice", {"mode": "exercises", "limit": 2},
+        current_user=user, session=session,
     )
     assert [plan["scene"] for plan in first["plans"]] == ["home", "gym"]
     saved = execute_tool(
@@ -149,11 +150,13 @@ def test_set_fitness_scene_tool_persists_and_changes_plans() -> None:
     assert saved["scene_label"] == "居家健身"
     assert user.fitness_scene == "home"
     home = execute_tool(
-        "recommend_exercises", {"limit": 2}, current_user=user, session=session
+        "get_fitness_advice", {"mode": "exercises", "limit": 2},
+        current_user=user, session=session,
     )
     assert [plan["scene"] for plan in home["plans"]] == ["home"]
     daily = execute_tool(
-        "get_daily_fitness_advice", {"date": "2026-12-17"}, current_user=user, session=session
+        "get_fitness_advice", {"mode": "daily", "date": "2026-12-17"},
+        current_user=user, session=session,
     )
     assert [plan["scene"] for plan in daily["plans"]] == ["home"]
     assert daily["scene_prompt"] == SCENE_PROMPT
@@ -227,7 +230,7 @@ def test_agent_appends_scene_prompt_after_exercise_tool() -> None:
     session = _session()
     user = _user(session)
     llm = FakeLLM([
-        FakeStream([], "tool_calls", [ToolCall("c1", "recommend_exercises", '{"limit": 2}')]),
+        FakeStream([], "tool_calls", [ToolCall("c1", "get_fitness_advice", '{"mode": "exercises", "limit": 2}')]),
         FakeStream(["给你安排好了。"]),
     ])
     events = anyio.run(
@@ -242,7 +245,7 @@ def test_agent_appends_scene_prompt_after_exercise_tool() -> None:
     # If the model already ends with the exact prompt, the agent must not duplicate it.
     llm.calls.clear()
     already = FakeLLM([
-        FakeStream([], "tool_calls", [ToolCall("c1", "recommend_exercises", '{"limit": 2}')]),
+        FakeStream([], "tool_calls", [ToolCall("c1", "get_fitness_advice", '{"mode": "exercises", "limit": 2}')]),
         FakeStream(["给你安排好了。\n" + SCENE_PROMPT]),
     ])
     events = anyio.run(

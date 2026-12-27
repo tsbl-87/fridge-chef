@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>制定菜谱 · FridgeChef</title>
+  <title>菜谱 · 制定菜谱 / 我的菜谱 / 我的收藏 · FridgeChef</title>
   <link rel="stylesheet" href="/static/shared.css">
   <link rel="stylesheet" href="/static/app-nav.css">
   <link rel="stylesheet" href="/static/recipes.css">
+  <link rel="stylesheet" href="/static/workspace.css">
   <link rel="stylesheet" href="/static/appearance.css">
   <script src="/static/appearance.js"></script>
 </head>
@@ -18,15 +19,16 @@
         <span class="brand-mark" aria-hidden="true">FC</span>
         <p class="recipe-brand-title">FridgeChef <span>健康饮食管家</span></p>
       </div>
-      <nav class="recipe-nav" aria-label="制定菜谱页面导航">
-        <a class="ghost-button recipe-nav-link" href="/ui">返回聊天</a>
-        <a class="ghost-button recipe-nav-link" href="/ui/my-recipes">我的菜谱</a>
-        <a class="ghost-button recipe-nav-link" href="/ui/progress">健康总览</a>
-      </nav>
     </div>
   </header>
 
-  <main id="mainContent" class="page-shell recipe-workbench" tabindex="-1">
+  <main id="mainContent" class="page-shell workspace-page" tabindex="-1">
+  <nav class="workspace-tabs" role="tablist" aria-label="菜谱工作区">
+    <a class="workspace-tab" role="tab" id="tab-create" data-workspace-tab="create" href="?tab=create" aria-controls="panel-create" aria-selected="false" tabindex="-1">制定菜谱</a>
+    <a class="workspace-tab" role="tab" id="tab-mine" data-workspace-tab="mine" href="?tab=mine" aria-controls="panel-mine" aria-selected="false" tabindex="-1">我的菜谱</a>
+    <a class="workspace-tab" role="tab" id="tab-favorites" data-workspace-tab="favorites" href="?tab=favorites" aria-controls="panel-favorites" aria-selected="false" tabindex="-1">我的收藏</a>
+  </nav>
+  <section class="recipe-workbench workspace-panel" id="panel-create" data-workspace-panel="create" role="tabpanel" aria-labelledby="tab-create" hidden>
     <header class="recipe-intro">
       <p class="section-kicker">制定菜谱</p>
       <h1>把想吃的，写成一道菜</h1>
@@ -197,18 +199,115 @@
               <p id="saveStatus" class="form-status" role="status" aria-live="polite"></p>
             </div>
             <p id="savedActions" class="saved-actions" hidden>
-              <a id="savedViewLink" href="/ui/my-recipes">查看这道菜</a>
+              <a id="savedViewLink" href="/ui/recipes?tab=mine">查看这道菜</a>
               <span aria-hidden="true">·</span>
-              <a href="/ui/my-recipes">去「我的菜谱」看看</a>
+              <a href="/ui/recipes?tab=mine">去「我的菜谱」看看</a>
             </p>
           </form>
         </section>
       </div>
       <p class="page-disclaimer">营养数据为估算，仅供参考，不构成医疗建议。</p>
     </div>
+  
+  </section>
+  <section class="my-recipes-page workspace-panel" id="panel-mine" data-workspace-panel="mine" role="tabpanel" aria-labelledby="tab-mine" hidden>
+    <header class="recipe-intro my-recipes-intro">
+      <div>
+        <p class="section-kicker">我的菜谱</p>
+        <h1>你写下的菜，下次还认路</h1>
+        <p class="recipe-lede">这里只放你自己制定和保存的菜谱。别人看不见，随时可以改或删。</p>
+      </div>
+      <a class="primary-button my-recipes-create" href="/ui/recipes?tab=create">制定新菜谱</a>
+    </header>
+
+    <p id="myLoading" class="paper-card recipe-state" role="status">正在读取你的菜谱…</p>
+
+    <div id="myError" class="paper-card recipe-state is-error" role="alert" hidden>
+      <p id="myErrorText"></p>
+      <div class="recipe-error-actions">
+        <button id="myRetryBtn" class="ghost-button" type="button">重新加载</button>
+        <a class="ghost-button recipe-nav-link" href="/ui">返回聊天</a>
+      </div>
+    </div>
+
+    <div id="myContent" hidden>
+      <p id="mySummary" class="my-summary"></p>
+      <p id="myStatus" class="form-status my-status" role="status" aria-live="polite"></p>
+
+      <section id="myEmpty" class="paper-card recipe-empty" aria-labelledby="myEmptyTitle" hidden>
+        <p class="section-kicker">还空着</p>
+        <h2 id="myEmptyTitle">这里会放你写下的菜</h2>
+        <p>先选几样食材，让 FridgeChef 帮你写第一份菜谱。保存后会出现在这里。</p>
+        <a class="primary-button recipe-empty-link" href="/ui/recipes?tab=create">制定第一份菜谱</a>
+      </section>
+
+      <ul id="recipeList" class="my-recipe-list" aria-label="我的菜谱"></ul>
+      <p class="page-disclaimer">营养数据为估算，仅供参考，不构成医疗建议。</p>
+    </div>
+  
+  </section>
+  <section class="favorites-page workspace-panel" id="panel-favorites" data-workspace-panel="favorites" role="tabpanel" aria-labelledby="tab-favorites" hidden>
+    <header class="recipe-intro">
+      <p class="section-kicker">我的收藏</p>
+      <h1>把你爱吃的，收在一处</h1>
+      <p class="recipe-lede">收藏会留下菜名、用料、步骤和营养信息。以后推荐时，系统会先看你的收藏口味和饮食限制。</p>
+    </header>
+
+    <p id="favoritesLoading" class="paper-card recipe-state" role="status">正在读取你的收藏…</p>
+    <div id="favoritesError" class="paper-card recipe-state is-error" role="alert" hidden>
+      <p id="favoritesErrorText"></p>
+      <div class="recipe-error-actions">
+        <button id="favoritesRetryBtn" class="ghost-button" type="button">重新加载</button>
+        <a class="ghost-button recipe-nav-link" href="/ui">返回聊天</a>
+      </div>
+    </div>
+
+    <div id="favoritesContent" hidden>
+      <section class="paper-card favorites-toolbar" aria-labelledby="groupToolbarTitle">
+        <div class="favorites-toolbar-head">
+          <div>
+            <p class="section-kicker">收藏分组</p>
+            <h2 id="groupToolbarTitle">给爱吃的菜分个组</h2>
+          </div>
+          <form id="groupForm" class="group-form">
+            <div class="recipe-field">
+              <label for="groupName">新建分组</label>
+              <input id="groupName" type="text" maxlength="30" placeholder="比如：快手菜、周末硬菜">
+            </div>
+            <button id="groupSubmit" class="primary-button" type="submit">新建分组</button>
+          </form>
+        </div>
+        <div id="favoriteGroups" class="favorite-groups" role="group" aria-label="按分组筛选收藏"></div>
+        <p id="groupStatus" class="form-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <p id="favoritesSummary" class="my-summary"></p>
+      <p id="favoriteProfileSummary" class="my-summary favorite-profile-summary" hidden></p>
+      <p id="favoritesStatus" class="form-status my-status" role="status" aria-live="polite"></p>
+
+      <section id="favoritesEmpty" class="paper-card recipe-empty" aria-labelledby="favoritesEmptyTitle" hidden>
+        <p class="section-kicker">还空着</p>
+        <h2 id="favoritesEmptyTitle">还没有收藏的菜</h2>
+        <p id="favoritesEmptyText">打开一道菜谱，点「收藏」，它会出现在这里。</p>
+        <a class="primary-button recipe-empty-link" href="/ui/recipe/1">去看一道菜谱</a>
+      </section>
+
+      <ul id="favoritesList" class="my-recipe-list" aria-label="我的收藏"></ul>
+
+      <section class="paper-card" aria-labelledby="cookHistoryHeading">
+        <p class="section-kicker">做菜历史</p>
+        <h2 id="cookHistoryHeading">最近做过的菜</h2>
+        <p id="cookHistoryEmpty" class="empty-state" hidden>还没有做过菜。打开一道菜谱，点「我做过这道菜」记下来。</p>
+        <ul id="cookHistoryList" class="my-recipe-list" aria-label="做菜历史"></ul>
+        <p id="cookHistoryStatus" class="form-status" role="status" aria-live="polite"></p>
+      </section>
+      <p class="page-disclaimer">营养数据为估算，仅供参考，不构成医疗建议。</p>
+    </div>
+  
+  </section>
   </main>
 
-  <footer class="site-footer">FridgeChef · 把下一顿，先想好</footer>
+  <footer class="site-footer">FridgeChef · 想吃、会做、收藏过的都在这</footer>
   <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
     <div class="offline-card">
       <p class="offline-kicker">当前离线</p>
@@ -222,8 +321,12 @@
   <script src="/static/i18n.js" defer></script>
   <script src="/static/online-gate.js" defer></script>
   <script src="/static/auth-session.js" defer></script>
+  <script src="/static/workspace-tabs.js" defer></script>
   <script src="/static/create-recipe.js" defer></script>
   <script src="/static/create-recipe-image.js" defer></script>
+  <script src="/static/my-recipes.js" defer></script>
+  <script src="/static/favorites.js" defer></script>
+  <script src="/static/cook-history.js" defer></script>
   <script src="/static/app-nav.js" defer></script>
 </body>
 </html>

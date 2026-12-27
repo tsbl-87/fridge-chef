@@ -57,7 +57,7 @@ def test_shared_nav_does_not_inert_aside_on_offline() -> None:
 
 def test_static_pages_do_not_load_remote_assets() -> None:
     static = Path(__file__).resolve().parents[1] / "app" / "static"
-    for page in ("chat.html", "profile.html", "recipe.html", "settings.html"):
+    for page in ("chat.html", "health.html", "fitness.html", "recipes.html", "recipe.html", "settings.html"):
         html = (static / page).read_text(encoding="utf-8")
         assert 'src="http' not in html
         assert 'src="//' not in html

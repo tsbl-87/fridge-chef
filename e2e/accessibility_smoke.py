@@ -16,9 +16,11 @@ from _support import BASE
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "evaluation" / "results" / "accessibility-audit.json"
 ROUTES = [
-    "/ui", "/ui/recipe/1", "/ui/profile", "/ui/progress", "/ui/report",
-    "/ui/shopping", "/ui/recipes/new", "/ui/my-recipes", "/ui/favorites", "/ui/settings",
-    "/ui/tools", "/ui/health-rules",
+    "/ui", "/ui/recipe/1",
+    "/ui/health?tab=today", "/ui/health?tab=week", "/ui/health?tab=shopping",
+    "/ui/fitness?tab=today", "/ui/fitness?tab=profile",
+    "/ui/recipes?tab=create", "/ui/recipes?tab=mine", "/ui/recipes?tab=favorites",
+    "/ui/settings", "/ui/tools", "/ui/health-rules",
 ]
 
 AUDIT_JS = r"""
@@ -136,7 +138,7 @@ CONTRAST_JS = r'''
 KEYBOARD_COLLECT_JS = r'''
 () => {
   document.querySelectorAll("details").forEach((detail) => { detail.open = true; });
-  const els = Array.from(document.querySelectorAll(
+  const candidates = Array.from(document.querySelectorAll(
     'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex]'
   )).filter((el) => {
     if (el.disabled || el.tabIndex < 0) return false;
@@ -144,6 +146,17 @@ KEYBOARD_COLLECT_JS = r'''
     if (s.display === "none" || s.visibility === "hidden" || s.visibility === "collapse") return false;
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
+  });
+  // 同名单选组按浏览器规则只保留一个 Tab 停靠点（选中项，否则第一项），
+  // 组内其余选项用方向键切换；否则审计会误报“Tab 未到达”。
+  const radioTabStop = new Map();
+  for (const el of candidates) {
+    if (el.tagName !== "INPUT" || el.type !== "radio" || !el.name) continue;
+    if (!radioTabStop.has(el.name) || el.checked) radioTabStop.set(el.name, el);
+  }
+  const els = candidates.filter((el) => {
+    if (el.tagName !== "INPUT" || el.type !== "radio" || !el.name) return true;
+    return radioTabStop.get(el.name) === el;
   });
   els.forEach((el, i) => { el.dataset.kbdProbe = String(i); });
   return els.length;

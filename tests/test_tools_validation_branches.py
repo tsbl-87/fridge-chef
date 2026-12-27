@@ -41,11 +41,17 @@ def test_recommend_exercises_and_daily_advice_validation_branches(db) -> None:
     session, user = db
     for kwargs in ({}, {"goal": "bad"}, {"goal": "maintain", "level": "bad"}, {"goal": "maintain", "max_time_minutes": 1}):
         with pytest.raises(tools.ToolError):
-            tools.recommend_exercises(current_user=user, session=session, **kwargs)
+            tools.get_fitness_advice(
+                current_user=user, session=session, mode="exercises", **kwargs
+            )
     for kwargs in ({}, {"goal": "bad"}, {"goal": "maintain", "level": "bad"}, {"goal": "maintain", "date": "2026-13-99"}):
         with pytest.raises(tools.ToolError):
-            tools.get_daily_fitness_advice(current_user=user, session=session, **kwargs)
-    advice = tools.get_daily_fitness_advice(current_user=user, session=session, goal="maintain", date="2026-12-22")
+            tools.get_fitness_advice(
+                current_user=user, session=session, mode="daily", **kwargs
+            )
+    advice = tools.get_fitness_advice(
+        current_user=user, session=session, mode="daily", goal="maintain", date="2026-12-22"
+    )
     assert isinstance(advice, dict)
 
 

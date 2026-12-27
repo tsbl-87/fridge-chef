@@ -55,8 +55,11 @@ def test_settings_page_controls_and_defaults() -> None:
 
 
 def test_settings_links_exist_and_default_mode_is_normal() -> None:
-    for url in ("/ui", "/ui/profile", "/ui/recipe/1"):
-        assert 'href="/ui/settings"' in client.get(url).text
+    assert 'href="/ui/settings"' in client.get("/ui").text
+    nav = client.get("/static/app-nav.js").text
+    assert '["/ui/settings", "设置"]' in nav
+    for url in ("/ui/profile", "/ui/recipe/1", "/ui/health", "/ui/fitness", "/ui/recipes"):
+        assert "/static/app-nav.js" in client.get(url).text, url
     profile = client.get("/ui/profile").text
     assert "健康饮食" not in profile.replace("健康饮食管家", "")
     assert "普通" in profile

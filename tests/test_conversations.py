@@ -218,7 +218,7 @@ def test_export_and_delete_include_conversations(ctx, monkeypatch) -> None:
 
 def test_sidebar_conversation_list_is_below_function_links() -> None:
     html = TestClient(app).get("/ui").text
-    favorites = html.index('href="/ui/favorites"')
+    functions = html.index('href="/ui/recipes"')
     conversations = html.index('id="conversationNav"')
-    assert favorites < conversations
+    assert functions < conversations
     assert conversations < html.index("</nav>", conversations)

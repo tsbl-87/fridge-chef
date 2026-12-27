@@ -6,7 +6,7 @@
   const loadingBox = $("progressLoading");
   const errorBox = $("progressError");
   const errorText = $("progressErrorText");
-  const retryBtn = $("retryBtn");
+  const retryBtn = $("progressRetryBtn");
   const page = $("progressPage");
   const progressDate = $("progressDate");
   const progressSummary = $("progressSummary");

@@ -1,0 +1,68 @@
+/* 同一页内的标签工作区：URL 的 tab 参数是可分享、可前进后退的唯一状态。 */
+(() => {
+  "use strict";
+
+  const tabs = Array.from(document.querySelectorAll("[data-workspace-tab]"));
+  const panels = Array.from(document.querySelectorAll("[data-workspace-panel]"));
+  if (!tabs.length || !panels.length) return;
+
+  const validTabs = tabs.map((tab) => tab.dataset.workspaceTab);
+  const fallback = validTabs[0];
+
+  function tabFromUrl() {
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    return validTabs.includes(requested) ? requested : fallback;
+  }
+
+  function select(tab, { updateUrl = true } = {}) {
+    const selected = validTabs.includes(tab) ? tab : fallback;
+    const current = new URL(window.location.href);
+    for (const link of tabs) {
+      const active = link.dataset.workspaceTab === selected;
+      link.setAttribute("aria-selected", active ? "true" : "false");
+      link.tabIndex = active ? 0 : -1;
+      const href = new URL(current.href);
+      href.searchParams.set("tab", link.dataset.workspaceTab);
+      href.hash = "";
+      link.href = href.pathname + href.search;
+    }
+    for (const panel of panels) {
+      panel.hidden = panel.dataset.workspacePanel !== selected;
+    }
+    if (updateUrl) {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("tab") !== selected) {
+        url.searchParams.set("tab", selected);
+        url.hash = "";
+        window.history.pushState({ tab: selected }, "", url);
+      }
+      const bar = document.querySelector(".workspace-tabs");
+      if (bar) bar.scrollIntoView({ block: "start" });
+    }
+    window.dispatchEvent(new CustomEvent("workspace-tab-change", { detail: selected }));
+  }
+
+  for (const link of tabs) {
+    link.addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      select(link.dataset.workspaceTab);
+    });
+    link.addEventListener("keydown", (event) => {
+      const index = validTabs.indexOf(link.dataset.workspaceTab);
+      let next = null;
+      if (event.key === "ArrowRight") next = validTabs[(index + 1) % validTabs.length];
+      if (event.key === "ArrowLeft") next = validTabs[(index - 1 + validTabs.length) % validTabs.length];
+      if (event.key === "Home") next = validTabs[0];
+      if (event.key === "End") next = validTabs[validTabs.length - 1];
+      if (!next) return;
+      event.preventDefault();
+      select(next);
+      const target = tabs.find((tab) => tab.dataset.workspaceTab === next);
+      if (target) target.focus();
+    });
+  }
+
+  window.addEventListener("popstate", () => select(tabFromUrl(), { updateUrl: false }));
+  select(tabFromUrl(), { updateUrl: false });
+})();

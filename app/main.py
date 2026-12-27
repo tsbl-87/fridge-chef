@@ -5,6 +5,7 @@ import contextlib
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlencode
 
 import anyio
 from fastapi import FastAPI, Request
@@ -223,52 +224,81 @@ def recipe_ui(recipe_id: int) -> FileResponse:
     return FileResponse(STATIC_DIR / "recipe.html")
 
 
-@app.get("/ui/profile", include_in_schema=False)
-def profile_ui() -> FileResponse:
-    """健身档案页（T-38）：身体数据 + 目标选择 + 营养目标。"""
-    return FileResponse(STATIC_DIR / "profile.html")
-
-
-@app.get("/ui/progress", include_in_schema=False)
-def progress_ui() -> FileResponse:
-    """今日进度页（T-44）：热量 / 蛋白质进度条、记一餐表单、体重趋势。"""
-    return FileResponse(STATIC_DIR / "progress.html")
-
-
 @app.get("/ui/fitness", include_in_schema=False)
 def fitness_coach_ui() -> FileResponse:
-    """今天练什么：动作库、状态降阶、跟练计时、轻打卡与训练提醒。"""
+    """健身工作区：今天练什么（动作、跟练、打卡、提醒）与健身档案同页。"""
     return FileResponse(STATIC_DIR / "fitness.html")
 
 
+def _workspace_redirect(request: Request, path: str, tab: str) -> RedirectResponse:
+    """旧地址跳到合并后的工作区，保留 recipe 等查询参数，只改写 tab。"""
+    query: list[tuple[str, str]] = []
+    tab_written = False
+    for key, value in request.query_params.multi_items():
+        if key == "tab":
+            if not tab_written:
+                query.append(("tab", tab))
+                tab_written = True
+            continue
+        query.append((key, value))
+    if not tab_written:
+        query.append(("tab", tab))
+    target = path + ("?" + urlencode(query) if query else "")
+    return RedirectResponse(url=target, status_code=307)
+
+
+@app.get("/ui/profile", include_in_schema=False)
+def profile_ui(request: Request) -> RedirectResponse:
+    """旧健身档案地址 → 健身工作区「健身档案」标签。"""
+    return _workspace_redirect(request, "/ui/fitness", "profile")
+
+
+@app.get("/ui/health", include_in_schema=False)
+def health_workspace_ui() -> FileResponse:
+    """健康工作区：今日总览、周报、购物清单同一页标签切换。"""
+    return FileResponse(STATIC_DIR / "health.html")
+
+
+@app.get("/ui/progress", include_in_schema=False)
+def progress_ui(request: Request) -> RedirectResponse:
+    """旧今日总览地址 → 健康工作区「今日总览」标签。"""
+    return _workspace_redirect(request, "/ui/health", "today")
+
+
 @app.get("/ui/report", include_in_schema=False)
-def report_ui() -> FileResponse:
-    """周报页（T-156）：最近 7 天热量/蛋白/体重/记录天数/建议。"""
-    return FileResponse(STATIC_DIR / "report.html")
+def report_ui(request: Request) -> RedirectResponse:
+    """旧周报地址 → 健康工作区「周报」标签。"""
+    return _workspace_redirect(request, "/ui/health", "week")
 
 
 @app.get("/ui/shopping", include_in_schema=False)
-def shopping_ui() -> FileResponse:
-    """购物清单页（T-162）：添加、勾选完成、删除、缺料一键加入。"""
-    return FileResponse(STATIC_DIR / "shopping.html")
+def shopping_ui(request: Request) -> RedirectResponse:
+    """旧购物清单地址 → 健康工作区「购物清单」标签。"""
+    return _workspace_redirect(request, "/ui/health", "shopping")
+
+
+@app.get("/ui/recipes", include_in_schema=False)
+def recipes_workspace_ui() -> FileResponse:
+    """菜谱工作区：制定菜谱、我的菜谱、我的收藏同一页标签切换。"""
+    return FileResponse(STATIC_DIR / "recipes.html")
 
 
 @app.get("/ui/recipes/new", include_in_schema=False)
-def create_recipe_ui() -> FileResponse:
-    """制定菜谱页（T-49）：选食材、生成草稿、编辑并保存。"""
-    return FileResponse(STATIC_DIR / "create-recipe.html")
+def create_recipe_ui(request: Request) -> RedirectResponse:
+    """旧制定菜谱地址 → 菜谱工作区「制定菜谱」标签。"""
+    return _workspace_redirect(request, "/ui/recipes", "create")
 
 
 @app.get("/ui/my-recipes", include_in_schema=False)
-def my_recipes_ui() -> FileResponse:
-    """我的菜谱页（T-49）：自建菜谱列表、详情入口与删除。"""
-    return FileResponse(STATIC_DIR / "my-recipes.html")
+def my_recipes_ui(request: Request) -> RedirectResponse:
+    """旧我的菜谱地址 → 菜谱工作区「我的菜谱」标签。"""
+    return _workspace_redirect(request, "/ui/recipes", "mine")
 
 
 @app.get("/ui/favorites", include_in_schema=False)
-def favorites_ui() -> FileResponse:
-    """我的收藏页（T-98）：收藏列表、分组、备注、取消与删除。"""
-    return FileResponse(STATIC_DIR / "favorites.html")
+def favorites_ui(request: Request) -> RedirectResponse:
+    """旧我的收藏地址 → 菜谱工作区「我的收藏」标签。"""
+    return _workspace_redirect(request, "/ui/recipes", "favorites")
 
 
 @app.get("/ui/settings", include_in_schema=False)

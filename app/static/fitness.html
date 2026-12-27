@@ -3,32 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>今天练什么 · FridgeChef</title>
+  <title>健身 · 今天练什么 / 健身档案 · FridgeChef</title>
   <link rel="stylesheet" href="/static/shared.css">
   <link rel="stylesheet" href="/static/app-nav.css">
   <link rel="stylesheet" href="/static/progress.css">
   <link rel="stylesheet" href="/static/fitness.css">
+  <link rel="stylesheet" href="/static/profile.css">
+  <link rel="stylesheet" href="/static/workspace.css">
   <link rel="stylesheet" href="/static/appearance.css">
   <script src="/static/appearance.js"></script>
 </head>
 <body>
-  <a class="skip-link" href="#fitnessMain">跳到主要内容</a>
+  <a class="skip-link" href="#mainContent">跳到主要内容</a>
   <header class="site-header">
     <div class="header-inner">
       <div class="brand-block">
         <span class="brand-mark" aria-hidden="true">FC</span>
-        <p class="progress-brand-title">FridgeChef <span>今天练什么</span></p>
+        <p class="progress-brand-title">FridgeChef <span>健康饮食管家</span></p>
       </div>
-      <nav class="progress-nav" aria-label="今天练什么页面导航">
-        <a class="ghost-button progress-nav-link" href="/ui">返回聊天</a>
-        <a class="ghost-button progress-nav-link" href="/ui/progress">健康总览</a>
-        <a class="ghost-button progress-nav-link" href="/ui/profile">健身档案</a>
-        <a class="ghost-button progress-nav-link" href="/ui/settings">设置</a>
-      </nav>
     </div>
   </header>
 
-  <main id="fitnessMain" class="page-shell progress-page fitness-page" tabindex="-1">
+  <main id="mainContent" class="page-shell workspace-page" tabindex="-1">
+  <nav class="workspace-tabs" role="tablist" aria-label="健身工作区">
+    <a class="workspace-tab" role="tab" id="tab-today" data-workspace-tab="today" href="?tab=today" aria-controls="panel-today" aria-selected="false" tabindex="-1">今天练什么</a>
+    <a class="workspace-tab" role="tab" id="tab-profile" data-workspace-tab="profile" href="?tab=profile" aria-controls="panel-profile" aria-selected="false" tabindex="-1">健身档案</a>
+  </nav>
+  <section class="progress-page fitness-page workspace-panel" id="panel-today" data-workspace-panel="today" role="tabpanel" aria-labelledby="tab-today" hidden>
     <p id="fitnessLoading" class="paper-card progress-state" role="status">正在准备今天的训练…</p>
     <div id="fitnessError" class="paper-card progress-state is-error" role="alert" hidden>
       <p id="fitnessErrorText"></p>
@@ -218,9 +219,184 @@
 
       <p class="fitness-disclaimer">运动有风险，量力而行。本页是课程演示的通用健身参考，不构成医疗建议；有慢性病、伤病、孕期或术后情况，请先咨询医生或专业教练。</p>
     </div>
+
+  </section>
+  <section class="profile-page workspace-panel" id="panel-profile" data-workspace-panel="profile" role="tabpanel" aria-labelledby="tab-profile" hidden>
+    <p id="profileLoading" class="paper-card profile-state" role="status">正在读取你的健身档案…</p>
+
+    <div id="profileError" class="paper-card profile-state is-error" role="alert" hidden>
+      <p id="profileErrorText"></p>
+      <div class="profile-error-actions">
+        <button id="retryBtn" class="ghost-button" type="button">重新加载</button>
+        <a class="ghost-button profile-nav-link" href="/ui">返回聊天</a>
+      </div>
+    </div>
+
+    <div id="profilePage" hidden>
+      <header class="profile-intro">
+        <p class="section-kicker">健身档案</p>
+        <h1>把身体数据记成一张底账</h1>
+        <p class="profile-lede">填一次年龄、身高、体重和活动量，FridgeChef 会按 Mifflin-St Jeor 估算你每天的热量和蛋白质目标。「健身 / 普通 / 医疗健康」的方向和目标在聊天里设置，这里帮你记身体数据和看结果。</p>
+      </header>
+
+      <div class="profile-layout">
+        <form id="profileForm" class="paper-card profile-form" aria-labelledby="profileFormTitle">
+          <h2 id="profileFormTitle" class="sr-only">填写健身档案</h2>
+
+          <fieldset class="form-section">
+            <legend>身体数据</legend>
+            <div class="field-grid">
+              <div class="field">
+                <label for="sex">性别</label>
+                <select id="sex" name="sex" required>
+                  <option value="" disabled selected>请选择</option>
+                  <option value="male">男</option>
+                  <option value="female">女</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="age">年龄</label>
+                <input id="age" name="age" type="number" min="10" max="100" step="1" inputmode="numeric" placeholder="例如 25" required>
+              </div>
+              <div class="field">
+                <label for="height_cm">身高（cm）</label>
+                <input id="height_cm" name="height_cm" type="number" min="100" max="250" step="0.1" inputmode="decimal" placeholder="例如 175" required>
+              </div>
+              <div class="field">
+                <label for="weight_kg">体重（kg）</label>
+                <input id="weight_kg" name="weight_kg" type="number" min="25" max="300" step="0.1" inputmode="decimal" placeholder="例如 70" required>
+              </div>
+              <div class="field">
+                <label for="activity_level">日常活动量</label>
+                <select id="activity_level" name="activity_level" required>
+                  <option value="" disabled selected>请选择</option>
+                  <option value="sedentary">久坐，几乎不运动</option>
+                  <option value="light">轻度活动，每周运动 1 至 2 次</option>
+                  <option value="moderate">中度活动，每周运动 3 至 4 次</option>
+                  <option value="active">活跃，每周运动 5 至 6 次</option>
+                  <option value="very_active">非常活跃，每天训练或体力工作</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="target_weight_kg">目标体重（kg，可选）</label>
+                <input id="target_weight_kg" name="target_weight_kg" type="number" min="25" max="300" step="0.1" inputmode="decimal" placeholder="例如 65">
+              </div>
+              <div class="field">
+                <label for="training_days_per_week">每周训练天数（可选，1–7）</label>
+                <input id="training_days_per_week" name="training_days_per_week" type="number" min="1" max="7" step="1" inputmode="numeric" placeholder="例如 4">
+                <p class="field-hint">用来安排训练日 / 休息日两套食谱；不填按每周 3 个训练日估算。</p>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>饮食限制与医嘱</legend>
+            <p class="field-hint">填写后，制定菜谱和推荐会先避开这些食材。医疗健康模式优先遵循这里的说明；它不能替代医生或营养师。</p>
+            <div class="field-grid">
+              <div class="field">
+                <label for="allergens">过敏原</label>
+                <input id="allergens" name="allergens" type="text" maxlength="200" placeholder="比如：花生、虾、牛奶">
+              </div>
+              <div class="field">
+                <label for="dietary_restrictions">忌口 / 特殊饮食</label>
+                <input id="dietary_restrictions" name="dietary_restrictions" type="text" maxlength="300" placeholder="比如：不吃牛肉、素食、低糖">
+              </div>
+            </div>
+            <fieldset class="taste-fieldset">
+              <legend>口味偏好（可多选）</legend>
+              <div class="taste-options">
+                <label><input type="checkbox" name="taste_prefs" value="清淡">清淡</label>
+                <label><input type="checkbox" name="taste_prefs" value="酸甜">酸甜</label>
+                <label><input type="checkbox" name="taste_prefs" value="香辣">香辣</label>
+                <label><input type="checkbox" name="taste_prefs" value="酸辣">酸辣</label>
+                <label><input type="checkbox" name="taste_prefs" value="酱香">酱香</label>
+                <label><input type="checkbox" name="taste_prefs" value="烧烤">烧烤</label>
+                <label><input type="checkbox" name="taste_prefs" value="汤羹">汤羹</label>
+              </div>
+              <p class="field-hint">推荐时会更偏向你选的口味；可选，之后随时改。</p>
+            </fieldset>
+            <div class="field restriction-notes-field">
+              <label for="medical_notes">医嘱或疾病相关饮食说明（可选）</label>
+              <textarea id="medical_notes" name="medical_notes" rows="3" maxlength="500" placeholder="只填你确认过的饮食注意事项，比如：糖尿病，避免含糖饮料"></textarea>
+              <p class="field-hint">用逗号或顿号分隔多个项目。没有医嘱可以留空；急症或用药问题请直接咨询医生。</p>
+            </div>
+          </fieldset>
+
+          <section class="goal-readonly" aria-labelledby="goalReadonlyTitle">
+            <div class="goal-readonly-head">
+              <h2 id="goalReadonlyTitle">现在的饮食方向</h2>
+              <a class="ghost-button goal-change-link" href="/ui?prompt=我要选择健身目标">去聊天里改</a>
+            </div>
+            <p id="goalSummary" class="goal-summary">还没设置</p>
+            <p id="goalSummaryDetail" class="goal-detail">在聊天里点「选健身目标」，可以选健身、普通或医疗健康；健身可多选目标。</p>
+            <p id="sceneSummary" class="goal-detail">运动场景：还没选择。在聊天里回复【居家健身】或【健身房健身】，我会记住并按场景推荐。</p>
+          </section>
+
+          <div class="form-actions">
+            <button id="saveBtn" class="primary-button" type="submit">保存档案并计算目标</button>
+            <p id="saveStatus" class="form-status" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+
+        <aside class="profile-result" aria-labelledby="targetTitle">
+          <div class="result-heading">
+            <p class="section-kicker">计算结果</p>
+            <h2 id="targetTitle">每天吃多少</h2>
+          </div>
+
+          <div id="targetsEmpty" class="paper-card target-empty">
+            <p>档案保存后，这里会算出你的 BMR、TDEE、每天的热量和蛋白质目标。</p>
+          </div>
+
+          <section id="targetsCard" class="paper-card targets-card" aria-live="polite" hidden>
+            <p class="target-mode" id="targetMode"></p>
+            <div class="target-kcal">
+              <strong id="calorieTarget"></strong>
+              <span>kcal / 天</span>
+            </div>
+            <p class="target-rule" id="targetRule"></p>
+
+            <dl class="target-grid">
+              <div>
+                <dt>基础代谢 BMR</dt>
+                <dd id="bmrValue"></dd>
+              </div>
+              <div>
+                <dt>每日消耗 TDEE</dt>
+                <dd id="tdeeValue"></dd>
+              </div>
+              <div>
+                <dt>蛋白质目标</dt>
+                <dd id="proteinValue"></dd>
+              </div>
+            </dl>
+
+            <ul id="targetNotes" class="target-notes"></ul>
+          </section>
+        </aside>
+      </div>
+    </div>
+
+  </section>
   </main>
+
+  <footer class="site-footer">FridgeChef · 今天练什么，身体底账都在这</footer>
+  <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
+    <div class="offline-card">
+      <p class="offline-kicker">当前离线</p>
+      <h2 id="offlineTitle">页面已打开，但暂时无法使用 FridgeChef</h2>
+      <p id="offlineDesc">FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。</p>
+      <button id="offlineRetryBtn" class="primary-button" type="button">重新检测</button>
+      <p id="offlineRetryStatus" class="offline-retry-status" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+  <script src="/static/locales.js"></script>
+  <script src="/static/i18n.js" defer></script>
+  <script src="/static/online-gate.js" defer></script>
   <script src="/static/auth-session.js" defer></script>
-  <script src="/static/app-nav.js" defer></script>
+  <script src="/static/workspace-tabs.js" defer></script>
   <script src="/static/fitness.js" defer></script>
+  <script src="/static/profile.js" defer></script>
+  <script src="/static/app-nav.js" defer></script>
 </body>
 </html>

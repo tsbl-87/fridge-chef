@@ -54,15 +54,11 @@ def main():
         assert rects["chips"]["y"] < rects["composer"]["y"]
         assert page.locator("#chatPanel .quick-prompts .prompt-chip:visible").count() == 3
         expected_links = {
-            "/ui/progress": "健康总览",
-            "/ui/report": "周报",
-            "/ui/shopping": "购物清单",
-            "/ui/profile": "健身档案",
+            "/ui/health": "健康",
+            "/ui/fitness": "健身",
+            "/ui/recipes": "菜谱",
             "/ui/health-rules": "病例录入",
-            "/ui/recipes/new": "制定菜谱",
-            "/ui/my-recipes": "我的菜谱",
-            "/ui/recipe/1": "菜谱步骤朗读",
-            "/ui/favorites": "我的收藏",
+            "/ui/tools": "识图与录入",
             "/ui/settings": "设置",
         }
         for href, label in expected_links.items():

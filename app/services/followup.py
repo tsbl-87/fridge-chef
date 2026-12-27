@@ -66,24 +66,8 @@ _TOOL_FOLLOWUPS: tuple[tuple[frozenset[str], str], ...] = (
         "要不要我根据这份记录，帮你调整接下来的饮食？",
     ),
     (
-        frozenset({"get_daily_progress"}),
-        "要不要我按剩余额度，推荐下一餐？",
-    ),
-    (
         frozenset({"log_meal", "log_exercise"}),
         "要不要我看看你今天还差多少热量和蛋白质？",
-    ),
-    (
-        frozenset({"get_weekly_report", "get_monthly_report"}),
-        "要不要我根据这份报告，帮你调整接下来一周的饮食？",
-    ),
-    (
-        frozenset({"get_risk_review"}),
-        "要不要我根据复盘结果，帮你调整下一周的饮食？",
-    ),
-    (
-        frozenset({"get_health_rules"}),
-        "要不要我按这些规则，帮你检查一下本周的餐单？",
     ),
     (
         frozenset({"get_day_targets"}),
@@ -94,24 +78,12 @@ _TOOL_FOLLOWUPS: tuple[tuple[frozenset[str], str], ...] = (
         "要不要我按这个场景，重新推荐今天的训练？",
     ),
     (
-        frozenset({"set_chronic_tags"}),
-        "要不要我按这些标签，帮你看一下本周的饮食风险？",
-    ),
-    (
         frozenset({"set_fitness_goals", "set_health_mode"}),
         "要不要我按这个设置，帮你安排明天的一日三餐？",
     ),
     (
-        frozenset({"query_nutrition", "search_food_data"}),
-        "要不要我把这个数值和你今天的摄入对一下？",
-    ),
-    (
         frozenset({"lookup_nutrition"}),
         "要不要我把这个数值和你今天的摄入对一下？",
-    ),
-    (
-        frozenset({"web_search", "fetch_webpage"}),
-        "要不要我把这些信息整理成一份可执行清单？",
     ),
     (
         frozenset({"web_lookup"}),
