@@ -14,5 +14,7 @@
   } catch (_error) {
     signedIn = false;
   }
-  if (signedIn) document.documentElement.classList.add("auth-boot-pending");
+  if (!signedIn) return;
+  document.documentElement.classList.add("auth-boot-pending");
+  if (document.body) document.body.classList.add("is-authenticated");
 })();

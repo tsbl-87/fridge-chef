@@ -4,6 +4,7 @@
   const $ = (id) => document.getElementById(id);
 
   const authPanel = $("authPanel");
+  const authBoot = $("authBoot");
   const chatPanel = $("chatPanel");
   const userBox = $("userBox");
   const userName = $("userName");
@@ -409,6 +410,7 @@
     chatPanel.hidden = true;
     userBox.hidden = true;
     authPanel.hidden = false;
+    if (authBoot) authBoot.hidden = true;
     messageInput.value = "";
     document.documentElement.classList.remove("auth-boot-pending");
     document.body.classList.remove("is-authenticated");
@@ -1586,6 +1588,7 @@
 
   async function showChat(username) {
     authPanel.hidden = true;
+    if (authBoot) authBoot.hidden = true;
     chatPanel.hidden = false;
     userBox.hidden = false;
     document.documentElement.classList.remove("auth-boot-pending");

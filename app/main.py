@@ -225,9 +225,14 @@ def recipe_ui(recipe_id: int) -> FileResponse:
 
 
 @app.get("/ui/fitness", include_in_schema=False)
-def fitness_coach_ui() -> FileResponse:
+def fitness_coach_ui(request: Request) -> HTMLResponse:
     """健身工作区：今天练什么（动作、跟练、打卡、提醒）与健身档案同页。"""
-    return FileResponse(STATIC_DIR / "fitness.html")
+    return _workspace_page(
+        request,
+        "fitness.html",
+        "today",
+        frozenset({"today", "profile"}),
+    )
 
 
 def _workspace_redirect(request: Request, path: str, tab: str) -> RedirectResponse:
@@ -247,6 +252,32 @@ def _workspace_redirect(request: Request, path: str, tab: str) -> RedirectRespon
     return RedirectResponse(url=target, status_code=307)
 
 
+def _workspace_page(
+    request: Request,
+    filename: str,
+    default_tab: str,
+    valid_tabs: frozenset[str],
+) -> HTMLResponse:
+    """首屏就把选中的面板渲染出来，避免标签内容在 JS 运行前闪空。"""
+    html = (STATIC_DIR / filename).read_text(encoding="utf-8")
+    requested = request.query_params.get("tab")
+    tab = requested if requested in valid_tabs else default_tab
+    tab_mark = (
+        f'data-workspace-tab="{tab}" href="?tab={tab}" '
+        f'aria-controls="panel-{tab}" aria-selected="false" tabindex="-1"'
+    )
+    html = html.replace(
+        tab_mark,
+        tab_mark.replace('aria-selected="false" tabindex="-1"', 'aria-selected="true" tabindex="0"'),
+    )
+    panel_mark = (
+        f'data-workspace-panel="{tab}" role="tabpanel" '
+        f'aria-labelledby="tab-{tab}" hidden>'
+    )
+    html = html.replace(panel_mark, panel_mark.replace(" hidden>", ">"))
+    return HTMLResponse(html)
+
+
 @app.get("/ui/profile", include_in_schema=False)
 def profile_ui(request: Request) -> RedirectResponse:
     """旧健身档案地址 → 健身工作区「健身档案」标签。"""
@@ -254,9 +285,14 @@ def profile_ui(request: Request) -> RedirectResponse:
 
 
 @app.get("/ui/health", include_in_schema=False)
-def health_workspace_ui() -> FileResponse:
+def health_workspace_ui(request: Request) -> HTMLResponse:
     """健康工作区：今日总览、周报、购物清单同一页标签切换。"""
-    return FileResponse(STATIC_DIR / "health.html")
+    return _workspace_page(
+        request,
+        "health.html",
+        "today",
+        frozenset({"today", "week", "shopping"}),
+    )
 
 
 @app.get("/ui/progress", include_in_schema=False)
@@ -278,9 +314,14 @@ def shopping_ui(request: Request) -> RedirectResponse:
 
 
 @app.get("/ui/recipes", include_in_schema=False)
-def recipes_workspace_ui() -> FileResponse:
+def recipes_workspace_ui(request: Request) -> HTMLResponse:
     """菜谱工作区：制定菜谱、我的菜谱、我的收藏同一页标签切换。"""
-    return FileResponse(STATIC_DIR / "recipes.html")
+    return _workspace_page(
+        request,
+        "recipes.html",
+        "create",
+        frozenset({"create", "mine", "favorites"}),
+    )
 
 
 @app.get("/ui/recipes/new", include_in_schema=False)

@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FridgeChef 健康饮食管家</title>
-  <script src="/static/auth-boot.js"></script>
   <link rel="stylesheet" href="/static/chat.css">
   <link rel="stylesheet" href="/static/meal-plan-card.css">
   <link rel="stylesheet" href="/static/appearance.css">
@@ -12,6 +11,7 @@
   <script src="/static/appearance.js"></script>
 </head>
 <body class="chat-app">
+  <script src="/static/auth-boot.js"></script>
   <a class="skip-link" href="#mainContent">跳到主要内容</a>
   <svg class="icon-sprite" aria-hidden="true" focusable="false">
     <symbol id="icon-new" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -119,7 +119,7 @@
         <section id="authBoot" class="auth-boot" role="status" aria-live="polite">
           <p>正在打开你的饮食档案…</p>
         </section>
-        <section id="authPanel" class="auth-card" aria-labelledby="authHeading">
+        <section id="authPanel" class="auth-card" aria-labelledby="authHeading" hidden>
           <p class="auth-kicker">FridgeChef 健康饮食管家</p>
           <h1 id="authHeading">登录你的健康饮食档案</h1>
           <p class="intro-copy">登录后，你的食材、饮食目标、聊天记录和收藏都只属于你。</p>

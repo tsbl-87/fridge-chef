@@ -1,5 +1,5 @@
 .auth-boot {
-  display: none;
+  display: block;
   width: min(100%, 470px);
   margin: auto;
   padding: 34px;
@@ -24,12 +24,16 @@
   font-size: 14px;
 }
 
-html.auth-boot-pending .auth-boot {
-  display: block;
-}
-
 html.auth-boot-pending #authPanel {
   display: none;
+}
+
+html.auth-boot-pending .auth-boot {
+  display: none;
+}
+
+html.auth-boot-pending #chatPanel {
+  display: flex !important;
 }
 
 @keyframes auth-boot-spin {
