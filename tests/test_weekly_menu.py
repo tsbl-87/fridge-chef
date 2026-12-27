@@ -76,6 +76,16 @@ def test_reference_weekly_menu_is_varied_and_starts_next_week(db) -> None:
     counts = Counter(titles)
     assert plan["unique_recipe_count"] == len(counts) >= 25
     assert max(counts.values()) <= 3
+    breakfast_bases = {
+        meal["title"] for day in plan["days"] for meal in day["meals"]
+        if meal.get("component") == "breakfast_base"
+    }
+    staples = {
+        meal["title"] for day in plan["days"] for meal in day["meals"]
+        if meal.get("component") == "staple"
+    }
+    assert len(breakfast_bases) >= 5 and len(staples) >= 4
+    assert any(title in {"米饭", "杂粮饭", "馒头", "杂粮馒头"} for title in staples)
     assert plan["shopping_list"]["items"]
     assert any(item["name"] for item in plan["shopping_list"]["items"])
 
@@ -110,6 +120,7 @@ def test_egg_allergy_is_excluded_from_weekly_menu(db) -> None:
         meal["title"] for day in plan["days"] for meal in day["meals"]
     }
     assert planned_titles.isdisjoint(egg_titles)
+    assert "水煮蛋" not in planned_titles and "茶叶蛋" not in planned_titles
     assert len(plan["days"]) == 7
 
 

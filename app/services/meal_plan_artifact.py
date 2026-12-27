@@ -65,10 +65,16 @@ def _slim_meals(meals: Any) -> list[dict[str, Any]]:
         if not isinstance(meal, dict):
             continue
         tags = [str(tag) for tag in (meal.get("tags") or []) if str(tag).strip()]
+        recipe_id = meal.get("recipe_id")
+        try:
+            if recipe_id is not None and int(recipe_id) < 0:
+                recipe_id = None
+        except (TypeError, ValueError):
+            recipe_id = None
         slim.append({
             "slot": str(meal.get("slot") or ""),
             "slot_label": str(meal.get("slot_label") or ""),
-            "recipe_id": meal.get("recipe_id"),
+            "recipe_id": recipe_id,
             "title": str(meal.get("title") or ""),
             "calories_kcal": _number(meal.get("calories_kcal")),
             "protein_g": _number(meal.get("protein_g")),

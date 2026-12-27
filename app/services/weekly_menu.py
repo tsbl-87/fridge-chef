@@ -48,6 +48,121 @@ _EXPENSIVE_HINTS = (
 _SUPPORTED_PREFERENCES = ("budget", "quick", "light")
 
 
+def _daily_recipe(
+    rid: int,
+    title: str,
+    *,
+    calories: int,
+    protein: float,
+    carbs: float,
+    fat: float,
+    time_minutes: int,
+    tags: tuple[str, ...],
+    ingredients: list[dict[str, str]],
+    allergens: tuple[str, ...] = (),
+) -> Recipe:
+    """家常早餐/主食：不是菜谱库条目，用于把周餐单补成日常可执行的三餐。"""
+    return Recipe(
+        id=rid,
+        title=title,
+        description="日常家常搭配",
+        ingredients=ingredients,
+        steps=["按家常做法处理食材，少油少盐，充分加热后食用。"],
+        time_minutes=time_minutes,
+        difficulty="easy",
+        tags=list(tags),
+        cuisine="家常",
+        meal_scenes=list(tags),
+        servings=1,
+        calories_kcal=calories,
+        protein_g=protein,
+        carbs_g=carbs,
+        fat_g=fat,
+        goal_tags=["maintain"],
+        flavor_tags=["清淡"],
+        tasty_score=4.6,
+        allergens=list(allergens),
+    )
+
+
+_DAILY_RECIPES: tuple[tuple[str, Recipe], ...] = (
+    ("breakfast_base", _daily_recipe(
+        -101, "白粥", calories=120, protein=2.5, carbs=25, fat=0.3, time_minutes=25,
+        tags=("早餐", "主食"), ingredients=[{"name": "大米", "amount": "40", "unit": "g"}],
+    )),
+    ("breakfast_base", _daily_recipe(
+        -102, "小米粥", calories=150, protein=4, carbs=30, fat=1.5, time_minutes=25,
+        tags=("早餐", "主食"), ingredients=[{"name": "小米", "amount": "40", "unit": "g"}],
+    )),
+    ("breakfast_base", _daily_recipe(
+        -103, "燕麦粥", calories=170, protein=6, carbs=28, fat=3.5, time_minutes=10,
+        tags=("早餐", "主食"), ingredients=[{"name": "燕麦", "amount": "40", "unit": "g"}],
+        allergens=("gluten",),
+    )),
+    ("breakfast_base", _daily_recipe(
+        -104, "豆浆", calories=90, protein=8, carbs=6, fat=4, time_minutes=10,
+        tags=("早餐", "饮品"), ingredients=[{"name": "黄豆", "amount": "30", "unit": "g"}],
+        allergens=("soy",),
+    )),
+    ("breakfast_base", _daily_recipe(
+        -105, "牛奶", calories=130, protein=7, carbs=12, fat=7, time_minutes=5,
+        tags=("早餐", "饮品"), ingredients=[{"name": "牛奶", "amount": "250", "unit": "ml"}],
+        allergens=("dairy",),
+    )),
+    ("breakfast_base", _daily_recipe(
+        -106, "全麦面包", calories=160, protein=7, carbs=28, fat=2, time_minutes=5,
+        tags=("早餐", "主食"), ingredients=[{"name": "全麦面包", "amount": "2", "unit": "片"}],
+        allergens=("gluten",),
+    )),
+    ("breakfast_base", _daily_recipe(
+        -107, "包子", calories=360, protein=12, carbs=55, fat=8, time_minutes=15,
+        tags=("早餐", "主食"), ingredients=[
+            {"name": "面粉", "amount": "100", "unit": "g"},
+            {"name": "蔬菜馅", "amount": "80", "unit": "g"},
+        ], allergens=("gluten",),
+    )),
+    ("breakfast_base", _daily_recipe(
+        -108, "小馄饨", calories=320, protein=14, carbs=45, fat=8, time_minutes=15,
+        tags=("早餐", "主食"), ingredients=[
+            {"name": "馄饨皮", "amount": "80", "unit": "g"},
+            {"name": "肉馅", "amount": "50", "unit": "g"},
+        ], allergens=("gluten", "egg"),
+    )),
+    ("breakfast_base", _daily_recipe(
+        -109, "玉米", calories=150, protein=5, carbs=30, fat=2, time_minutes=20,
+        tags=("早餐", "主食"), ingredients=[{"name": "玉米", "amount": "1", "unit": "根"}],
+    )),
+    ("breakfast_side", _daily_recipe(
+        -111, "水煮蛋", calories=78, protein=6.5, carbs=0.6, fat=5, time_minutes=8,
+        tags=("早餐", "蛋白"), ingredients=[{"name": "鸡蛋", "amount": "1", "unit": "个"}],
+        allergens=("egg",),
+    )),
+    ("breakfast_side", _daily_recipe(
+        -112, "茶叶蛋", calories=80, protein=6.5, carbs=1, fat=5, time_minutes=10,
+        tags=("早餐", "蛋白"), ingredients=[{"name": "鸡蛋", "amount": "1", "unit": "个"}],
+        allergens=("egg",),
+    )),
+    ("staple", _daily_recipe(
+        -121, "米饭", calories=200, protein=4.5, carbs=45, fat=0.5, time_minutes=20,
+        tags=("主食",), ingredients=[{"name": "大米", "amount": "75", "unit": "g"}],
+    )),
+    ("staple", _daily_recipe(
+        -122, "杂粮饭", calories=210, protein=5.5, carbs=44, fat=1.5, time_minutes=25,
+        tags=("主食",), ingredients=[{"name": "杂粮米", "amount": "75", "unit": "g"}],
+    )),
+    ("staple", _daily_recipe(
+        -123, "馒头", calories=220, protein=7, carbs=45, fat=1, time_minutes=20,
+        tags=("主食",), ingredients=[{"name": "面粉", "amount": "80", "unit": "g"}],
+        allergens=("gluten",),
+    )),
+    ("staple", _daily_recipe(
+        -124, "杂粮馒头", calories=210, protein=7, carbs=43, fat=1.2, time_minutes=20,
+        tags=("主食",), ingredients=[{"name": "杂粮面", "amount": "80", "unit": "g"}],
+        allergens=("gluten",),
+    )),
+)
+
+
 def _breakfast_base(recipe: Recipe) -> bool:
     tags = set(recipe.tags or []) | set(recipe.meal_scenes or [])
     return "早餐" in tags
@@ -63,6 +178,31 @@ def _is_expensive(recipe: Recipe) -> bool:
     )
     text = f"{recipe.title or ''} {names}"
     return any(hint in text for hint in _EXPENSIVE_HINTS)
+
+
+def _protein_category(recipe: Recipe) -> str:
+    title = (recipe.title or "").replace("鱼香", "")
+    names = " ".join(
+        str(item.get("name") or "")
+        for item in (recipe.ingredients or [])
+        if isinstance(item, dict)
+    )
+    text = f"{title} {names}"
+    if "蛋" in title or "鸡蛋" in names:
+        return "egg"
+    if "鸡" in text:
+        return "chicken"
+    if "牛" in text:
+        return "beef"
+    if "羊" in text:
+        return "lamb"
+    if any(word in text for word in ("虾", "鱼", "蟹", "贝", "海鲜")):
+        return "seafood"
+    if any(word in text for word in ("排骨", "猪", "里脊", "肉丝", "培根", "火腿", "肉馅", "五花肉")):
+        return "pork"
+    if any(word in text for word in ("豆腐", "豆干", "鹰嘴豆", "黄豆", "豆皮", "腐竹")):
+        return "soy"
+    return "other"
 
 
 def _score(row: dict[str, Any], goal: str) -> float:
@@ -240,6 +380,43 @@ def build_weekly_menu(
     if len(allowed) < 7:
         raise FitnessPlanError("当前菜谱库可用菜太少，暂时无法生成一周餐单")
 
+    def daily_ok(recipe: Recipe) -> bool:
+        if set(recipe.allergens or []) & set(user.allergens or []):
+            return False
+        haystack = " ".join([
+            recipe.title or "",
+            " ".join(str(item.get("name") or "") for item in (recipe.ingredients or [])),
+            " ".join(recipe.tags or []),
+        ])
+        if any(term and term in haystack for term in context.avoid_terms):
+            return False
+        if user.chronic_tags:
+            profile = dish_profile(recipe)
+            flags = recipe_risk_flags(session, user, recipe, profile=profile)
+            if _recipe_blocked_for_user(session, user, recipe, profile=profile, flags=flags):
+                return False
+        return True
+
+    daily_by_role: dict[str, list[dict[str, Any]]] = {}
+    for role, recipe in _DAILY_RECIPES:
+        if not daily_ok(recipe):
+            continue
+        daily_by_role.setdefault(role, []).append({
+            "recipe": recipe,
+            "daily_role": role,
+            "goal_fit": 1.0,
+            "taste_fit": 0.0,
+            "rating_norm": 0.9,
+            "profile_fit": None,
+            "protein_fit": 0.0,
+            "is_favorite": False,
+            "reason": "日常家常搭配",
+        })
+    for role in daily_by_role:
+        daily_by_role[role].sort(
+            key=lambda row: (-_score(row, goal), row["recipe"].title)
+        )
+
     def main_ok(recipe: Recipe) -> bool:
         if _breakfast_base(recipe) or _is_dessert(recipe):
             return False
@@ -275,8 +452,8 @@ def build_weekly_menu(
         chosen.sort(key=lambda row: (-_score(row, goal), row["recipe"].title))
         return chosen
 
-    breakfast_pool = pool(_breakfast_base)
-    side_pool = pool(side_ok)
+    breakfast_pool = pool(_breakfast_base) + daily_by_role.get("breakfast_base", [])
+    side_pool = pool(side_ok) + daily_by_role.get("breakfast_side", [])
     main_pool = pool(main_ok)
     if goal in {"lose_fat", "lose_weight", "gain_muscle", "body_recomp"}:
         from app.services.fitness_plan import _nutrition_ok
@@ -288,7 +465,7 @@ def build_weekly_menu(
         if len(goal_main) >= 14:
             main_pool = goal_main
     veg_pool = pool(veg_ok)
-    staple_pool = pool(staple_ok)
+    staple_pool = pool(staple_ok) + daily_by_role.get("staple", [])
     if "budget" in prefs:
         affordable = [row for row in main_pool if not _is_expensive(row["recipe"])]
         if len(affordable) >= 14:
@@ -311,7 +488,11 @@ def build_weekly_menu(
     usage: dict[int, int] = {}
     last_day: dict[int, int] = {}
 
-    def choose(candidates: list[dict[str, Any]], day_index: int) -> dict[str, Any] | None:
+    def choose(
+        candidates: list[dict[str, Any]],
+        day_index: int,
+        avoid_categories: set[str] | None = None,
+    ) -> dict[str, Any] | None:
         if not candidates:
             return None
         best: dict[str, Any] | None = None
@@ -321,6 +502,8 @@ def build_weekly_menu(
             penalty = usage.get(rid, 0) * 10000.0
             if rid in last_day and day_index - last_day[rid] <= 2:
                 penalty += 500.0
+            if avoid_categories and _protein_category(row["recipe"]) in avoid_categories:
+                penalty += 1500.0
             jitter = 0.0
             if seed_value:
                 jitter = ((seed_value * 2654435761 + rid * 40503) & 0xFFFF) / 65535.0 * 0.45
@@ -348,6 +531,10 @@ def build_weekly_menu(
             choice, 1.0, user=user, goal=goal, goal_label=goal_label
         )
         entry["component"] = component
+        if row.get("daily_role"):
+            entry["tier"] = "daily"
+            entry["tier_label"] = "日常家常搭配"
+            entry["reason"] = "日常家常搭配"
         return entry
 
     training_count = user.training_days_per_week
@@ -380,6 +567,7 @@ def build_weekly_menu(
     all_achieved = True
     for offset, kind in enumerate(kinds):
         entries: list[dict[str, Any]] = []
+        day_main_categories: set[str] = set()
         base = choose(breakfast_pool, offset)
         if base:
             entries.append(make_entry(base, "breakfast", "breakfast_base"))
@@ -393,8 +581,11 @@ def build_weekly_menu(
             ("dinner_main", "dinner", main_pool),
             ("dinner_veg", "dinner", veg_pool),
         ):
-            picked = choose(candidate_pool, offset)
+            avoid = day_main_categories if component in {"lunch_main", "dinner_main"} else None
+            picked = choose(candidate_pool, offset, avoid)
             if picked:
+                if component in {"lunch_main", "dinner_main"}:
+                    day_main_categories.add(_protein_category(picked["recipe"]))
                 entries.append(make_entry(picked, slot, component))
         if kind == "training":
             snack = choose(breakfast_pool, offset)
@@ -469,6 +660,8 @@ def build_weekly_menu(
         session.exec(select(PantryItem.name).where(PantryItem.user_id == user.id)).all()
     ) if user.id is not None else []
     recipes_by_id = {int(recipe.id): recipe for recipe in recipes if recipe.id is not None}
+    for _role, recipe in _DAILY_RECIPES:
+        recipes_by_id[int(recipe.id)] = recipe
     shopping = _weekly_shopping(all_entries, recipes_by_id, pantry_names)
     preference_notes: list[str] = []
     if "budget" in prefs:
