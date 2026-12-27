@@ -58,6 +58,14 @@ _NO_RESULT_PHRASES = (
 # 同一个回答只补一个问题。顺序代表多工具同时成功时的优先级。
 _TOOL_FOLLOWUPS: tuple[tuple[frozenset[str], str], ...] = (
     (
+        frozenset({"health_rules"}),
+        "要不要我根据这份健康记录，帮你调整本周的饮食？",
+    ),
+    (
+        frozenset({"get_health_report"}),
+        "要不要我根据这份记录，帮你调整接下来的饮食？",
+    ),
+    (
         frozenset({"get_daily_progress"}),
         "要不要我按剩余额度，推荐下一餐？",
     ),
@@ -98,7 +106,15 @@ _TOOL_FOLLOWUPS: tuple[tuple[frozenset[str], str], ...] = (
         "要不要我把这个数值和你今天的摄入对一下？",
     ),
     (
+        frozenset({"lookup_nutrition"}),
+        "要不要我把这个数值和你今天的摄入对一下？",
+    ),
+    (
         frozenset({"web_search", "fetch_webpage"}),
+        "要不要我把这些信息整理成一份可执行清单？",
+    ),
+    (
+        frozenset({"web_lookup"}),
         "要不要我把这些信息整理成一份可执行清单？",
     ),
     (

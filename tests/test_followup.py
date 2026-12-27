@@ -99,3 +99,18 @@ def test_meal_plan_followup_is_left_to_card_when_card_asks() -> None:
         )
         == "需要我按这份餐单整理采购清单吗？"
     )
+
+
+def test_merged_tool_names_keep_natural_followups() -> None:
+    assert (
+        suggest_followup("这周吃得怎么样", ["get_health_report"], "这周日均 1800 kcal。")
+        == "要不要我根据这份记录，帮你调整接下来的饮食？"
+    )
+    assert (
+        suggest_followup("100 克鸡胸肉有多少蛋白质", ["lookup_nutrition"], "约 31 克蛋白质。")
+        == "要不要我把这个数值和你今天的摄入对一下？"
+    )
+    assert (
+        suggest_followup("查一下这道菜的做法", ["web_lookup"], "找到 3 个公开来源。")
+        == "要不要我把这些信息整理成一份可执行清单？"
+    )

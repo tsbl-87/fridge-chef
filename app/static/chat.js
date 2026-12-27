@@ -1406,6 +1406,12 @@
     log_weight: "记录体重",
     set_fitness_goals: "设置健身目标",
     set_health_mode: "切换饮食模式",
+    get_health_report: "查看健康记录",
+    lookup_nutrition: "查询营养数据",
+    web_lookup: "联网查询",
+    get_fitness_advice: "查看健身建议",
+    health_rules: "查看健康规则",
+    manage_memory: "更新长期记忆",
   };
   const TERM_LABELS = {
     gain_muscle: "增肌", gain_weight: "增重", lose_fat: "减脂", lose_weight: "减肥",

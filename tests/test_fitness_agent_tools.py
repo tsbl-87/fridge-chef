@@ -66,7 +66,7 @@ def test_fitness_tool_schemas_and_prompt() -> None:
     goal = recommend["function"]["parameters"]["properties"]["goal"]
     assert "lose_fat" in goal["enum"] and "gain_muscle" in goal["enum"]
     prompt = system_prompt()
-    for token in ("get_daily_progress", "log_meal", "log_weight", "get_fitness_profile"):
+    for token in ("get_health_report", "log_meal", "log_weight", "get_fitness_profile"):
         assert token in prompt
 
 

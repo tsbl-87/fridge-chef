@@ -5,6 +5,8 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 from app.models import PantryItem, Recipe, Reminder, ShoppingItem, User
 from app.services.tools import (
+    CHAT_TOOLS,
+    LEGACY_CHAT_TOOL_NAMES,
     TOOL_FUNCTIONS,
     TOOLS,
     execute_tool,
@@ -45,7 +47,12 @@ def test_tool_schemas() -> None:
         "set_chronic_tags", "get_health_rules", "get_risk_review", "get_day_targets",
         "log_exercise", "replace_recipe_ingredient", "build_meal_plan",
         "remember_user_fact", "forget_user_memory",
+        "get_health_report", "lookup_nutrition", "web_lookup",
+        "get_fitness_advice", "health_rules", "manage_memory",
     }
+    chat_names = {t["function"]["name"] for t in CHAT_TOOLS}
+    assert len(chat_names) == 23
+    assert chat_names.isdisjoint(LEGACY_CHAT_TOOL_NAMES)
     assert all(t["function"]["parameters"]["type"] == "object" for t in TOOLS)
     assert all("user_id" not in t["function"]["parameters"]["properties"] for t in TOOLS)
 

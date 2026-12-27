@@ -38,7 +38,7 @@ from app.services.prompt_registry import (
     system_prompt,
 )
 from app.services.recipe_engine import recommend_recipes
-from app.services.tools import TOOLS, execute_tool, tool_result_for_model, tool_result_to_json
+from app.services.tools import CHAT_TOOLS, execute_tool, tool_result_for_model, tool_result_to_json
 
 MAX_TOOL_ROUNDS = 3
 FITNESS_GOAL_FOLLOWUP = (
@@ -863,10 +863,10 @@ async def run_agent(
     memory_enabled = bool(getattr(current_user, "memory_enabled", True))
     active_tools = [
         tool
-        for tool in TOOLS
+        for tool in CHAT_TOOLS
         if memory_enabled
         or str(tool.get("function", {}).get("name", ""))
-        not in {"remember_user_fact", "forget_user_memory"}
+        != "manage_memory"
     ]
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system_prompt()},
@@ -878,7 +878,7 @@ async def run_agent(
     elif not memory_enabled:
         messages[0]["content"] += (
             "\n\n【长期记忆已关闭】用户已在设置里关闭长期记忆：不要调用 "
-            "remember_user_fact / forget_user_memory，也不要声称已经记住；仍可根据当前"
+            "manage_memory，也不要声称已经记住；仍可根据当前"
             "对话里用户刚说出的信息回答。"
         )
     if not bool(getattr(current_user, "prefer_high_quality_protein", True)):
@@ -1124,7 +1124,8 @@ async def run_agent(
                     else:
                         tool_errors.append(call.name)
                     if (
-                        call.name in {"recommend_exercises", "get_daily_fitness_advice"}
+                        call.name
+                        in {"recommend_exercises", "get_daily_fitness_advice", "get_fitness_advice"}
                         and not (isinstance(result, dict) and result.get("error"))
                     ):
                         exercise_recommended = True

@@ -48,6 +48,27 @@ def _tool_summary(name: str, result: Any) -> str:
         if isinstance(result, dict) and result.get("found"):
             return "营养查询（GI/嘌呤/添加糖为本地估算，非精确值）"
         return "本地营养库没有命中"
+    if name == "get_health_report":
+        period = result.get("period") if isinstance(result, dict) else ""
+        return {
+            "day": "查看今日进度",
+            "week": "查看周报",
+            "month": "查看月报",
+        }.get(period, "查看健康记录")
+    if name == "lookup_nutrition":
+        if isinstance(result, dict) and result.get("source") == "usda_fdc":
+            return "营养查询（USDA FoodData Central 估算）"
+        if isinstance(result, dict) and result.get("found"):
+            return "营养查询（GI/嘌呤/添加糖为本地估算，非精确值）"
+        return "营养库没有命中"
+    if name == "web_lookup":
+        return "读取网页" if isinstance(result, dict) and result.get("mode") == "page" else "联网搜索"
+    if name == "get_fitness_advice":
+        return "查看健身建议"
+    if name == "health_rules":
+        return "查看健康规则"
+    if name == "manage_memory":
+        return "更新长期记忆"
     if name == "add_shopping_items":
         return f"已加入购物清单 {result.get('count', 0)} 项"
     if name == "create_reminder":
