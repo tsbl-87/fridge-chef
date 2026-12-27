@@ -45,6 +45,118 @@
     gi_high: ["高 GI 警戒线", "（GI ≥ 此值提醒）"],
   };
   let currentTags = [];
+  const medicalReminderState = { summary: null, dirty: false };
+
+  function setMedicalStatus(id, text, kind) {
+    const el = $(id);
+    el.textContent = text || "";
+    el.classList.toggle("is-error", kind === "error");
+    el.classList.toggle("is-success", kind === "success");
+  }
+
+  function populateMedicalReminder(prefs) {
+    $("medicalReminderEnabled").checked = Boolean(prefs.reminder_enabled);
+    $("medicalReminderTime").value = prefs.reminder_time || "09:00";
+    $("medicalReminderWeekday").value = String(prefs.reminder_weekday || 1);
+  }
+
+  function syncMedicalReminderInputs() {
+    const summary = medicalReminderState.summary || {};
+    const lifecycle = summary.lifecycle || {};
+    const allowed = Boolean(lifecycle.in_medical);
+    const enabled = Boolean($("medicalReminderEnabled").checked);
+    $("medicalReminderEnabled").disabled = !allowed;
+    $("medicalReminderTime").disabled = !allowed || !enabled;
+    $("medicalReminderWeekday").disabled = !allowed || !enabled;
+    $("saveMedicalReminderBtn").disabled = !allowed;
+  }
+
+  function renderMedicalReminder(summary) {
+    medicalReminderState.summary = summary;
+    const lifecycle = summary.lifecycle || {};
+    const reminder = summary.reminder || {};
+    const archived = Boolean(lifecycle.archived);
+    const inMedical = Boolean(lifecycle.in_medical);
+    let text;
+    if (archived) {
+      let when = "";
+      if (lifecycle.archived_at) {
+        const stamp = new Date(lifecycle.archived_at);
+        if (!Number.isNaN(stamp.getTime())) {
+          when = stamp.toLocaleString("zh-CN", {
+            year: "numeric", month: "2-digit", day: "2-digit",
+            hour: "2-digit", minute: "2-digit", hour12: false,
+          }).replace(/\//g, "-");
+        }
+      }
+      text = "医疗档案已归档" + (when ? "（" + when + "）" : "") + "：提醒已关闭，不会再提醒你；病例说明、饮食记录和风险复盘都还在。想继续时点「恢复医疗」，恢复后提醒仍是关闭的，需要你重新勾选开启。";
+    } else if (!inMedical) {
+      text = "当前不在医疗健康方向：医疗提醒已暂停，不会出现；切到医疗健康方向后，只有你主动开启才会提醒。";
+    } else if (reminder.enabled) {
+      text = "当前在医疗健康方向，已开启每周医疗提醒：每周" + (reminder.weekday_label || "") + " " + (reminder.time || "") + " 之后打开本页，如果到点且本周还没确认，会显示最近 7 天的风险复盘提醒。";
+    } else {
+      text = "当前在医疗健康方向。提醒默认关闭，只有你勾选并保存开启后才会提醒；其他方向和其他页面不会出现这条提醒。";
+    }
+    $("medicalReminderText").textContent = text;
+    const banner = $("medicalReminderBanner");
+    banner.hidden = !reminder.banner;
+    $("medicalReminderMessage").textContent = reminder.banner ? (reminder.message || "") : "";
+    if (!medicalReminderState.dirty) populateMedicalReminder(summary.preferences || {});
+    syncMedicalReminderInputs();
+    $("archiveMedicalBtn").hidden = !inMedical || archived;
+    $("archiveMedicalBtn").disabled = archived;
+    $("restoreMedicalBtn").hidden = !archived;
+    $("restoreMedicalBtn").disabled = !archived;
+  }
+
+  async function saveMedicalReminder() {
+    const summary = medicalReminderState.summary || {};
+    if (!(summary.lifecycle || {}).in_medical) {
+      setMedicalStatus("medicalReminderStatus", "医疗提醒只能在医疗健康方向、且未归档时开启。", "error");
+      return;
+    }
+    const btn = $("saveMedicalReminderBtn");
+    btn.disabled = true;
+    setMedicalStatus("medicalReminderStatus", "正在保存…", "");
+    try {
+      const saved = await api("/api/medical/reminder/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reminder_enabled: Boolean($("medicalReminderEnabled").checked),
+          reminder_time: $("medicalReminderTime").value || "09:00",
+          reminder_weekday: Number($("medicalReminderWeekday").value) || 1,
+        }),
+      });
+      medicalReminderState.dirty = false;
+      renderMedicalReminder(saved);
+      setMedicalStatus("medicalReminderStatus", "已保存。只有你开启、在医疗方向且未归档时才会在这一页提醒。", "success");
+    } catch (error) {
+      setMedicalStatus("medicalReminderStatus", error.message || "医疗提醒没有保存成功，请稍后再试。", "error");
+      syncMedicalReminderInputs();
+    }
+  }
+
+  async function changeMedicalArchive(archived) {
+    if (archived && !window.confirm("归档医疗会立即关闭医疗提醒，但不会删除病例说明、饮食记录和风险复盘。确定归档吗？")) return;
+    $("archiveMedicalBtn").disabled = true;
+    $("restoreMedicalBtn").disabled = true;
+    setMedicalStatus("medicalLifecycleStatus", archived ? "正在归档医疗…" : "正在恢复医疗…", "");
+    try {
+      const summary = await api(archived ? "/api/medical/archive" : "/api/medical/restore", { method: "POST" });
+      medicalReminderState.dirty = false;
+      renderMedicalReminder(summary);
+      setMedicalStatus("medicalReminderStatus", "", "");
+      setMedicalStatus(
+        "medicalLifecycleStatus",
+        archived ? "已归档医疗，提醒已关闭；病例和历史记录都保留。" : "已恢复医疗。提醒仍是关闭的，需要你重新勾选开启。",
+        "success",
+      );
+    } catch (error) {
+      setMedicalStatus("medicalLifecycleStatus", error.message || "操作没有成功，请稍后再试。", "error");
+      if (medicalReminderState.summary) renderMedicalReminder(medicalReminderState.summary);
+    }
+  }
 
   function renderOptions(options) {
     const box = $("chronicOptions");
@@ -266,10 +378,11 @@
     retryLoading = true;
     $("rulesError").hidden = true;
     try {
-      const [rules, redBlack, review] = await Promise.all([
+      const [rules, redBlack, review, reminderSummary] = await Promise.all([
         api("/api/medical/rules"),
         api("/api/medical/red-black-list"),
         api("/api/medical/risk-review"),
+        api("/api/medical/reminder"),
       ]);
       currentTags = Array.isArray(rules.tags) ? rules.tags : [];
       $("caseNotes").value = rules.medical_notes || "";
@@ -278,6 +391,7 @@
       renderAdvice(rules.meal_order_advice || []);
       renderRedBlack(redBlack);
       renderReview(review);
+      renderMedicalReminder(reminderSummary);
       $("rulesDisclaimer").textContent = rules.disclaimer || "";
       $("rulesLoading").hidden = true;
       $("rulesPage").hidden = false;
@@ -316,5 +430,33 @@
     }
   });
   $("rulesRetryBtn").addEventListener("click", loadAll);
+  $("saveMedicalReminderBtn").addEventListener("click", saveMedicalReminder);
+  $("archiveMedicalBtn").addEventListener("click", () => changeMedicalArchive(true));
+  $("restoreMedicalBtn").addEventListener("click", () => changeMedicalArchive(false));
+  $("medicalReminderAckBtn").addEventListener("click", async () => {
+    const btn = $("medicalReminderAckBtn");
+    btn.disabled = true;
+    try {
+      const summary = await api("/api/medical/reminder/acknowledge", { method: "POST" });
+      medicalReminderState.dirty = false;
+      renderMedicalReminder(summary);
+      setMedicalStatus("medicalReminderStatus", "已记下，本周不再提醒。", "success");
+    } catch (error) {
+      setMedicalStatus("medicalReminderStatus", error.message || "确认没有成功，请稍后再试。", "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  for (const id of ["medicalReminderEnabled", "medicalReminderTime", "medicalReminderWeekday"]) {
+    $(id).addEventListener("input", () => {
+      medicalReminderState.dirty = true;
+      if (id === "medicalReminderEnabled") syncMedicalReminderInputs();
+      setMedicalStatus("medicalReminderStatus", "有改动还没保存。", "");
+    });
+    $(id).addEventListener("change", () => {
+      medicalReminderState.dirty = true;
+      if (id === "medicalReminderEnabled") syncMedicalReminderInputs();
+    });
+  }
   loadAll();
 })();

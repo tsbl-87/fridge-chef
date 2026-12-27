@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/static/shared.css">
   <link rel="stylesheet" href="/static/app-nav.css">
   <link rel="stylesheet" href="/static/sdd.css">
+  <link rel="stylesheet" href="/static/medical-reminder.css">
   <link rel="stylesheet" href="/static/appearance.css">
   <script src="/static/appearance.js"></script>
 </head>
@@ -40,6 +41,47 @@
     </div>
 
     <div id="rulesPage" hidden>
+      <section id="medicalReminderSection" class="paper-card sdd-card medical-reminder-card" aria-labelledby="medicalReminderHeading">
+        <p class="section-kicker">医疗提醒与档案状态</p>
+        <h2 id="medicalReminderHeading">只在你愿意的时候提醒</h2>
+        <p id="medicalReminderText" class="medical-reminder-text"></p>
+        <div id="medicalReminderBanner" class="medical-reminder-banner" role="status" aria-live="polite" hidden>
+          <strong>本周医疗提醒</strong>
+          <p id="medicalReminderMessage"></p>
+          <button id="medicalReminderAckBtn" class="ghost-button" type="button">知道了，本周不再提醒</button>
+        </div>
+        <form id="medicalReminderForm" class="medical-reminder-form">
+          <label class="medical-reminder-check">
+            <input id="medicalReminderEnabled" type="checkbox">
+            <span>开启每周医疗提醒</span>
+          </label>
+          <div class="medical-reminder-fields">
+            <label for="medicalReminderWeekday">每周提醒日
+              <select id="medicalReminderWeekday">
+                <option value="1">周一</option>
+                <option value="2">周二</option>
+                <option value="3">周三</option>
+                <option value="4">周四</option>
+                <option value="5">周五</option>
+                <option value="6">周六</option>
+                <option value="7">周日</option>
+              </select>
+            </label>
+            <label for="medicalReminderTime">提醒时间
+              <input id="medicalReminderTime" type="time" value="09:00">
+            </label>
+          </div>
+          <p class="field-hint">提醒只会在你主动开启、当前为医疗健康方向且未归档时出现；离开医疗方向或归档后不会提醒。每周提醒只做风险复盘提示，不替代医生或用药建议。</p>
+          <button id="saveMedicalReminderBtn" class="primary-button" type="button">保存医疗提醒</button>
+          <p id="medicalReminderStatus" class="form-status medical-reminder-status" role="status" aria-live="polite"></p>
+        </form>
+        <div class="medical-reminder-actions">
+          <button id="archiveMedicalBtn" class="ghost-button" type="button">归档医疗</button>
+          <button id="restoreMedicalBtn" class="primary-button" type="button" hidden>恢复医疗</button>
+        </div>
+        <p id="medicalLifecycleStatus" class="form-status medical-reminder-status" role="status" aria-live="polite"></p>
+      </section>
+
       <section class="paper-card sdd-card" aria-labelledby="tagsHeading">
         <p class="section-kicker">我的病例</p>
         <h2 id="tagsHeading">选择确诊的慢病情况（可多选）</h2>

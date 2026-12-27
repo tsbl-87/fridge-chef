@@ -17,7 +17,7 @@ from app.config import settings
 
 # 与 migrations/versions/ 下的 revision 对应。
 ALEMBIC_BASELINE_REVISION = "0001_baseline"
-ALEMBIC_HEAD_REVISION = "0014_workout_reminder_scope"
+ALEMBIC_HEAD_REVISION = "0015_medical_reminder_scope"
 ALEMBIC_PRIOR_REVISIONS = {
     ALEMBIC_BASELINE_REVISION,
     "0002_audit_event",
@@ -32,6 +32,7 @@ ALEMBIC_PRIOR_REVISIONS = {
     "0011_conversations",
     "0012_protein_preference",
     "0013_workout_habit",
+    "0014_workout_reminder_scope",
 }
 
 

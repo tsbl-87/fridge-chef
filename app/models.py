@@ -413,6 +413,22 @@ class WorkoutCheckin(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=utcnow)
 
 
+class MedicalPreference(SQLModel, table=True):
+    """医疗线偏好：仅用户主动开启、且在医疗方向未归档时发送每周风险提醒。"""
+
+    __tablename__ = "medical_preference"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True, unique=True)
+    reminder_enabled: bool = False
+    reminder_time: str = Field(default="09:00", max_length=5)
+    reminder_weekday: int = 1  # 周一=1 … 周日=7
+    archived_at: datetime | None = None
+    last_acknowledged_on: date | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
 ALL_TABLES = [
     "user",
     "pantry_item",
@@ -432,4 +448,5 @@ ALL_TABLES = [
     "audit_event",
     "workout_preference",
     "workout_checkin",
+    "medical_preference",
 ]

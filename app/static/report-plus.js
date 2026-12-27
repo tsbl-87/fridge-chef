@@ -156,6 +156,12 @@
 
   async function loadRisk() {
     try {
+      const reminderSummary = await api("/api/medical/reminder");
+      if (!reminderSummary.reminder || !reminderSummary.reminder.enabled) {
+        // 医疗提醒只在医疗方向、已主动开启且未归档时出现；周报不自动打扰。
+        $("monthlyRisk").textContent = "";
+        return;
+      }
       const data = await api("/api/medical/risk-review");
       if (!data.enabled) {
         $("monthlyRisk").textContent = tr("还没有设置慢病标签；可以在「病例录入」里选择后查看近期风险复盘。");

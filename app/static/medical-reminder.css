@@ -1,0 +1,110 @@
+/* 医疗提醒范围卡：沿用病例页的纸卡/深绿，仅把本周提醒做成可读的暖色状态条。 */
+.medical-reminder-card .primary-button,
+.medical-reminder-card .ghost-button,
+.site-header .sdd-top-nav .ghost-button {
+  min-height: 44px;
+}
+
+.medical-reminder-text {
+  margin: 0 0 14px;
+  color: var(--muted);
+  line-height: 1.75;
+}
+
+.medical-reminder-banner {
+  margin: 0 0 16px;
+  padding: 15px 16px;
+  border: 1px solid #d7b869;
+  border-radius: 14px;
+  background: #fff8e6;
+  color: #4d3b18;
+}
+
+.medical-reminder-banner strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.medical-reminder-banner p {
+  margin: 0 0 12px;
+  line-height: 1.7;
+}
+
+.medical-reminder-form {
+  display: grid;
+  gap: 13px;
+  margin-top: 14px;
+}
+
+.medical-reminder-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 750;
+}
+
+.medical-reminder-check input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+
+.medical-reminder-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.medical-reminder-fields label {
+  display: grid;
+  gap: 5px;
+  color: var(--ink);
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.medical-reminder-fields input,
+.medical-reminder-fields select {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid #aab9ae;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.medical-reminder-fields input:disabled,
+.medical-reminder-fields select:disabled,
+.medical-reminder-check input:disabled {
+  cursor: not-allowed;
+}
+
+.medical-reminder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+}
+
+.medical-reminder-status {
+  margin: 10px 0 0;
+}
+
+@media (max-width: 560px) {
+  .medical-reminder-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .medical-reminder-actions > button {
+    flex: 1 1 auto;
+  }
+}
