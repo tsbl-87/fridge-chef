@@ -45,6 +45,13 @@ _REVIEW_MARKERS = (
     "总结", "复盘", "报告", "统计", "分析", "评价", "摄入", "超标", "吃了",
     "吃了几", "热量多少", "多少卡", "卡路里", "血糖", "体重变化",
 )
+_BUDGET_WORDS = ("省钱", "便宜", "平价", "学生", "预算", "经济", "实惠", "不贵")
+_QUICK_WORDS = ("快手", "简单", "省时", "好做", "容易", "不费时", "快速", "省事")
+_LIGHT_WORDS = ("低卡", "清淡", "少油", "减脂", "减肥", "控油", "低脂", "轻食")
+_REFRESH_WORDS = (
+    "换一批", "换一批菜", "换一份", "换换口味", "来点不一样的", "随机",
+    "重新随机", "换换",
+)
 
 
 @dataclass(frozen=True)
@@ -54,11 +61,15 @@ class MealPlanIntent:
     scope: str = "week"
     start: str = "today"
     day_type: str | None = None
+    preferences: tuple[str, ...] = ()
+    refresh: bool = False
 
-    def tool_arguments(self) -> dict[str, str]:
-        arguments = {"scope": self.scope, "start": self.start}
+    def tool_arguments(self) -> dict[str, object]:
+        arguments: dict[str, object] = {"scope": self.scope, "start": self.start}
         if self.day_type:
             arguments["day_type"] = self.day_type
+        if self.preferences:
+            arguments["preferences"] = list(self.preferences)
         return arguments
 
 
@@ -94,4 +105,17 @@ def detect_meal_plan_intent(message: str) -> MealPlanIntent | None:
         day_type = "rest"
     elif "普通日" in text:
         day_type = "normal"
-    return MealPlanIntent(scope="week", start=start, day_type=day_type)
+    preferences: list[str] = []
+    if _has(text, _BUDGET_WORDS):
+        preferences.append("budget")
+    if _has(text, _QUICK_WORDS):
+        preferences.append("quick")
+    if _has(text, _LIGHT_WORDS):
+        preferences.append("light")
+    return MealPlanIntent(
+        scope="week",
+        start=start,
+        day_type=day_type,
+        preferences=tuple(preferences),
+        refresh=_has(text, _REFRESH_WORDS),
+    )

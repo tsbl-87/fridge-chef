@@ -96,6 +96,7 @@ def test_week_plan_sse_persists_meal_plan_and_history_returns_it(ctx, monkeypatc
     assert events[0]["name"] == "build_meal_plan"
     assert events[0]["summary"] == "生成 7 天餐单"
     final = next(event for event in events if event["type"] == "final")
+    assert final["engine"] == "planner"
     assert "build_meal_plan" in final["tools_used"]
     artifact = final["meal_plan"]
     assert artifact["scope"] == "week"
@@ -109,9 +110,9 @@ def test_week_plan_sse_persists_meal_plan_and_history_returns_it(ctx, monkeypatc
     assert history[0]["meal_plan"] is None
     assert history[1]["meal_plan"]["scope"] == "week"
     assert len(history[1]["meal_plan"]["days"]) == 7
+    assert artifact["start_date"] in history[1]["content"]
+    assert artifact["end_date"] in history[1]["content"]
 
-    # 预编排后只调用一次模型，且不再给模型 build_meal_plan 工具避免重复生成。
-    assert len(fake.calls) == 1
-    assert "build_meal_plan" not in fake.tool_names[0]
-    assert "系统已生成本轮餐单" in str(fake.calls[0][0]["content"])
+    # 周餐单直接由确定性文本 + 卡片回答，不调用模型，避免误读日期或编菜。
+    assert len(fake.calls) == 0
     assert fake.closed is True

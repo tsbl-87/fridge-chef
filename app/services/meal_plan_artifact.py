@@ -13,6 +13,7 @@ from datetime import date
 from typing import Any
 
 _MACRO_KEYS = ("calories_kcal", "protein_g", "carbs_g", "fat_g")
+_PREFERENCE_LABELS = {"budget": "省钱平价", "quick": "快手省时", "light": "低卡清淡"}
 
 
 def _number(value: Any) -> float | int | None:
@@ -184,6 +185,10 @@ def build_meal_plan_artifact(result: Any) -> dict[str, Any] | None:
             "planner": str(result.get("planner") or ""),
             "unique_recipe_count": result.get("unique_recipe_count"),
             "total_recipe_items": result.get("total_recipe_items"),
+            "applied_preferences": [
+                label for code, label in _PREFERENCE_LABELS.items()
+                if code in (result.get("applied_preferences") or [])
+            ],
             "shopping": _slim_shopping(result.get("shopping_list")),
             **_reference_fields(result),
         }
@@ -283,6 +288,12 @@ def meal_plan_model_summary(result: Any) -> dict[str, Any] | None:
         if reference["reference_profile"]:
             summary["参考档案说明"] = reference["reference_profile_note"]
             summary["参考模式说明"] = "按参考画像的日常搭配思路生成，不按画像精确热量目标配比；不要拿目标热量对比说偏高或偏低。"
+        applied = [
+            label for code, label in _PREFERENCE_LABELS.items()
+            if code in (result.get("applied_preferences") or [])
+        ]
+        if applied:
+            summary["已应用偏好"] = applied
         return summary
 
     grouped: dict[str, dict[str, Any]] = {}
@@ -322,11 +333,26 @@ def meal_plan_fallback_text(artifact: Any) -> str:
     if scope == "week":
         days = artifact.get("days") or []
         avg = artifact.get("average_totals") or {}
-        lines = [
+        preferences = artifact.get("applied_preferences") or []
+        unique = artifact.get("unique_recipe_count")
+        header = (
             f"已为你生成 {artifact.get('start_date') or ''} 至 {artifact.get('end_date') or ''} 的 "
-            f"{len(days)} 天餐单，每天按餐次列在下方卡片里。",
-            f"日均约 {avg.get('calories_kcal') or '—'} kcal、蛋白质约 {avg.get('protein_g') or '—'} g（估算）。",
+            f"{len(days)} 天餐单，每天三餐"
+        )
+        if unique:
+            header += f"，共 {unique} 种菜"
+        header += "。"
+        lines = [
+            header,
         ]
+        if preferences:
+            lines.append("已按「" + "、".join(str(item) for item in preferences) + "」偏好筛选。")
+        lines.extend([
+            f"日均约 {avg.get('calories_kcal') or '—'} kcal、蛋白质约 {avg.get('protein_g') or '—'} g（估算）。",
+            "肉类可以周末按每次用量分装冷冻，绿叶菜按需购买更新鲜；主食可按自己的食量微调。",
+            "完整的一周菜单在下方卡片里：点菜名可看做法，也可以导出表格、复制餐单，"
+            "或点「更省钱 / 更快手 / 低卡一点 / 换一批」调整。",
+        ])
         note = artifact.get("reference_profile_note")
         if note:
             lines.append(str(note))

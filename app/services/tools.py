@@ -1108,6 +1108,8 @@ def build_meal_plan(
     meal_type: str | None = None,
     day_type: str | None = None,
     start: str | None = None,
+    preferences: list[str] | None = None,
+    seed: int = 0,
 ) -> dict[str, Any]:
     """生成单日 / 单餐 / 周度食谱（训练日或休息日标准；收藏优先）。
 
@@ -1144,6 +1146,8 @@ def build_meal_plan(
                         day_type=day_type,
                         start_date=start_date,
                         reference_mode=reference_mode,
+                        preferences=preferences,
+                        seed=seed,
                     )
                 except FitnessPlanError as variety_error:
                     try:
@@ -1669,7 +1673,7 @@ TOOLS = [
     ),
     _tool(
         "build_meal_plan",
-        "生成食谱餐单：scope=day 单日三餐、meal 单餐、week 周度 7 天；day_type=training 训练日（热量 +150 kcal、碳水提高、带练后加餐）或 rest 休息日。用户说「帮我规划下周三餐 / 下周一日三餐 / 一周食谱 / 未来七天吃什么」时调用 scope=week，start=next_week（下周）/this_week（本周）/today（未来七天）；「今天/明天三餐」用 scope=day。档案不完整时也会返回参考画像餐单并标记 reference_profile。返回菜名、餐次、热量蛋白与理由，营养为估算。",
+        "生成食谱餐单：scope=day 单日三餐、meal 单餐、week 周度 7 天；day_type=training 训练日（热量 +150 kcal、碳水提高、带练后加餐）或 rest 休息日。用户说「帮我规划下周三餐 / 下周一日三餐 / 一周食谱 / 未来七天吃什么」时调用 scope=week，start=next_week（下周）/this_week（本周）/today（未来七天）；「今天/明天三餐」用 scope=day。用户说省钱/便宜/学生/预算时传 preferences=[\"budget\"]，快手/简单/省时传 [\"quick\"]，低卡/清淡/少油传 [\"light\"]；可叠加。「换一批/换换口味」传不同的 seed 整数（如时间戳后几位）。档案不完整时也会返回参考画像餐单并标记 reference_profile。返回菜名、餐次、热量蛋白与理由，营养为估算。",
         {
             "scope": {"type": "string", "enum": ["day", "meal", "week"], "description": "day 单日 / meal 单餐 / week 周度"},
             "meal_type": {"type": "string", "description": "scope=meal 时用：breakfast / lunch / dinner / snack / pre_workout / post_workout / regular"},
@@ -1678,6 +1682,16 @@ TOOLS = [
                 "type": "string",
                 "enum": ["today", "tomorrow", "this_week", "next_week"],
                 "description": "scope=week 的起始日：today 今天起 / next_week 下周一 / this_week 本周一 / tomorrow 明天起",
+            },
+            "preferences": {
+                "type": "array",
+                "items": {"type": "string", "enum": ["budget", "quick", "light"]},
+                "description": "预算/省时/低卡偏好：budget 省钱学生、quick 快手简单、light 低卡清淡",
+            },
+            "seed": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "换一批时传不同整数，让周餐单换一套菜；不传保持稳定",
             },
         },
     ),

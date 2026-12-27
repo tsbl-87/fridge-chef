@@ -126,3 +126,38 @@ def test_hypertension_weekly_menu_has_no_daily_danger(db) -> None:
     for day in plan["days"]:
         flags = evaluate_day_totals(user, day["totals"])
         assert not any(flag.get("level") == "danger" for flag in flags), user.username
+
+
+def test_preferences_shape_the_week_and_are_reported(db) -> None:
+    user = _user(db, "偏好月")
+    budget = build_meal_plan(
+        current_user=user, session=db, scope="week", start="next_week",
+        preferences=["budget", "quick", "light"],
+    )
+    assert budget["applied_preferences"] == ["budget", "light", "quick"]
+    assert "已优先家常平价食材" in budget["note"]
+    assert "25 分钟内" in budget["note"] and "450 kcal" in budget["note"]
+    expensive_hints = (
+        "三文鱼", "牛腩", "牛柳", "牛排", "牛肉", "羊肉", "肥牛", "虾", "鲈鱼",
+        "排骨", "蟹", "贝", "奶酪", "黄油", "鳕鱼",
+    )
+    titles = [meal["title"] for day in budget["days"] for meal in day["meals"]]
+    assert not any(hint in title for title in titles for hint in expensive_hints)
+    for day in budget["days"]:
+        for meal in day["meals"]:
+            if meal.get("component") in {"lunch_main", "dinner_main"}:
+                assert (meal["time_minutes"] or 99) <= 25
+                assert (meal["calories_per_serving_kcal"] or 0) <= 450
+    artifact = build_meal_plan_artifact(budget)
+    assert artifact is not None and artifact["applied_preferences"] == ["省钱平价", "快手省时", "低卡清淡"]
+    summary = meal_plan_model_summary(budget)
+    assert summary is not None and summary["已应用偏好"] == ["省钱平价", "快手省时", "低卡清淡"]
+
+
+def test_different_seed_gives_a_different_menu(db) -> None:
+    user = _user(db, "换菜月")
+    first = build_meal_plan(current_user=user, session=db, scope="week", start="next_week", seed=101)
+    second = build_meal_plan(current_user=user, session=db, scope="week", start="next_week", seed=202)
+    first_titles = [meal["title"] for day in first["days"] for meal in day["meals"]]
+    second_titles = [meal["title"] for day in second["days"] for meal in day["meals"]]
+    assert first_titles != second_titles

@@ -52,3 +52,19 @@ def test_week_meal_plan_requests(message: str, start: str, day_type: str | None)
 )
 def test_non_plan_messages_are_not_intercepted(message: str) -> None:
     assert detect_meal_plan_intent(message) is None
+
+
+def test_preferences_and_refresh_are_parsed() -> None:
+    intent = detect_meal_plan_intent("帮我重新规划下周的三餐，要求更省钱、更快手、食材家常")
+    assert intent is not None
+    assert intent.start == "next_week"
+    assert intent.preferences == ("budget", "quick")
+    assert intent.refresh is False
+    assert intent.tool_arguments()["preferences"] == ["budget", "quick"]
+
+    light = detect_meal_plan_intent("规划一周低卡清淡的三餐")
+    assert light is not None and light.preferences == ("light",)
+
+    refresh = detect_meal_plan_intent("帮我换一批菜，重新规划下周的三餐")
+    assert refresh is not None and refresh.refresh is True
+    assert refresh.start == "next_week" and refresh.preferences == ()

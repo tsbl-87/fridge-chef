@@ -1482,7 +1482,12 @@
     if (old) old.remove();
     let card = null;
     try {
-      card = api.render(plan);
+      card = api.render(plan, {
+        onAction: function (prompt) {
+          if (busy) return;
+          if (prompt && typeof sendMessage === "function") sendMessage(prompt);
+        },
+      });
     } catch (_error) {
       card = null;
     }

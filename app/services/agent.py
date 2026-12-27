@@ -24,7 +24,6 @@ from app.services.llm import LLMAPIError, LLMClient, LLMError, LLMNotConfigured
 from app.services.meal_plan_artifact import (
     build_meal_plan_artifact,
     meal_plan_fallback_text,
-    meal_plan_model_summary,
 )
 from app.services.meal_plan_intent import detect_meal_plan_intent
 from app.services.metrics import extract_usage_tokens, metrics
@@ -887,9 +886,12 @@ async def run_agent(
     plan_retry_used = False
     meal_plan_intent = detect_meal_plan_intent(message)
     meal_plan_artifact: dict[str, Any] | None = None
+    direct_plan_reply = False
     if meal_plan_intent is not None:
         # 周餐规划先由系统确定性执行，避免模型绕过工具、漏掉「下周」或自己编菜名。
         pre_arguments = meal_plan_intent.tool_arguments()
+        if meal_plan_intent.refresh:
+            pre_arguments["seed"] = int(time.time() * 1000) % 2_000_000_000
         pre_started = time.perf_counter()
         with tracing.start_span(
             "tool.build_meal_plan.pre", attributes={"tool.name": "build_meal_plan"}
@@ -933,28 +935,13 @@ async def run_agent(
         else:
             successful_tools.append("build_meal_plan")
             meal_plan_artifact = build_meal_plan_artifact(pre_result)
-            summary = meal_plan_model_summary(pre_result)
-            if summary is not None:
-                messages[0]["content"] += (
-                    "\n\n【系统已生成本轮餐单（权威数据，界面会以卡片完整展示）】\n"
-                    + json.dumps(summary, ensure_ascii=False, separators=(",", ":"))
-                    + "\n请直接基于这份餐单回答：不要再次调用 build_meal_plan；不要另编菜名、替换菜谱或改动数字；"
-                    "不要逐日复述全部菜名（卡片已有完整列表），用 2-4 句概括日期范围、每天餐次、日均热量与蛋白质"
-                    "（说明是估算）、需要提醒的过敏原/慢病注意事项，以及 1-2 条可执行建议。"
-                    "若「参考档案说明」存在，要说明该餐单基于参考画像，完善档案后更贴合。"
-                )
-            active_tools = [
-                tool
-                for tool in active_tools
-                if str(tool.get("function", {}).get("name", "")) != "build_meal_plan"
-            ]
+            direct_plan_reply = meal_plan_artifact is not None
     if meal_plan_intent is not None:
         plan = None
     else:
         plan = turn_planner.build_turn_plan(message, current_user)
         if plan is not None:
             messages[0]["content"] += plan.to_prompt()
-    round_limit = MAX_TOOL_ROUNDS + (1 if plan is not None else 0)
     round_limit = MAX_TOOL_ROUNDS + (1 if plan is not None else 0)
     if (
         fitness_service.profile_direction(current_user) == "fitness"
@@ -966,6 +953,18 @@ async def run_agent(
         )
 
     try:
+        if direct_plan_reply and meal_plan_artifact is not None:
+            # 周餐单日期/菜名/数字都以工具结果为准，直接确定性成文；不让模型把「下周三餐」误读成「下周三」。
+            direct_text = meal_plan_fallback_text(meal_plan_artifact)
+            collected_text.append(direct_text)
+            yield {"type": "text", "text": direct_text}
+            yield {
+                "type": "done",
+                "finish_reason": "stop",
+                "engine": "planner",
+                "meal_plan": meal_plan_artifact,
+            }
+            return
         for _round in range(round_limit):
             model_name = str(getattr(llm, "model", "unknown"))
             try:

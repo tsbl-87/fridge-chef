@@ -44,6 +44,14 @@
   text-transform: uppercase;
 }
 
+.mpc-head-tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .mpc-copy {
   flex: none;
   padding: 4px 10px;
@@ -60,6 +68,43 @@
 .mpc-copy:hover {
   background: #ffffff;
   border-color: #9fc5aa;
+}
+
+.mpc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed #dbe8dd;
+}
+
+.mpc-actions-label {
+  color: #55705f;
+  font-size: 12px;
+}
+
+.mpc-action {
+  padding: 4px 10px;
+  border: 1px solid #c8ddce;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #21613a;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.mpc-action:hover {
+  background: #eaf5ec;
+  border-color: #9fc5aa;
+}
+
+.mpc-action:focus-visible {
+  outline: 2px solid #1d6b43;
+  outline-offset: 2px;
 }
 
 .mpc-copy:focus-visible {

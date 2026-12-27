@@ -119,6 +119,8 @@
       }
       var avg = plan.average_totals || {};
       var targets = plan.targets || {};
+      var preferences = Array.isArray(plan.applied_preferences)
+        ? plan.applied_preferences.map(String) : [];
       var chips = [days.length + " 天 · 每日三餐"];
       if (numberOrNull(plan.unique_recipe_count) !== null) {
         chips.push("共 " + formatNumber(plan.unique_recipe_count, 0) + " 种菜");
@@ -132,6 +134,7 @@
       if (numberOrNull(targets.calories_kcal) !== null && !plan.reference_profile) {
         chips.push("目标 " + formatNumber(targets.calories_kcal, 0) + " kcal");
       }
+      if (preferences.length) chips.push("偏好：" + preferences.join(" · "));
       return {
         scope: "week",
         title: formatRange(plan.start_date, plan.end_date) || "一周餐单",
@@ -144,11 +147,14 @@
         note: String(plan.note || ""),
         disclaimer: disclaimer,
         emptyText: "未返回可展示的餐次",
+        preferences: preferences,
       };
     }
     var singleMeals = Array.isArray(plan.meals) ? plan.meals.map(mealView).filter(Boolean) : [];
     if (!singleMeals.length) return null;
     var singleTotals = plan.totals || {};
+    var singlePreferences = Array.isArray(plan.applied_preferences)
+      ? plan.applied_preferences.map(String) : [];
     var singleChips = [];
     if (numberOrNull(singleTotals.calories_kcal) !== null) {
       singleChips.push("约 " + formatNumber(singleTotals.calories_kcal, 0) + " kcal");
@@ -167,6 +173,7 @@
       advice: Array.isArray(plan.advice) ? plan.advice.map(String) : [],
       note: String(plan.note || ""),
       disclaimer: disclaimer,
+      preferences: singlePreferences,
     };
   }
 
@@ -298,6 +305,110 @@
     return button;
   }
 
+  function csvEscape(value) {
+    var text = value === undefined || value === null ? "" : String(value);
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+
+  function buildCsvText(plan) {
+    var view = buildViewModel(plan);
+    if (!view) return "";
+    var rows = [["日期", "星期", "餐次", "菜品", "热量(kcal)", "蛋白质(g)"]];
+    function addMeals(date, weekday, meals) {
+      for (var i = 0; i < meals.length; i++) {
+        var meal = meals[i];
+        rows.push([date || "", weekday || "", meal.slotLabel, meal.title, meal.calories, meal.protein]);
+      }
+    }
+    if (view.scope === "week") {
+      for (var d = 0; d < view.days.length; d++) {
+        var day = view.days[d];
+        var meals = [];
+        for (var s = 0; s < day.main.length; s++) meals = meals.concat(day.main[s]);
+        meals = meals.concat(day.extras);
+        addMeals(day.date, day.weekday, meals);
+      }
+    } else {
+      addMeals(plan.date || "", view.title, view.meals);
+    }
+    return "\ufeff" + rows.map(function (row) {
+      return row.map(csvEscape).join(",");
+    }).join("\r\n");
+  }
+
+  function buildExportButton(plan) {
+    var button = el("button", "mpc-copy", "导出表格");
+    button.setAttribute("type", "button");
+    button.setAttribute("title", "下载可用 Excel/WPS 打开的 CSV 表格");
+    button.setAttribute("aria-label", "导出餐单表格");
+    button.addEventListener("click", function () {
+      var csv = buildCsvText(plan);
+      if (!csv) return;
+      var start = plan && plan.start_date ? plan.start_date : "menu";
+      var filename = "FridgeChef一周餐单_" + start + ".csv";
+      var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      button.textContent = "已导出";
+      window.setTimeout(function () { button.textContent = "导出表格"; }, 1600);
+    });
+    return button;
+  }
+
+  function isoLocalDate(date) {
+    function pad(value) { return (value < 10 ? "0" : "") + value; }
+    return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
+  }
+
+  function nextMondayIso() {
+    var today = new Date();
+    var current = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    var offset = (current.getDay() + 6) % 7;
+    current.setDate(current.getDate() - offset + 7);
+    return isoLocalDate(current);
+  }
+
+  function buildActionPrompt(plan, kind) {
+    var when = "一周";
+    if (plan && plan.start_date && String(plan.start_date) >= nextMondayIso()) when = "下周";
+    if (kind === "refresh") return "帮我换一批菜，重新规划" + when + "的三餐";
+    var modifiers = {
+      budget: "更省钱、食材家常",
+      quick: "更快手、少花时间",
+      light: "低卡清淡一点",
+    };
+    return "帮我重新规划" + when + "的三餐，要求" + (modifiers[kind] || "");
+  }
+
+  function appendActions(container, plan, options) {
+    if (!options || typeof options.onAction !== "function") return;
+    var wrap = el("div", "mpc-actions");
+    wrap.appendChild(el("span", "mpc-actions-label", "想调整？"));
+    var actions = [
+      ["更省钱", "budget"],
+      ["更快手", "quick"],
+      ["低卡一点", "light"],
+      ["换一批", "refresh"],
+    ];
+    for (var i = 0; i < actions.length; i++) {
+      (function (label, kind) {
+        var button = el("button", "mpc-action", label);
+        button.setAttribute("type", "button");
+        button.addEventListener("click", function () {
+          options.onAction(buildActionPrompt(plan, kind));
+        });
+        wrap.appendChild(button);
+      })(actions[i][0], actions[i][1]);
+    }
+    container.appendChild(wrap);
+  }
+
   function appendWarnings(container, warnings) {
     if (!Array.isArray(warnings) || !warnings.length) return;
     var details = el("details", "mpc-warnings");
@@ -318,7 +429,7 @@
     }
   }
 
-  function renderWeek(view, plan) {
+  function renderWeek(view, plan, options) {
     var card = el("article", "meal-plan-card");
     card.setAttribute("aria-label", "一周餐单");
     card.dataset.scope = "week";
@@ -326,7 +437,10 @@
     var head = el("header", "mpc-head");
     var top = el("div", "mpc-head-top");
     top.appendChild(el("div", "mpc-kicker", view.kicker));
-    top.appendChild(buildCopyButton(formatPlanText(plan)));
+    var headTools = el("div", "mpc-head-tools");
+    headTools.appendChild(buildExportButton(plan));
+    headTools.appendChild(buildCopyButton(formatPlanText(plan)));
+    top.appendChild(headTools);
     head.appendChild(top);
     head.appendChild(el("h3", "mpc-title", view.title));
     if (view.chips.length) {
@@ -337,6 +451,7 @@
     if (view.referenceNote) {
       head.appendChild(el("p", "mpc-reference-note", view.referenceNote));
     }
+    appendActions(head, plan, options);
     card.appendChild(head);
 
     var table = el("div", "mpc-table");
@@ -390,7 +505,7 @@
     return card;
   }
 
-  function renderSingle(view, plan) {
+  function renderSingle(view, plan, options) {
     var card = el("article", "meal-plan-card");
     card.setAttribute("aria-label", view.title);
     card.dataset.scope = view.scope;
@@ -398,7 +513,10 @@
     var head = el("header", "mpc-head");
     var top = el("div", "mpc-head-top");
     top.appendChild(el("div", "mpc-kicker", view.kicker));
-    top.appendChild(buildCopyButton(formatPlanText(plan)));
+    var headTools = el("div", "mpc-head-tools");
+    headTools.appendChild(buildExportButton(plan));
+    headTools.appendChild(buildCopyButton(formatPlanText(plan)));
+    top.appendChild(headTools);
     head.appendChild(top);
     head.appendChild(el("h3", "mpc-title", view.title));
     if (view.chips.length) {
@@ -407,6 +525,7 @@
       head.appendChild(chips);
     }
     if (view.referenceNote) head.appendChild(el("p", "mpc-reference-note", view.referenceNote));
+    appendActions(head, plan, options);
     card.appendChild(head);
 
     var list = el("div", "mpc-day-list");
@@ -433,16 +552,17 @@
     return card;
   }
 
-  function render(plan) {
+  function render(plan, options) {
     if (typeof document === "undefined") return null;
     var view = buildViewModel(plan);
     if (!view) return null;
-    return view.scope === "week" ? renderWeek(view, plan) : renderSingle(view, plan);
+    return view.scope === "week" ? renderWeek(view, plan, options) : renderSingle(view, plan, options);
   }
 
   return {
     render: render,
     buildViewModel: buildViewModel,
     formatPlanText: formatPlanText,
+    buildCsvText: buildCsvText,
   };
 });

@@ -82,3 +82,20 @@ test("旧版单日单菜结构仍可渲染，异常输入返回 null", () => {
   assert.equal(card.buildViewModel({ scope: "week", days: [] }), null);
   assert.equal(card.buildViewModel({ scope: "day", meals: [] }), null);
 });
+
+test("导出表格 CSV 含 BOM、表头、七天与多道菜", () => {
+  const csv = card.buildCsvText(plan);
+  assert.ok(csv.startsWith("\ufeff"));
+  assert.ok(csv.includes('"日期","星期","餐次","菜品","热量(kcal)","蛋白质(g)"'));
+  assert.ok(csv.includes('"2026-12-28","周一","早餐","燕麦牛奶杯"'));
+  assert.ok(csv.includes('"2026-12-28","周一","午餐","蛋炒饭"'));
+});
+
+test("偏好标签与已应用偏好进入视图", () => {
+  const view = card.buildViewModel({
+    ...plan,
+    applied_preferences: ["省钱平价", "快手省时"],
+  });
+  assert.deepEqual(view.preferences, ["省钱平价", "快手省时"]);
+  assert.ok(view.chips.some((chip) => chip.includes("偏好：省钱平价 · 快手省时")));
+});

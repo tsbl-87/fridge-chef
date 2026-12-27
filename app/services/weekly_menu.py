@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from datetime import date, timedelta
 from typing import Any
 
@@ -40,6 +41,11 @@ from app.services.recipe_helper import scale_recipe
 _WEEKDAY_LABELS = ("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 _STAPLE_TITLE = re.compile(r"(饭|面|碗|粥|馒头|饼|红薯)")
 _DROP_ORDER = ("staple", "dinner_veg", "lunch_veg", "breakfast_side", "snack", "dinner_main", "lunch_main")
+_EXPENSIVE_HINTS = (
+    "三文鱼", "牛腩", "牛柳", "牛排", "牛肉", "羊肉", "肥牛", "虾", "鲈鱼",
+    "排骨", "蟹", "贝", "奶酪", "黄油", "鳕鱼",
+)
+_SUPPORTED_PREFERENCES = ("budget", "quick", "light")
 
 
 def _breakfast_base(recipe: Recipe) -> bool:
@@ -49,6 +55,14 @@ def _breakfast_base(recipe: Recipe) -> bool:
 
 def _is_dessert(recipe: Recipe) -> bool:
     return "甜品" in (recipe.tags or [])
+
+
+def _is_expensive(recipe: Recipe) -> bool:
+    names = " ".join(
+        str(item.get("name") or "") for item in (recipe.ingredients or []) if isinstance(item, dict)
+    )
+    text = f"{recipe.title or ''} {names}"
+    return any(hint in text for hint in _EXPENSIVE_HINTS)
 
 
 def _score(row: dict[str, Any], goal: str) -> float:
@@ -63,6 +77,11 @@ def _score(row: dict[str, Any], goal: str) -> float:
         + (0.8 if row.get("is_favorite") else 0)
     )
     score -= min(float(recipe.time_minutes or 45), 90) / 600.0
+    # 默认就偏好家常、平价、不费时的菜，让通用周餐单先像“能照着过日子”的菜单。
+    if _is_expensive(recipe):
+        score -= 0.22
+    if (recipe.time_minutes or 45) > 40:
+        score -= 0.12
     if goal in {"lose_fat", "lose_weight", "body_recomp"} and (recipe.calories_kcal or 0) > 450:
         score -= 0.15
     return score
@@ -146,12 +165,18 @@ def build_weekly_menu(
     start_date: date | None = None,
     day_type: str | None = None,
     reference_mode: bool = False,
+    preferences: Iterable[str] | None = None,
+    seed: int = 0,
 ) -> dict[str, Any]:
     """生成 7 天家常餐单：多样性优先，安全过滤与偏好排序沿用现有引擎。"""
     targets = targets_for_user(user)
     if targets is None:
         raise FitnessPlanError("先完善身体档案里的性别、年龄、身高、体重和活动量，再生成周度食谱")
     start = start_date or date.today()
+    prefs = {
+        str(item) for item in (preferences or []) if str(item) in _SUPPORTED_PREFERENCES
+    }
+    seed_value = max(0, int(seed or 0))
     direction = profile_direction(user)
     chronic_fitness = bool(user.chronic_tags) and direction == "fitness"
     goal = (
@@ -264,6 +289,22 @@ def build_weekly_menu(
             main_pool = goal_main
     veg_pool = pool(veg_ok)
     staple_pool = pool(staple_ok)
+    if "budget" in prefs:
+        affordable = [row for row in main_pool if not _is_expensive(row["recipe"])]
+        if len(affordable) >= 14:
+            main_pool = affordable
+    if "quick" in prefs:
+        fast = [row for row in main_pool if (row["recipe"].time_minutes or 99) <= 25]
+        if len(fast) >= 14:
+            main_pool = fast
+    if "light" in prefs:
+        light = [row for row in main_pool if (row["recipe"].calories_kcal or 0) <= 450]
+        if len(light) >= 14:
+            main_pool = light
+    if "quick" in prefs:
+        fast_staples = [row for row in staple_pool if (row["recipe"].time_minutes or 99) <= 20]
+        if fast_staples:
+            staple_pool = fast_staples
     if not breakfast_pool or not main_pool or not veg_pool:
         raise FitnessPlanError("当前菜谱库可用菜太少，暂时无法生成一周餐单")
 
@@ -280,7 +321,10 @@ def build_weekly_menu(
             penalty = usage.get(rid, 0) * 10000.0
             if rid in last_day and day_index - last_day[rid] <= 2:
                 penalty += 500.0
-            penalty -= _score(row, goal)
+            jitter = 0.0
+            if seed_value:
+                jitter = ((seed_value * 2654435761 + rid * 40503) & 0xFFFF) / 65535.0 * 0.45
+            penalty -= _score(row, goal) + jitter
             penalty += order * 0.001
             if penalty < best_penalty:
                 best_penalty = penalty
@@ -426,6 +470,16 @@ def build_weekly_menu(
     ) if user.id is not None else []
     recipes_by_id = {int(recipe.id): recipe for recipe in recipes if recipe.id is not None}
     shopping = _weekly_shopping(all_entries, recipes_by_id, pantry_names)
+    preference_notes: list[str] = []
+    if "budget" in prefs:
+        preference_notes.append("已优先家常平价食材，减少三文鱼、牛羊肉、虾等贵价主菜")
+    if "quick" in prefs:
+        preference_notes.append("主菜优先 25 分钟内能完成的快手菜")
+    if "light" in prefs:
+        preference_notes.append("主菜优先 450 kcal 以内的低卡清淡菜")
+    note = "按早餐 2 样、午餐主菜+蔬菜/汤+主食、晚餐主菜+蔬菜/汤的家常搭配思路生成；每道菜按菜谱参考量估算，可按自己的食量微调主食。"
+    if preference_notes:
+        note += " " + "；".join(preference_notes) + "。"
     result: dict[str, Any] = {
         "scope": "week",
         "planner": "variety_first_v1",
@@ -447,7 +501,8 @@ def build_weekly_menu(
         "unique_recipe_count": len(unique_titles),
         "total_recipe_items": len(all_entries),
         "shopping_list": shopping,
-        "note": "按早餐 2 样、午餐主菜+蔬菜/汤+主食、晚餐主菜+蔬菜/汤的家常搭配思路生成；每道菜按菜谱参考量估算，可按自己的食量微调主食。",
+        "applied_preferences": sorted(prefs),
+        "note": note,
         "disclaimer": "营养数字为估算，仅供参考；不构成医疗诊断、治疗方案或专业处方。",
     }
     return result
