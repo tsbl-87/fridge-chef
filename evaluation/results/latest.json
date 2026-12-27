@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-27T13:26:59+00:00",
+  "generated_at": "2026-12-27T13:40:36+00:00",
   "prompt": {
     "id": "system.v6",
     "name": "system",
     "version": "v6",
     "file": "app/prompts/system.v6.md",
-    "sha256": "ad13bfe3e5f01db1ab649c801bbbfa1a56a25bc6087c641e71bb4af57e1640c0"
+    "sha256": "a5c02869d3540c09a1e356380de4dd976010356b36f32e020494cd9ecf621542"
   },
   "recommendation": {
     "total": 18,

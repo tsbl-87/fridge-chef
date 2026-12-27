@@ -11,6 +11,34 @@
   line-height: 1.75;
 }
 
+.case-reminder-list {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.case-reminder-list li {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f7faf6;
+}
+
+.case-reminder-list strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.case-reminder-list span {
+  color: var(--muted);
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
 .medical-reminder-banner {
   margin: 0 0 16px;
   padding: 15px 16px;

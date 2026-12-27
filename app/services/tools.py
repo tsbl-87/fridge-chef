@@ -1070,6 +1070,7 @@ def get_health_rules(
     return {
         "chronic_tags": tags,
         "labels": chronic_labels(tags),
+        "medical_notes": (current_user.medical_notes or "").strip(),
         "limits": day_limits(current_user),
         "meal_order_advice": meal_order_advice(current_user),
         "red_black_lists": build_red_black_lists(session, current_user),

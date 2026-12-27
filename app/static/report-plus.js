@@ -157,8 +157,11 @@
   async function loadRisk() {
     try {
       const reminderSummary = await api("/api/medical/reminder");
-      if (!reminderSummary.reminder || !reminderSummary.reminder.enabled) {
-        // 医疗提醒只在医疗方向、已主动开启且未归档时出现；周报不自动打扰。
+      const archived = Boolean((reminderSummary.lifecycle || {}).archived);
+      const items = (reminderSummary.case_reminders || {}).items || [];
+      const hasCaseTags = items.some((item) => item.source === "chronic_tag");
+      if (archived || !hasCaseTags) {
+        // 风险摘要跟随病例标签，而不是旧的每周提醒开关；归档后不显示。
         $("monthlyRisk").textContent = "";
         return;
       }

@@ -219,14 +219,60 @@ def test_medical_reminder_ui_assets_and_report_gate() -> None:
     js = (ROOT / "app" / "static" / "health-rules.js").read_text(encoding="utf-8")
     report_js = (ROOT / "app" / "static" / "report-plus.js").read_text(encoding="utf-8")
     for element_id in (
-        "medicalReminderSection", "medicalReminderEnabled", "medicalReminderWeekday",
-        "medicalReminderTime", "medicalReminderBanner", "medicalReminderAckBtn",
-        "archiveMedicalBtn", "restoreMedicalBtn",
+        "medicalReminderSection", "medicalReminderHeading", "medicalReminderText",
+        "caseReminderList", "archiveMedicalBtn", "restoreMedicalBtn",
     ):
         assert f'id="{element_id}"' in html
+    for removed_id in (
+        "medicalReminderEnabled", "medicalReminderWeekday", "medicalReminderTime",
+        "medicalReminderBanner", "medicalReminderAckBtn", "medicalReminderForm",
+    ):
+        assert f'id="{removed_id}"' not in html
     assert "/static/medical-reminder.css" in html
-    assert "/api/medical/reminder/preferences" in js
-    assert "/api/medical/reminder/acknowledge" in js
+    assert "/api/medical/reminder/preferences" not in js
+    assert "/api/medical/reminder/acknowledge" not in js
+    assert "case_reminders" in js
     assert "/api/medical/archive" in js and "/api/medical/restore" in js
     assert "/api/medical/reminder" in report_js
     assert "/api/medical/risk-review" in report_js
+    assert "case_reminders" in report_js
+
+
+def test_case_reminders_come_from_case_tags_and_medical_notes() -> None:
+    client, _ = _session_client()
+    try:
+        with client:
+            headers = _register(client, "病例提醒内容用户")
+            saved = client.post(
+                "/api/medical/chronic-tags",
+                headers=headers,
+                json={
+                    "tags": ["高血压", "2型糖尿病"],
+                    "medical_notes": "医嘱：少盐，少喝含糖饮料",
+                },
+            )
+            assert saved.status_code == 200, saved.text
+            summary = client.get("/api/medical/reminder", headers=headers).json()
+            case = summary["case_reminders"]
+            assert case["available"] is True and case["count"] == 3
+            labels = [item["label"] for item in case["items"]]
+            assert labels == ["2型糖尿病", "高血压", "病例 / 医嘱说明"]
+            assert "控糖" in case["items"][0]["text"]
+            assert "控盐" in case["items"][1]["text"]
+            assert case["items"][2]["text"] == "医嘱：少盐，少喝含糖饮料"
+
+            cleared = client.post(
+                "/api/medical/chronic-tags",
+                headers=headers,
+                json={"tags": [], "medical_notes": ""},
+            )
+            assert cleared.status_code == 200
+            empty = client.get("/api/medical/reminder", headers=headers).json()
+            assert empty["case_reminders"] == {
+                "available": False,
+                "count": 0,
+                "notes": "",
+                "items": [],
+            }
+    finally:
+        app.dependency_overrides.clear()

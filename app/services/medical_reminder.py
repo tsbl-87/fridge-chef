@@ -12,6 +12,7 @@ from typing import Any
 from sqlmodel import Session, select
 
 from app.models import MedicalPreference, User, utcnow
+from app.services.medical_rules import CHRONIC_TAGS
 
 WEEKDAY_LABELS = {1: "周一", 2: "周二", 3: "周三", 4: "周四", 5: "周五", 6: "周六", 7: "周日"}
 
@@ -160,6 +161,34 @@ def _review_message(session: Session, user: User, today: date) -> tuple[str, dic
     return message, detail
 
 
+def build_case_reminders(user: User) -> dict[str, Any]:
+    """按病例里的慢病标签和医嘱说明生成提醒，不再依赖每周时间表。"""
+    selected = set(user.chronic_tags or [])
+    items: list[dict[str, str]] = []
+    for tag, meta in CHRONIC_TAGS.items():
+        if tag not in selected:
+            continue
+        items.append({
+            "source": "chronic_tag",
+            "tag": tag,
+            "label": str(meta.get("label") or tag),
+            "text": str(meta.get("focus") or ""),
+        })
+    notes = str(user.medical_notes or "").strip()
+    if notes:
+        items.append({
+            "source": "medical_notes",
+            "label": "病例 / 医嘱说明",
+            "text": notes,
+        })
+    return {
+        "available": bool(items),
+        "count": len(items),
+        "notes": notes,
+        "items": items,
+    }
+
+
 def build_summary(
     session: Session,
     user: User,
@@ -235,5 +264,6 @@ def build_summary(
         "date": today.isoformat(),
         "preferences": preferences,
         "reminder": reminder,
+        "case_reminders": build_case_reminders(user),
         "lifecycle": lifecycle,
     }
