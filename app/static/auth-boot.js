@@ -1,0 +1,18 @@
+/* 在首屏绘制前判断是否像已登录：已登录时隐藏登录卡片，避免切换页面闪现登录页。 */
+(function () {
+  "use strict";
+  var signedIn = false;
+  try {
+    signedIn = document.cookie.split("; ").some(function (part) {
+      return part.indexOf("fridgechef_csrf=") === 0;
+    });
+    if (!signedIn) {
+      signedIn = Boolean(
+        localStorage.getItem("fridgechef_token") || localStorage.getItem("fridgechef_refresh_token")
+      );
+    }
+  } catch (_error) {
+    signedIn = false;
+  }
+  if (signedIn) document.documentElement.classList.add("auth-boot-pending");
+})();

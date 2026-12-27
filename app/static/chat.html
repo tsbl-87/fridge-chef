@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FridgeChef 健康饮食管家</title>
+  <script src="/static/auth-boot.js"></script>
   <link rel="stylesheet" href="/static/chat.css">
   <link rel="stylesheet" href="/static/meal-plan-card.css">
   <link rel="stylesheet" href="/static/appearance.css">
+  <link rel="stylesheet" href="/static/auth-boot.css">
   <script src="/static/appearance.js"></script>
 </head>
 <body class="chat-app">
@@ -114,6 +116,9 @@
       </header>
 
       <main id="mainContent" class="app-main" tabindex="-1">
+        <section id="authBoot" class="auth-boot" role="status" aria-live="polite">
+          <p>正在打开你的饮食档案…</p>
+        </section>
         <section id="authPanel" class="auth-card" aria-labelledby="authHeading">
           <p class="auth-kicker">FridgeChef 健康饮食管家</p>
           <h1 id="authHeading">登录你的健康饮食档案</h1>

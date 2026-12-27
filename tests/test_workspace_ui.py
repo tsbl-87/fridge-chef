@@ -155,3 +155,18 @@ def test_shared_sidebar_uses_the_same_navigation_icons_as_chat() -> None:
     assert 'iconMarkup(href)' in nav
     css = client.get("/static/app-nav.css").text
     assert ".app-nav-icon" in css and "stroke: currentColor" in css
+
+
+def test_chat_boot_hides_login_until_session_is_checked() -> None:
+    html = client.get("/ui").text
+    assert 'id="authBoot"' in html
+    assert "/static/auth-boot.js" in html and "/static/auth-boot.css" in html
+    assert html.index("/static/auth-boot.js") < html.index('id="authPanel"')
+    boot = client.get("/static/auth-boot.js").text
+    for token in ("fridgechef_csrf", "fridgechef_token", "auth-boot-pending"):
+        assert token in boot, token
+    css = client.get("/static/auth-boot.css").text
+    for token in ("html.auth-boot-pending #authPanel", "html.auth-boot-pending .auth-boot", "auth-boot-spin"):
+        assert token in css, token
+    chat_js = client.get("/static/chat.js").text
+    assert chat_js.count('classList.remove("auth-boot-pending")') >= 2

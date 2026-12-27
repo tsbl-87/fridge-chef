@@ -410,6 +410,7 @@
     userBox.hidden = true;
     authPanel.hidden = false;
     messageInput.value = "";
+    document.documentElement.classList.remove("auth-boot-pending");
     document.body.classList.remove("is-authenticated");
     setSidebarOpen(false);
   }
@@ -1587,6 +1588,7 @@
     authPanel.hidden = true;
     chatPanel.hidden = false;
     userBox.hidden = false;
+    document.documentElement.classList.remove("auth-boot-pending");
     document.body.classList.add("is-authenticated");
     userName.textContent = username || "";
     setVoiceStatus("");
