@@ -1,6 +1,16 @@
 /* 登录后子页的统一侧栏：桌面端与聊天首页共用同一套导航项。 */
 .app-nav-rail { display: none; }
 .app-mobile-nav { display: none; }
+.app-nav-icon {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
 @media (max-width: 1023px) {
   .app-mobile-nav {
@@ -16,6 +26,7 @@
     flex: 1 1 130px;
     align-items: center;
     justify-content: center;
+    gap: 7px;
     min-height: 44px;
     padding: 8px 12px;
     border: 1px solid #7e8f82;
@@ -39,6 +50,11 @@
     color: var(--green);
     font-weight: 700;
     box-shadow: inset 0 -3px 0 var(--green);
+  }
+
+  .app-mobile-nav .app-nav-icon {
+    width: 18px;
+    height: 18px;
   }
 }
 
@@ -100,6 +116,7 @@
   .app-nav-link {
     display: flex;
     align-items: center;
+    gap: 10px;
     min-height: 46px;
     padding: 8px 12px;
     border-radius: 10px;
@@ -117,6 +134,11 @@
     background: var(--green-soft);
     color: var(--green);
     font-weight: 700;
+  }
+
+  .app-nav-icon {
+    width: 19px;
+    height: 19px;
   }
 
   .app-nav-more {

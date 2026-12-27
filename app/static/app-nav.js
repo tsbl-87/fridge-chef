@@ -11,8 +11,22 @@
     ["/ui/tools", "识图与录入"],
   ];
   const FOOT_NAV = [["/ui/settings", "设置"]];
+  const ICON_PATHS = {
+    "/ui": '<path d="M12 5v14M5 12h14"/>',
+    "/ui/health": '<path d="M4 19V5M4 19h16M8 15l3-4 3 2 4-6"/>',
+    "/ui/fitness": '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c.7-3.8 3.7-6 7.5-6s6.8 2.2 7.5 6"/>',
+    "/ui/recipes": '<path d="M4 12h16a8 8 0 0 1-16 0ZM8 12c0-3 8-3 8-7M6 20h12"/>',
+    "/ui/health-rules": '<path d="M5 20V10M12 20V4M19 20v-7M3 20h18"/>',
+    "/ui/tools": '<path d="M4 7h16M4 12h16M4 17h10"/>',
+    "/ui/settings": '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1a7 7 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.5c.1-.3.1-.7.1-1Z"/>',
+  };
   const isCurrent = (href) => href === path
     || (href === "/ui/recipes" && path.startsWith("/ui/recipe/"));
+
+  function iconMarkup(href) {
+    return '<svg class="app-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
+      + (ICON_PATHS[href] || "") + "</svg>";
+  }
 
   function likelySignedIn() {
     if (document.cookie.split("; ").some((part) => part.startsWith("fridgechef_csrf="))) return true;
@@ -64,7 +78,10 @@
     for (const [href, text] of [...TOP_NAV, ...FOOT_NAV]) {
       const anchor = document.createElement("a");
       anchor.href = href;
-      anchor.textContent = text;
+      anchor.innerHTML = iconMarkup(href);
+      const label = document.createElement("span");
+      label.textContent = text;
+      anchor.appendChild(label);
       if (isCurrent(href)) anchor.setAttribute("aria-current", "page");
       nav.appendChild(anchor);
     }
@@ -73,7 +90,7 @@
 
   if (!document.getElementById("sharedAppNav")) {
     const link = (href, label) =>
-      `<a class="app-nav-link" href="${href}">${label}</a>`;
+      `<a class="app-nav-link" href="${href}">${iconMarkup(href)}<span>${label}</span></a>`;
     const aside = document.createElement("aside");
     aside.id = "sharedAppNav";
     aside.className = "app-nav-rail";

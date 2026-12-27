@@ -135,3 +135,23 @@ def test_shared_sidebar_shows_conversation_history_on_workspace_pages() -> None:
     chat_js = client.get("/static/chat.js").text
     for token in ("requestedConversationFromUrl", 'searchParams.get("conversation")'):
         assert token in chat_js, token
+
+
+def test_shared_sidebar_uses_the_same_navigation_icons_as_chat() -> None:
+    nav = client.get("/static/app-nav.js").text
+    chat_html = client.get("/ui").text
+    icon_paths = (
+        "M12 5v14M5 12h14",
+        "M4 19V5M4 19h16M8 15l3-4 3 2 4-6",
+        'M4.5 21c.7-3.8 3.7-6 7.5-6s6.8 2.2 7.5 6',
+        "M4 12h16a8 8 0 0 1-16 0ZM8 12c0-3 8-3 8-7M6 20h12",
+        "M5 20V10M12 20V4M19 20v-7M3 20h18",
+        "M4 7h16M4 12h16M4 17h10",
+    )
+    for path in icon_paths:
+        assert path in nav, path
+        assert path in chat_html, path
+    assert "app-nav-icon" in nav
+    assert 'iconMarkup(href)' in nav
+    css = client.get("/static/app-nav.css").text
+    assert ".app-nav-icon" in css and "stroke: currentColor" in css
