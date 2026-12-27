@@ -17,8 +17,8 @@ from app.services.llm import chat_stream_options
 @pytest.mark.parametrize(
     ("model", "expected"),
     [
-        ("doubao-seed-2-1-pro-260915", {"reasoning_effort": "low"}),
-        ("Doubao-pro", {"reasoning_effort": "low"}),
+        ("doubao-seed-2-1-pro-260915", {"reasoning_effort": "minimal"}),
+        ("Doubao-pro", {"reasoning_effort": "minimal"}),
         ("deepseek-chat", {}),
         ("", {}),
         (None, {}),
@@ -51,7 +51,7 @@ class _LLM:
         return None
 
 
-def test_agent_passes_low_reasoning_to_doubao_chat() -> None:
+def test_agent_passes_minimal_reasoning_to_doubao_chat() -> None:
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
@@ -76,4 +76,4 @@ def test_agent_passes_low_reasoning_to_doubao_chat() -> None:
 
         events = anyio.run(collect)
         assert events[-1]["type"] == "done"
-        assert llm.options == [{"reasoning_effort": "low"}]
+        assert llm.options == [{"reasoning_effort": "minimal"}]

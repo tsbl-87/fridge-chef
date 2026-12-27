@@ -19,11 +19,12 @@ def chat_stream_options(model: str | None) -> dict[str, str]:
     """聊天工具循环的模型选项。
 
     豆包 Pro 默认深度思考，普通聊天要经过多轮工具调用时延迟会很高；
-    聊天链路使用 low，复杂餐单仍由确定性规划器或明确工具结果承担。
+    聊天链路使用 minimal（关闭思考、直接回答），复杂餐单仍由确定性规划器
+    或明确工具结果承担；生成菜谱等质量敏感链路不传这个选项。
     其他模型不传这个参数，行为不变。
     """
     if str(model or "").lower().startswith("doubao-"):
-        return {"reasoning_effort": "low"}
+        return {"reasoning_effort": "minimal"}
     return {}
 
 
