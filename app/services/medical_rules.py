@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -87,6 +88,20 @@ def normalize_chronic_tags(tags: list[str] | None) -> list[str]:
 
 def chronic_labels(tags: list[str] | None) -> list[str]:
     return [CHRONIC_TAGS[tag]["label"] for tag in (tags or []) if tag in CHRONIC_TAGS]
+
+
+def detect_chronic_tags(diagnoses: Iterable[str] | None) -> list[str]:
+    """从已识别出的“确诊诊断”名称里映射到站内四种慢病标签。"""
+    text = " ".join(str(item) for item in (diagnoses or []) if str(item).strip())
+    if not text:
+        return []
+    found: set[str] = set()
+    for alias, tag in sorted(
+        CHRONIC_TAG_ALIASES.items(), key=lambda item: len(item[0]), reverse=True
+    ):
+        if alias in text:
+            found.add(tag)
+    return [tag for tag in CHRONIC_TAGS if tag in found]
 
 
 def normalize_purine_level(value: str | None) -> str | None:

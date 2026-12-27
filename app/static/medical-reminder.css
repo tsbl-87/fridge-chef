@@ -39,6 +39,34 @@
   white-space: pre-line;
 }
 
+.case-photo-controls {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+.case-photo-controls input[type="file"] {
+  width: 100%;
+}
+
+.case-photo-preview {
+  margin: 12px 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f7faf6;
+}
+
+.case-photo-preview img {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: #fff;
+  object-fit: contain;
+}
+
 .medical-reminder-banner {
   margin: 0 0 16px;
   padding: 15px 16px;

@@ -234,6 +234,77 @@
     }
   }
 
+  const casePhotoState = { previewUrl: "" };
+
+  function showCaseManualFields(show) {
+    $("caseManualFields").hidden = !show;
+    const toggle = $("showManualCaseBtn");
+    toggle.setAttribute("aria-expanded", show ? "true" : "false");
+    toggle.textContent = show ? "收起手动填写" : "识别不清？手动填写病例";
+  }
+
+  function applyRecognizedCase(data) {
+    const selected = new Set(Array.isArray(data.chronic_tags) ? data.chronic_tags : []);
+    const box = $("chronicOptions");
+    currentTags = Array.from(box.querySelectorAll("input"))
+      .map((el) => el.value)
+      .filter((tag) => selected.has(tag));
+    box.querySelectorAll("input").forEach((el) => {
+      el.checked = selected.has(el.value);
+    });
+    $("caseNotes").value = data.summary || "";
+    showCaseManualFields(true);
+    setMedicalStatus(
+      "casePhotoStatus",
+      data.notice || "识别完成，请核对下方内容后保存。",
+      "success",
+    );
+  }
+
+  async function extractCasePhoto() {
+    const consent = $("casePhotoConsent");
+    if (!consent.checked) {
+      setMedicalStatus("casePhotoStatus", "请先勾选同意：病例照片会发送至第三方视觉模型处理。", "error");
+      consent.focus();
+      return;
+    }
+    const input = $("casePhoto");
+    const file = input.files && input.files[0] ? input.files[0] : null;
+    if (!file) {
+      setMedicalStatus("casePhotoStatus", "请先拍照或选择一张病例照片。", "error");
+      input.focus();
+      return;
+    }
+    const button = $("caseExtractBtn");
+    button.disabled = true;
+    setMedicalStatus("casePhotoStatus", "正在识别病例，请稍等…", "");
+    try {
+      const form = new FormData();
+      form.append("photo", file);
+      form.append("consent", "true");
+      const data = await api("/api/vision/medical-record", { method: "POST", body: form });
+      if (!data.recognized) {
+        showCaseManualFields(true);
+        setMedicalStatus(
+          "casePhotoStatus",
+          data.notice || "没看清病例，请重拍或手动填写。",
+          "error",
+        );
+        return;
+      }
+      applyRecognizedCase(data);
+    } catch (error) {
+      showCaseManualFields(true);
+      setMedicalStatus(
+        "casePhotoStatus",
+        error.message || "识别失败，请稍后重试或手动填写病例。",
+        "error",
+      );
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   function renderOptions(options) {
     const box = $("chronicOptions");
     clear(box);
@@ -509,6 +580,45 @@
   });
   $("rulesRetryBtn").addEventListener("click", loadAll);
   $("saveMedicalTodayBtn").addEventListener("click", saveMedicalToday);
+  $("caseExtractBtn").addEventListener("click", extractCasePhoto);
+  $("showManualCaseBtn").addEventListener("click", () => {
+    if ($("caseManualFields").hidden) {
+      showCaseManualFields(true);
+      $("caseNotes").focus();
+    } else {
+      showCaseManualFields(false);
+    }
+  });
+  $("casePhoto").addEventListener("change", () => {
+    const input = $("casePhoto");
+    const file = input.files && input.files[0] ? input.files[0] : null;
+    if (casePhotoState.previewUrl) {
+      URL.revokeObjectURL(casePhotoState.previewUrl);
+      casePhotoState.previewUrl = "";
+    }
+    if (!file) {
+      $("casePhotoPreview").hidden = true;
+      return;
+    }
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+    if ((file.type && !allowed.includes(file.type)) || file.size > 10 * 1024 * 1024) {
+      input.value = "";
+      $("casePhotoPreview").hidden = true;
+      setMedicalStatus(
+        "casePhotoStatus",
+        file.size > 10 * 1024 * 1024
+          ? "病例照片不能超过 10MB。"
+          : "只支持 JPG、PNG 或 WebP 图片。",
+        "error",
+      );
+      return;
+    }
+    casePhotoState.previewUrl = URL.createObjectURL(file);
+    $("casePhotoImg").src = casePhotoState.previewUrl;
+    $("casePhotoName").textContent = file.name;
+    $("casePhotoPreview").hidden = false;
+    setMedicalStatus("casePhotoStatus", "已选择照片，点「识别病例」。", "");
+  });
   $("archiveMedicalBtn").addEventListener("click", () => changeMedicalArchive(true));
   $("restoreMedicalBtn").addEventListener("click", () => changeMedicalArchive(false));
   loadAll();

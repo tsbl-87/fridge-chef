@@ -53,6 +53,8 @@ def test_sdd_health_rules_page_and_script_contract() -> None:
         'id="redBlackLists"', 'id="riskReviewSummary"', 'id="riskReviewDays"',
         'role="region"', 'tabindex="0"', 'aria-label="最近 7 天慢病风险明细"',
         'id="riskReviewScrollHint"', 'class="skip-link"', 'id="mainContent"',
+        'id="casePhoto"', 'id="casePhotoConsent"', 'id="caseExtractBtn"',
+        'id="casePhotoPreview"', 'id="caseManualFields"', 'id="showManualCaseBtn"',
         "/static/health-rules.js", "/static/sdd.css",
         "病例录入", "病例说明 / 医嘱饮食说明",
     ):
@@ -63,6 +65,7 @@ def test_sdd_health_rules_page_and_script_contract() -> None:
         "/api/medical/risk-review", "红榜", "黑榜", "exceeded_days", "meal_order_advice",
         "sdd-food-item", "sdd-food-reason", "conflicts", "多病共存提示",
         'medical_notes: caseNotes.value', "病例已保存。",
+        "/api/vision/medical-record", "casePhotoConsent", "caseManualFields",
     ):
         assert token in script, token
 

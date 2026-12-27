@@ -21,7 +21,7 @@ from app.services import vision as vision_service
 from app.services.ai_usage import ai_quota_guard, record_ai_usage_async, record_ai_usage_isolated
 from app.services.diet_stats import local_day, meal_logs_for_day
 from app.services.food_nutrition import estimate_dish_profile
-from app.services.medical_rules import day_totals, evaluate_meal
+from app.services.medical_rules import day_totals, detect_chronic_tags, evaluate_meal
 from app.services.video_meal import VideoMealError, process_video_meal
 
 router = APIRouter(prefix="/api/vision", tags=["vision"])
@@ -305,6 +305,66 @@ async def nutrition_label_ocr(
         response["saved"] = True
         response["meal_id"] = meal.id
     return response
+
+
+@router.post(
+    "/medical-record",
+    summary="病例照片识别：提取诊断和饮食/生活医嘱，返回待核对草稿，不自动保存",
+)
+@ai_quota_guard
+async def medical_record_photo(
+    photo: UploadFile = File(...),
+    consent: bool = Form(default=False),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    if not consent:
+        raise HTTPException(
+            status_code=400,
+            detail="请先确认同意：病例照片会发送至第三方视觉模型处理。",
+        )
+    _ensure_vision_configured()
+    image_bytes, mime = await _read_image(photo)
+    user_id = current_user.id or 0
+    usages: list[tuple[str, dict | None]] = []
+    try:
+        record = await vision_service.extract_medical_record(
+            image_bytes,
+            mime,
+            on_usage=lambda model, usage: usages.append((model, usage)),
+        )
+    finally:
+        await _record_usages(session, user_id, "vision_medical_record", usages)
+    if record is None:
+        if vision_service.consume_vision_error("medical_record"):
+            raise HTTPException(
+                status_code=502,
+                detail="视觉识别服务暂时不可用，请稍后重试或手动填写病例。",
+            )
+        return {
+            "recognized": False,
+            "notice": vision_service.MEDICAL_RECORD_NOTICE,
+        }
+
+    diagnoses = list(record.diagnoses or [])
+    advice = list(record.doctor_advice or [])
+    parts: list[str] = []
+    if diagnoses:
+        parts.append("诊断：" + "、".join(diagnoses))
+    if advice:
+        parts.append("医嘱：" + "；".join(advice))
+    summary = (record.summary.strip() or "；".join(parts) or record.record_text.strip())[:500]
+    return {
+        "recognized": True,
+        "diagnoses": diagnoses,
+        "doctor_advice": advice,
+        "record_text": record.record_text,
+        "summary": summary,
+        "chronic_tags": detect_chronic_tags(diagnoses),
+        "confidence": record.confidence,
+        "notice": "识别结果来自病例照片，可能看错；请核对文字和慢病标签后再保存。照片只用于本次识别，不保存原图。",
+        "disclaimer": "只提取病例里的诊断和饮食/生活医嘱，不新增诊断、不调整药物；具体治疗和用药请遵医嘱。",
+    }
 
 
 @router.post("/freshness", summary="食材新鲜度识别：分级、食用与保存建议、剩余天数，可一键加入冰箱")

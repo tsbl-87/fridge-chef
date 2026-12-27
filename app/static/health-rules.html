@@ -78,15 +78,36 @@
 
       <section class="paper-card sdd-card" aria-labelledby="tagsHeading">
         <p class="section-kicker">我的病例</p>
-        <h2 id="tagsHeading">选择确诊的慢病情况（可多选）</h2>
-        <div id="chronicOptions" class="sdd-options"></div>
-        <label for="caseNotes">病例说明 / 医嘱饮食说明（可选）</label>
-        <textarea id="caseNotes" rows="3" maxlength="500" placeholder="例如：2型糖尿病，医生建议少喝含糖饮料；高血压，少盐"></textarea>
-        <p class="field-hint">只填你确认过的病例和医嘱信息，最多 500 字；急症或用药问题请直接咨询医生。</p>
-        <div class="sdd-actions">
-          <button id="saveTagsBtn" class="primary-button" type="button">保存病例</button>
+        <h2 id="tagsHeading">拍照上传病例</h2>
+        <p class="field-hint">拍下病例、出院小结或医生医嘱页，识别后会把诊断和饮食医嘱填到下方，由你核对保存。照片只用于本次识别，不保存原图。</p>
+        <label class="sdd-consent" for="casePhotoConsent">
+          <input id="casePhotoConsent" type="checkbox">
+          <span>我已知悉并同意：病例照片会发送至第三方视觉模型处理；不保存原图。</span>
+        </label>
+        <div class="case-photo-controls">
+          <label for="casePhoto">病例照片（JPG / PNG / WebP，≤10MB）</label>
+          <input id="casePhoto" type="file" accept="image/jpeg,image/png,image/webp">
+          <div class="sdd-actions">
+            <button id="caseExtractBtn" class="primary-button" type="button">识别病例</button>
+            <button id="showManualCaseBtn" class="ghost-button" type="button" aria-controls="caseManualFields" aria-expanded="false">识别不清？手动填写病例</button>
+          </div>
         </div>
-        <p id="tagsStatus" class="form-status" role="status" aria-live="polite"></p>
+        <p id="casePhotoStatus" class="form-status" role="status" aria-live="polite"></p>
+        <div id="casePhotoPreview" class="case-photo-preview" hidden>
+          <img id="casePhotoImg" alt="待识别的病例照片预览">
+          <p id="casePhotoName" class="field-hint"></p>
+        </div>
+        <div id="caseManualFields" hidden>
+          <label>确诊的慢病情况（可核对/修改）</label>
+          <div id="chronicOptions" class="sdd-options"></div>
+          <label for="caseNotes">病例说明 / 医嘱饮食说明（可核对/修改）</label>
+          <textarea id="caseNotes" rows="3" maxlength="500" placeholder="识别后会自动填入；也可以手动补充"></textarea>
+          <p class="field-hint">只保存你核对后的内容；急症或用药问题请直接咨询医生。</p>
+          <div class="sdd-actions">
+            <button id="saveTagsBtn" class="primary-button" type="button">确认并保存病例</button>
+          </div>
+          <p id="tagsStatus" class="form-status" role="status" aria-live="polite"></p>
+        </div>
       </section>
 
       <div class="sdd-grid">
