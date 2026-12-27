@@ -153,20 +153,34 @@ def _targets_for_goal(user: User, goal: str) -> dict[str, Any] | None:
         return None
 
 
-def build_nutrition_context(user: User, goal_override: str | None = None) -> NutritionContext:
-    """为当前用户组装可注入 prompt 的饮食约束和给页面看的短说明。"""
+def build_nutrition_context(
+    user: User,
+    goal_override: str | None = None,
+    *,
+    ignore_goal: bool = False,
+) -> NutritionContext:
+    """为当前用户组装可注入 prompt 的饮食约束和给页面看的短说明。
+
+    ignore_goal=True 用于单次「不按健身目标」：不注入宏量目标/目标偏好，也不把
+    普通方向升级成 fitness；但仍保留过敏原、忌口、慢病标签与医疗方向提示。
+    """
     stored_direction = profile_direction(user)
-    chosen_goal = goal_override or user.goal or "maintain"
-    direction = stored_direction
-    if direction == "healthy" and goal_override and goal_override != "maintain":
-        direction = "fitness"
     allergens = _clean_terms(user.allergens or [])
     restrictions = _clean_terms(getattr(user, "dietary_restrictions", []) or [])
     avoid = _expand_avoid_terms([*allergens, *restrictions])
     medical_notes = (getattr(user, "medical_notes", None) or "").strip()
-    targets = targets_for_user(user)
-    if direction == "fitness" and chosen_goal != (user.goal or "maintain"):
-        targets = _targets_for_goal(user, chosen_goal)
+    if ignore_goal:
+        chosen_goal = None
+        direction = "medical" if stored_direction == "medical" else "healthy"
+        targets = None
+    else:
+        chosen_goal = goal_override or user.goal or "maintain"
+        direction = stored_direction
+        if direction == "healthy" and goal_override and goal_override != "maintain":
+            direction = "fitness"
+        targets = targets_for_user(user)
+        if direction == "fitness" and chosen_goal != (user.goal or "maintain"):
+            targets = _targets_for_goal(user, chosen_goal)
     macro = _macro_targets(targets) if targets else None
 
     if direction == "medical":

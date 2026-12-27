@@ -1415,8 +1415,7 @@
   };
 
   function plainAssistantText(text) {
-    let out = String(text || "");
-    out = out.replace(/\*\*|__|`/g, "").replace(/\*/g, "");
+    let out = window.FridgeChefAssistantText.markdownToPlain(text);
     out = out.replace(/冰箱管家|冰箱助手/g, "小胜");
     out = out.replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (word) => TERM_LABELS[word] || "");
     out = out.replace(/\b(gain_muscle|gain_weight|lose_fat|lose_weight|body_recomp|maintain|fitness_goals|profile_direction|fitness|healthy|medical)\b/gi, (word) => TERM_LABELS[word.toLowerCase()] || word);

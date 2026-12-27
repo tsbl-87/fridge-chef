@@ -52,6 +52,9 @@ def test_create_recipe_page_has_full_flow_controls() -> None:
     assert "预览并调整" in page.text
     assert "营养数据为估算，仅供参考，不构成医疗建议。" in page.text
     assert 'href="/ui/my-recipes"' in page.text
+    # 制定菜谱的目标允许明确选「无」：不按健身目标，仅本次生成生效。
+    assert '<option value="none">无（不按健身目标）</option>' in page.text
+    assert '跟随健身档案' in page.text
 
     script = client.get("/static/create-recipe.js").text
     for token in (

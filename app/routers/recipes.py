@@ -386,8 +386,14 @@ async def generate_recipe(
         raise HTTPException(status_code=400, detail=UNREASONABLE_INGREDIENTS_ERROR)
     if screen_health_question(" ".join(cleaned)).get("blocked"):
         raise HTTPException(status_code=400, detail=MEDICAL_REDLINE)
-    context = build_nutrition_context(current_user, goal_override=payload.goal)
-    chosen_goal = payload.goal or current_user.goal
+    if payload.goal == "none":
+        # 用户主动选了「无」：仅本次生成不看档案里的健身目标；
+        # 过敏、忌口、慢病/医疗约束仍由 nutrition_context 原样注入。
+        context = build_nutrition_context(current_user, ignore_goal=True)
+        chosen_goal = None
+    else:
+        context = build_nutrition_context(current_user, goal_override=payload.goal)
+        chosen_goal = payload.goal or current_user.goal
     goal_label = GOAL_LABELS.get(chosen_goal, chosen_goal) if chosen_goal else None
     references = await run_in_threadpool(
         search_recipe_references,
