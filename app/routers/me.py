@@ -32,6 +32,8 @@ from app.models import (
     User,
     UserMemory,
     WeightLog,
+    WorkoutCheckin,
+    WorkoutPreference,
 )
 from app.security import verify_password
 from app.services.ai_usage import usage_summary
@@ -116,6 +118,8 @@ def export_my_data(
         "meal_logs": _mine(session, MealLog, user_id),
         "weight_logs": _mine(session, WeightLog, user_id),
         "exercise_logs": _mine(session, ExerciseLog, user_id),
+        "workout_checkins": _mine(session, WorkoutCheckin, user_id),
+        "workout_preferences": _mine(session, WorkoutPreference, user_id),
         "shopping_items": _mine(session, ShoppingItem, user_id),
         "reminders": _mine(session, Reminder, user_id),
         "cook_history": _mine(session, CookHistory, user_id),
@@ -214,6 +218,8 @@ def delete_my_account(
         UserMemory,
         MealLog,
         ExerciseLog,
+        WorkoutCheckin,
+        WorkoutPreference,
         WeightLog,
         RecipeRating,
         AIUsageRecord,

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>今天练什么 · FridgeChef</title>
+  <link rel="stylesheet" href="/static/shared.css">
+  <link rel="stylesheet" href="/static/app-nav.css">
+  <link rel="stylesheet" href="/static/progress.css">
+  <link rel="stylesheet" href="/static/fitness.css">
+  <link rel="stylesheet" href="/static/appearance.css">
+  <script src="/static/appearance.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#fitnessMain">跳到主要内容</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">FC</span>
+        <p class="progress-brand-title">FridgeChef <span>今天练什么</span></p>
+      </div>
+      <nav class="progress-nav" aria-label="今天练什么页面导航">
+        <a class="ghost-button progress-nav-link" href="/ui">返回聊天</a>
+        <a class="ghost-button progress-nav-link" href="/ui/progress">健康总览</a>
+        <a class="ghost-button progress-nav-link" href="/ui/profile">健身档案</a>
+        <a class="ghost-button progress-nav-link" href="/ui/settings">设置</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="fitnessMain" class="page-shell progress-page fitness-page" tabindex="-1">
+    <p id="fitnessLoading" class="paper-card progress-state" role="status">正在准备今天的训练…</p>
+    <div id="fitnessError" class="paper-card progress-state is-error" role="alert" hidden>
+      <p id="fitnessErrorText"></p>
+      <div class="progress-error-actions">
+        <button id="fitnessRetryBtn" class="ghost-button" type="button">重新加载</button>
+        <a class="ghost-button progress-nav-link" href="/ui">返回聊天</a>
+      </div>
+    </div>
+
+    <div id="fitnessPage" hidden>
+      <header class="progress-intro fitness-hero">
+        <p class="section-kicker">健身习惯 · 每天一点点</p>
+        <h1>今天练什么</h1>
+        <p class="progress-lede">先花 10 秒说今天的状态，再跟着计时练完一节课。哪怕只有 10 分钟，完成就算来过。</p>
+        <p id="fitnessDate" class="progress-date"></p>
+        <div id="heroStats" class="fitness-stats" aria-label="我的训练进度"></div>
+      </header>
+
+      <section id="reminderBanner" class="fitness-banner" role="status" aria-live="polite" hidden>
+        <div>
+          <strong>训练提醒</strong>
+          <p id="reminderBannerText"></p>
+          <p id="reminderBannerNext" class="fitness-meta"></p>
+        </div>
+      </section>
+
+      <section class="paper-card fitness-card" aria-labelledby="selfCheckHeading">
+        <p class="section-kicker">开始前 10 秒自评</p>
+        <h2 id="selfCheckHeading">今天状态怎么样？</h2>
+        <form id="selfCheckForm" class="fitness-form">
+          <fieldset class="fitness-fieldset">
+            <legend>今天的精神和体力</legend>
+            <div class="fitness-choice-row">
+              <label class="fitness-choice"><input type="radio" name="energy" value="good"><span>精神不错</span></label>
+              <label class="fitness-choice"><input type="radio" name="energy" value="ok" checked><span>还可以</span></label>
+              <label class="fitness-choice"><input type="radio" name="energy" value="tired"><span>有点累</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="fitness-fieldset">
+            <legend>今天能留多少时间</legend>
+            <div class="fitness-choice-row">
+              <label class="fitness-choice"><input type="radio" name="minutes" value="10"><span>10 分钟</span></label>
+              <label class="fitness-choice"><input type="radio" name="minutes" value="15"><span>15 分钟</span></label>
+              <label class="fitness-choice"><input type="radio" name="minutes" value="30" checked><span>30 分钟</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="fitness-fieldset">
+            <legend>今天肌肉酸痛吗</legend>
+            <div class="fitness-choice-row">
+              <label class="fitness-choice"><input type="radio" name="soreness" value="none" checked><span>没有</span></label>
+              <label class="fitness-choice"><input type="radio" name="soreness" value="mild"><span>轻微酸痛</span></label>
+              <label class="fitness-choice"><input type="radio" name="soreness" value="strong"><span>明显酸痛</span></label>
+            </div>
+          </fieldset>
+          <label class="fitness-pain-check">
+            <input id="painCheck" type="checkbox">
+            <span>今天有疼痛、受伤，或胸闷气短等不舒服</span>
+          </label>
+          <button id="planBtn" class="primary-button" type="submit">按我的状态排今天的课</button>
+          <p id="planStatus" class="form-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section id="todayCard" class="paper-card fitness-card today-workout" aria-labelledby="todayWorkoutHeading">
+        <div class="today-head">
+          <div>
+            <p class="section-kicker">今天的训练</p>
+            <h2 id="todayWorkoutHeading" data-plan-title>正在排课…</h2>
+            <p id="planTagline" class="fitness-meta"></p>
+          </div>
+          <div id="planMeta" class="fitness-pill-row"></div>
+        </div>
+        <p id="adaptationReason" class="fitness-adaptation"></p>
+        <p id="todayCheckinNote" class="fitness-checkin-note" role="status"></p>
+        <div id="planBlocks" class="fitness-blocks"></div>
+        <div class="fitness-actions">
+          <button id="startWorkoutBtn" class="primary-button" type="button">开始跟练</button>
+          <button id="workoutDoneBtn" class="ghost-button" type="button">今天已完成，直接打卡</button>
+          <button id="restDayBtn" class="ghost-button" type="button">今天安排恢复日</button>
+        </div>
+        <p id="checkinStatus" class="form-status" role="status" aria-live="polite"></p>
+        <details class="fitness-safety">
+          <summary>安全提示 · 开始前看一眼</summary>
+          <p id="safetyNotice"></p>
+          <ul id="safetyStopIf"></ul>
+          <ul id="safetyRules"></ul>
+        </details>
+      </section>
+
+      <section id="playerCard" class="paper-card fitness-card fitness-player" aria-labelledby="playerHeading" hidden>
+        <p class="section-kicker">跟练计时</p>
+        <h2 id="playerHeading" class="sr-only">跟练计时器</h2>
+        <div class="player-top">
+          <div>
+            <h3 id="playerExercise">准备开始</h3>
+            <p id="playerPhase" class="fitness-meta"></p>
+          </div>
+          <div id="playerTime" class="player-time" role="timer" aria-live="off">00:00</div>
+        </div>
+        <progress id="playerProgress" max="100" value="0" aria-label="跟练进度"></progress>
+        <p id="playerNext" class="fitness-meta"></p>
+        <details id="playerHowto" class="player-howto" open>
+          <summary id="playerHowtoSummary">当前动作怎么做</summary>
+          <div id="playerHowtoBody"></div>
+        </details>
+        <div class="fitness-actions">
+          <button id="playerPauseBtn" class="primary-button" type="button">暂停</button>
+          <button id="playerSkipBtn" class="ghost-button" type="button">跳过当前</button>
+          <button id="playerStopBtn" class="ghost-button" type="button">结束跟练</button>
+          <button id="playerCheckinBtn" class="primary-button" type="button" hidden>完成并打卡</button>
+        </div>
+        <p id="playerStatus" class="form-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="habitSection" class="paper-card fitness-card" aria-labelledby="habitHeading">
+        <p class="section-kicker">轻打卡</p>
+        <h2 id="habitHeading">把今天的一小步攒起来</h2>
+        <p id="habitSummary" class="fitness-lede"></p>
+        <div id="badgeList" class="fitness-badges" aria-label="我的徽章"></div>
+        <h3 class="fitness-subhead">最近 14 天</h3>
+        <div id="calendarGrid" class="fitness-calendar" role="list" aria-label="最近 14 天训练打卡"></div>
+        <p class="fitness-legend"><span class="legend-dot legend-workout"></span>训练 <span class="legend-dot legend-rest"></span>主动恢复 <span class="legend-dot legend-none"></span>未打卡（只有主动恢复日才算休息保护）</p>
+      </section>
+
+      <section id="librarySection" class="paper-card fitness-card" aria-labelledby="libraryHeading">
+        <p class="section-kicker">动作库</p>
+        <h2 id="libraryHeading">每个动作怎么做</h2>
+        <p class="fitness-lede">点开任意动作，看步骤、呼吸、常见错误，以及不舒服时怎么降阶。新手先从“入门”动作开始。</p>
+        <div id="libraryFilters" class="fitness-filter-row" role="group" aria-label="按动作类型筛选"></div>
+        <p id="libraryStatus" class="form-status" role="status"></p>
+        <div id="exerciseLibrary" class="fitness-library"></div>
+      </section>
+
+      <section id="reminderSection" class="paper-card fitness-card" aria-labelledby="reminderHeading">
+        <p class="section-kicker">训练提醒</p>
+        <h2 id="reminderHeading">到点提醒，但不催命</h2>
+        <p class="fitness-lede">选择一个舒服的时间。当前是网页版：到点或漏练时会在打开本页时提醒；关闭页面后不会推送系统通知。</p>
+        <form id="reminderForm" class="fitness-form">
+          <label class="fitness-pain-check">
+            <input id="reminderEnabled" type="checkbox">
+            <span>开启站内训练提醒</span>
+          </label>
+          <div class="fitness-reminder-grid">
+            <label class="fitness-input-label" for="reminderTime">提醒时间
+              <input id="reminderTime" class="fitness-input" type="time" value="19:30" required>
+            </label>
+            <label class="fitness-input-label" for="weeklyGoal">每周训练目标
+              <select id="weeklyGoal" class="fitness-input">
+                <option value="1">1 次</option>
+                <option value="2">2 次</option>
+                <option value="3" selected>3 次</option>
+                <option value="4">4 次</option>
+                <option value="5">5 次</option>
+                <option value="6">6 次</option>
+                <option value="7">7 次</option>
+              </select>
+            </label>
+          </div>
+          <fieldset class="fitness-fieldset">
+            <legend>哪几天提醒</legend>
+            <div class="fitness-weekday-row">
+              <label><input type="checkbox" name="reminderDay" value="1">周一</label>
+              <label><input type="checkbox" name="reminderDay" value="2">周二</label>
+              <label><input type="checkbox" name="reminderDay" value="3" checked>周三</label>
+              <label><input type="checkbox" name="reminderDay" value="4">周四</label>
+              <label><input type="checkbox" name="reminderDay" value="5" checked>周五</label>
+              <label><input type="checkbox" name="reminderDay" value="6">周六</label>
+              <label><input type="checkbox" name="reminderDay" value="7">周日</label>
+            </div>
+          </fieldset>
+          <button id="saveReminderBtn" class="primary-button" type="submit">保存提醒与目标</button>
+          <p id="reminderStatus" class="form-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <p class="fitness-disclaimer">运动有风险，量力而行。本页是课程演示的通用健身参考，不构成医疗建议；有慢性病、伤病、孕期或术后情况，请先咨询医生或专业教练。</p>
+    </div>
+  </main>
+  <script src="/static/auth-session.js" defer></script>
+  <script src="/static/app-nav.js" defer></script>
+  <script src="/static/fitness.js" defer></script>
+</body>
+</html>

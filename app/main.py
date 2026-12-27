@@ -39,6 +39,7 @@ from app.routers.shopping import router as shopping_router
 from app.routers.vision import router as vision_router
 from app.routers.voice import router as voice_router
 from app.routers.web import router as web_router
+from app.routers.workout import router as workout_router
 from app.routers.ws import router as ws_router
 from app.services import tracing
 from app.services.adaptive_tdee import calibrate_due_users
@@ -187,6 +188,7 @@ app.include_router(reminders_router)
 app.include_router(voice_router)
 app.include_router(vision_router)
 app.include_router(ws_router)
+app.include_router(workout_router)
 
 
 @app.get("/docs", include_in_schema=False)
@@ -229,6 +231,12 @@ def profile_ui() -> FileResponse:
 def progress_ui() -> FileResponse:
     """今日进度页（T-44）：热量 / 蛋白质进度条、记一餐表单、体重趋势。"""
     return FileResponse(STATIC_DIR / "progress.html")
+
+
+@app.get("/ui/fitness", include_in_schema=False)
+def fitness_coach_ui() -> FileResponse:
+    """今天练什么：动作库、状态降阶、跟练计时、轻打卡与训练提醒。"""
+    return FileResponse(STATIC_DIR / "fitness.html")
 
 
 @app.get("/ui/report", include_in_schema=False)

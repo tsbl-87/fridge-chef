@@ -373,6 +373,45 @@ class ExerciseLog(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class WorkoutPreference(SQLModel, table=True):
+    """健身习惯偏好：每周目标与站内训练提醒设置。"""
+
+    __tablename__ = "workout_preference"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True, unique=True)
+    reminder_enabled: bool = False
+    reminder_time: str = Field(default="19:30", max_length=5)
+    reminder_days: list[int] = Field(default_factory=lambda: [1, 3, 5], sa_column=Column(JSON))
+    weekly_goal: int = 3
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class WorkoutCheckin(SQLModel, table=True):
+    """每天一条轻打卡：训练或主动恢复日都算保持习惯。"""
+
+    __tablename__ = "workout_checkin"
+    __table_args__ = (
+        UniqueConstraint("user_id", "checkin_date", name="uq_workout_checkin_user_date"),
+        Index("ix_workout_checkin_user_date", "user_id", "checkin_date"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    checkin_date: date = Field(index=True)
+    kind: str = Field(default="workout", max_length=16)  # workout / rest
+    workout_id: str = Field(default="", max_length=64)
+    workout_name: str = Field(default="", max_length=80)
+    minutes: int = 0
+    energy_before: str = Field(default="ok", max_length=16)
+    soreness_before: str = Field(default="none", max_length=16)
+    completed_items: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    note: str | None = Field(default=None, max_length=200)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
 ALL_TABLES = [
     "user",
     "pantry_item",
@@ -390,4 +429,6 @@ ALL_TABLES = [
     "rate_limit_bucket",
     "ai_usage_record",
     "audit_event",
+    "workout_preference",
+    "workout_checkin",
 ]

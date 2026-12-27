@@ -1,0 +1,481 @@
+{
+  "version": "2026-12-27",
+  "goal_labels": {
+    "gain_weight": "增重",
+    "gain_muscle": "增肌",
+    "lose_weight": "减肥",
+    "lose_fat": "减脂",
+    "body_recomp": "塑形",
+    "maintain": "保持"
+  },
+  "safety": {
+    "notice": "这是课程演示的通用健身参考，不构成医疗建议。有慢性病、伤病、孕期或术后情况，请先问医生或专业教练。",
+    "stop_if": [
+      "出现胸痛、胸闷、明显气短、头晕或眼前发黑",
+      "关节锐痛、刺痛、麻木，或疼痛持续加重",
+      "恶心、冒冷汗、心悸或异常疲惫"
+    ],
+    "rules": [
+      "先热身 3–5 分钟，动作全程不要憋气",
+      "宁可降低难度或减少组数，也不要硬撑",
+      "出现任何红旗症状：立即停止并寻求医生或急救帮助"
+    ]
+  },
+  "exercises": [
+    {
+      "id": "marching",
+      "name": "原地踏步",
+      "category": "热身",
+      "focus": "全身唤醒 · 低冲击",
+      "level": "入门",
+      "equipment": "无器械",
+      "summary": "用轻松的步伐把心率慢慢带起来，膝盖和腰都不需要大幅发力。",
+      "steps": ["双脚与髋同宽站稳，收紧腹部，双臂自然摆动。", "左右膝盖交替抬到舒服的高度，脚掌轻轻落地。", "保持能说完整句子的强度，约 30–45 秒。"],
+      "breathing": "自然呼吸，不要屏气；能正常说话就说明强度合适。",
+      "mistakes": ["踮脚猛踩、身体后仰。", "一开始就抬膝过高或摆臂甩来甩去。"],
+      "easier": "扶墙或椅背，只做慢速抬脚，不摆臂。",
+      "harder": "在舒适范围内提高抬膝高度或节奏，仍保持轻落地。",
+      "safety": "小腿酸胀可放慢；胸痛、头晕或关节锐痛立即停止。"
+    },
+    {
+      "id": "step_jack",
+      "name": "开合步（低冲击）",
+      "category": "热身",
+      "focus": "心肺热身 · 肩髋活动",
+      "level": "入门",
+      "equipment": "无器械",
+      "summary": "用迈步代替跳跃，让手臂和腿一起动起来。",
+      "steps": ["双脚并拢站立，双膝微屈。", "一只脚向侧面迈出，同时双臂从身体两侧向上打开。", "另一只脚跟回，手臂收回，左右交替，不要求跳起来。"],
+      "breathing": "迈出时吸气、收回时呼气，节奏均匀。",
+      "mistakes": ["舍不得屈膝、落脚太重。", "为了加快速度让膝盖向内扣。"],
+      "easier": "只做手臂开合，脚步不动；或减小手臂幅度。",
+      "harder": "在无关节不适的前提下加快节奏，可改为轻跳开合。",
+      "safety": "膝踝不稳者扶椅背或选原地踏步；出现疼痛立即停止。"
+    },
+    {
+      "id": "arm_circles",
+      "name": "肩绕环",
+      "category": "热身",
+      "focus": "肩关节活动",
+      "level": "入门",
+      "equipment": "无器械",
+      "summary": "用小幅绕环让肩膀和上背热起来，给上肢训练做准备。",
+      "steps": ["双脚与肩同宽，双臂向两侧抬起与肩同高，手掌向前。", "先小幅度向后画圈 8–10 次，再换向前。", "肩膀远离耳朵，肋骨不要向前顶。"],
+      "breathing": "保持自然呼吸，动作放慢。",
+      "mistakes": ["耸肩、屏气。", "一开始就甩大圈导致肩膀弹响或不适。"],
+      "easier": "单臂绕较小的圈，或只做肩胛骨向后收放。",
+      "harder": "从肩绕环过渡到小幅划船式后拉，仍保持慢速。",
+      "safety": "肩袖损伤、脱位史或绕环时疼痛者不要做大幅绕环，先问医生。"
+    },
+    {
+      "id": "hip_circles",
+      "name": "髋关节环绕",
+      "category": "热身",
+      "focus": "髋部活动 · 下肢准备",
+      "level": "入门",
+      "equipment": "无器械",
+      "summary": "温和地活动骨盆和髋部，让后面的蹲、弓步更顺。",
+      "steps": ["双脚稍宽于髋，双手扶腰，膝盖微屈。", "骨盆缓慢画圈，像用腰带动一个平放的盘子，幅度以小而舒服为准。", "顺时针 5 次，再逆时针 5 次。"],
+      "breathing": "自然呼吸，不用刻意顶腰。",
+      "mistakes": ["塌腰翘臀、过度追求大圈。", "膝盖跟着乱晃。"],
+      "easier": "只做骨盆前后倾和左右轻摆。",
+      "harder": "配合重心左右转移，做慢速髋部绕环。",
+      "safety": "腰椎急性疼痛或髋部有医生限制动作时跳过。"
+    },
+    {
+      "id": "cat_cow",
+      "name": "猫牛式",
+      "category": "热身",
+      "focus": "脊柱活动 · 核心唤醒",
+      "level": "入门",
+      "equipment": "瑜伽垫或软垫",
+      "summary": "跪姿下配合呼吸活动脊柱，给腰背做温和“热身”。",
+      "steps": ["四足跪姿，双手在肩下、双膝在髋下，脊柱保持自然。", "呼气时轻轻摸背让背部拱起，视线看向肚脐；吸气时胸口向前、坐骨向后，脊柱缓慢下沉。", "在两个位置间连做 6–10 次，不要追求极限幅度。"],
+      "breathing": "拱背呼气、延展吸气，用呼吸控制速度。",
+      "mistakes": ["动作太快像抖背。", "过度塌腰压肩、膝盖不舒服还硬做。"],
+      "easier": "双膝下垫软垫，只做小幅拱背与放松。",
+      "harder": "在延展位停留一拍，配合呼气轻轻收腹，再回到中立。",
+      "safety": "膝腕受伤可改坐姿脊柱活动；出现尖锐腰痛立即停止。"
+    },
+    {
+      "id": "squat",
+      "name": "自重深蹲",
+      "category": "主训练",
+      "focus": "大腿与臀部 · 下肢力量",
+      "level": "入门",
+      "equipment": "无器械（可扶椅背）",
+      "summary": "像坐一把看不见的椅子，脚底踩稳、膝盖跟脚尖同方向。",
+      "steps": ["双脚与肩同宽，脚尖略向外，双手前平举或自然放胸前。", "吸气，先屈髋向后坐，同时屈膝下蹲到舒服的深度；膝盖大致朝脚尖方向，脚跟着地。", "呼气，脚底发力站起，顶端站直但不要锁膝。"],
+      "breathing": "下蹲吸气，站起呼气，全程不憋气。",
+      "mistakes": ["膝盖向内塌、脚跟离地。", "含胸低头或为了蹲很深让腰背弓起。"],
+      "easier": "扶椅背或坐到椅子再站起；只蹲到四分之一幅度。",
+      "harder": "下蹲 3 秒、底部停 1 秒再站起；或每次只降一点做慢速控制。",
+      "safety": "膝髋疼痛或术后请先咨询医生或教练，疼痛时不要硬蹲。"
+    },
+    {
+      "id": "glute_bridge",
+      "name": "臀桥",
+      "category": "主训练",
+      "focus": "臀肌与髋伸 · 核心稳定",
+      "level": "入门",
+      "equipment": "瑜伽垫或软垫",
+      "summary": "仰卧把臀部抬起，用臀肌而不是腰部发力。",
+      "steps": ["仰卧屈膝，双脚平放与髋同宽，脚跟离臀部约一掌，双臂放体侧。", "呼气时脚跟踩地、臀部夹紧，缓缓把骨盆抬到肩、髋、膝大致成一直线。", "吸气缓慢放下，臀部轻触垫面后再做下一次。"],
+      "breathing": "抬臀呼气，放下吸气。",
+      "mistakes": ["顶腰把肋弓挺上天、脖子用力。", "脚放太远变成用大腿后侧或腰硬撑。"],
+      "easier": "只抬离垫面几厘米，或缩短每组时间。",
+      "harder": "顶端停 2 秒；单腿臀桥需能稳定保持骨盆水平再尝试。",
+      "safety": "仰卧时头晕或腰疼请停止；做抬臀时只到舒服范围。"
+    },
+    {
+      "id": "wall_pushup",
+      "name": "靠墙俯卧撑",
+      "category": "主训练",
+      "focus": "胸肩与手臂 · 上肢推",
+      "level": "入门",
+      "equipment": "墙面",
+      "summary": "最适合新手的上肢推入门，墙越近越轻。",
+      "steps": ["面对墙站立，双手与肩同宽放在墙面、与肩同高，退半步让手臂能弯曲。", "身体从头到脚保持直线，手肘向后下方约 45 度弯曲，让胸口靠近墙。", "呼气推回起始位置，全程腹部收紧。"],
+      "breathing": "靠近墙吸气，推回呼气。",
+      "mistakes": ["塌腰翘臀、低头。", "手肘完全横向打开，肩膀夹得难受。"],
+      "easier": "站得更靠近墙，减小弯曲幅度。",
+      "harder": "退远一点或改为手扶稳固桌面做上斜俯卧撑。",
+      "safety": "手腕或肩膀疼痛时停止，可先做扶墙肩胛推收。"
+    },
+    {
+      "id": "incline_pushup",
+      "name": "上斜俯卧撑",
+      "category": "主训练",
+      "focus": "胸肩与手臂 · 上肢推",
+      "level": "入门",
+      "equipment": "稳固桌面或台面",
+      "summary": "手撑稳固台面，身体保持一条直线，比地面俯卧撑更友好。",
+      "steps": ["双手撑在稳固桌面边缘，略宽于肩；双脚后撤，身体从头到脚成一直线。", "肘部向后下方弯，胸口向桌沿靠近，骨盆不要塌。", "双手发力推起，肩胛稳定不耸肩。"],
+      "breathing": "下落吸气，推起呼气。",
+      "mistakes": ["撑在不稳的椅子、沙发扶手或会滑动的桌面上。", "只低头弯脖子，腰腹松掉。"],
+      "easier": "选更高的稳固支撑面，或改做靠墙俯卧撑。",
+      "harder": "选更低的稳固支撑面，保持同样直线和节奏。",
+      "safety": "确认支撑物稳固；腕肩腰痛时停止，勿在松软床面做。"
+    },
+    {
+      "id": "reverse_lunge",
+      "name": "后撤弓步蹲",
+      "category": "主训练",
+      "focus": "大腿与臀部 · 单腿稳定",
+      "level": "入门",
+      "equipment": "无器械（可扶椅背）",
+      "summary": "向后迈一步再下蹲，比向前跨更容易保持平衡。",
+      "steps": ["双脚与髋同宽站稳，可一手扶椅背保持平衡。", "一只脚向后迈一步，前脚踩稳，双膝弯曲下蹲到舒服深度；前膝朝脚尖方向，躯干直立。", "前脚脚跟发力站回起始，换另一侧。"],
+      "breathing": "后撤下蹲吸气，站起呼气。",
+      "mistakes": ["步幅太小导致膝盖顶得太前。", "前膝向内扣、身体左右摇晃还追求下得很低。"],
+      "easier": "扶椅背，只做小幅度后撤点地。",
+      "harder": "不扶支撑，底部停 1 秒再站起。",
+      "safety": "膝踝不稳或疼痛时扶稳椅子，锐痛立即停止。"
+    },
+    {
+      "id": "wall_sit",
+      "name": "靠墙静蹲",
+      "category": "主训练",
+      "focus": "大腿前侧与臀部 · 等长耐力",
+      "level": "入门",
+      "equipment": "墙面",
+      "summary": "背靠墙保持半坐姿，练习腿部和核心耐力，不追求蹲得很低。",
+      "steps": ["背、肩胛和后脑轻贴墙，双脚前移约一步，双脚与髋同宽。", "沿墙下滑到舒服的半蹲角度，膝盖在脚踝上方、朝脚尖方向，双手可抱胸或前伸。", "保持均匀呼吸，到时间后脚掌发力站起或扶膝慢慢放松。"],
+      "breathing": "慢吸慢呼，绝对不要憋气；憋气时应站起休息。",
+      "mistakes": ["膝盖超过脚尖太多、脚跟离地。", "咬牙憋气或下滑过低引膝盖痛。"],
+      "easier": "站高一点（微屈膝），或缩短每组时间到 20–30 秒。",
+      "harder": "在无痛范围内略降低角度，每侧不额外改变站距；不要靠负重硬撑。",
+      "safety": "膝痛、眩晕或心血管问题者先咨询医生；不适立即站起。"
+    },
+    {
+      "id": "dead_bug",
+      "name": "死虫式",
+      "category": "主训练",
+      "focus": "深层核心 · 腰盆稳定",
+      "level": "入门",
+      "equipment": "瑜伽垫或软垫",
+      "summary": "仰卧对侧手脚缓慢伸展，保持腰背贴地，是安全的核心练习。",
+      "steps": ["仰卧，双臂指向天花板，双膝屈曲 90 度在髋上方，腰部轻贴垫面。", "呼气时缓慢朝向远处伸出一只手臂和对侧腿，脚跟离开垫面即可，腰不要拱起。", "吸气收回到起始，换另一侧，交替进行。"],
+      "breathing": "伸展时呼气，收回时吸气。",
+      "mistakes": ["腰离开垫面、肚子向上鼓。", "手脚伸得太低太快，靠惯性甩。"],
+      "easier": "只做脚跟着地滑动，或只动一条腿手臂不动。",
+      "harder": "在腰部始终贴地的前提下，把腿伸得更远一些。",
+      "safety": "颈肩或腰部不适时减小幅度；疼痛时停止，勿憋气。"
+    },
+    {
+      "id": "bird_dog",
+      "name": "鸟狗式",
+      "category": "主训练",
+      "focus": "背部与核心稳定 · 平衡",
+      "level": "入门",
+      "equipment": "瑜伽垫或软垫",
+      "summary": "四足支撑下伸直对侧手脚，练习躯干抗旋转。",
+      "steps": ["四足跪姿，双手在肩下、双膝在髋下，背部保持中立。", "收紧腹部，缓慢伸出一只手臂和对侧腿到舒服高度，骨盆保持水平，不要塌腰或踢腿过高。", "停 1 秒后缓慢收回，换另一侧。"],
+      "breathing": "伸展时呼气，收回时吸气。",
+      "mistakes": ["腿抬太高导致腰塌、屁股歪。", "手臂向前甩、动作太快。"],
+      "easier": "只伸一条腿或只伸一只手臂，膝盖着地垫软垫。",
+      "harder": "伸展后保持 2 秒再收回，保持骨盆不动。",
+      "safety": "腕膝不适时用软垫或改坐姿；出现腰痛停止。"
+    },
+    {
+      "id": "forearm_plank",
+      "name": "平板支撑",
+      "category": "主训练",
+      "focus": "核心与肩带稳定",
+      "level": "入门",
+      "equipment": "瑜伽垫或软垫",
+      "summary": "用前臂撑地保持身体成一条直线，宁短勿塌腰。",
+      "steps": ["俯卧，前臂撑在肩正下方，双肘与肩同宽，双脚并拢或稍分。", "收紧腹部和臀部，把身体撑成从头到脚的一条直线，肋骨向下收。", "保持均匀呼吸；腰一旦塌下或屁股翘高就结束这一组。"],
+      "breathing": "慢吸慢呼，不憋气。",
+      "mistakes": ["塌腰、抬臀过高、耸肩。", "为了坚持时间而憋气发抖。"],
+      "easier": "双膝着地，或把前臂撑在稳固台面上。",
+      "harder": "在腰不塌的前提下每组增加 5 秒；宁可多一组，不牺牲姿势。",
+      "safety": "高血压、眼压问题或肩肘腕痛者不要长时间憋气或硬撑，先咨询医生。"
+    },
+    {
+      "id": "mountain_climber",
+      "name": "登山跑",
+      "category": "主训练",
+      "focus": "心肺 · 核心与髋屈",
+      "level": "入门",
+      "equipment": "瑜伽垫或软垫",
+      "summary": "高平板下交替提膝，节奏由慢到快，不追求乱快。",
+      "steps": ["双手撑地略宽于肩，手腕在肩正下方，身体从头到脚成直线，可略降为手扶稳固台面。", "收紧腹部，一侧膝盖向胸口靠近，脚掌轻落地，再换另一侧。", "保持臀部不上下弹跳，控制节奏。"],
+      "breathing": "按节奏均匀呼吸，不屏息；宁可慢也不要憋气。",
+      "mistakes": ["屁股一上一下、腰部塌陷。", "手脚乱甩，肩膀跑到手后面。"],
+      "easier": "手扶稳固台面，原地交替脚步，或只做慢速单腿提膝。",
+      "harder": "在保持躯干稳定的前提下稍微加快节奏，不要跳得震天响。",
+      "safety": "手腕、肩膀或腰部疼痛时停止；心肺疾病或血压不稳者先咨询医生。"
+    },
+    {
+      "id": "calf_raise",
+      "name": "踮脚提踵",
+      "category": "主训练",
+      "focus": "小腿与踝稳定",
+      "level": "入门",
+      "equipment": "无器械（可扶椅背）",
+      "summary": "慢慢踮起脚再缓缓放下，练小腿和脚踝的稳定。",
+      "steps": ["双脚与髋同宽站立，手可轻扶稳固椅背，膝盖保持微屈。", "脚趾展开，脚跟缓缓抬起到舒服高度，停 1 秒，重心均匀在脚掌前部。", "用 2–3 秒慢慢放下脚跟，不砸地。"],
+      "breathing": "上提呼气，下落吸气，保持自然节奏。",
+      "mistakes": ["脚踝向外翻、只靠脚尖抖。", "落地太快像在蹦跳。"],
+      "easier": "扶稳支撑，减小上提幅度；坐姿提踵也可。",
+      "harder": "延长下落时间，或单脚扶椅背在无痛范围内做。",
+      "safety": "跟腱或踝关节疼痛、平衡不稳时扶稳或跳过。"
+    },
+    {
+      "id": "standing_quad_stretch",
+      "name": "站姿大腿前侧拉伸",
+      "category": "拉伸",
+      "focus": "大腿前侧 · 放松",
+      "level": "入门",
+      "equipment": "无器械（可扶墙/椅背）",
+      "summary": "单脚站立拉大腿前侧，保持骨盆中立，不弓腰。",
+      "steps": ["一手扶墙或稳固椅背，站立稳定。", "同一侧手握住脚踝或脚背，把脚跟轻轻拉向臀部，双膝尽量靠近，骨盆略向后收。", "感觉大腿前侧温和牵拉，保持 20–30 秒，换边。"],
+      "breathing": "缓慢均匀呼吸，不要憋气。",
+      "mistakes": ["弓腰翘臀代偿、膝盖向外撇。", "用力过猛或身体晃动。"],
+      "easier": "用毛巾或弹力带套住脚，减少屈膝幅度。",
+      "harder": "无需加大拉力；站稳后可轻轻收腹保持平衡即可。",
+      "safety": "膝部疼痛、平衡差或医生限制时扶稳或改坐姿；锐痛停止。"
+    },
+    {
+      "id": "seated_hamstring_stretch",
+      "name": "坐姿腿后侧拉伸",
+      "category": "拉伸",
+      "focus": "大腿后侧与小腿 · 放松",
+      "level": "入门",
+      "equipment": "瑜伽垫或稳固椅子",
+      "summary": "坐姿单腿伸直，从髋部向前倾，背部保持长长的不弓。",
+      "steps": ["坐在垫子或稳固椅子上，一条腿伸直、另一腿屈膝踩稳。", "挺直背部，从髋部轻轻向前倾，脚趾可略回勾，双手扶大腿或小腿，不要弹震。", "感觉大腿后侧温和牵拉，保持 20–30 秒，换边。"],
+      "breathing": "吸气准备、呼气时轻轻向前，不强迫。",
+      "mistakes": ["弓背低头去够脚趾。", "猛压膝盖或上下弹震。"],
+      "easier": "屈膝更多一些，用毛巾套住脚掌轻拉。",
+      "harder": "在背部保持挺直的前提下再多前倾一点，不追求碰脚。",
+      "safety": "坐骨神经痛、腰椎或膝伤请先问医生；麻木或锐痛立即停止。"
+    },
+    {
+      "id": "doorway_chest_stretch",
+      "name": "门框胸肩拉伸",
+      "category": "拉伸",
+      "focus": "胸部与肩前侧 · 放松",
+      "level": "入门",
+      "equipment": "门框或墙角",
+      "summary": "用门框轻柔打开胸肩，适合久坐后放松。",
+      "steps": ["站在门框中间，前臂轻扶门框两侧，肘略低于肩或与肩同高。", "一只脚向前迈小半步，身体保持直立、轻轻前移，感受胸前舒展；不要塌腰。", "保持 20–30 秒，呼吸放松后回正。"],
+      "breathing": "慢吸慢呼，呼气时让肩膀自然沉下来。",
+      "mistakes": ["前移太多、耸肩、挺肚子。", "肘高于肩感到夹痛还硬撑。"],
+      "easier": "单臂扶门框，或把手降低到胸下方。",
+      "harder": "在无不适前提下换不同肘高各轻拉 15 秒，不追求更大的幅度。",
+      "safety": "肩袖损伤、脱位或肩夹痛时先问医生，锐痛停止。"
+    },
+    {
+      "id": "diaphragmatic_breathing",
+      "name": "腹式呼吸",
+      "category": "拉伸",
+      "focus": "放松 · 呼吸节奏",
+      "level": "入门",
+      "equipment": "无器械",
+      "summary": "用慢呼气给身体收尾，不追求深呼吸到头晕。",
+      "steps": ["坐在稳固椅子上或仰卧屈膝，肩颈放松，一手放胸口、一手放腹部。", "鼻子轻轻吸气约 3–4 秒，感受腹部轻鼓、胸口少动。", "嘴唇像吹蜡烛一样慢呼 4–6 秒，腹部自然回收，重复 4–6 个呼吸。"],
+      "breathing": "吸短呼长但不憋气；如果头晕立即恢复自然呼吸。",
+      "mistakes": ["用力吸满、屏气或呼吸太快导致头晕。", "耸肩、胸口用力大起大落。"],
+      "easier": "保持自然呼吸，只把呼气稍微拉长一点。",
+      "harder": "不需要刻意加深；能放松完成更长的慢呼气即可。",
+      "safety": "如出现头晕、胸痛或气短立即停止，坐起休息；持续不适及时就医。"
+    }
+  ],
+  "routines": {
+    "recovery_10": {
+      "name": "10分钟舒缓恢复",
+      "tagline": "轻柔活动关节，把呼吸放慢，今天恢复也算打卡。",
+      "intensity": "低",
+      "goal_tags": ["recovery"],
+      "blocks": [
+        {"key": "warmup", "name": "慢慢活动开", "items": [
+          {"exercise_id": "cat_cow", "work_seconds": 30, "rest_seconds": 10, "sets": 2},
+          {"exercise_id": "arm_circles", "work_seconds": 30, "rest_seconds": 10, "sets": 2},
+          {"exercise_id": "hip_circles", "work_seconds": 30, "rest_seconds": 10, "sets": 2}
+        ]},
+        {"key": "main", "name": "轻柔拉伸", "items": [
+          {"exercise_id": "standing_quad_stretch", "work_seconds": 30, "rest_seconds": 10, "sets": 2},
+          {"exercise_id": "seated_hamstring_stretch", "work_seconds": 30, "rest_seconds": 10, "sets": 2},
+          {"exercise_id": "doorway_chest_stretch", "work_seconds": 30, "rest_seconds": 10, "sets": 2}
+        ]},
+        {"key": "cooldown", "name": "呼吸收尾", "items": [
+          {"exercise_id": "diaphragmatic_breathing", "work_seconds": 90, "rest_seconds": 0, "sets": 1}
+        ]}
+      ]
+    },
+    "express_10": {
+      "name": "10分钟全身速练",
+      "tagline": "时间少也能完整活动一轮，完成就算今天来过。",
+      "intensity": "轻中",
+      "goal_tags": ["time"],
+      "blocks": [
+        {"key": "warmup", "name": "先热身", "items": [
+          {"exercise_id": "marching", "work_seconds": 30, "rest_seconds": 10, "sets": 2},
+          {"exercise_id": "arm_circles", "work_seconds": 25, "rest_seconds": 10, "sets": 2}
+        ]},
+        {"key": "main", "name": "全身基础", "items": [
+          {"exercise_id": "squat", "work_seconds": 30, "rest_seconds": 15, "sets": 2},
+          {"exercise_id": "wall_pushup", "work_seconds": 30, "rest_seconds": 15, "sets": 2},
+          {"exercise_id": "glute_bridge", "work_seconds": 30, "rest_seconds": 15, "sets": 2},
+          {"exercise_id": "dead_bug", "work_seconds": 30, "rest_seconds": 15, "sets": 2}
+        ]},
+        {"key": "cooldown", "name": "拉伸收尾", "items": [
+          {"exercise_id": "standing_quad_stretch", "work_seconds": 30, "rest_seconds": 0, "sets": 1},
+          {"exercise_id": "diaphragmatic_breathing", "work_seconds": 45, "rest_seconds": 0, "sets": 1}
+        ]}
+      ]
+    },
+    "starter_15": {
+      "name": "15分钟轻启动",
+      "tagline": "不追求出汗很多，先让身体进入状态，适合重新开始。",
+      "intensity": "轻中",
+      "goal_tags": ["starter"],
+      "blocks": [
+        {"key": "warmup", "name": "关节热身", "items": [
+          {"exercise_id": "marching", "work_seconds": 40, "rest_seconds": 15, "sets": 2},
+          {"exercise_id": "arm_circles", "work_seconds": 30, "rest_seconds": 10, "sets": 2},
+          {"exercise_id": "hip_circles", "work_seconds": 30, "rest_seconds": 10, "sets": 2}
+        ]},
+        {"key": "main", "name": "全身基础", "items": [
+          {"exercise_id": "squat", "work_seconds": 35, "rest_seconds": 20, "sets": 2},
+          {"exercise_id": "wall_pushup", "work_seconds": 35, "rest_seconds": 20, "sets": 2},
+          {"exercise_id": "glute_bridge", "work_seconds": 35, "rest_seconds": 20, "sets": 2},
+          {"exercise_id": "dead_bug", "work_seconds": 35, "rest_seconds": 20, "sets": 2},
+          {"exercise_id": "bird_dog", "work_seconds": 35, "rest_seconds": 20, "sets": 2}
+        ]},
+        {"key": "cooldown", "name": "轻柔拉伸", "items": [
+          {"exercise_id": "standing_quad_stretch", "work_seconds": 30, "rest_seconds": 0, "sets": 1},
+          {"exercise_id": "seated_hamstring_stretch", "work_seconds": 30, "rest_seconds": 10, "sets": 1},
+          {"exercise_id": "diaphragmatic_breathing", "work_seconds": 60, "rest_seconds": 0, "sets": 1}
+        ]}
+      ]
+    },
+    "fatburn_30": {
+      "name": "30分钟全身燃脂",
+      "tagline": "热身、循环和拉伸都安排好了，跟着做完整一轮。",
+      "intensity": "中等",
+      "goal_tags": ["lose_fat", "lose_weight"],
+      "blocks": [
+        {"key": "warmup", "name": "热身 5 分钟", "items": [
+          {"exercise_id": "marching", "work_seconds": 45, "rest_seconds": 15, "sets": 2},
+          {"exercise_id": "step_jack", "work_seconds": 30, "rest_seconds": 15, "sets": 2},
+          {"exercise_id": "arm_circles", "work_seconds": 30, "rest_seconds": 10, "sets": 2},
+          {"exercise_id": "hip_circles", "work_seconds": 30, "rest_seconds": 10, "sets": 2},
+          {"exercise_id": "cat_cow", "work_seconds": 30, "rest_seconds": 10, "sets": 1}
+        ]},
+        {"key": "main", "name": "全身循环 20 分钟", "items": [
+          {"exercise_id": "squat", "work_seconds": 40, "rest_seconds": 20, "sets": 3},
+          {"exercise_id": "incline_pushup", "work_seconds": 40, "rest_seconds": 20, "sets": 3},
+          {"exercise_id": "reverse_lunge", "work_seconds": 40, "rest_seconds": 20, "sets": 3},
+          {"exercise_id": "glute_bridge", "work_seconds": 40, "rest_seconds": 20, "sets": 3},
+          {"exercise_id": "dead_bug", "work_seconds": 40, "rest_seconds": 20, "sets": 3},
+          {"exercise_id": "mountain_climber", "work_seconds": 30, "rest_seconds": 25, "sets": 3}
+        ]},
+        {"key": "cooldown", "name": "拉伸放松", "items": [
+          {"exercise_id": "standing_quad_stretch", "work_seconds": 30, "rest_seconds": 0, "sets": 1},
+          {"exercise_id": "seated_hamstring_stretch", "work_seconds": 30, "rest_seconds": 10, "sets": 1},
+          {"exercise_id": "doorway_chest_stretch", "work_seconds": 30, "rest_seconds": 10, "sets": 1},
+          {"exercise_id": "diaphragmatic_breathing", "work_seconds": 60, "rest_seconds": 0, "sets": 1}
+        ]}
+      ]
+    },
+    "strength_30": {
+      "name": "30分钟居家力量",
+      "tagline": "徒手力量和核心稳定为主，慢一点、做标准比做多更重要。",
+      "intensity": "中等",
+      "goal_tags": ["gain_muscle", "gain_weight", "body_recomp"],
+      "blocks": [
+        {"key": "warmup", "name": "关节热身", "items": [
+          {"exercise_id": "marching", "work_seconds": 40, "rest_seconds": 15, "sets": 2},
+          {"exercise_id": "arm_circles", "work_seconds": 30, "rest_seconds": 10, "sets": 2},
+          {"exercise_id": "hip_circles", "work_seconds": 30, "rest_seconds": 10, "sets": 2},
+          {"exercise_id": "cat_cow", "work_seconds": 30, "rest_seconds": 10, "sets": 1}
+        ]},
+        {"key": "main", "name": "力量与核心 20 分钟", "items": [
+          {"exercise_id": "squat", "work_seconds": 45, "rest_seconds": 25, "sets": 3},
+          {"exercise_id": "wall_pushup", "work_seconds": 45, "rest_seconds": 25, "sets": 3},
+          {"exercise_id": "reverse_lunge", "work_seconds": 40, "rest_seconds": 25, "sets": 3},
+          {"exercise_id": "glute_bridge", "work_seconds": 45, "rest_seconds": 25, "sets": 3},
+          {"exercise_id": "bird_dog", "work_seconds": 40, "rest_seconds": 25, "sets": 3},
+          {"exercise_id": "dead_bug", "work_seconds": 40, "rest_seconds": 25, "sets": 3}
+        ]},
+        {"key": "cooldown", "name": "拉伸收尾", "items": [
+          {"exercise_id": "standing_quad_stretch", "work_seconds": 30, "rest_seconds": 0, "sets": 1},
+          {"exercise_id": "seated_hamstring_stretch", "work_seconds": 30, "rest_seconds": 10, "sets": 1},
+          {"exercise_id": "diaphragmatic_breathing", "work_seconds": 60, "rest_seconds": 0, "sets": 1}
+        ]}
+      ]
+    },
+    "daily_30": {
+      "name": "30分钟全身活力",
+      "tagline": "均衡又不过猛：活动全身、练一点力量和稳定，适合日常保持。",
+      "intensity": "轻中",
+      "goal_tags": ["maintain", "daily"],
+      "blocks": [
+        {"key": "warmup", "name": "热身 5 分钟", "items": [
+          {"exercise_id": "marching", "work_seconds": 40, "rest_seconds": 15, "sets": 2},
+          {"exercise_id": "arm_circles", "work_seconds": 30, "rest_seconds": 10, "sets": 2},
+          {"exercise_id": "hip_circles", "work_seconds": 30, "rest_seconds": 10, "sets": 2},
+          {"exercise_id": "cat_cow", "work_seconds": 30, "rest_seconds": 10, "sets": 1}
+        ]},
+        {"key": "main", "name": "全身练习 20 分钟", "items": [
+          {"exercise_id": "squat", "work_seconds": 40, "rest_seconds": 20, "sets": 3},
+          {"exercise_id": "wall_pushup", "work_seconds": 40, "rest_seconds": 20, "sets": 3},
+          {"exercise_id": "glute_bridge", "work_seconds": 40, "rest_seconds": 20, "sets": 3},
+          {"exercise_id": "reverse_lunge", "work_seconds": 40, "rest_seconds": 20, "sets": 3},
+          {"exercise_id": "wall_sit", "work_seconds": 40, "rest_seconds": 20, "sets": 3},
+          {"exercise_id": "calf_raise", "work_seconds": 40, "rest_seconds": 15, "sets": 3},
+          {"exercise_id": "forearm_plank", "work_seconds": 30, "rest_seconds": 20, "sets": 3}
+        ]},
+        {"key": "cooldown", "name": "拉伸与呼吸", "items": [
+          {"exercise_id": "standing_quad_stretch", "work_seconds": 30, "rest_seconds": 0, "sets": 1},
+          {"exercise_id": "seated_hamstring_stretch", "work_seconds": 30, "rest_seconds": 10, "sets": 1},
+          {"exercise_id": "doorway_chest_stretch", "work_seconds": 30, "rest_seconds": 10, "sets": 1},
+          {"exercise_id": "diaphragmatic_breathing", "work_seconds": 60, "rest_seconds": 0, "sets": 1}
+        ]}
+      ]
+    }
+  }
+}

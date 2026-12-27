@@ -1,0 +1,735 @@
+/* 今天练什么：移动优先的轻量训练闭环 */
+.fitness-page {
+  max-width: 980px;
+  padding-bottom: 56px;
+}
+
+.site-header .progress-nav .ghost-button,
+.fitness-page .ghost-button,
+.fitness-page .primary-button {
+  min-height: 44px;
+}
+
+.fitness-hero {
+  max-width: 760px;
+}
+
+.fitness-hero h1 {
+  margin-top: 0;
+}
+
+.fitness-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.fitness-stat {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--green-soft);
+}
+
+.fitness-stat strong {
+  display: block;
+  color: var(--green);
+  font-size: clamp(1.35rem, 4vw, 1.85rem);
+  line-height: 1.25;
+}
+
+.fitness-stat span {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.fitness-card {
+  margin: 0 0 22px;
+  padding: clamp(18px, 4vw, 28px);
+  border-top: 4px solid var(--green);
+}
+
+.fitness-card h2 {
+  margin-top: 0;
+  margin-bottom: 10px;
+  font-size: clamp(1.28rem, 3vw, 1.6rem);
+  line-height: 1.35;
+}
+
+.fitness-lede {
+  margin: 0 0 14px;
+  color: var(--muted);
+  line-height: 1.75;
+}
+
+.fitness-meta {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.fitness-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 16px 18px;
+  border: 1px solid #d7b869;
+  border-left: 5px solid #b78622;
+  border-radius: 16px;
+  background: #fff8e6;
+  color: #4d3b18;
+}
+
+.fitness-banner p {
+  margin: 4px 0 0;
+}
+
+.fitness-form {
+  display: grid;
+  gap: 15px;
+}
+
+.fitness-form input,
+.fitness-form select,
+.fitness-form label,
+.fitness-input {
+  cursor: pointer;
+}
+
+.fitness-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fitness-fieldset legend {
+  margin-bottom: 7px;
+  font-weight: 750;
+}
+
+.fitness-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fitness-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.fitness-choice:hover,
+.fitness-weekday-row label:hover {
+  border-color: #9ab7a4;
+  background: #f6faf7;
+}
+
+.fitness-choice:active,
+.fitness-weekday-row label:active {
+  background: var(--green-soft);
+}
+
+.fitness-choice:has(input:checked) {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: 750;
+}
+
+.fitness-choice input {
+  accent-color: var(--green);
+}
+
+.fitness-pain-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 44px;
+  padding: 3px 0;
+  line-height: 1.55;
+  cursor: pointer;
+}
+
+.fitness-pain-check input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  flex: 0 0 auto;
+  accent-color: var(--accent);
+}
+
+.fitness-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.fitness-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 0.83rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.fitness-pill.is-adapted {
+  background: #fff3d9;
+  color: #7a5413;
+}
+
+.fitness-pill.is-rest {
+  background: var(--accent-soft);
+  color: var(--danger);
+}
+
+.fitness-adaptation {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f7f9f7;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.fitness-adaptation.is-adapted {
+  background: #fff8e6;
+  color: #5d471d;
+}
+
+.fitness-checkin-note {
+  margin: 12px 0 0;
+  color: var(--green);
+  font-weight: 750;
+}
+
+.fitness-blocks {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.fitness-block {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.fitness-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.fitness-block-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.fitness-block-head span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.fitness-item {
+  border-top: 1px solid #e8eee9;
+}
+
+.fitness-item:first-of-type {
+  border-top: 0;
+}
+
+.fitness-item summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 44px;
+  padding: 11px 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.fitness-item summary:hover,
+.library-item summary:hover {
+  color: var(--green);
+}
+
+.fitness-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.fitness-item summary::before {
+  content: "＋";
+  flex: 0 0 auto;
+  color: var(--green);
+  font-weight: 800;
+}
+
+.fitness-item[open] summary::before {
+  content: "－";
+}
+
+.fitness-item-name {
+  font-weight: 800;
+}
+
+.fitness-item-dose {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.83rem;
+}
+
+.fitness-item-body {
+  padding: 0 0 14px 23px;
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+
+.fitness-item-body h4 {
+  margin: 10px 0 3px;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.fitness-item-body ol,
+.fitness-item-body ul {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+.fitness-item-body p {
+  margin: 4px 0;
+}
+
+.fitness-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 18px;
+}
+
+.fitness-safety {
+  margin-top: 18px;
+  padding-top: 13px;
+  border-top: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.fitness-safety summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.fitness-safety ul {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+}
+
+.fitness-player {
+  border-top-color: #123b2b;
+  background: linear-gradient(145deg, #164a35, #0f2f24);
+  color: #fff;
+}
+
+.fitness-player .section-kicker,
+.fitness-player .fitness-meta {
+  color: #cce3d4;
+}
+
+.player-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.player-top h3 {
+  margin: 0;
+  font-size: clamp(1.35rem, 4vw, 2rem);
+}
+
+.player-time {
+  min-width: 118px;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: clamp(2rem, 6vw, 2.9rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.fitness-player progress {
+  width: 100%;
+  height: 10px;
+  margin: 14px 0 4px;
+  accent-color: #9cd9ae;
+}
+
+.player-howto {
+  margin: 15px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #eef7f1;
+}
+
+.player-howto summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.player-howto h4 {
+  margin: 10px 0 3px;
+  color: #fff;
+}
+
+.player-howto ul,
+.player-howto ol {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+}
+
+.fitness-player .primary-button {
+  background: #eaf6ee;
+  color: #123b2b;
+}
+
+.fitness-player .primary-button:hover:not(:disabled),
+.fitness-player .primary-button:active:not(:disabled) {
+  background: #ffffff;
+  color: #123b2b;
+}
+
+.fitness-player .ghost-button {
+  border-color: #a8c7b3;
+  background: transparent;
+  color: #fff;
+}
+
+.fitness-player .form-status {
+  color: #e2f1e7;
+}
+
+.fitness-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 18px;
+}
+
+.fitness-badge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.fitness-badge.is-earned {
+  border-color: #a7cbb4;
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: 750;
+}
+
+.fitness-subhead {
+  margin: 14px 0 8px;
+  font-size: 1rem;
+}
+
+.fitness-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.fitness-day {
+  display: flex;
+  min-height: 64px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.fitness-day strong {
+  color: var(--ink);
+  font-size: 0.88rem;
+}
+
+.fitness-day.is-workout {
+  border-color: #9dc7ab;
+  background: #e6f3e9;
+  color: var(--green);
+}
+
+.fitness-day.is-rest {
+  border-color: #d8c390;
+  background: #fff7e2;
+  color: #77561c;
+}
+
+.fitness-day.is-today {
+  box-shadow: 0 0 0 2px var(--green);
+}
+
+.fitness-legend {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.8;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin: 0 4px 0 8px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: #fff;
+  vertical-align: middle;
+}
+
+.legend-dot:first-child {
+  margin-left: 0;
+}
+
+.legend-workout { border-color: #9dc7ab; background: #e6f3e9; }
+.legend-rest { border-color: #d8c390; background: #fff7e2; }
+
+.fitness-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.fitness-filter-row button {
+  min-height: 44px;
+  padding: 5px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.fitness-filter-row button:hover:not(:disabled) {
+  border-color: #9ab7a4;
+  background: #f6faf7;
+}
+
+.fitness-filter-row button:active:not(:disabled) {
+  background: var(--green-soft);
+}
+
+.fitness-filter-row button[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+  font-weight: 750;
+}
+
+.fitness-library {
+  display: grid;
+  gap: 9px;
+}
+
+.library-item {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.library-item summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 9px;
+  min-height: 44px;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+
+.library-item summary strong {
+  font-size: 1rem;
+}
+
+.library-tag {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.library-item-body {
+  padding: 0 14px 14px;
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+
+.library-item-body h4 {
+  margin: 10px 0 3px;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.library-item-body ol,
+.library-item-body ul {
+  margin: 3px 0;
+  padding-left: 20px;
+}
+
+.fitness-reminder-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fitness-input-label {
+  display: grid;
+  gap: 5px;
+  font-weight: 750;
+}
+
+.fitness-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid #aab9ae;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.fitness-weekday-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fitness-weekday-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.fitness-weekday-row input {
+  accent-color: var(--green);
+}
+
+.fitness-disclaimer {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.8;
+  text-align: center;
+}
+
+@media (max-width: 620px) {
+  .fitness-page {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .fitness-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .fitness-stat {
+    padding: 10px 9px;
+  }
+
+  .fitness-stat span {
+    font-size: 0.76rem;
+  }
+
+  .fitness-card {
+    border-radius: 16px;
+  }
+
+  .fitness-choice {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .fitness-calendar {
+    gap: 4px;
+  }
+
+  .fitness-day {
+    min-height: 58px;
+    border-radius: 9px;
+  }
+
+  .fitness-reminder-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .player-time {
+    min-width: 104px;
+  }
+
+  .fitness-actions > button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fitness-page * {
+    scroll-behavior: auto !important;
+  }
+}
