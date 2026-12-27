@@ -20,6 +20,7 @@ from app.services import fitness as fitness_service
 from app.services import food_data as food_data_service
 from app.services import web as web_service
 from app.services.ai_usage import record_ai_usage_async
+from app.services.followup import suggest_followup
 from app.services.llm import LLMAPIError, LLMClient, LLMError, LLMNotConfigured
 from app.services.meal_plan_artifact import (
     build_meal_plan_artifact,
@@ -1038,8 +1039,18 @@ async def run_agent(
                     intro = meal_plan_fallback_text(meal_plan_artifact)
                     if intro:
                         fallback_text = intro + "\n\n" + fallback_text
+                needs_goal_followup = _needs_fitness_goal_followup(engine, user_id)
+                if not exercise_recommended and not needs_goal_followup:
+                    question = suggest_followup(
+                        message,
+                        successful_tools,
+                        fallback_text,
+                        has_meal_plan_card=meal_plan_artifact is not None,
+                    )
+                    if question:
+                        fallback_text += "\n\n" + question
                 yield {"type": "text", "text": fallback_text}
-                if _needs_fitness_goal_followup(engine, user_id):
+                if needs_goal_followup:
                     yield {"type": "text", "text": "\n\n" + FITNESS_GOAL_FOLLOWUP}
                 yield {
                     "type": "done",
@@ -1146,8 +1157,19 @@ async def run_agent(
                 and not "".join(text_parts).rstrip().endswith(exercise_engine.SCENE_PROMPT)
             ):
                 yield {"type": "text", "text": "\n\n" + exercise_engine.SCENE_PROMPT}
-            if _needs_fitness_goal_followup(engine, user_id):
+            needs_goal_followup = _needs_fitness_goal_followup(engine, user_id)
+            if needs_goal_followup:
                 yield {"type": "text", "text": "\n\n" + FITNESS_GOAL_FOLLOWUP}
+            if not exercise_recommended and not needs_goal_followup:
+                question = suggest_followup(
+                    message,
+                    successful_tools,
+                    "\n".join(collected_text),
+                    has_meal_plan_card=meal_plan_artifact is not None,
+                )
+                if question:
+                    collected_text.append(question)
+                    yield {"type": "text", "text": "\n\n" + question}
             if plan is not None:
                 check = turn_planner.verify_turn(
                     plan,

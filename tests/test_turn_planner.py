@@ -179,6 +179,7 @@ def test_week_plan_is_pre_orchestrated_with_deterministic_reply() -> None:
         reply = events[1]["text"]
         assert artifact["start_date"] in reply and artifact["end_date"] in reply
         assert "7 天餐单" in reply and "参考画像" in reply
+        assert "需要我按这份餐单整理采购清单吗？" in reply
 
 
 def test_preferences_and_refresh_are_forwarded_in_pre_orchestration() -> None:

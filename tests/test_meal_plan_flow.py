@@ -104,6 +104,7 @@ def test_week_plan_sse_persists_meal_plan_and_history_returns_it(ctx, monkeypatc
     assert artifact["reference_profile"] is True
     assert len(artifact["days"][0]["meals"]) == 7
     assert "reference_profile_note" in artifact
+    assert "需要我按这份餐单整理采购清单吗？" in final["content"]
 
     history = client.get("/api/chat/history", headers=headers).json()
     assert [row["role"] for row in history] == ["user", "assistant"]
