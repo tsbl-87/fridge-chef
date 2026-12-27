@@ -56,7 +56,8 @@ def test_single_head_and_baseline_chain() -> None:
     assert script.get_revision("0003_adaptive_tdee").down_revision == "0002_audit_event"
     assert script.get_revision("0004_ai_quota_reservation").down_revision == "0003_adaptive_tdee"
     assert script.get_revision("0005_step_images").down_revision == "0004_ai_quota_reservation"
-    assert head.down_revision == "0014_workout_reminder_scope"
+    assert head.down_revision == "0015_medical_reminder_scope"
+    assert script.get_revision("0015_medical_reminder_scope").down_revision == "0014_workout_reminder_scope"
     assert script.get_revision("0014_workout_reminder_scope").down_revision == "0013_workout_habit"
     assert script.get_revision("0013_workout_habit").down_revision == "0012_protein_preference"
     assert script.get_revision("0012_protein_preference").down_revision == "0011_conversations"
@@ -223,5 +224,6 @@ def test_model_metadata_drives_autogenerate() -> None:
         "conversation",
         "workout_preference", "workout_checkin",
         "medical_preference",
+        "medical_action_checkin",
     }
     assert set(SQLModel.metadata.tables) == expected

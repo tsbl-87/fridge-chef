@@ -11,7 +11,7 @@ from sqlmodel import Session
 from app.database import get_session
 from app.deps import get_current_user
 from app.models import User
-from app.services import medical_reminder
+from app.services import medical_reminder, medical_today
 from app.services.audit import record_audit
 
 router = APIRouter(prefix="/api/medical", tags=["medical-reminder"])
@@ -23,12 +23,47 @@ class MedicalReminderPreferenceIn(BaseModel):
     reminder_weekday: int = Field(default=1, ge=1, le=7)
 
 
+class MedicalTodayCheckinIn(BaseModel):
+    completed_action_ids: list[str] = Field(default_factory=list, max_length=10)
+
+
 @router.get("/reminder", summary="医疗提醒状态：是否启用、仅医疗方向生效、归档后停用")
 def get_medical_reminder(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
     return medical_reminder.build_summary(session, current_user)
+
+
+@router.get("/today", summary="今天怎么管：按病例生成每日小行动、今日风险状态与 7 天轻打卡")
+def get_medical_today(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    return medical_today.build_today(session, current_user)
+
+
+@router.post("/today/checkins", status_code=201, summary="记录今天做到的小行动（同一天自动更新）")
+def save_medical_today_checkin(
+    payload: MedicalTodayCheckinIn,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    try:
+        summary = medical_today.save_checkin(
+            session, current_user, payload.completed_action_ids
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    record_audit(
+        session,
+        action="medical.action_checkin",
+        user_id=current_user.id,
+        request=request,
+        detail={"completed_count": len(payload.completed_action_ids)},
+    )
+    return summary
 
 
 @router.patch("/reminder/preferences", summary="保存每周医疗提醒设置（必须医疗方向且未归档才可开启）")

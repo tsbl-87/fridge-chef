@@ -429,6 +429,23 @@ class MedicalPreference(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=utcnow)
 
 
+class MedicalActionCheckin(SQLModel, table=True):
+    """医疗每日小行动：一天一条，只记录用户勾选完成的通用饮食行动，不代替治疗。"""
+
+    __tablename__ = "medical_action_checkin"
+    __table_args__ = (
+        UniqueConstraint("user_id", "checkin_date", name="uq_medical_action_checkin_user_date"),
+        Index("ix_medical_action_checkin_user_date", "user_id", "checkin_date"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    checkin_date: date = Field(index=True)
+    action_ids: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
 ALL_TABLES = [
     "user",
     "pantry_item",
@@ -449,4 +466,5 @@ ALL_TABLES = [
     "workout_preference",
     "workout_checkin",
     "medical_preference",
+    "medical_action_checkin",
 ]

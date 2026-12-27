@@ -1,0 +1,195 @@
+/* 医疗每日小行动：把病例标签转成今天可勾选的小步骤，不制造任务感。 */
+#medicalTodayCard .primary-button,
+#medicalTodayCard .ghost-button {
+  min-height: 44px;
+}
+
+.medical-today-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.medical-today-head h2 {
+  margin-bottom: 4px;
+}
+
+.medical-status-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 0.83rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.medical-status-pill.is-attention {
+  background: #fff3d9;
+  color: #7a5413;
+}
+
+.medical-status-pill.is-inactive {
+  background: #f0f2f0;
+  color: var(--muted);
+}
+
+.medical-today-intro {
+  margin: 10px 0 14px;
+  color: var(--muted);
+  line-height: 1.75;
+}
+
+.medical-today-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 0 0 15px;
+}
+
+.medical-today-stat {
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fafcfa;
+}
+
+.medical-today-stat strong {
+  display: block;
+  color: var(--green);
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+
+.medical-today-stat span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.medical-today-flags {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 15px;
+  padding: 0;
+  list-style: none;
+}
+
+.medical-today-flag {
+  padding: 10px 12px;
+  border: 1px solid #e4baa9;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--danger);
+  line-height: 1.65;
+}
+
+.medical-today-flag strong {
+  display: block;
+}
+
+.medical-today-flag span {
+  display: block;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.medical-today-actions {
+  display: grid;
+  gap: 9px;
+  margin: 14px 0 4px;
+}
+
+.medical-action-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+  line-height: 1.6;
+}
+
+.medical-action-item:has(input:checked) {
+  border-color: #9dc7ab;
+  background: var(--green-soft);
+}
+
+.medical-action-item input {
+  width: 21px;
+  height: 21px;
+  margin-top: 2px;
+  flex: 0 0 auto;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+
+.medical-action-title {
+  display: block;
+  color: var(--ink);
+  font-weight: 750;
+}
+
+.medical-action-detail {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.medical-today-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.medical-today-week {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.medical-actions-empty {
+  margin: 12px 0;
+  padding: 12px 13px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.medical-today-link {
+  display: inline-flex;
+  align-items: center;
+  color: var(--green);
+  font-weight: 750;
+  min-height: 44px;
+}
+
+@media (max-width: 560px) {
+  .medical-today-summary {
+    gap: 6px;
+  }
+
+  .medical-today-stat {
+    padding: 9px 8px;
+  }
+
+  .medical-today-stat span {
+    font-size: 0.74rem;
+  }
+
+  .medical-today-head {
+    align-items: flex-start;
+  }
+}

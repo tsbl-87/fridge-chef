@@ -46,6 +46,124 @@
   };
   let currentTags = [];
   const medicalReminderState = { summary: null, dirty: false };
+  const medicalTodayState = { summary: null };
+
+  function setMedicalTodayMsg(text, kind) {
+    setMedicalStatus("medicalTodayStatusMsg", text, kind);
+  }
+
+  function renderMedicalToday(summary) {
+    medicalTodayState.summary = summary;
+    const statusMap = {
+      inactive: ["未在医疗方向", "is-inactive"],
+      no_tags: ["先补充病例", "is-inactive"],
+      no_logs: ["等第一餐记录", ""],
+      attention: ["有饮食上限提醒", "is-attention"],
+      within_limits: ["在参考范围内", ""],
+      done: ["今天全做到了", ""],
+    };
+    const meta = statusMap[summary.status] || ["进行中", ""];
+    const statusEl = $("medicalTodayStatus");
+    statusEl.textContent = meta[0];
+    statusEl.className = "medical-status-pill " + meta[1];
+    $("medicalTodayIntro").textContent = summary.message || "";
+    const progress = summary.progress || {};
+    const week = summary.week || {};
+    const today = summary.today || {};
+    const stats = [
+      [String(today.meal_count || 0) + " 餐", "今日已记录"],
+      [String(progress.completed || 0) + "/" + String(progress.total || 0) + " 项", "今日小行动"],
+      [String(week.completed_days || 0) + "/7 天", "近 7 天有行动"],
+    ];
+    const statBox = $("medicalTodaySummary");
+    clear(statBox);
+    for (const [value, label] of stats) {
+      const div = document.createElement("div");
+      div.className = "medical-today-stat";
+      const strong = document.createElement("strong");
+      strong.textContent = value;
+      const span = document.createElement("span");
+      span.textContent = label;
+      div.append(strong, span);
+      statBox.appendChild(div);
+    }
+    const flagBox = $("medicalTodayFlags");
+    clear(flagBox);
+    for (const flag of today.flags || []) {
+      const li = document.createElement("li");
+      li.className = "medical-today-flag";
+      const strong = document.createElement("strong");
+      strong.textContent = flag.title || "今日上限提醒";
+      const span = document.createElement("span");
+      span.textContent = flag.message || "";
+      li.append(strong, span);
+      flagBox.appendChild(li);
+    }
+    flagBox.hidden = !(today.flags || []).length;
+    const actionsBox = $("medicalTodayActions");
+    clear(actionsBox);
+    const actions = summary.actions || [];
+    const completed = new Set((summary.checkin && summary.checkin.action_ids) || []);
+    for (const action of actions) {
+      const label = document.createElement("label");
+      label.className = "medical-action-item";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = action.id;
+      input.checked = completed.has(action.id);
+      input.addEventListener("change", () => {
+        const count = actionsBox.querySelectorAll("input:checked").length;
+        $("saveMedicalTodayBtn").textContent = count ? "保存今天做到的 " + count + " 项" : "保存今天做到的行动";
+        setMedicalTodayMsg("有改动，记得点保存。", "");
+      });
+      const copy = document.createElement("span");
+      const title = document.createElement("span");
+      title.className = "medical-action-title";
+      title.textContent = action.title;
+      const detail = document.createElement("span");
+      detail.className = "medical-action-detail";
+      detail.textContent = (action.tag_label ? action.tag_label + " · " : "") + action.detail;
+      copy.append(title, detail);
+      label.append(input, copy);
+      actionsBox.appendChild(label);
+    }
+    const hasActions = actions.length > 0 && Boolean(summary.active);
+    $("medicalTodaySaveWrap").hidden = !hasActions;
+    $("medicalTodayEmpty").hidden = hasActions;
+    if (!hasActions) {
+      $("medicalTodayEmpty").textContent = summary.active
+        ? "完成下方病例选择并保存后，今天的小行动会自动出现在这里。"
+        : "切到医疗健康方向、完成病例选择后，今天的小行动才会启用。";
+    }
+    $("saveMedicalTodayBtn").textContent = progress.completed
+      ? "保存今天做到的 " + progress.completed + " 项"
+      : "保存今天做到的行动";
+    $("medicalTodayWeek").textContent =
+      "最近 7 天有 " + (week.completed_days || 0) + " 天至少完成一项小行动。"
+      + (today.meal_count ? " 今日已记录 " + today.meal_count + " 餐。" : "")
+      + " 小行动是饮食自我管理参考，不替代医生、用药或个体化营养方案。";
+    $("medicalTodayNotice").textContent = summary.notice || summary.disclaimer || "";
+  }
+
+  async function saveMedicalToday() {
+    const btn = $("saveMedicalTodayBtn");
+    const ids = Array.from($("medicalTodayActions").querySelectorAll("input:checked")).map((el) => el.value);
+    btn.disabled = true;
+    setMedicalTodayMsg("正在保存…", "");
+    try {
+      const summary = await api("/api/medical/today/checkins", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ completed_action_ids: ids }),
+      });
+      renderMedicalToday(summary);
+      setMedicalTodayMsg(ids.length ? "已保存今天做到的 " + ids.length + " 项行动。" : "已清空今天的行动记录。", "success");
+    } catch (error) {
+      setMedicalTodayMsg(error.message || "保存失败，请稍后再试。", "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
 
   function setMedicalStatus(id, text, kind) {
     const el = $(id);
@@ -378,11 +496,12 @@
     retryLoading = true;
     $("rulesError").hidden = true;
     try {
-      const [rules, redBlack, review, reminderSummary] = await Promise.all([
+      const [rules, redBlack, review, reminderSummary, medicalToday] = await Promise.all([
         api("/api/medical/rules"),
         api("/api/medical/red-black-list"),
         api("/api/medical/risk-review"),
         api("/api/medical/reminder"),
+        api("/api/medical/today"),
       ]);
       currentTags = Array.isArray(rules.tags) ? rules.tags : [];
       $("caseNotes").value = rules.medical_notes || "";
@@ -392,6 +511,7 @@
       renderRedBlack(redBlack);
       renderReview(review);
       renderMedicalReminder(reminderSummary);
+      renderMedicalToday(medicalToday);
       $("rulesDisclaimer").textContent = rules.disclaimer || "";
       $("rulesLoading").hidden = true;
       $("rulesPage").hidden = false;
@@ -430,6 +550,7 @@
     }
   });
   $("rulesRetryBtn").addEventListener("click", loadAll);
+  $("saveMedicalTodayBtn").addEventListener("click", saveMedicalToday);
   $("saveMedicalReminderBtn").addEventListener("click", saveMedicalReminder);
   $("archiveMedicalBtn").addEventListener("click", () => changeMedicalArchive(true));
   $("restoreMedicalBtn").addEventListener("click", () => changeMedicalArchive(false));
