@@ -1602,10 +1602,27 @@
     void loadHomeSuggestions();
     void loadDirection();
     void loadMemoryToggle();
+    const requestedConversationId = requestedConversationFromUrl();
     await loadConversations({ selectLatest: true });
+    // 其它页面的侧栏对话记录带 ?conversation=<id>，进聊天页时直接打开那一条。
+    if (requestedConversationId && findConversation(requestedConversationId)) {
+      activeConversationId = requestedConversationId;
+      renderConversations();
+      syncConversationChrome();
+    }
     if (activeConversationId) await loadHistory(activeConversationId);
     if (!messageInput.value.trim()) applyPromptFromUrl();
     messageInput.focus();
+  }
+
+  function requestedConversationFromUrl() {
+    const url = new URL(window.location.href);
+    const raw = url.searchParams.get("conversation");
+    const id = Number(raw);
+    if (!raw || !Number.isInteger(id) || id <= 0) return null;
+    url.searchParams.delete("conversation");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    return id;
   }
 
   function applyPromptFromUrl() {

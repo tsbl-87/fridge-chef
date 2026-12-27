@@ -14,6 +14,45 @@
   const isCurrent = (href) => href === path
     || (href === "/ui/recipes" && path.startsWith("/ui/recipe/"));
 
+  function likelySignedIn() {
+    if (document.cookie.split("; ").some((part) => part.startsWith("fridgechef_csrf="))) return true;
+    try {
+      return Boolean(localStorage.getItem("fridgechef_token") || localStorage.getItem("fridgechef_refresh_token"));
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  function renderConversations(rows) {
+    const section = document.getElementById("appConversations");
+    const list = document.getElementById("appConversationList");
+    if (!section || !list) return;
+    list.replaceChildren();
+    const items = Array.isArray(rows) ? rows : [];
+    section.hidden = items.length === 0;
+    for (const item of items) {
+      const id = Number(item.id);
+      if (!Number.isFinite(id) || id <= 0) continue;
+      const anchor = document.createElement("a");
+      anchor.className = "app-nav-conversation";
+      anchor.href = "/ui?conversation=" + encodeURIComponent(String(id));
+      anchor.setAttribute("role", "listitem");
+      anchor.textContent = String(item.title || "新对话");
+      list.appendChild(anchor);
+    }
+  }
+
+  async function loadConversations() {
+    if (!likelySignedIn()) return;
+    try {
+      const response = await fetch("/api/chat/conversations", { cache: "no-store" });
+      if (!response.ok) return;
+      renderConversations(await response.json());
+    } catch (_error) {
+      // 侧栏对话记录只是辅助入口，失败时保持现有导航可用。
+    }
+  }
+
   function buildMobileToolsNav() {
     if (document.getElementById("appMobileNav")) return;
     const headerInner = document.querySelector(".site-header .header-inner");
@@ -47,6 +86,10 @@
       '  </a>',
       '</div>',
       ...TOP_NAV.map(([href, label]) => link(href, label)),
+      '<div id="appConversations" class="app-nav-conversations" hidden>',
+      '  <p class="app-nav-section-label">对话记录</p>',
+      '  <div id="appConversationList" class="app-nav-conversation-list" role="list" aria-label="对话记录"></div>',
+      '</div>',
       '<div class="app-nav-foot">',
       ...FOOT_NAV.map(([href, label]) => link(href, label)),
       '</div>',
@@ -60,6 +103,7 @@
       const url = new URL(anchor.href, window.location.href);
       if (!url.search && isCurrent(url.pathname)) anchor.setAttribute("aria-current", "page");
     }
+    void loadConversations();
   }
   buildMobileToolsNav();
 })();

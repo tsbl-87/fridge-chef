@@ -175,4 +175,49 @@
     padding-top: 16px;
     border-top: 1px solid var(--line);
   }
+
+  .app-nav-conversations {
+    min-width: 0;
+    margin: 4px 0 6px;
+    padding: 10px 0 8px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .app-nav-section-label {
+    margin: 0 12px 6px;
+    color: #66776a;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  .app-nav-conversation-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: min(26vh, 220px);
+    padding-right: 2px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .app-nav-conversation {
+    display: block;
+    min-height: 38px;
+    padding: 7px 12px;
+    overflow: hidden;
+    border-radius: 10px;
+    color: #2d3e32;
+    font-size: 14px;
+    line-height: 1.45;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app-nav-conversation:hover {
+    background: #e9f0eb;
+  }
 }

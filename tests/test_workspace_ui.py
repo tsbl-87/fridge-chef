@@ -117,3 +117,21 @@ def test_top_level_navigation_only_exposes_merged_workspaces() -> None:
     assert '["/ui/fitness", "健身"]' in nav
     assert '["/ui/recipes", "菜谱"]' in nav
     assert '["/ui/tools", "识图与录入"]' in nav
+
+
+def test_shared_sidebar_shows_conversation_history_on_workspace_pages() -> None:
+    nav = client.get("/static/app-nav.js").text
+    for token in (
+        "/api/chat/conversations",
+        "appConversations",
+        "appConversationList",
+        "对话记录",
+        "/ui?conversation=",
+    ):
+        assert token in nav, token
+    nav_css = client.get("/static/app-nav.css").text
+    for token in (".app-nav-conversations", ".app-nav-conversation-list", ".app-nav-conversation"):
+        assert token in nav_css, token
+    chat_js = client.get("/static/chat.js").text
+    for token in ("requestedConversationFromUrl", 'searchParams.get("conversation")'):
+        assert token in chat_js, token
