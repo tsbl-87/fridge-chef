@@ -1461,7 +1461,7 @@
       stopVoiceInput();
       abortVoiceWsInput();
     }
-    chatStatus.textContent = value ? "小胜正在想，请稍等。" : "回复完成。";
+    chatStatus.textContent = value ? "正在回复，请稍等。" : "回复完成。";
     updateVoiceUi();
   }
 
