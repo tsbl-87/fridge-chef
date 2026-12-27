@@ -42,5 +42,18 @@
     return out.replace(/\n{3,}/g, "\n\n").trim();
   }
 
-  return { markdownToPlain: markdownToPlain };
+  function stripServingMentions(text) {
+    // 回答按“一餐一份菜”的口径展示，不把菜谱 id、总份数或放大倍数甩给用户。
+    let out = String(text == null ? "" : text);
+    out = out.replace(
+      /[（(][^（）()\n]{0,80}?(?:菜谱\s*id|人份|约\s*\d+(?:\.\d+)?\s*份)[^（）()\n]{0,80}?[）)]/gi,
+      "",
+    );
+    // 括号外的漏网“3 人份 / 约 2.4 份”也去掉；记餐确认里的“2 份 / 1.5 份”是实际份数，保留。
+    out = out.replace(/约?\s*(?:\d+(?:\.\d+)?|[一二两三四五六七八九十半]+)\s*人份/g, "");
+    out = out.replace(/约\s*\d+(?:\.\d+)?\s*份/g, "");
+    return out.replace(/[ \t]+([，。；：、])/g, "$1").replace(/[ \t]+$/gm, "");
+  }
+
+  return { markdownToPlain: markdownToPlain, stripServingMentions: stripServingMentions };
 });

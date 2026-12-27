@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { markdownToPlain } = require("../../app/static/assistant-text.js");
+const { markdownToPlain, stripServingMentions } = require("../../app/static/assistant-text.js");
 
 test("去掉标题前的 #，保留 emoji 与正文", () => {
   const input = [
@@ -42,4 +42,18 @@ test("空值和非字符串输入安全返回文本", () => {
   assert.equal(markdownToPlain(null), "");
   assert.equal(markdownToPlain(undefined), "");
   assert.equal(markdownToPlain(42), "42");
+});
+
+test("回答里不保留菜谱 id、几人份和分数份数（一餐按一份菜展示）", () => {
+  assert.equal(stripServingMentions("香蕉燕麦饼（菜谱 id 42，3 人份）"), "香蕉燕麦饼");
+  assert.equal(stripServingMentions("蛋炒饭（菜谱 id 37，约 2.3 份）"), "蛋炒饭");
+  assert.equal(stripServingMentions("酸奶水果杯（菜谱 id 41，3 人份）"), "酸奶水果杯");
+  assert.equal(stripServingMentions("晚餐大概 3 人份，按 2.5 份准备"), "晚餐大概，按 2.5 份准备");
+  assert.equal(stripServingMentions("这份晚餐约两人份"), "这份晚餐");
+  // 记餐确认里的实际份数是给用户看的真数据，不能被当成菜谱份数删掉。
+  assert.equal(stripServingMentions("已记录午餐：米饭（2 份）。"), "已记录午餐：米饭（2 份）。");
+  assert.equal(stripServingMentions("已记录：米饭 1.5 份。"), "已记录：米饭 1.5 份。");
+  assert.equal(stripServingMentions("今日午餐：米饭 1 碗、鸡胸肉 2 份"), "今日午餐：米饭 1 碗、鸡胸肉 2 份");
+  assert.equal(stripServingMentions("早餐（约 900 kcal，蛋白 36 g）"), "早餐（约 900 kcal，蛋白 36 g）");
+  assert.equal(stripServingMentions("1. 全天钠约 3036 mg，偏高。"), "1. 全天钠约 3036 mg，偏高。");
 });

@@ -1633,3 +1633,45 @@ def tool_result_to_json(result: Any) -> str:
     if len(text) > 12000:
         text = text[:11900] + "…（已截断）"
     return text
+
+
+_MEAL_PLAN_INTERNAL_FIELDS = (
+    "recipe_id",
+    "recipe_servings",
+    "calories_per_serving_kcal",
+    "protein_per_serving_g",
+    "carbs_per_serving_g",
+    "fat_per_serving_g",
+)
+_MEAL_PLAN_MODEL_NOTE = (
+    "回复时每餐只介绍一道菜，按一人一餐的参考份量来写；不要出现菜谱 id、几人份、份数、"
+    "倍数或每份换算，热量和蛋白质用该餐合计值；不要额外再建议加一整道菜。"
+)
+
+
+def _meal_plan_for_model_entry(meal: Any) -> Any:
+    if not isinstance(meal, dict):
+        return meal
+    return {key: value for key, value in meal.items() if key not in _MEAL_PLAN_INTERNAL_FIELDS}
+
+
+def tool_result_for_model(name: str, result: Any) -> Any:
+    """返回给 LLM 的工具结果视图：内部计算用的份数不进模型上下文。
+
+    原始工具结果仍完整返回给 API/页面；这里只影响回复给用户听/看的模型输入，
+    从源头避免模型把 ``recipe_servings``（如 2.4 份）误写成「2.4 人份」或「3 人份」。
+    """
+    if name != "build_meal_plan" or not isinstance(result, dict) or result.get("error"):
+        return result
+    visible = dict(result)
+    if isinstance(visible.get("meals"), list):
+        visible["meals"] = [_meal_plan_for_model_entry(meal) for meal in visible["meals"]]
+    if isinstance(visible.get("days"), list):
+        days = []
+        for day in visible["days"]:
+            if isinstance(day, dict) and isinstance(day.get("meals"), list):
+                day = {**day, "meals": [_meal_plan_for_model_entry(meal) for meal in day["meals"]]}
+            days.append(day)
+        visible["days"] = days
+    visible["presentation_note"] = _MEAL_PLAN_MODEL_NOTE
+    return visible

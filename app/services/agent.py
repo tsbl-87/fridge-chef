@@ -26,7 +26,7 @@ from app.services.prompt_registry import (
     system_prompt,
 )
 from app.services.recipe_engine import recommend_recipes
-from app.services.tools import TOOLS, execute_tool, tool_result_to_json
+from app.services.tools import TOOLS, execute_tool, tool_result_for_model, tool_result_to_json
 
 MAX_TOOL_ROUNDS = 3
 FITNESS_GOAL_FOLLOWUP = (
@@ -1039,7 +1039,7 @@ async def run_agent(
                     messages.append({
                         "role": "tool",
                         "tool_call_id": call.id,
-                        "content": tool_result_to_json(result),
+                        "content": tool_result_to_json(tool_result_for_model(call.name, result)),
                     })
                 continue
 
