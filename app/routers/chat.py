@@ -52,6 +52,14 @@ def _tool_summary(name: str, result: Any) -> str:
         return f"已加入购物清单 {result.get('count', 0)} 项"
     if name == "create_reminder":
         return f"已建提醒「{str(result.get('text', ''))[:24]}」"
+    if name == "build_meal_plan":
+        days = result.get("days") if isinstance(result, dict) else None
+        if isinstance(days, list) and days:
+            return f"生成 {len(days)} 天餐单"
+        meals = result.get("meals") if isinstance(result, dict) else None
+        if isinstance(meals, list) and meals:
+            return f"生成 {len(meals)} 餐"
+        return "已生成餐单"
     return "已完成"
 
 
@@ -258,6 +266,9 @@ async def chat(
                         })
                     elif kind == "done":
                         final_content = "".join(assistant_parts)
+                        meal_plan = event.get("meal_plan")
+                        if meal_plan and not final_content.strip():
+                            final_content = "已为你生成餐单，详情见下方卡片。"
                         is_fallback = event.get("finish_reason") == "fallback"
                         engine = event.get("engine") or ("rule" if is_fallback else "llm")
                         if is_fallback and engine == "rule":
@@ -277,6 +288,7 @@ async def chat(
                                 conversation_id=conversation_id,
                                 role="assistant",
                                 content=final_content,
+                                meal_plan=meal_plan,
                             )
                             db.add(assistant_message)
                             conv = db.get(Conversation, conversation_id)
@@ -295,6 +307,7 @@ async def chat(
                             "message_id": assistant_message_id,
                             "conversation_id": conversation_id,
                             "conversation_title": conv.title if conv is not None else "新对话",
+                            "meal_plan": meal_plan,
                         })
                         yield "data: [DONE]\n\n"
                         return

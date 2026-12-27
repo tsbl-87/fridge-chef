@@ -1076,6 +1076,30 @@ def replace_recipe_ingredient(
     return result
 
 
+_REFERENCE_PROFILE_DEFAULTS: dict[str, Any] = {
+    "sex": "male",
+    "age": 22,
+    "height_cm": 180.0,
+    "weight_kg": 130.0,
+    "activity_level": "moderate",
+    "goal": "maintain",
+}
+_REFERENCE_PROFILE_RANGE = "21–22 岁男性、身高 175–185 cm、体重 120–140 kg"
+
+
+def _meal_plan_planning_user(user: User) -> tuple[User, bool]:
+    """档案不完整时补一份参考画像用于本次规划，不改写用户真实档案。"""
+    if fitness_service.targets_for_user(user) is not None:
+        return user, False
+    defaults = getattr(fitness_service, "DEFAULT_PROFILE", None) or _REFERENCE_PROFILE_DEFAULTS
+    updates = {
+        key: value
+        for key, value in defaults.items()
+        if getattr(user, key, None) is None
+    }
+    return user.model_copy(update=updates), True
+
+
 def build_meal_plan(
     *,
     current_user: User,
@@ -1083,22 +1107,71 @@ def build_meal_plan(
     scope: str = "day",
     meal_type: str | None = None,
     day_type: str | None = None,
+    start: str | None = None,
 ) -> dict[str, Any]:
-    """生成单日 / 单餐 / 周度食谱（训练日或休息日标准；收藏优先）。"""
+    """生成单日 / 单餐 / 周度食谱（训练日或休息日标准；收藏优先）。
+
+    start 仅对 scope=week 生效：today / next_week / this_week / tomorrow。
+    档案不完整时按参考画像生成并显式标记 reference_profile，不编造用户数据。
+    """
     from app.services.fitness_plan import (
         FitnessPlanError,
         build_fitness_meal_plan,
         build_weekly_meal_plan,
+        resolve_plan_start,
     )
+    from app.services.weekly_menu import build_weekly_menu
 
+    planning_user, used_reference = _meal_plan_planning_user(current_user)
+    default_checker = getattr(fitness_service, "is_default_profile", None)
+    is_default = bool(callable(default_checker) and default_checker(current_user))
+    reference_mode = used_reference or is_default
     try:
         if scope == "week":
-            return build_weekly_meal_plan(session, current_user, day_type=day_type)
-        return build_fitness_meal_plan(
-            session, current_user, scope=scope, meal_type=meal_type, day_type=day_type
-        )
+            start_date = resolve_plan_start(start)
+            if fitness_service.profile_direction(current_user) == "fitness":
+                result = build_weekly_meal_plan(
+                    session,
+                    planning_user,
+                    day_type=day_type,
+                    start_date=start_date,
+                )
+            else:
+                try:
+                    result = build_weekly_menu(
+                        session,
+                        planning_user,
+                        day_type=day_type,
+                        start_date=start_date,
+                        reference_mode=reference_mode,
+                    )
+                except FitnessPlanError as variety_error:
+                    try:
+                        result = build_weekly_meal_plan(
+                            session,
+                            planning_user,
+                            day_type=day_type,
+                            start_date=start_date,
+                        )
+                        result["planner"] = "strict_fallback"
+                    except FitnessPlanError as strict_error:
+                        raise ToolError(str(variety_error)) from strict_error
+        else:
+            result = build_fitness_meal_plan(
+                session, planning_user, scope=scope, meal_type=meal_type, day_type=day_type
+            )
     except FitnessPlanError as exc:
         raise ToolError(str(exc)) from exc
+    if reference_mode:
+        reference_range = getattr(
+            fitness_service, "DEFAULT_PROFILE_RANGE", _REFERENCE_PROFILE_RANGE
+        )
+        result["reference_profile"] = True
+        result["reference_profile_note"] = (
+            f"当前餐单按系统参考画像（{reference_range} 的中值）估算，不是你的真实身体数据；"
+            "到「健身档案」改成自己的数据后重新生成，会更贴合你。"
+        )
+    return result
 
 
 def remember_user_fact(
@@ -1596,11 +1669,16 @@ TOOLS = [
     ),
     _tool(
         "build_meal_plan",
-        "生成食谱餐单：scope=day 单日三餐、meal 单餐、week 周度 7 天；day_type=training 训练日（热量 +150 kcal、碳水提高、带练后加餐）或 rest 休息日。用户说「生成明天训练日的三餐 / 给我一份减脂餐单 / 一周食谱」时调用。返回每餐菜名、份量、热量蛋白与理由，营养为估算。",
+        "生成食谱餐单：scope=day 单日三餐、meal 单餐、week 周度 7 天；day_type=training 训练日（热量 +150 kcal、碳水提高、带练后加餐）或 rest 休息日。用户说「帮我规划下周三餐 / 下周一日三餐 / 一周食谱 / 未来七天吃什么」时调用 scope=week，start=next_week（下周）/this_week（本周）/today（未来七天）；「今天/明天三餐」用 scope=day。档案不完整时也会返回参考画像餐单并标记 reference_profile。返回菜名、餐次、热量蛋白与理由，营养为估算。",
         {
             "scope": {"type": "string", "enum": ["day", "meal", "week"], "description": "day 单日 / meal 单餐 / week 周度"},
             "meal_type": {"type": "string", "description": "scope=meal 时用：breakfast / lunch / dinner / snack / pre_workout / post_workout / regular"},
             "day_type": {"type": "string", "enum": ["training", "rest", "normal"], "description": "训练日 / 休息日 / 普通日；不传按基础目标"},
+            "start": {
+                "type": "string",
+                "enum": ["today", "tomorrow", "this_week", "next_week"],
+                "description": "scope=week 的起始日：today 今天起 / next_week 下周一 / this_week 本周一 / tomorrow 明天起",
+            },
         },
     ),
     _tool(

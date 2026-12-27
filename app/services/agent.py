@@ -21,6 +21,12 @@ from app.services import food_data as food_data_service
 from app.services import web as web_service
 from app.services.ai_usage import record_ai_usage_async
 from app.services.llm import LLMAPIError, LLMClient, LLMError, LLMNotConfigured
+from app.services.meal_plan_artifact import (
+    build_meal_plan_artifact,
+    meal_plan_fallback_text,
+    meal_plan_model_summary,
+)
+from app.services.meal_plan_intent import detect_meal_plan_intent
 from app.services.metrics import extract_usage_tokens, metrics
 from app.services.prompt_registry import (
     system_prompt,
@@ -875,13 +881,80 @@ async def run_agent(
             "给菜排序或在菜名旁加【优质蛋白优先】标签，也不要声称已按此偏好推荐；仍按用户的"
             "明确食材、目标、口味、收藏与安全限制正常推荐。"
         )
-    plan = turn_planner.build_turn_plan(message, current_user)
-    if plan is not None:
-        messages[0]["content"] += plan.to_prompt()
     successful_tools: list[str] = []
     tool_errors: list[str] = []
     collected_text: list[str] = []
     plan_retry_used = False
+    meal_plan_intent = detect_meal_plan_intent(message)
+    meal_plan_artifact: dict[str, Any] | None = None
+    if meal_plan_intent is not None:
+        # 周餐规划先由系统确定性执行，避免模型绕过工具、漏掉「下周」或自己编菜名。
+        pre_arguments = meal_plan_intent.tool_arguments()
+        pre_started = time.perf_counter()
+        with tracing.start_span(
+            "tool.build_meal_plan.pre", attributes={"tool.name": "build_meal_plan"}
+        ) as pre_span:
+            pre_result = await anyio.to_thread.run_sync(
+                partial(
+                    _execute_tool_isolated,
+                    engine,
+                    user_id,
+                    "build_meal_plan",
+                    pre_arguments,
+                )
+            )
+            pre_duration_ms = (time.perf_counter() - pre_started) * 1000
+            pre_failed = isinstance(pre_result, dict) and bool(pre_result.get("error"))
+            metrics.record_tool_call("build_meal_plan", pre_duration_ms, ok=not pre_failed)
+            tracing.set_attributes(
+                pre_span,
+                {"tool.duration_ms": round(pre_duration_ms, 1), "tool.ok": not pre_failed},
+            )
+            if pre_failed:
+                tracing.mark_error(pre_span, "tool_error")
+        yield {
+            "type": "tool_call",
+            "id": "meal_plan_auto",
+            "name": "build_meal_plan",
+            "arguments": pre_arguments,
+            "result": pre_result,
+            "duration_ms": round(pre_duration_ms, 1),
+        }
+        if pre_failed:
+            message_text = (
+                str(pre_result.get("error") or "")[:300] if isinstance(pre_result, dict) else ""
+            )
+            tool_errors.append("build_meal_plan")
+            messages[0]["content"] += (
+                "\n\n【系统已尝试生成本轮餐单，但工具返回错误】" + message_text
+                + "\n请如实告诉用户这次没能生成餐单的原因，并给出可执行的下一步（例如完善档案或放宽条件）；"
+                "不要凭记忆编造完整一周菜谱。"
+            )
+        else:
+            successful_tools.append("build_meal_plan")
+            meal_plan_artifact = build_meal_plan_artifact(pre_result)
+            summary = meal_plan_model_summary(pre_result)
+            if summary is not None:
+                messages[0]["content"] += (
+                    "\n\n【系统已生成本轮餐单（权威数据，界面会以卡片完整展示）】\n"
+                    + json.dumps(summary, ensure_ascii=False, separators=(",", ":"))
+                    + "\n请直接基于这份餐单回答：不要再次调用 build_meal_plan；不要另编菜名、替换菜谱或改动数字；"
+                    "不要逐日复述全部菜名（卡片已有完整列表），用 2-4 句概括日期范围、每天餐次、日均热量与蛋白质"
+                    "（说明是估算）、需要提醒的过敏原/慢病注意事项，以及 1-2 条可执行建议。"
+                    "若「参考档案说明」存在，要说明该餐单基于参考画像，完善档案后更贴合。"
+                )
+            active_tools = [
+                tool
+                for tool in active_tools
+                if str(tool.get("function", {}).get("name", "")) != "build_meal_plan"
+            ]
+    if meal_plan_intent is not None:
+        plan = None
+    else:
+        plan = turn_planner.build_turn_plan(message, current_user)
+        if plan is not None:
+            messages[0]["content"] += plan.to_prompt()
+    round_limit = MAX_TOOL_ROUNDS + (1 if plan is not None else 0)
     round_limit = MAX_TOOL_ROUNDS + (1 if plan is not None else 0)
     if (
         fitness_service.profile_direction(current_user) == "fitness"
@@ -961,7 +1034,12 @@ async def run_agent(
                         message,
                     )
                 )
-                yield {"type": "text", "text": guard_health_output(fallback["text"])}
+                fallback_text = guard_health_output(fallback["text"])
+                if meal_plan_artifact:
+                    intro = meal_plan_fallback_text(meal_plan_artifact)
+                    if intro:
+                        fallback_text = intro + "\n\n" + fallback_text
+                yield {"type": "text", "text": fallback_text}
                 if _needs_fitness_goal_followup(engine, user_id):
                     yield {"type": "text", "text": "\n\n" + FITNESS_GOAL_FOLLOWUP}
                 yield {
@@ -969,6 +1047,7 @@ async def run_agent(
                     "finish_reason": "fallback",
                     "engine": fallback.get("engine", "rule"),
                     "error": str(exc),
+                    "meal_plan": meal_plan_artifact,
                 }
                 return
 
@@ -1029,6 +1108,10 @@ async def run_agent(
                         and not (isinstance(result, dict) and result.get("error"))
                     ):
                         exercise_recommended = True
+                    if call.name == "build_meal_plan" and tool_ok:
+                        artifact = build_meal_plan_artifact(result)
+                        if artifact is not None:
+                            meal_plan_artifact = artifact
                     yield {
                         "type": "tool_call",
                         "id": call.id,
@@ -1054,6 +1137,11 @@ async def run_agent(
                         "这是内部校验提示，不要向用户提起本句。",
                     })
                     continue
+            if meal_plan_artifact and not "".join(collected_text).strip():
+                plan_only_text = meal_plan_fallback_text(meal_plan_artifact)
+                if plan_only_text:
+                    collected_text.append(plan_only_text)
+                    yield {"type": "text", "text": plan_only_text}
             if (
                 exercise_recommended
                 and not "".join(text_parts).rstrip().endswith(exercise_engine.SCENE_PROMPT)
@@ -1069,16 +1157,29 @@ async def run_agent(
                     final_text="\n".join(collected_text),
                 )
                 metrics.record_plan_check(plan.kind, bool(check["ok"]))
-            yield {"type": "done", "finish_reason": stream.finish_reason or "stop"}
+            yield {
+                "type": "done",
+                "finish_reason": stream.finish_reason or "stop",
+                "meal_plan": meal_plan_artifact,
+            }
             return
 
         if plan is not None:
             metrics.record_plan_check(plan.kind, False)
+        if meal_plan_artifact and not "".join(collected_text).strip():
+            plan_only_text = meal_plan_fallback_text(meal_plan_artifact)
+            if plan_only_text:
+                collected_text.append(plan_only_text)
+                yield {"type": "text", "text": plan_only_text}
         yield {
             "type": "text",
             "text": f"工具调用已经超过 {round_limit} 轮了，我先停在这里。你可以换个说法再问我。",
         }
-        yield {"type": "done", "finish_reason": "max_tool_rounds"}
+        yield {
+            "type": "done",
+            "finish_reason": "max_tool_rounds",
+            "meal_plan": meal_plan_artifact,
+        }
     finally:
         if owns_client:
             await llm.aclose()

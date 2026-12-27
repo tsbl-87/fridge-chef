@@ -9,6 +9,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from app.services.meal_plan_intent import detect_meal_plan_intent
+
 
 @dataclass(frozen=True)
 class TurnPlan:
@@ -40,8 +42,6 @@ def _has(message: str, words: tuple[str, ...]) -> bool:
     return any(word in message for word in words)
 
 
-_WEEK_WORDS = ("一周", "周计划", "一周食谱", "7天", "七天", "这周每天", "未来一周", "下周每天", "本周每天")
-_MEAL_WORDS = ("食谱", "餐单", "三餐", "吃什么", "饮食安排", "饮食计划", "菜谱")
 _DAY_PLAN_WORDS = ("三餐", "餐单", "饮食安排", "饮食计划", "吃什么的计划")
 
 
@@ -50,14 +50,21 @@ def build_turn_plan(message: str, current_user: object | None = None) -> TurnPla
     text = str(message or "").strip()
     if not text:
         return None
-    if _has(text, _WEEK_WORDS) and _has(text, _MEAL_WORDS):
+    intent = detect_meal_plan_intent(text)
+    if intent is not None:
+        start_hint = {
+            "next_week": "start=next_week（从下周一开始）",
+            "this_week": "start=this_week（从本周一开始）",
+            "today": "start=today（从今天起 7 天）",
+        }[intent.start]
         return TurnPlan(
             kind="week_meal_plan",
             goal="结合用户档案与约束，生成一周可执行的三餐计划并核对结果",
             required_tools=("build_meal_plan",),
             steps=(
-                "先读用户档案与约束：调用 get_fitness_profile；有慢病标签时再调用 get_health_rules。",
-                "生成周计划：调用 build_meal_plan，scope=week；用户说了训练日/休息日就传 day_type。",
+                "生成周计划：调用 build_meal_plan，scope=week，"
+                + start_hint
+                + "；用户说了训练日/休息日就传 day_type。",
                 "检查返回：是否覆盖 7 天、有无缺餐/错误；把热量与蛋白质口径标成估算并提醒不是医疗建议。",
                 "若工具返回错误：按错误原因修正参数重试；仍失败就如实说明，不要编造计划。",
             ),

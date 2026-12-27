@@ -56,7 +56,9 @@ def test_single_head_and_baseline_chain() -> None:
     assert script.get_revision("0003_adaptive_tdee").down_revision == "0002_audit_event"
     assert script.get_revision("0004_ai_quota_reservation").down_revision == "0003_adaptive_tdee"
     assert script.get_revision("0005_step_images").down_revision == "0004_ai_quota_reservation"
-    assert head.down_revision == "0015_medical_reminder_scope"
+    assert head.down_revision == "0016_medical_action_loop"
+    assert script.get_revision("0017_chat_meal_plan_artifact").down_revision == "0016_medical_action_loop"
+    assert script.get_revision("0016_medical_action_loop").down_revision == "0015_medical_reminder_scope"
     assert script.get_revision("0015_medical_reminder_scope").down_revision == "0014_workout_reminder_scope"
     assert script.get_revision("0014_workout_reminder_scope").down_revision == "0013_workout_habit"
     assert script.get_revision("0013_workout_habit").down_revision == "0012_protein_preference"
@@ -192,6 +194,23 @@ def test_init_db_upgrades_0004_with_step_images(tmp_path, monkeypatch) -> None:
     assert "step_images" not in {column["name"] for column in inspect(engine).get_columns("recipe")}
     init_db(engine)
     assert "step_images" in {column["name"] for column in inspect(engine).get_columns("recipe")}
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
+            ALEMBIC_HEAD_REVISION
+        )
+    engine.dispose()
+
+
+def test_init_db_upgrades_0016_adds_chat_meal_plan_column(tmp_path, monkeypatch) -> None:
+    url = "sqlite:///" + (tmp_path / "old-chat-plan.db").as_posix()
+    monkeypatch.setenv("ALEMBIC_DATABASE_URL", url)
+    command.upgrade(_config(), "0016_medical_action_loop")
+    engine = make_engine(url)
+    before = {column["name"] for column in inspect(engine).get_columns("chat_message")}
+    assert "meal_plan" not in before
+    init_db(engine)
+    after = {column["name"] for column in inspect(engine).get_columns("chat_message")}
+    assert "meal_plan" in after
     with engine.connect() as conn:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
             ALEMBIC_HEAD_REVISION

@@ -1475,6 +1475,33 @@
     scrollMessages();
   }
 
+  function renderMealPlanCard(bubble, plan, focusCard) {
+    const api = window.FridgeChefMealPlanCard;
+    if (!api || typeof api.render !== "function") return;
+    const old = bubble.querySelector(".meal-plan-card");
+    if (old) old.remove();
+    let card = null;
+    try {
+      card = api.render(plan);
+    } catch (_error) {
+      card = null;
+    }
+    if (!card) return;
+    const feedback = bubble.querySelector(".message-feedback");
+    if (feedback) bubble.insertBefore(card, feedback);
+    else bubble.appendChild(card);
+    scrollMessages();
+    if (focusCard) {
+      window.setTimeout(function () {
+        try {
+          card.scrollIntoView({ block: "start" });
+        } catch (_error) {
+          card.scrollIntoView();
+        }
+      }, 30);
+    }
+  }
+
   async function loadHistory(conversationId = activeConversationId) {
     if (!conversationId) return;
     const response = await fetch(
@@ -1500,7 +1527,8 @@
     removeEmptyNotes();
     for (const row of rows) {
       if (row.role === "user" || row.role === "assistant") {
-        addMessage(row.role, row.content || "", row.id);
+        const bubble = addMessage(row.role, row.content || "", row.id);
+        if (row.role === "assistant" && row.meal_plan) renderMealPlanCard(bubble, row.meal_plan);
       }
     }
   }
@@ -1679,6 +1707,7 @@
       if (data.conversation_id) {
         applyConversationMeta(data.conversation_id, data.conversation_title);
       }
+      if (data.meal_plan) renderMealPlanCard(bubble, data.meal_plan, true);
     }
     scrollMessages();
     return finalText;

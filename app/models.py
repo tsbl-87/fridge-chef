@@ -177,6 +177,10 @@ class ChatMessage(SQLModel, table=True):
     conversation_id: int | None = Field(default=None, index=True)
     role: str  # user / assistant
     content: str
+    # 结构化餐单卡片（周计划/单日计划），与助手消息一起持久化，历史回放可重现卡片。
+    meal_plan: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSON, nullable=True)
+    )
     created_at: datetime = Field(default_factory=utcnow)
 
 

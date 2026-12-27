@@ -1318,7 +1318,12 @@ def clear_meal_plan_cache() -> None:
             _plan_cache_logger.warning("meal plan redis clear failed: %s", type(exc).__name__)
 
 
-def _weekly_cache_key(session: Session, user: User, day_type: str | None) -> tuple[Any, ...]:
+def _weekly_cache_key(
+    session: Session,
+    user: User,
+    day_type: str | None,
+    start_date: date | None = None,
+) -> tuple[Any, ...]:
     """键含用户全部规划字段、当日日期、菜谱/收藏快照；TTL 120s 内返回副本避免串数据。"""
     snapshot = _weekly_user_snapshot(user)
     recipe_rows = session.exec(select(Recipe).order_by(col(Recipe.id))).all()
@@ -1333,7 +1338,15 @@ def _weekly_cache_key(session: Session, user: User, day_type: str | None) -> tup
         favorite_ids = tuple(int(item.recipe_id) for item in favorites)
     else:
         favorite_ids = ()
-    return (snapshot, day_type, date.today().isoformat(), recipes_sig, favorite_ids)
+    effective_start = (start_date or date.today()).isoformat()
+    return (
+        snapshot,
+        day_type,
+        date.today().isoformat(),
+        effective_start,
+        recipes_sig,
+        favorite_ids,
+    )
 
 
 def _weekly_user_snapshot(user: User) -> tuple[tuple[str, str], ...]:
@@ -1351,22 +1364,55 @@ def _remember_fast_weekly_plan(fast_key: tuple[Any, ...], plan: dict[str, Any]) 
         _WEEKLY_FAST_CACHE.popitem(last=False)
 
 
+_WEEKDAY_LABELS = ("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+
+
+def resolve_plan_start(value: str | None) -> date:
+    """把餐单的 start 参数解析成周计划起始日。"""
+    keyword = (value or "today").strip().lower()
+    today = date.today()
+    if keyword == "today":
+        return today
+    if keyword == "tomorrow":
+        return today + timedelta(days=1)
+    if keyword == "this_week":
+        return today - timedelta(days=today.weekday())
+    if keyword == "next_week":
+        return today - timedelta(days=today.weekday()) + timedelta(days=7)
+    try:
+        return date.fromisoformat(keyword)
+    except ValueError as exc:
+        raise FitnessPlanError(
+            "start 只能是 today / tomorrow / this_week / next_week 或 YYYY-MM-DD"
+        ) from exc
+
+
 def build_weekly_meal_plan(
     session: Session,
     user: User,
     *,
     day_type: str | None = None,
+    start_date: date | None = None,
 ) -> dict[str, Any]:
-    """周度食谱：7 天，每天调用一次单日餐单；默认按每周训练频次安排训练日 / 休息日。"""
+    """周度食谱：7 天，每天调用一次单日餐单；默认按每周训练频次安排训练日 / 休息日。
+
+    start_date 缺省为今天；用户说「下周」时由调用方传入下周一，避免餐单日期错位。
+    """
     targets = targets_for_user(user)
     if targets is None:
         raise FitnessPlanError("先完善身体档案里的性别、年龄、身高、体重和活动量，再生成周度食谱")
-    fast_key = (_weekly_user_snapshot(user), day_type, date.today().isoformat())
+    start = start_date or date.today()
+    fast_key = (
+        _weekly_user_snapshot(user),
+        day_type,
+        date.today().isoformat(),
+        start.isoformat(),
+    )
     fast = _WEEKLY_FAST_CACHE.get(fast_key)
     if fast is not None and time.monotonic() - fast[0] < _WEEKLY_FAST_CACHE_TTL:
         _PLAN_CACHE_STATS["memory_hits"] += 1
         return copy.deepcopy(fast[1])
-    cache_key = _weekly_cache_key(session, user, day_type)
+    cache_key = _weekly_cache_key(session, user, day_type, start)
     cached = _WEEKLY_PLAN_CACHE.get(cache_key)
     if cached is not None and time.monotonic() - cached[0] < _WEEKLY_PLAN_CACHE_TTL:
         _PLAN_CACHE_STATS["memory_hits"] += 1
@@ -1385,7 +1431,6 @@ def build_weekly_meal_plan(
     training_indices = {
         round(i * 7 / training_count + 0.5) % 7 for i in range(training_count)
     } if training_count else set()
-    start = date.today()
     kinds: list[str] = []
     for offset in range(7):
         if profile_direction(user) != "fitness":
@@ -1444,8 +1489,11 @@ def build_weekly_meal_plan(
         else:
             # 该 kind 在扫描上限内连可返回的餐单都没有：沿用原行为把错误抛给调用方。
             plan = build_fitness_meal_plan(session, user, scope="day", day_type=kind, variant=index)
+        day_date = start + timedelta(days=offset)
         days.append({
-            "date": (start + timedelta(days=offset)).isoformat(),
+            "date": day_date.isoformat(),
+            "weekday": day_date.weekday(),
+            "weekday_label": _WEEKDAY_LABELS[day_date.weekday()],
             "day_type": kind,
             "day_type_label": plan.get("day_type_label") or {"training": "训练日", "rest": "休息日", "normal": "普通日"}.get(kind, kind),
             "meals": plan["meals"],
