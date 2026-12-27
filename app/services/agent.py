@@ -21,7 +21,13 @@ from app.services import food_data as food_data_service
 from app.services import web as web_service
 from app.services.ai_usage import record_ai_usage_async
 from app.services.followup import suggest_followup
-from app.services.llm import LLMAPIError, LLMClient, LLMError, LLMNotConfigured
+from app.services.llm import (
+    LLMAPIError,
+    LLMClient,
+    LLMError,
+    LLMNotConfigured,
+    chat_stream_options,
+)
 from app.services.meal_plan_artifact import (
     build_meal_plan_artifact,
     meal_plan_fallback_text,
@@ -981,7 +987,11 @@ async def run_agent(
                         text_parts = []
                         first_token_ms = None
                         try:
-                            stream = llm.stream_chat(messages, tools=active_tools)
+                            stream = llm.stream_chat(
+                                messages,
+                                tools=active_tools,
+                                **chat_stream_options(getattr(llm, "model", "")),
+                            )
                             async for delta in stream:
                                 if first_token_ms is None:
                                     first_token_ms = (time.perf_counter() - stream_started) * 1000
