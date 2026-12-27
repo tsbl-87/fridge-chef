@@ -102,15 +102,29 @@ def main() -> int:
     prefs = get("/api/fitness/coach/preferences").json().get("preferences", {})
     checks["default_weekly_goal"] = prefs.get("weekly_goal") == 3 and prefs.get("reminder_enabled") is False
     today_iso = date.today().isoweekday()
-    saved = patch(
-        "/api/fitness/coach/preferences",
-        {
-            "reminder_enabled": True,
-            "reminder_time": "00:00",
-            "reminder_days": [today_iso],
-            "weekly_goal": 4,
-        },
+    reminder_payload = {
+        "reminder_enabled": True,
+        "reminder_time": "00:00",
+        "reminder_days": [today_iso],
+        "weekly_goal": 4,
+    }
+    fresh_summary = get("/api/fitness/coach/summary").json()
+    checks["disabled_by_default_no_banner"] = (
+        fresh_summary.get("reminder", {}).get("enabled") is False
+        and fresh_summary.get("reminder", {}).get("banner") is False
+        and fresh_summary.get("reminder", {}).get("suppressed_reason") == "disabled"
     )
+    outside = patch("/api/fitness/coach/preferences", reminder_payload)
+    checks["enable_blocked_outside_fitness"] = outside.status_code == 400 and "不在健身模式" in outside.text
+    entered = post("/api/profile/direction", {"direction": "fitness"})
+    checks["enter_fitness_direction"] = entered.status_code == 200 and entered.json().get("direction") == "fitness"
+    in_fitness_off = get("/api/fitness/coach/summary").json()
+    checks["fitness_without_optin_no_banner"] = (
+        in_fitness_off.get("lifecycle", {}).get("in_fitness") is True
+        and in_fitness_off.get("reminder", {}).get("enabled") is False
+        and in_fitness_off.get("reminder", {}).get("banner") is False
+    )
+    saved = patch("/api/fitness/coach/preferences", reminder_payload)
     checks["preferences_saved"] = saved.status_code == 200 and saved.json()["preferences"]["weekly_goal"] == 4
     due_summary = get("/api/fitness/coach/summary").json()
     checks["reminder_due_before_checkin"] = (
@@ -143,6 +157,52 @@ def main() -> int:
     checks["reminder_hidden_after_checkin"] = (body.get("summary") or {}).get("reminder", {}).get("banner") is False
     checks["first_badge_earned"] = {x["id"]: x["earned"] for x in (body.get("summary") or {}).get("badges", [])}.get("first_step") is True
     details["after_checkin"] = {"stats": stats, "today": body.get("summary", {}).get("today_checkin")}
+
+    left = post("/api/profile/direction", {"direction": "healthy"})
+    left_summary = get("/api/fitness/coach/summary").json()
+    checks["reminder_suppressed_outside_fitness"] = (
+        left.status_code == 200
+        and left_summary.get("reminder", {}).get("preference_enabled") is True
+        and left_summary.get("reminder", {}).get("enabled") is False
+        and left_summary.get("reminder", {}).get("banner") is False
+        and left_summary.get("reminder", {}).get("suppressed_reason") == "outside_fitness"
+        and left_summary.get("lifecycle", {}).get("in_fitness") is False
+    )
+    back = post("/api/profile/direction", {"direction": "fitness"})
+    back_summary = get("/api/fitness/coach/summary").json()
+    checks["reminder_resumes_in_fitness_if_still_enabled"] = (
+        back.status_code == 200 and back_summary.get("reminder", {}).get("enabled") is True
+    )
+
+    archived = post("/api/fitness/coach/archive", {})
+    archived_summary = archived.json().get("summary", {}) if archived.status_code == 200 else {}
+    checks["archive_stops_reminder_and_keeps_history"] = (
+        archived.status_code == 200
+        and archived_summary.get("lifecycle", {}).get("archived") is True
+        and archived_summary.get("reminder", {}).get("enabled") is False
+        and archived_summary.get("reminder", {}).get("preference_enabled") is False
+        and archived_summary.get("reminder", {}).get("banner") is False
+        and archived_summary.get("reminder", {}).get("suppressed_reason") == "archived"
+        and archived_summary.get("stats") == stats
+        and archived_summary.get("today_checkin", {}).get("workout_id") == "daily_30"
+    )
+    cannot_enable = patch("/api/fitness/coach/preferences", reminder_payload)
+    checks["archived_cannot_enable_reminder"] = cannot_enable.status_code == 400 and "已归档" in cannot_enable.text
+    restored = post("/api/fitness/coach/restore", {})
+    restored_summary = restored.json().get("summary", {}) if restored.status_code == 200 else {}
+    checks["restore_requires_explicit_reenable"] = (
+        restored.status_code == 200
+        and restored_summary.get("lifecycle", {}).get("archived") is False
+        and restored_summary.get("lifecycle", {}).get("in_fitness") is True
+        and restored_summary.get("preferences", {}).get("reminder_enabled") is False
+        and restored_summary.get("reminder", {}).get("enabled") is False
+        and restored_summary.get("reminder", {}).get("banner") is False
+        and restored_summary.get("stats") == stats
+    )
+    details["lifecycle"] = {
+        "after_archive": archived_summary.get("lifecycle"),
+        "after_restore": restored_summary.get("lifecycle"),
+    }
 
     rest = post("/api/fitness/coach/checkins", {"kind": "rest", "minutes": 0, "energy_before": "ok"})
     rest_summary = rest.json().get("summary", {}) if rest.status_code == 201 else {}

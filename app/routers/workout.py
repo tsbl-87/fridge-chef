@@ -125,14 +125,17 @@ def update_workout_preferences(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
-    pref = workout_coach.save_preferences(
-        session,
-        current_user.id or 0,
-        reminder_enabled=payload.reminder_enabled,
-        reminder_time=payload.reminder_time,
-        reminder_days=payload.reminder_days,
-        weekly_goal=payload.weekly_goal,
-    )
+    try:
+        pref = workout_coach.save_preferences(
+            session,
+            current_user,
+            reminder_enabled=payload.reminder_enabled,
+            reminder_time=payload.reminder_time,
+            reminder_days=payload.reminder_days,
+            weekly_goal=payload.weekly_goal,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     record_audit(
         session,
         action="fitness.preferences_updated",
@@ -144,3 +147,41 @@ def update_workout_preferences(
         },
     )
     return {"preferences": workout_coach.serialize_preferences(pref)}
+
+
+@router.post("/archive", summary="归档健身：立即可关闭提醒，历史训练与打卡保留")
+def archive_fitness(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    pref = workout_coach.set_fitness_archived(session, current_user, True)
+    record_audit(
+        session,
+        action="fitness.archived",
+        user_id=current_user.id,
+        request=request,
+    )
+    return {
+        "preferences": workout_coach.serialize_preferences(pref),
+        "summary": workout_coach.build_summary(session, current_user),
+    }
+
+
+@router.post("/restore", summary="恢复健身档案：不自动开启提醒，日志与打卡保留")
+def restore_fitness(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    pref = workout_coach.set_fitness_archived(session, current_user, False)
+    record_audit(
+        session,
+        action="fitness.restored",
+        user_id=current_user.id,
+        request=request,
+    )
+    return {
+        "preferences": workout_coach.serialize_preferences(pref),
+        "summary": workout_coach.build_summary(session, current_user),
+    }

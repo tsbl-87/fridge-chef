@@ -211,6 +211,13 @@ def test_reminder_preferences_due_banner_and_validation() -> None:
                     "weekly_goal": 3,
                 }
             }
+            fresh = client.get("/api/fitness/coach/today", headers=headers).json()["summary"]
+            assert fresh["lifecycle"]["direction"] == "healthy"
+            assert fresh["lifecycle"]["in_fitness"] is False
+            assert fresh["reminder"]["enabled"] is False
+            assert fresh["reminder"]["preference_enabled"] is False
+            assert fresh["reminder"]["suppressed_reason"] == "disabled"
+            assert fresh["reminder"]["banner"] is False
             today = date.today()
             payload = {
                 "reminder_enabled": True,
@@ -218,6 +225,17 @@ def test_reminder_preferences_due_banner_and_validation() -> None:
                 "reminder_days": sorted({today.isoweekday(), 7}),
                 "weekly_goal": 4,
             }
+            outside = client.patch("/api/fitness/coach/preferences", headers=headers, json=payload)
+            assert outside.status_code == 400
+            assert "不在健身模式" in outside.json()["detail"]
+            entered = client.post(
+                "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+            )
+            assert entered.status_code == 200, entered.text
+            still_off = client.get("/api/fitness/coach/today", headers=headers).json()["summary"]
+            assert still_off["lifecycle"]["in_fitness"] is True
+            assert still_off["reminder"]["enabled"] is False
+            assert still_off["reminder"]["banner"] is False
             saved = client.patch("/api/fitness/coach/preferences", headers=headers, json=payload)
             assert saved.status_code == 200, saved.text
             assert saved.json()["preferences"]["weekly_goal"] == 4
@@ -264,11 +282,126 @@ def test_reminder_preferences_due_banner_and_validation() -> None:
         app.dependency_overrides.clear()
 
 
+def test_reminder_only_in_fitness_and_stops_after_archive() -> None:
+    client, _ = _session_client()
+    try:
+        with client:
+            headers = _register(client, "归档边界用户")
+            today = date.today()
+            entered = client.post(
+                "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+            )
+            assert entered.status_code == 200, entered.text
+            payload = {
+                "reminder_enabled": True,
+                "reminder_time": "00:00",
+                "reminder_days": [today.isoweekday()],
+                "weekly_goal": 3,
+            }
+            saved = client.patch("/api/fitness/coach/preferences", headers=headers, json=payload)
+            assert saved.status_code == 200, saved.text
+            active = client.get("/api/fitness/coach/summary", headers=headers).json()
+            assert active["reminder"]["enabled"] is True
+            assert active["reminder"]["due"] is True
+            assert active["reminder"]["banner"] is True
+            assert active["reminder"]["suppressed_reason"] is None
+            assert active["lifecycle"]["in_fitness"] is True
+
+            # 离开健身方向后，即使偏好还保留为开启也不提醒，且清理 due/next/missed。
+            for direction in ("healthy", "medical"):
+                switched = client.post(
+                    "/api/profile/direction", headers=headers, json={"direction": direction}
+                )
+                assert switched.status_code == 200, switched.text
+                summary = client.get("/api/fitness/coach/summary", headers=headers).json()
+                assert summary["reminder"]["preference_enabled"] is True
+                assert summary["reminder"]["enabled"] is False
+                assert summary["reminder"]["due"] is False
+                assert summary["reminder"]["banner"] is False
+                assert summary["reminder"]["scheduled_today"] is False
+                assert summary["reminder"]["missed_scheduled"] == 0
+                assert summary["reminder"]["next_at"] is None
+                assert summary["reminder"]["message"] == ""
+                assert summary["reminder"]["suppressed_reason"] == "outside_fitness"
+                assert summary["lifecycle"]["in_fitness"] is False
+
+            back = client.post(
+                "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+            )
+            assert back.status_code == 200, back.text
+            resumed = client.get("/api/fitness/coach/summary", headers=headers).json()
+            assert resumed["reminder"]["enabled"] is True and resumed["reminder"]["banner"] is True
+
+            # 先留一条真实打卡，再归档；归档必须立即停提醒，但历史统计原样保留。
+            checked = client.post(
+                "/api/fitness/coach/checkins",
+                headers=headers,
+                json={
+                    "kind": "workout",
+                    "workout_id": "daily_30",
+                    "minutes": 29,
+                    "energy_before": "good",
+                },
+            )
+            assert checked.status_code == 201
+            before_stats = checked.json()["summary"]["stats"]
+
+            archived = client.post("/api/fitness/coach/archive", headers=headers)
+            assert archived.status_code == 200, archived.text
+            archived_summary = archived.json()["summary"]
+            assert archived.json()["preferences"]["reminder_enabled"] is False
+            assert archived_summary["lifecycle"]["archived"] is True
+            assert archived_summary["lifecycle"]["archived_at"]
+            assert archived_summary["lifecycle"]["in_fitness"] is False
+            assert archived_summary["reminder"]["enabled"] is False
+            assert archived_summary["reminder"]["preference_enabled"] is False
+            assert archived_summary["reminder"]["due"] is False
+            assert archived_summary["reminder"]["banner"] is False
+            assert archived_summary["reminder"]["suppressed_reason"] == "archived"
+            assert archived_summary["stats"] == before_stats
+            assert archived_summary["today_checkin"]["workout_id"] == "daily_30"
+            exported = client.get("/api/me/export", headers=headers).json()
+            assert exported["workout_preferences"][0]["archived_at"] is not None
+            assert len(exported["workout_checkins"]) == 1
+
+            cannot_enable = client.patch(
+                "/api/fitness/coach/preferences", headers=headers, json=payload
+            )
+            assert cannot_enable.status_code == 400
+            assert "已归档" in cannot_enable.json()["detail"]
+            still_archived = client.get("/api/fitness/coach/summary", headers=headers).json()
+            assert still_archived["reminder"]["banner"] is False
+            assert still_archived["stats"] == before_stats
+
+            restored = client.post("/api/fitness/coach/restore", headers=headers)
+            assert restored.status_code == 200, restored.text
+            restored_summary = restored.json()["summary"]
+            assert restored_summary["lifecycle"]["archived"] is False
+            assert restored_summary["lifecycle"]["archived_at"] is None
+            assert restored_summary["lifecycle"]["in_fitness"] is True
+            # 恢复不自动重新开启：仍需用户再次勾选并保存。
+            assert restored.json()["preferences"]["reminder_enabled"] is False
+            assert restored_summary["reminder"]["enabled"] is False
+            assert restored_summary["reminder"]["banner"] is False
+            assert restored_summary["reminder"]["suppressed_reason"] == "disabled"
+            assert restored_summary["stats"] == before_stats
+            assert restored_summary["today_checkin"]["workout_id"] == "daily_30"
+            reenabled = client.patch("/api/fitness/coach/preferences", headers=headers, json=payload)
+            assert reenabled.status_code == 200, reenabled.text
+            again = client.get("/api/fitness/coach/summary", headers=headers).json()
+            assert again["reminder"]["enabled"] is True
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_workout_ui_assets_are_referenced() -> None:
     html = (ROOT / "app" / "static" / "fitness.html").read_text(encoding="utf-8")
     js = (ROOT / "app" / "static" / "fitness.js").read_text(encoding="utf-8")
     nav = (ROOT / "app" / "static" / "app-nav.js").read_text(encoding="utf-8")
     assert "/static/fitness.js" in html and "/static/fitness.css" in html
     assert "/api/fitness/coach/today" in js and "/api/fitness/coach/checkins" in js
+    assert '"archive"' in js and '"restore"' in js
+    for element_id in ("lifecycleSection", "archiveFitnessBtn", "restoreFitnessBtn", "reminderScopeHint"):
+        assert f'id="{element_id}"' in html
     assert "/ui/fitness" in nav
     assert "今天练什么" in html

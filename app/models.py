@@ -384,6 +384,7 @@ class WorkoutPreference(SQLModel, table=True):
     reminder_time: str = Field(default="19:30", max_length=5)
     reminder_days: list[int] = Field(default_factory=lambda: [1, 3, 5], sa_column=Column(JSON))
     weekly_goal: int = 3
+    archived_at: datetime | None = None
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 

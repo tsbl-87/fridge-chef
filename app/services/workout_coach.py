@@ -222,9 +222,22 @@ def serialize_preferences(pref: WorkoutPreference | None) -> dict[str, Any]:
     return _serialize_preferences(pref)
 
 
+def is_fitness_archived(pref: WorkoutPreference | None) -> bool:
+    """归档是独立于饮食方向的状态：归档后提醒关闭，训练历史不删除。"""
+
+    return bool(pref is not None and pref.archived_at is not None)
+
+
+def _fitness_direction(user: User) -> str:
+    # 延迟导入，保持 workout_coach 可独立测试，也避免服务模块初始化顺序耦合。
+    from app.services.fitness import profile_direction
+
+    return profile_direction(user)
+
+
 def save_preferences(
     session: Session,
-    user_id: int,
+    user: User,
     *,
     reminder_enabled: bool,
     reminder_time: str,
@@ -245,14 +258,41 @@ def save_preferences(
     if not (0 <= hour <= 23 and 0 <= minute <= 59):
         raise ValueError("提醒时间超出范围")
     normalized_time = f"{hour:02d}:{minute:02d}"
-    pref = get_preferences(session, user_id)
+    pref = get_preferences(session, user.id or 0)
+    if reminder_enabled:
+        if is_fitness_archived(pref):
+            raise ValueError("健身已归档，先恢复健身才能开启提醒")
+        if _fitness_direction(user) != "fitness":
+            raise ValueError("当前不在健身模式，切到健身后才能开启提醒")
     if pref is None:
-        pref = WorkoutPreference(user_id=user_id)
+        pref = WorkoutPreference(user_id=user.id or 0)
     pref.reminder_enabled = bool(reminder_enabled)
     pref.reminder_time = normalized_time
     pref.reminder_days = days
     pref.weekly_goal = int(weekly_goal)
     pref.updated_at = utcnow()
+    session.add(pref)
+    session.commit()
+    session.refresh(pref)
+    return pref
+
+
+def set_fitness_archived(session: Session, user: User, archived: bool) -> WorkoutPreference:
+    """归档/恢复健身档案：归档关闭提醒；恢复不自动重新开启，必须用户再次启用。"""
+
+    user_id = user.id or 0
+    pref = get_preferences(session, user_id)
+    now = utcnow()
+    if pref is None:
+        pref = WorkoutPreference(user_id=user_id)
+    if archived:
+        if pref.archived_at is None:
+            pref.archived_at = now
+        # 归档即刻停掉所有提醒，恢复后仍保持关闭，直到用户重新启用。
+        pref.reminder_enabled = False
+    else:
+        pref.archived_at = None
+    pref.updated_at = now
     session.add(pref)
     session.commit()
     session.refresh(pref)
@@ -402,7 +442,18 @@ def build_summary(
         },
     ]
 
-    enabled = bool(preferences["reminder_enabled"])
+    direction = _fitness_direction(user)
+    archived = is_fitness_archived(pref)
+    in_fitness_context = direction == "fitness" and not archived
+    stored_enabled = bool(preferences["reminder_enabled"])
+    enabled = stored_enabled and in_fitness_context
+    suppressed_reason: str | None = None
+    if archived:
+        suppressed_reason = "archived"
+    elif not stored_enabled:
+        suppressed_reason = "disabled"
+    elif direction != "fitness":
+        suppressed_reason = "outside_fitness"
     reminder_days = set(int(day) for day in preferences["reminder_days"])
     try:
         hh, mm = (int(part) for part in preferences["reminder_time"].split(":"))
@@ -447,6 +498,7 @@ def build_summary(
         reminder_message = "今天已打卡，辛苦啦。"
     reminder = {
         "enabled": enabled,
+        "preference_enabled": stored_enabled,
         "time": preferences["reminder_time"],
         "days": preferences["reminder_days"],
         "scheduled_today": scheduled_today,
@@ -455,6 +507,14 @@ def build_summary(
         "next_at": next_scheduled.isoformat(timespec="minutes") if next_scheduled else None,
         "message": reminder_message,
         "banner": bool(enabled and today_row is None and (due or missed_scheduled > 0)),
+        "suppressed_reason": suppressed_reason,
+    }
+    lifecycle = {
+        "direction": direction,
+        "archived": archived,
+        "archived_at": pref.archived_at.isoformat() if pref and pref.archived_at else None,
+        "in_fitness": in_fitness_context,
+        "reminder_allowed": in_fitness_context,
     }
     return {
         "date": today.isoformat(),
@@ -475,4 +535,5 @@ def build_summary(
         "badges": earned_badges,
         "preferences": preferences,
         "reminder": reminder,
+        "lifecycle": lifecycle,
     }

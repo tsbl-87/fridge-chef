@@ -50,6 +50,11 @@
     libraryFilters: $("libraryFilters"),
     libraryStatus: $("libraryStatus"),
     exerciseLibrary: $("exerciseLibrary"),
+    lifecycleText: $("lifecycleText"),
+    lifecycleStatus: $("lifecycleStatus"),
+    archiveFitnessBtn: $("archiveFitnessBtn"),
+    restoreFitnessBtn: $("restoreFitnessBtn"),
+    reminderScopeHint: $("reminderScopeHint"),
     reminderForm: $("reminderForm"),
     reminderEnabled: $("reminderEnabled"),
     reminderTime: $("reminderTime"),
@@ -332,8 +337,53 @@
 
   function syncReminderInputs() {
     const enabled = Boolean(els.reminderEnabled.checked);
-    els.reminderTime.disabled = !enabled;
-    for (const box of document.querySelectorAll('input[name="reminderDay"]')) box.disabled = !enabled;
+    const lifecycle = (state.today && state.today.summary && state.today.summary.lifecycle) || {};
+    const allowed = lifecycle.in_fitness !== false;
+    els.reminderEnabled.disabled = !allowed;
+    els.reminderTime.disabled = !allowed || !enabled;
+    els.weeklyGoal.disabled = !allowed;
+    els.saveReminderBtn.disabled = !allowed;
+    for (const box of document.querySelectorAll('input[name="reminderDay"]')) {
+      box.disabled = !allowed || !enabled;
+    }
+  }
+
+  function renderLifecycle(summary) {
+    const lifecycle = summary.lifecycle || {};
+    const archived = Boolean(lifecycle.archived);
+    const inFitness = Boolean(lifecycle.in_fitness);
+    let text;
+    let hint;
+    if (archived) {
+      let when = "";
+      if (lifecycle.archived_at) {
+        const stamp = new Date(lifecycle.archived_at);
+        if (!Number.isNaN(stamp.getTime())) {
+          when = stamp.toLocaleString("zh-CN", {
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false,
+          }).replace(/\//g, "-");
+        }
+      }
+      text = "健身已归档" + (when ? "（" + when + "）" : "") + "：提醒已关闭，不会再提醒你；历史训练、打卡和徽章都保留。想继续时点「恢复健身」，恢复后提醒仍是关闭的，需要你重新勾选开启。";
+      hint = "健身已归档：提醒已关闭。恢复健身后，再按需开启提醒。";
+    } else if (!inFitness) {
+      text = "当前不在健身模式：训练提醒不会在这里或任何其他页面出现。切到健身方向后，只有你主动开启提醒才会提醒。";
+      hint = "当前不在健身模式：提醒已暂停，不会发送。";
+    } else {
+      text = "当前在健身模式。提醒默认关闭，只有你勾选并保存开启后，才会在「今天练什么」这一页出现到点或漏练提示；其他模式和其他页面不会出现健身提醒。";
+      hint = "提醒默认关闭；只有你主动开启后，才只在健身页提醒。";
+    }
+    els.lifecycleText.textContent = text;
+    els.reminderScopeHint.textContent = hint;
+    els.archiveFitnessBtn.hidden = !inFitness || archived;
+    els.restoreFitnessBtn.hidden = !archived;
+    els.archiveFitnessBtn.disabled = archived;
+    els.restoreFitnessBtn.disabled = !archived;
   }
 
   function populateReminderForm(prefs) {
@@ -352,7 +402,9 @@
     renderHeroStats(summary);
     renderReminderBanner(summary);
     renderHabit(summary);
+    renderLifecycle(summary);
     if (!state.reminderDirty) populateReminderForm(summary.preferences);
+    syncReminderInputs();
   }
 
   function renderLibraryFilters() {
@@ -615,6 +667,14 @@
     event.preventDefault();
     const enabled = Boolean(els.reminderEnabled.checked);
     const days = Array.from(document.querySelectorAll('input[name="reminderDay"]:checked')).map((box) => Number(box.value));
+    const lifecycle = (state.today && state.today.summary && state.today.summary.lifecycle) || {};
+    if (!lifecycle.in_fitness) {
+      const message = lifecycle.archived
+        ? "健身已归档，先恢复健身才能开启提醒。"
+        : "当前不在健身模式，切到健身后才能开启提醒。";
+      setStatus(els.reminderStatus, message, "error");
+      return;
+    }
     if (enabled && !days.length) {
       setStatus(els.reminderStatus, "开启提醒时，至少选一天。", "error");
       return;
@@ -645,6 +705,30 @@
       renderSummary(state.today.summary);
     } finally {
       els.saveReminderBtn.disabled = false;
+    }
+  }
+
+  async function changeFitnessArchive(archived) {
+    if (archived && !window.confirm("归档健身会立即关闭训练提醒，但不会删除历史训练和打卡。确定归档吗？")) return;
+    els.archiveFitnessBtn.disabled = true;
+    els.restoreFitnessBtn.disabled = true;
+    setStatus(els.lifecycleStatus, archived ? "正在归档健身…" : "正在恢复健身…");
+    try {
+      const result = await api("/api/fitness/coach/" + (archived ? "archive" : "restore"), { method: "POST" });
+      state.reminderDirty = false;
+      state.today.summary = result.summary;
+      renderSummary(result.summary);
+      renderPlan(state.today);
+      setStatus(
+        els.lifecycleStatus,
+        archived
+          ? "已归档健身，训练提醒已关闭；历史训练和打卡都保留。"
+          : "已恢复健身。提醒仍是关闭的，需要你重新勾选开启。",
+        "success",
+      );
+    } catch (error) {
+      setStatus(els.lifecycleStatus, error.message || "操作没有成功，请稍后再试。", "error");
+      renderLifecycle(state.today.summary || {});
     }
   }
 
@@ -705,6 +789,8 @@
   if (els.playerSkipBtn) els.playerSkipBtn.addEventListener("click", () => { if (state.player) advancePlayer(); });
   if (els.playerStopBtn) els.playerStopBtn.addEventListener("click", () => { stopPlayer(); setStatus(els.checkinStatus, "已结束跟练。准备好了随时可以再来。"); });
   if (els.playerCheckinBtn) els.playerCheckinBtn.addEventListener("click", () => submitCheckin("workout"));
+  if (els.archiveFitnessBtn) els.archiveFitnessBtn.addEventListener("click", () => changeFitnessArchive(true));
+  if (els.restoreFitnessBtn) els.restoreFitnessBtn.addEventListener("click", () => changeFitnessArchive(false));
   if (els.reminderForm) {
     els.reminderForm.addEventListener("submit", saveReminderPreferences);
     els.reminderForm.addEventListener("input", () => {

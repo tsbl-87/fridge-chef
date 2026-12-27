@@ -17,7 +17,7 @@ from app.config import settings
 
 # 与 migrations/versions/ 下的 revision 对应。
 ALEMBIC_BASELINE_REVISION = "0001_baseline"
-ALEMBIC_HEAD_REVISION = "0013_workout_habit"
+ALEMBIC_HEAD_REVISION = "0014_workout_reminder_scope"
 ALEMBIC_PRIOR_REVISIONS = {
     ALEMBIC_BASELINE_REVISION,
     "0002_audit_event",
@@ -31,6 +31,7 @@ ALEMBIC_PRIOR_REVISIONS = {
     "0010_memory_toggle",
     "0011_conversations",
     "0012_protein_preference",
+    "0013_workout_habit",
 }
 
 
@@ -343,6 +344,12 @@ def _migrate_sqlite(target_engine: Engine) -> None:
         conn.exec_driver_sql(
             "CREATE INDEX IF NOT EXISTS ix_conversation_user_id ON conversation (user_id)"
         )
+        workout_columns = {
+            row[1]
+            for row in conn.exec_driver_sql("PRAGMA table_info(workout_preference)").fetchall()
+        }
+        if workout_columns and "archived_at" not in workout_columns:
+            conn.exec_driver_sql("ALTER TABLE workout_preference ADD COLUMN archived_at DATETIME")
 
 
 def _rebuild_sqlite_user_autoincrement(target_engine: Engine) -> None:

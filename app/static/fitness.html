@@ -162,10 +162,22 @@
         <div id="exerciseLibrary" class="fitness-library"></div>
       </section>
 
+      <section id="lifecycleSection" class="paper-card fitness-card" aria-labelledby="lifecycleHeading">
+        <p class="section-kicker">健身档案状态</p>
+        <h2 id="lifecycleHeading">只在你愿意的时候提醒</h2>
+        <p id="lifecycleText" class="fitness-lede"></p>
+        <div class="fitness-actions">
+          <button id="archiveFitnessBtn" class="ghost-button" type="button">归档健身</button>
+          <button id="restoreFitnessBtn" class="primary-button" type="button" hidden>恢复健身</button>
+        </div>
+        <p id="lifecycleStatus" class="form-status" role="status" aria-live="polite"></p>
+      </section>
+
       <section id="reminderSection" class="paper-card fitness-card" aria-labelledby="reminderHeading">
         <p class="section-kicker">训练提醒</p>
         <h2 id="reminderHeading">到点提醒，但不催命</h2>
         <p class="fitness-lede">选择一个舒服的时间。当前是网页版：到点或漏练时会在打开本页时提醒；关闭页面后不会推送系统通知。</p>
+        <p id="reminderScopeHint" class="fitness-meta" role="status"></p>
         <form id="reminderForm" class="fitness-form">
           <label class="fitness-pain-check">
             <input id="reminderEnabled" type="checkbox">
