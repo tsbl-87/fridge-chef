@@ -54,6 +54,15 @@ def test_standard_nutrition_disclaimer_does_not_block_natural_followup() -> None
     assert question == "要不要我把这个数值和你今天的摄入对一下？"
 
 
+def test_url_query_mark_is_not_treated_as_a_question() -> None:
+    question = suggest_followup(
+        "查一下鸡胸肉的营养数据",
+        ["search_food_data"],
+        "来源：https://example.com/food?fdc_id=123，每 100 克约 31 克蛋白质。",
+    )
+    assert question == "要不要我把这个数值和你今天的摄入对一下？"
+
+
 def test_no_followup_without_a_natural_extension() -> None:
     assert suggest_followup("继续聊", [], "好的。") == ""
     assert suggest_followup("我的饮食方向是什么", ["get_fitness_profile"], "你的方向是普通。") == ""

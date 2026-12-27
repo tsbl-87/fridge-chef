@@ -42,6 +42,7 @@ _ASKING_PHRASES = re.compile(
     r"(要不要|需要我|是否需要|想不想|要我帮|可以吗|好不好|行吗|对吗|是吗)"
 )
 _TRAILING_PARTICLE = re.compile(r"(吗|呢|么)[。.!！\s]*$")
+_URL_PATTERN = re.compile(r"https?://[^\s<>()\[\]{}，。；、]+")
 _NO_RESULT_PHRASES = (
     "没有找到",
     "没找到",
@@ -129,14 +130,15 @@ _TOOL_FOLLOWUPS: tuple[tuple[frozenset[str], str], ...] = (
 
 def _already_asked(text: str) -> bool:
     """回答里已经有问句/选择提示时，不再追加第二个问题。"""
-    if "?" in text or "？" in text:
+    plain = _URL_PATTERN.sub("", text)
+    if "?" in plain or "？" in plain:
         return True
-    if "请选择" in text:
+    if "请选择" in plain:
         return True
-    tail = re.sub(r"\s+", "", text[-240:])
+    tail = re.sub(r"\s+", "", plain[-240:])
     if _ASKING_PHRASES.search(tail):
         return True
-    return bool(_TRAILING_PARTICLE.search(text.strip()))
+    return bool(_TRAILING_PARTICLE.search(plain.strip()))
 
 
 def _medical_stop(text: str) -> bool:
