@@ -78,6 +78,7 @@ def test_sdd_progress_report_recipe_ui_hooks() -> None:
         'id="mealPlanCard"', 'id="planTrainingBtn"', 'id="planWeekBtn"',
         'id="workoutForm"', 'id="dayTypeHint"', 'data-day-type="rest"',
         'data-day-type="training"', 'aria-pressed="false"',
+        "训练日 / 休息日仅健身方向可选；当前方向按普通日目标显示。",
         "/static/sdd-progress.js", "/static/sdd.css",
     ):
         assert token in progress, token
@@ -85,9 +86,10 @@ def test_sdd_progress_report_recipe_ui_hooks() -> None:
     for token in (
         '/api/fitness/workouts', '/api/fitness/meal-plan', 'day_type=', 'scope=',
         "AbortController", "mealPlanSeq", "aria-busy", "aria-pressed",
-        "确认删除", "已保留上一次生成的餐单", "训练日 / 休息日仅健身方向可选",
+        "确认删除", "已保留上一次生成的餐单",
     ):
         assert token in pjs, token
+    assert "训练日 / 休息日仅健身方向可选；当前方向按普通日目标显示。" not in pjs
 
     report = client.get("/ui/report").text
     for token in (

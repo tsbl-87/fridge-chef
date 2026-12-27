@@ -139,7 +139,8 @@
     if (!data) return;
     const status = $("sddProgressStatus");
     if (directionKnown === false) {
-      setStatus(status, tr("训练日 / 休息日仅健身方向可选；当前方向按普通日目标显示。"), "");
+      // 非健身方向由 #dayTypeHint 固定说明一次；状态条不再重复同一句话。
+      setStatus(status, "", "");
     } else if (dayType === "training") {
       setStatus(status, tr("当前按「训练日」标准显示。"), "");
     } else if (data.day_type_label) {
