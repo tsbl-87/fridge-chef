@@ -99,6 +99,7 @@ def test_reference_weekly_menu_is_varied_and_starts_next_week(db) -> None:
     summary = meal_plan_model_summary(plan)
     assert summary is not None and summary["天数"] == 7
     assert "目标" not in summary and "参考模式说明" in summary
+    assert "采购清单" not in summary
     first_day_meals = summary["每日"][0]["餐"]
     assert len(first_day_meals) == 3
     assert len(first_day_meals[0]["菜"]) == 2

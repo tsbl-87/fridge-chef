@@ -264,8 +264,7 @@
     return list.childNodes.length ? list : null;
   }
 
-  function appendShopping(container, shopping) {
-    if (!shopping || typeof shopping !== "object" || !Array.isArray(shopping.items) || !shopping.items.length) return;
+  function buildShoppingDetails(shopping) {
     var details = el("details", "mpc-shopping");
     var need = numberOrNull(shopping.need_to_buy_count);
     var label = "采购清单 · " + (shopping.count || shopping.items.length) + " 项";
@@ -282,7 +281,28 @@
     }
     details.appendChild(list);
     if (shopping.truncated) details.appendChild(el("p", "mpc-shopping-more", "仅展示前 " + shopping.items.length + " 项"));
-    container.appendChild(details);
+    return details;
+  }
+
+  function appendShoppingPrompt(container, shopping) {
+    if (!shopping || typeof shopping !== "object" || !Array.isArray(shopping.items) || !shopping.items.length) return;
+    var prompt = el("div", "mpc-shopping-prompt");
+    prompt.appendChild(el("span", "mpc-shopping-question", "需要我按这份餐单整理采购清单吗？"));
+    var yes = el("button", "mpc-action mpc-shopping-yes", "需要，列出来");
+    var no = el("button", "mpc-action mpc-shopping-no", "不用了");
+    yes.setAttribute("type", "button");
+    no.setAttribute("type", "button");
+    prompt.appendChild(yes);
+    prompt.appendChild(no);
+    yes.addEventListener("click", function () {
+      var details = buildShoppingDetails(shopping);
+      details.open = true;
+      prompt.parentNode.replaceChild(details, prompt);
+    });
+    no.addEventListener("click", function () {
+      prompt.remove();
+    });
+    container.appendChild(prompt);
   }
 
   function buildCopyButton(text) {
@@ -497,7 +517,7 @@
 
     var foot = el("footer", "mpc-foot");
     appendWarnings(foot, view.warnings);
-    appendShopping(foot, plan.shopping);
+    appendShoppingPrompt(foot, plan.shopping);
     if (view.varietyNote) foot.appendChild(el("p", "mpc-variety", view.varietyNote));
     if (view.note) foot.appendChild(el("p", "mpc-note", view.note));
     if (view.disclaimer) foot.appendChild(el("p", "mpc-disclaimer", view.disclaimer));
@@ -541,7 +561,7 @@
 
     var foot = el("footer", "mpc-foot");
     appendWarnings(foot, view.warnings);
-    appendShopping(foot, plan.shopping);
+    appendShoppingPrompt(foot, plan.shopping);
     if (view.advice && view.advice.length) {
       var adviceList = el("ul", "mpc-advice");
       for (var a = 0; a < view.advice.length; a++) adviceList.appendChild(el("li", null, view.advice[a]));

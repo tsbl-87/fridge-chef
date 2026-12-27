@@ -282,13 +282,6 @@ def meal_plan_model_summary(result: Any) -> dict[str, Any] | None:
             "菜式数量": result.get("unique_recipe_count"),
             "提示": "营养数字为估算；回答中不要逐日罗列全部菜名，界面卡片已展示完整餐单。",
         }
-        shopping = _slim_shopping(result.get("shopping_list"))
-        if shopping:
-            summary["采购清单"] = {
-                "条目数": shopping["count"],
-                "需采购": shopping.get("need_to_buy_count"),
-                "前几项": [item["name"] for item in shopping["items"][:8]],
-            }
         if not reference["reference_profile"]:
             summary["目标"] = _slim_targets(result.get("targets"))
         if reference["reference_profile"]:
@@ -358,6 +351,7 @@ def meal_plan_fallback_text(artifact: Any) -> str:
             "肉类可以周末按每次用量分装冷冻，绿叶菜按需购买更新鲜；主食可按自己的食量微调。",
             "完整的一周菜单在下方卡片里：点菜名可看做法，也可以导出表格、复制餐单，"
             "或点「更省钱 / 更快手 / 低卡一点 / 换一批」调整。",
+            "需要采购清单的话，在卡片里点「需要，列出来」就行。",
         ])
         note = artifact.get("reference_profile_note")
         if note:
