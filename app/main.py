@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import anyio
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -289,9 +289,15 @@ def health_rules_ui() -> FileResponse:
     return FileResponse(STATIC_DIR / "health-rules.html")
 
 
-@app.get("/", include_in_schema=False)
-def root() -> dict[str, str]:
-    """根路径：告诉访问者 API 活着，文档在哪。"""
+@app.get("/", include_in_schema=False, response_model=None)
+def root(request: Request) -> dict[str, str] | RedirectResponse:
+    """根路径：浏览器跳网站页面（保留分享参数）；API 客户端仍拿到说明 JSON。"""
+    accept = (request.headers.get("accept") or "").lower()
+    if "text/html" in accept:
+        target = "/ui"
+        if request.url.query:
+            target += "?" + request.url.query
+        return RedirectResponse(url=target, status_code=307)
     return {
         "message": "FridgeChef API",
         "docs": "/docs",
