@@ -117,12 +117,20 @@ def test_profile_api_empty_save_get_targets_and_switch(client_ctx) -> None:
 
     empty = client.get("/api/profile", headers=headers)
     assert empty.status_code == 200
-    assert empty.json() == {"profile": None, "targets": None}
-    assert client.get("/api/profile/targets", headers=headers).json() is None
+    empty_body = empty.json()
+    assert empty_body["initial"] is True
+    assert empty_body["profile"]["sex"] == "male"
+    assert empty_body["profile"]["age"] == 22
+    assert empty_body["profile"]["height_cm"] == 180
+    assert empty_body["profile"]["weight_kg"] == 130
+    assert empty_body["targets"]["calorie_target_kcal"] > 0
+    targets_after_auto = client.get("/api/profile/targets", headers=headers).json()
+    assert targets_after_auto == empty_body["targets"]
 
     saved = client.put("/api/profile", json=PROFILE, headers=headers)
     assert saved.status_code == 200
     body = saved.json()
+    assert body["initial"] is False
     assert body["profile"]["sex"] == "male"
     assert body["profile"]["weight_kg"] == 70
     assert body["profile"]["goal"] == "gain_muscle"
@@ -539,4 +547,25 @@ def test_direction_endpoint_switches_without_chat_and_works_with_empty_profile(c
     assert empty_fitness.json()["fitness_goals"] == []
     medical = client.post("/api/profile/direction", headers=headers, json={"direction": "medical"})
     assert medical.status_code == 200 and medical.json()["direction"] == "medical"
+
+
+def test_progress_marks_reference_profile_until_real_data_is_saved(client_ctx) -> None:
+    client, _engine = client_ctx
+    registered = client.post(
+        "/api/auth/register", json={"username": "参考画像用户", "password": "secret123"}
+    )
+    headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+    progress = client.get("/api/fitness/progress", headers=headers)
+    assert progress.status_code == 200
+    body = progress.json()
+    assert body["reference_profile"] is True
+    assert "参考画像" in body["reference_profile_note"]
+    assert "不是你的真实身体数据" in body["reference_profile_note"]
+
+    saved = client.put("/api/profile", json=PROFILE, headers=headers)
+    assert saved.status_code == 200
+    assert saved.json()["initial"] is False
+    after = client.get("/api/fitness/progress", headers=headers).json()
+    assert after["reference_profile"] is False
+    assert after["reference_profile_note"] is None
     assert client.get("/api/chat/history", headers=headers).json() == []

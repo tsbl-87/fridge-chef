@@ -80,6 +80,7 @@
         </div>
 
         <p id="targetMissing" class="target-missing" hidden>还没有完整的热量和蛋白质目标。先到「健身档案」补全身体数据，再回来这里看剩余量。</p>
+        <p id="referenceProfileNote" class="reference-profile-note" role="status" hidden></p>
       </section>
 
       <section class="paper-card sdd-card" id="sddProgressCard" aria-labelledby="sddProgressHeading" aria-busy="false">
@@ -467,12 +468,18 @@
   <script src="/static/online-gate.js" defer></script>
   <script src="/static/auth-session.js" defer></script>
   <script src="/static/workspace-tabs.js" defer></script>
-  <script src="/static/progress.js" defer></script>
-  <script src="/static/sdd-progress.js" defer></script>
-  <script src="/static/photo-meal.js" defer></script>
-  <script src="/static/report.js" defer></script>
-  <script src="/static/report-plus.js" defer></script>
-  <script src="/static/shopping.js" defer></script>
   <script src="/static/app-nav.js" defer></script>
+  <template data-workspace-script-group="today">
+    <script src="/static/progress.js"></script>
+    <script src="/static/sdd-progress.js"></script>
+    <script src="/static/photo-meal.js"></script>
+  </template>
+  <template data-workspace-script-group="week">
+    <script src="/static/report.js"></script>
+    <script src="/static/report-plus.js"></script>
+  </template>
+  <template data-workspace-script-group="shopping">
+    <script src="/static/shopping.js"></script>
+  </template>
 </body>
 </html>

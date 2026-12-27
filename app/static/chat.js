@@ -102,6 +102,9 @@
   let copyTimer = null;
   const COPY_INTERVAL_MS = 6500;
   const SUGGESTION_SLOW_MS = 8000;
+  const BG_JOBS_KEY = "fridgechef_bg_jobs";
+  const BG_RETRY_MS = 1200;
+  const BG_MAX_WAIT_MS = 10 * 60 * 1000;
   const FALLBACK_HOME_SUGGESTIONS = [
     { id: "fallback-today", label: "今天吃什么", prompt: "今天吃什么？推荐 3 道菜", icon: "bowl" },
     { id: "fallback-nutrition", label: "营养建议", prompt: "帮我看看今天的营养情况", icon: "leaf" },
@@ -417,8 +420,21 @@
     setSidebarOpen(false);
   }
 
+  // 老内核兼容兜底（@supports not (height: 100dvh)）下消息随整页滚动，
+  // #messages 没有内部滚动量，内部滚动相关逻辑需改走文档滚动。
+  function legacyPageScroll() {
+    return document.body.classList.contains("is-authenticated")
+      && getComputedStyle(messagesBox).overflowY === "visible"
+      && messagesBox.scrollHeight - messagesBox.clientHeight <= 4;
+  }
+
   function scrollMessages() {
+    if (legacyPageScroll()) {
+      window.scrollTo(0, document.scrollingElement.scrollHeight);
+      return;
+    }
     messagesBox.scrollTop = messagesBox.scrollHeight;
+    syncMessagesTickbar();
   }
 
   function setVoiceStatus(text) {
@@ -1539,6 +1555,16 @@
         if (row.role === "assistant" && row.meal_plan) renderMealPlanCard(bubble, row.meal_plan);
       }
     }
+    // 最后一条只有用户消息、没有助手回复：说明上一次生成被切页/刷新/断网打断，
+    // 后端只在回复完整时入库，历史里就留下"孤儿"消息，页面看起来像一片空白。
+    const last = rows[rows.length - 1];
+    if (last && last.role === "user") {
+      showEmptyNote(
+        "上一条回复没有完成",
+        "可能是切换页面或网络中断打断了生成。直接再问一次就行，不用等。",
+      );
+    }
+    void resumePendingJobs();
   }
 
   function setMemoryToggle(enabled) {
@@ -1609,7 +1635,7 @@
     void loadMemoryToggle();
     const requestedConversationId = requestedConversationFromUrl();
     await loadConversations({ selectLatest: true });
-    // 其它页面的侧栏对话记录带 ?conversation=<id>，进聊天页时直接打开那一条。
+    // 其它页面侧栏的对话名称带 ?conversation=<id>，进聊天页时直接打开那一条。
     if (requestedConversationId && findConversation(requestedConversationId)) {
       activeConversationId = requestedConversationId;
       renderConversations();
@@ -1678,33 +1704,321 @@
     }
   }
 
-  async function handleSse(response, bubble) {
+  function readBgJobs() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(BG_JOBS_KEY) || "[]");
+      return Array.isArray(raw) ? raw.filter((item) => item && item.jobId) : [];
+    } catch (_error) {
+      return [];
+    }
+  }
+
+  function writeBgJobs(entries) {
+    try {
+      localStorage.setItem(BG_JOBS_KEY, JSON.stringify(entries));
+    } catch (_error) {
+      // 隐私模式下 localStorage 可能不可写，后台任务本身不受影响。
+    }
+  }
+
+  function rememberBgJob(jobId, conversationId) {
+    const rest = readBgJobs().filter((item) => item.jobId !== jobId);
+    rest.push({ jobId, conversationId: Number(conversationId) || 0, cursor: 0 });
+    writeBgJobs(rest.slice(-20));
+  }
+
+  function setBgJobCursor(jobId, cursor) {
+    const entries = readBgJobs();
+    const entry = entries.find((item) => item.jobId === jobId);
+    if (!entry) return;
+    entry.cursor = Number(cursor) || 0;
+    writeBgJobs(entries);
+  }
+
+  function forgetBgJob(jobId) {
+    writeBgJobs(readBgJobs().filter((item) => item.jobId !== jobId));
+  }
+
+  async function handleSse(response, bubble, onProgress) {
     if (!response.body) throw new Error("浏览器不支持流式读取");
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
     let finalText = "";
+    let seen = Number(bubble.dataset.eventsSeen || "0");
+    const consume = (block) => {
+      finalText = handleSseBlock(block, bubble, finalText);
+      // 只统计带 data: 的事件块（心跳注释不算），与后端事件日志游标对齐。
+      if (block.includes("data:")) {
+        seen += 1;
+        bubble.dataset.eventsSeen = String(seen);
+        if (onProgress) onProgress(seen);
+      }
+    };
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
       const blocks = buffer.split("\n\n");
       buffer = blocks.pop() || "";
-      for (const block of blocks) {
-        finalText = handleSseBlock(block, bubble, finalText);
+      for (const block of blocks) consume(block);
+    }
+    if (buffer.trim()) consume(buffer);
+    return finalText;
+  }
+
+  // 正在思考图标：直接提问与后台恢复都立刻挂上；思考清单建立后由标题里的圆环接管。
+  function setThinkingIndicator(bubble, label) {
+    let node = bubble.querySelector(".thinking-indicator");
+    if (!label) {
+      if (node) node.remove();
+      return;
+    }
+    if (!node) {
+      node = document.createElement("div");
+      node.className = "thinking-indicator";
+      const ring = document.createElement("span");
+      ring.className = "thinking-indicator-ring";
+      ring.setAttribute("aria-hidden", "true");
+      const text = document.createElement("span");
+      text.className = "thinking-indicator-text";
+      node.appendChild(ring);
+      node.appendChild(text);
+      bubble.insertBefore(node, bubble.querySelector("p"));
+    }
+    node.querySelector(".thinking-indicator-text").textContent = label;
+    node.dataset.label = label;
+  }
+
+  function setThinkingStatus(bubble, text) {
+    const status = bubble.querySelector(".message-thinking .thinking-status");
+    if (status) status.textContent = text;
+  }
+
+  function ensureThinkingBlock(bubble) {
+    let box = bubble.querySelector(".message-thinking");
+    if (!box) {
+      box = document.createElement("details");
+      box.className = "message-thinking";
+      box.open = true;
+      const summary = document.createElement("summary");
+      const ring = document.createElement("span");
+      ring.className = "thinking-indicator-ring";
+      ring.setAttribute("aria-hidden", "true");
+      summary.appendChild(ring);
+      const status = document.createElement("span");
+      status.className = "thinking-status";
+      status.textContent = "思考中…";
+      const duration = document.createElement("span");
+      duration.className = "thinking-duration";
+      duration.textContent = "· 已思考 0.0s";
+      summary.appendChild(status);
+      summary.appendChild(duration);
+      const wrap = document.createElement("div");
+      wrap.className = "thinking-steps-wrap";
+      const steps = document.createElement("div");
+      steps.className = "thinking-steps";
+      wrap.appendChild(steps);
+      box.appendChild(summary);
+      box.appendChild(wrap);
+      // 刻度式滚动条挂在消息区真正的滚动条上，思考区只负责文字清单。
+      bubble.insertBefore(box, bubble.querySelector("p"));
+      setThinkingIndicator(bubble, null); // 标题圆环接管，避免两个图标同时出现
+      startThinkingClock(bubble);
+    }
+    return box;
+  }
+
+  const THINKING_TICK = 14; // 刻度间距，与 CSS 的 repeating-linear-gradient 一致
+  const THINKING_STEP_INTERVAL = 90; // 思考步骤逐条渐显间隔，避免一次性全部铺开
+  const TICKBAR_HEIGHT_RATIO = 0.5; // 刻度轨道占消息区高度的一半，垂直居中
+
+  // 耗时既是过程指标也是最终结论：思考中实时跳秒，完成后定格。
+  function formatThinkingDuration(seconds) {
+    if (seconds < 1) return "<1s";
+    if (seconds < 60) return seconds.toFixed(1) + "s";
+    return Math.floor(seconds / 60) + "m " + Math.floor(seconds % 60) + "s";
+  }
+
+  function startThinkingClock(bubble) {
+    if (bubble._thinkingClock) return;
+    const node = bubble.querySelector(".thinking-duration");
+    if (!node) return;
+    const tick = () => {
+      const startedAt = Number(bubble.dataset.startedAt || 0);
+      if (!startedAt) return;
+      node.textContent = "· 已思考 "
+        + formatThinkingDuration(Math.max(0, (Date.now() - startedAt) / 1000));
+    };
+    tick();
+    bubble._thinkingClock = setInterval(tick, 100);
+  }
+
+  function stopThinkingClock(bubble) {
+    if (!bubble._thinkingClock) return;
+    clearInterval(bubble._thinkingClock);
+    bubble._thinkingClock = null;
+  }
+
+  // 一列灰色短横随清单实际高度铺开（不设固定长度），黑色游标标出当前进度。
+  // 图4：消息区右侧的刻度轨道（刻度 + 黑色游标 + 灰色滑块），贴着消息区可视区域定位。
+  function syncMessagesTickbar() {
+    const bar = $("messagesTickbar");
+    const cursor = $("messagesTickCursor");
+    const thumb = $("messagesTickThumb");
+    if (!bar || !cursor || !thumb || !messagesBox || !chatPanel) return;
+    if (legacyPageScroll()) { bar.hidden = true; return; }
+    const active = document.body.classList.contains("is-authenticated")
+      && chatPanel.classList.contains("is-chatting")
+      && !messagesBox.hidden && !chatPanel.hidden;
+    bar.hidden = !active;
+    if (!active) return;
+    const rect = messagesBox.getBoundingClientRect();
+    const host = chatPanel.getBoundingClientRect();
+    const fullHeight = messagesBox.clientHeight;
+    // 刻度轨道只占消息区高度的一半并垂直居中，避免整屏刻度看起来太长。
+    const height = Math.max(THINKING_TICK * 2, Math.round(fullHeight * TICKBAR_HEIGHT_RATIO));
+    bar.style.top = (rect.top - host.top + Math.round((fullHeight - height) / 2)) + "px";
+    bar.style.left = (rect.right - host.left - 31) + "px";
+    bar.style.height = height + "px";
+    const overflow = messagesBox.scrollHeight - messagesBox.clientHeight;
+    const ratio = overflow > 4
+      ? Math.min(1, Math.max(0, messagesBox.scrollTop / overflow))
+      : 1;
+    const ticks = Math.max(2, Math.floor(height / THINKING_TICK));
+    cursor.style.top = Math.round(ratio * (ticks - 1)) * THINKING_TICK + "px";
+    const thumbHeight = Math.max(24, Math.round(height * (fullHeight / Math.max(1, messagesBox.scrollHeight))));
+    thumb.style.height = thumbHeight + "px";
+    thumb.style.top = Math.round(ratio * (height - thumbHeight)) + "px";
+  }
+
+  // 把模型思考原文拆成一句一条的短步骤，形态贴近「已完成」清单，而不是一整段长文。
+  // 用捕获组切分以保留句末标点；换行单独成段，避免多个增量拼接时吞字。
+  function splitThinking(text) {
+    const parts = String(text || "").split(/([。！？!?]+|\n+)/);
+    const out = [];
+    let carry = "";
+    for (const part of parts) {
+      if (!part) continue;
+      if (/^\n+$/.test(part)) {
+        if (carry.trim()) out.push(carry.trim());
+        carry = "";
+        continue;
+      }
+      carry += part;
+      if (/[。！？!?]$/.test(part)) {
+        if (carry.trim()) out.push(carry.trim());
+        carry = "";
       }
     }
-    if (buffer.trim()) {
-      finalText = handleSseBlock(buffer, bubble, finalText);
+    if (carry.trim()) out.push(carry.trim());
+    return out;
+  }
+
+  // 收到的思考/工具步骤先入队，按固定间隔一条一条显示，不一次性全部铺开。
+  function thinkingQueue(bubble) {
+    if (!bubble._thinkingQueue) bubble._thinkingQueue = [];
+    return bubble._thinkingQueue;
+  }
+
+  function drainOneThinkingStep(bubble) {
+    const queue = thinkingQueue(bubble);
+    const item = queue.shift();
+    if (!item) return;
+    let text = item.text;
+    if (item.kind === "thought") {
+      // 增量边界恰好落在标点上时，把标点归位到上一条，保证拼接后与原文一致。
+      const lead = text.match(/^[。！？!?]+/);
+      if (lead) {
+        const pending = [...queue].reverse().find((q) => q.kind === "thought");
+        if (pending) {
+          pending.text += lead[0];
+        } else {
+          const steps = bubble.querySelector(".thinking-steps");
+          const previous = steps && [...steps.querySelectorAll(".thinking-step.is-thought")].pop();
+          if (previous) previous.textContent += lead[0];
+        }
+        text = text.slice(lead[0].length);
+      }
     }
-    return finalText;
+    if (text) appendThinkingStep(bubble, text, item.kind);
+  }
+
+  function scheduleThinkingDrain(bubble, immediate = false) {
+    if (bubble._thinkingTimer || !thinkingQueue(bubble).length) return;
+    // 先挂上 timer 再入队：同一批 SSE 事件里的多条步骤只排队，不会逐条被"立即显示"。
+    bubble._thinkingTimer = setTimeout(() => {
+      bubble._thinkingTimer = null;
+      drainOneThinkingStep(bubble);
+      scheduleThinkingDrain(bubble);
+      scrollMessages();
+    }, immediate ? 0 : THINKING_STEP_INTERVAL);
+  }
+
+  function enqueueThinkingStep(bubble, text, kind) {
+    thinkingQueue(bubble).push({ text, kind });
+    scheduleThinkingDrain(bubble, true);
+  }
+
+  function flushThinkingQueue(bubble) {
+    if (bubble._thinkingTimer) {
+      clearTimeout(bubble._thinkingTimer);
+      bubble._thinkingTimer = null;
+    }
+    while (thinkingQueue(bubble).length) drainOneThinkingStep(bubble);
+  }
+
+  function appendThoughtSteps(bubble, content) {
+    const box = ensureThinkingBlock(bubble);
+    for (const sentence of splitThinking(content)) {
+      enqueueThinkingStep(bubble, sentence, "thought");
+    }
+    return box;
+  }
+
+  function appendThinkingStep(bubble, text, kind) {
+    const box = ensureThinkingBlock(bubble);
+    const steps = box.querySelector(".thinking-steps");
+    const step = document.createElement("div");
+    step.className = "thinking-step is-" + kind;
+    step.textContent = text;
+    steps.appendChild(step);
+    steps.scrollTop = steps.scrollHeight;
+    syncMessagesTickbar();
+    return box;
+  }
+
+  function finishThinking(bubble, statusText) {
+    setThinkingIndicator(bubble, null);
+    const box = bubble.querySelector(".message-thinking");
+    if (!box) return;
+    // 还有步骤在排队时，等它们逐条出完再标记「已完成」。
+    if (thinkingQueue(bubble).length || bubble._thinkingTimer) {
+      setTimeout(() => finishThinking(bubble, statusText), THINKING_STEP_INTERVAL);
+      return;
+    }
+    stopThinkingClock(bubble);
+    box.classList.add("is-done");
+    const status = box.querySelector(".thinking-status");
+    if (status) status.textContent = statusText;
+    const startedAt = Number(bubble.dataset.startedAt || 0);
+    if (startedAt) {
+      const seconds = Math.max(0, (Date.now() - startedAt) / 1000);
+      const node = box.querySelector(".thinking-duration");
+      if (node) node.textContent = "· 思考了 " + formatThinkingDuration(seconds);
+    }
+    syncMessagesTickbar();
   }
 
   function handleSseBlock(block, bubble, finalText) {
     const dataLine = block.split("\n").find((line) => line.startsWith("data:"));
     if (!dataLine) return finalText;
     const raw = dataLine.slice(5).trim();
-    if (!raw || raw === "[DONE]") return finalText;
+    if (!raw) return finalText;
+    if (raw === "[DONE]") {
+      bubble.dataset.jobStreamDone = "1";
+      return finalText;
+    }
     let data;
     try {
       data = JSON.parse(raw);
@@ -1717,8 +2031,8 @@
       bubble.dataset.rawAnswer = raw;
       contentParagraph.textContent = plainAssistantText(raw);
       scrollMessages();
-    } else if (data.type === "tool_call") {
-      addToolChip(bubble, data.name, data.summary || "", data.args);
+    } else if (data.type === "reasoning" || data.type === "tool_call") {
+      // 思考过程与工具步骤不再展示，只显示最终回答。
     } else if (data.type === "error") {
       const errorLine = document.createElement("div");
       errorLine.className = "message-error";
@@ -1738,6 +2052,98 @@
     }
     scrollMessages();
     return finalText;
+  }
+
+  function finishBackground(bubble, jobId) {
+    forgetBgJob(jobId);
+    delete bubble.dataset.background;
+    chatStatus.textContent = "";
+    const text = bubble.querySelector("p").textContent.trim();
+    if (text) speakReply(text, bubble);
+    void loadConversations();
+  }
+
+  // 连接断开后按游标续订后台任务；任务本身在服务端独立运行，不受页面影响。
+  async function resumeJob(jobId, bubble) {
+    const deadline = Date.now() + BG_MAX_WAIT_MS;
+    bubble.dataset.background = "1";
+    chatStatus.textContent = "这条回复正在后台生成，切页或刷新也不会中断，完成后会自动出现。";
+    while (Date.now() < deadline) {
+      if (bubble.dataset.jobStreamDone === "1") {
+        finishBackground(bubble, jobId);
+        return;
+      }
+      const cursor = Number(bubble.dataset.eventsSeen || "0");
+      try {
+        const response = await fetch(
+          "/api/chat/jobs/" + encodeURIComponent(jobId) + "/stream?from=" + cursor,
+          { headers: authHeaders(), cache: "no-store" },
+        );
+        if (response.status === 404) {
+          forgetBgJob(jobId);
+          chatStatus.textContent = "";
+          void loadHistory(activeConversationId);
+          return;
+        }
+        if (response.status === 401) {
+          showAuth();
+          return;
+        }
+        if (!response.ok) throw new Error("job stream failed");
+        await handleSse(response, bubble, (seen) => setBgJobCursor(jobId, seen));
+        if (bubble.dataset.jobStreamDone === "1") {
+          finishBackground(bubble, jobId);
+          return;
+        }
+      } catch (_error) {
+        // 再断也没关系，下一轮继续续订。
+      }
+      await new Promise((resolve) => setTimeout(resolve, BG_RETRY_MS));
+    }
+    chatStatus.textContent = "后台生成时间较长，稍后刷新页面即可看到完整回复。";
+  }
+
+  // 页面刷新/重新进入时找回仍在运行的后台任务（不依赖 localStorage 里存的 job id）。
+  async function resumePendingJobs() {
+    if (messagesBox.querySelector('.message-bubble[data-background="1"]')) return;
+    let response;
+    try {
+      response = await fetch("/api/chat/jobs", { headers: authHeaders(), cache: "no-store" });
+    } catch (_error) {
+      return;
+    }
+    if (response.status === 401) return;
+    if (!response.ok) return;
+    const jobs = await response.json().catch(() => null);
+    if (!Array.isArray(jobs)) return;
+    const saved = readBgJobs();
+    const savedIds = new Set(saved.map((item) => item.jobId));
+    for (const job of jobs) {
+      if (job.status !== "running") {
+        if (savedIds.has(job.job_id)) forgetBgJob(job.job_id);
+        continue;
+      }
+      if (Number(activeConversationId) !== Number(job.conversation_id)) continue;
+      removeEmptyNotes(); // 覆盖「上一条回复没有完成」，它其实还在后台跑
+      const rows = messagesBox.querySelectorAll(".message-row.is-assistant .message-bubble");
+      const lastBubble = rows.length ? rows[rows.length - 1] : null;
+      const reusable = lastBubble
+        && !lastBubble.querySelector("p").textContent.trim()
+        && !lastBubble.dataset.jobStreamDone;
+      const bubble = reusable ? lastBubble : addMessage("assistant", "");
+      // 后台任务自带服务端创建时间，刷新回来后耗时仍然从提问那一刻算起。
+      bubble.dataset.startedAt = Number(job.created_at)
+        ? String(Number(job.created_at) * 1000)
+        : (bubble.dataset.startedAt || String(Date.now()));
+      bubble.dataset.jobId = job.job_id;
+      bubble.dataset.eventsSeen = "0"; // 新气泡从头回放，保证正文完整
+      rememberBgJob(job.job_id, job.conversation_id);
+      void resumeJob(job.job_id, bubble);
+      return;
+    }
+    for (const entry of saved) {
+      if (!jobs.some((job) => job.job_id === entry.jobId)) forgetBgJob(entry.jobId);
+    }
   }
 
   async function sendMessage(text) {
@@ -1766,6 +2172,7 @@
     messageInput.value = "";
     setVoiceStatus("");
     const bubble = addMessage("assistant", "");
+    bubble.dataset.startedAt = String(Date.now());
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
@@ -1781,17 +2188,34 @@
         const data = await readJson(response);
         throw new Error(errorText(data));
       }
-      await handleSse(response, bubble);
-      if (!bubble.querySelector("p").textContent.trim()) {
-        bubble.querySelector("p").textContent = "我暂时没有组织好回答，换个说法再试试。";
+      const jobId = response.headers.get("X-Chat-Job-Id");
+      if (jobId) {
+        bubble.dataset.jobId = jobId;
+        rememberBgJob(jobId, conversationId);
       }
-      const replyText = bubble.querySelector("p").textContent.trim();
-      speakReply(replyText, bubble);
+      await handleSse(response, bubble, jobId ? (seen) => setBgJobCursor(jobId, seen) : null);
+      const answerNode = bubble.querySelector("p");
+      if (bubble.dataset.jobStreamDone === "1" && !answerNode.textContent.trim()) {
+        answerNode.textContent = "我暂时没有组织好回答，换个说法再试试。";
+      }
+      if (jobId) {
+        if (bubble.dataset.jobStreamDone === "1") finishBackground(bubble, jobId);
+        else void resumeJob(jobId, bubble); // SSE 断了，后台任务仍在生成
+      } else {
+        const replyText = answerNode.textContent.trim();
+        if (replyText) speakReply(replyText, bubble);
+      }
     } catch (error) {
-      const errorLine = document.createElement("div");
-      errorLine.className = "message-error";
-      errorLine.textContent = error.message || "网络开小差了，请稍后再试。";
-      bubble.appendChild(errorLine);
+      const jobId = bubble.dataset.jobId;
+      if (jobId) {
+        void resumeJob(jobId, bubble);
+      } else {
+        const errorLine = document.createElement("div");
+        errorLine.className = "message-error";
+        errorLine.textContent = error.message || "网络开小差了，请稍后再试。";
+        bubble.appendChild(errorLine);
+        void resumePendingJobs();
+      }
     } finally {
       setBusy(false);
       messageInput.focus();
@@ -2157,6 +2581,27 @@
   window.addEventListener("resize", syncViewportSafeBottom);
   window.addEventListener("focus", syncViewportSafeBottom);
   syncViewportSafeBottom();
+  const tickbar = $("messagesTickbar");
+  if (tickbar) {
+    tickbar.addEventListener("click", (event) => {
+      const rect = tickbar.getBoundingClientRect();
+      const ratio = Math.min(1, Math.max(0, (event.clientY - rect.top) / Math.max(1, rect.height)));
+      if (legacyPageScroll()) {
+        window.scrollTo(0, ratio * (document.scrollingElement.scrollHeight - window.innerHeight));
+        return;
+      }
+      messagesBox.scrollTop = ratio * (messagesBox.scrollHeight - messagesBox.clientHeight);
+      syncMessagesTickbar();
+    });
+  }
+  if (messagesBox) messagesBox.addEventListener("scroll", syncMessagesTickbar);
+  window.addEventListener("resize", syncMessagesTickbar);
+  if (typeof MutationObserver !== "undefined") {
+    const tickObserver = new MutationObserver(syncMessagesTickbar);
+    if (chatPanel) tickObserver.observe(chatPanel, { attributes: true, attributeFilter: ["class", "hidden"] });
+    if (messagesBox) tickObserver.observe(messagesBox, { attributes: true, attributeFilter: ["hidden"] });
+  }
+  syncMessagesTickbar();
 
   setMode("login");
   setDirectionTabs("healthy");

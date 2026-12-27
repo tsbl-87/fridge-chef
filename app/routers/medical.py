@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session
 
 from app.database import get_session
-from app.deps import get_current_user
+from app.deps import get_current_user, get_profile_ready_user
 from app.models import MealLog, User, utcnow
 from app.services.diet_stats import build_progress, meal_logs_for_day
 from app.services.fitness import targets_for_day_type
@@ -173,7 +173,7 @@ def validate_meal(
 @router.get("/day-targets", summary="训练日 / 休息日两套摄入标准（heat 与宏量）")
 def day_targets(
     day_type: Literal["training", "rest", "normal"] = Query(default="rest"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_profile_ready_user),
     session: Session = Depends(get_session),
 ) -> dict:
     del session

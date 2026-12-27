@@ -8,12 +8,13 @@ from sqlmodel import Session
 
 from app.config import settings
 from app.database import get_session
-from app.deps import get_current_user
+from app.deps import get_current_user, get_profile_ready_user
 from app.models import User
 from app.schemas import NutritionTargets, ProfileOut, ProfileResponse, ProfileUpdate
 from app.services.fitness import (
     apply_goal_choice,
     apply_profile_direction,
+    is_default_profile,
     normalize_goal_choice,
     profile_dict,
     profile_direction,
@@ -54,11 +55,12 @@ def _response(user: User) -> ProfileResponse:
     return ProfileResponse(
         profile=ProfileOut.model_validate(profile_data),
         targets=NutritionTargets.model_validate(targets_data),
+        initial=is_default_profile(user),
     )
 
 
 @router.get("", response_model=ProfileResponse, summary="我的健身档案 + 营养目标")
-def get_profile(current_user: User = Depends(get_current_user)) -> ProfileResponse:
+def get_profile(current_user: User = Depends(get_profile_ready_user)) -> ProfileResponse:
     return _response(current_user)
 
 
@@ -167,7 +169,7 @@ def set_direction(
 
 
 @router.get("/targets", response_model=NutritionTargets | None, summary="计算我的每日营养目标")
-def get_targets(current_user: User = Depends(get_current_user)) -> NutritionTargets | None:
+def get_targets(current_user: User = Depends(get_profile_ready_user)) -> NutritionTargets | None:
     targets_data = targets_for_user(current_user)
     if targets_data is None:
         return None

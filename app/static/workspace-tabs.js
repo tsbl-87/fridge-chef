@@ -8,6 +8,44 @@
 
   const validTabs = tabs.map((tab) => tab.dataset.workspaceTab);
   const fallback = validTabs[0];
+  const loadedScripts = new Set();
+  const scriptGroupLoads = new Map();
+
+  function loadScriptSource(src) {
+    if (loadedScripts.has(src)) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = src;
+      script.async = false;
+      script.addEventListener("load", () => {
+        loadedScripts.add(src);
+        resolve();
+      });
+      script.addEventListener("error", () => reject(new Error("脚本加载失败：" + src)));
+      document.body.appendChild(script);
+    });
+  }
+
+  function ensureWorkspaceScripts(tab) {
+    if (scriptGroupLoads.has(tab)) return scriptGroupLoads.get(tab);
+    const template = document.querySelector(`template[data-workspace-script-group="${tab}"]`);
+    if (!template) {
+      const done = Promise.resolve();
+      scriptGroupLoads.set(tab, done);
+      return done;
+    }
+    const sources = Array.from(template.content.querySelectorAll("script[src]"))
+      .map((script) => script.getAttribute("src"))
+      .filter(Boolean);
+    const loading = sources
+      .reduce((chain, src) => chain.then(() => loadScriptSource(src)), Promise.resolve())
+      .catch((error) => {
+        scriptGroupLoads.delete(tab);
+        console.warn(error);
+      });
+    scriptGroupLoads.set(tab, loading);
+    return loading;
+  }
 
   function tabFromUrl() {
     const requested = new URLSearchParams(window.location.search).get("tab");
@@ -29,6 +67,7 @@
     for (const panel of panels) {
       panel.hidden = panel.dataset.workspacePanel !== selected;
     }
+    void ensureWorkspaceScripts(selected);
     if (updateUrl) {
       const url = new URL(window.location.href);
       if (url.searchParams.get("tab") !== selected) {

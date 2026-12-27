@@ -314,11 +314,17 @@ async def generate_recipe_draft(
             "按用户明确给出的食材、目标、限制与菜系正常生成即可。"
         )
     avoid_terms = context.avoid_terms if context is not None else None
+    completion_options: dict[str, Any] = {"temperature": 0.4}
+    if str(getattr(llm, "model", "")).startswith("doubao-"):
+        # 豆包 Seed 2.1 系列默认开启深度思考，结构化菜谱生成不需要推理；
+        # 显式关闭后单次生成约 27s → 6s（与首页建议的降思考处理同理）。
+        # 仅对豆包模型生效，换成其他模型时不带这个扩展参数。
+        completion_options["thinking"] = {"type": "disabled"}
     last_error = "字段或格式不符合要求"
     try:
         for attempt in range(MAX_ATTEMPTS):
             try:
-                raw = await llm.complete(messages, temperature=0.4)
+                raw = await llm.complete(messages, **completion_options)
                 if on_usage is not None:
                     on_usage(
                         str(getattr(llm, "model", "unknown")),

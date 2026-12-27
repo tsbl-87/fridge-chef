@@ -1,11 +1,9 @@
-# -*- coding: utf-8 -*-
 """Medical health mode UI smoke: read-only summary, target label, safe copy."""
 import json
 
+from _support import BASE, WS
 from playwright.sync_api import sync_playwright
 
-from _support import BASE
-from _support import WS
 PROFILE = {
     "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,
     "activity_level": "moderate", "target_weight_kg": 75,
@@ -45,7 +43,8 @@ def main():
         assert page.locator('input[name="direction"]').count() == 0
         assert page.locator('input[name="fitness_goals"]').count() == 0
         assert page.locator("#primaryGoal").count() == 0
-        assert "prompt=" in page.locator(".goal-change-link").get_attribute("href")
+        assert page.locator(".goal-change-link").count() == 0
+        assert page.locator("#defaultProfileNote").count() == 1
         page.screenshot(path=WS + r"\profile_medical.png", full_page=True)
         assert errors == [], errors
         browser.close()

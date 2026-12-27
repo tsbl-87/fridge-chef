@@ -239,6 +239,8 @@ class ProfileOut(ProfileUpdate):
 class ProfileResponse(BaseModel):
     profile: ProfileOut | None = None
     targets: NutritionTargets | None = None
+    # 档案仍是补建的通用参考值（前端提示按实际修改）。
+    initial: bool = False
 
 
 MealType = Literal["breakfast", "lunch", "dinner", "snack"]
@@ -355,6 +357,8 @@ class DailyProgressOut(BaseModel):
     chronic_tags: list[str] = Field(default_factory=list)
     limits: dict | None = None
     medical_disclaimer: str | None = None
+    reference_profile: bool = False
+    reference_profile_note: str | None = None
 
 
 class ExerciseLogCreate(BaseModel):

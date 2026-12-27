@@ -325,7 +325,6 @@
           <section class="goal-readonly" aria-labelledby="goalReadonlyTitle">
             <div class="goal-readonly-head">
               <h2 id="goalReadonlyTitle">现在的饮食方向</h2>
-              <a class="ghost-button goal-change-link" href="/ui?prompt=我要选择健身目标">去聊天里改</a>
             </div>
             <p id="goalSummary" class="goal-summary">还没设置</p>
             <p id="goalSummaryDetail" class="goal-detail">在聊天里点「选健身目标」，可以选健身、普通或医疗健康；健身可多选目标。</p>
@@ -343,6 +342,8 @@
             <p class="section-kicker">计算结果</p>
             <h2 id="targetTitle">每天吃多少</h2>
           </div>
+
+          <p id="defaultProfileNote" class="default-profile-note" role="status" hidden>这是一份初始参考值（21–22 岁男性、身高 175–185 cm、体重 120–140 kg，取区间中值估算），不代表你的身体数据；请按实际修改后再参考热量与蛋白质目标。</p>
 
           <div id="targetsEmpty" class="paper-card target-empty">
             <p>档案保存后，这里会算出你的 BMR、TDEE、每天的热量和蛋白质目标。</p>
@@ -395,8 +396,12 @@
   <script src="/static/online-gate.js" defer></script>
   <script src="/static/auth-session.js" defer></script>
   <script src="/static/workspace-tabs.js" defer></script>
-  <script src="/static/fitness.js" defer></script>
-  <script src="/static/profile.js" defer></script>
   <script src="/static/app-nav.js" defer></script>
+  <template data-workspace-script-group="today">
+    <script src="/static/fitness.js"></script>
+  </template>
+  <template data-workspace-script-group="profile">
+    <script src="/static/profile.js"></script>
+  </template>
 </body>
 </html>

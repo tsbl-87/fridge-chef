@@ -2,6 +2,17 @@
   max-width: 980px;
 }
 
+.reference-profile-note {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #d8b45c;
+  border-radius: 10px;
+  background: #fff8e8;
+  color: #000000;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
 .progress-brand-title {
   margin: 0;
   font-size: 1.15rem;

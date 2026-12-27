@@ -62,12 +62,16 @@ def _recipe_id(client: TestClient, headers: dict[str, str], title: str) -> int:
     return next(row["id"] for row in rows if row["title"] == title)
 
 
-def test_meal_plan_requires_a_complete_profile(ctx) -> None:
+def test_meal_plan_uses_the_default_reference_profile_for_a_new_user(ctx) -> None:
     client, _ = ctx
     headers = _register(client)
     response = client.get("/api/fitness/meal-plan", headers=headers)
-    assert response.status_code == 400
-    assert "完善" in response.json()["detail"]
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["meals"]
+    assert data["targets"]["daily_calories_kcal"] > 0
+    profile = client.get("/api/profile", headers=headers).json()
+    assert profile["initial"] is True
 
 
 def test_day_plan_has_all_slots_nutrition_targets_and_shopping_list(ctx) -> None:

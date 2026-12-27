@@ -11,6 +11,7 @@
   const progressDate = $("progressDate");
   const progressSummary = $("progressSummary");
   const targetMissing = $("targetMissing");
+  const referenceProfileNote = $("referenceProfileNote");
   const recommendBtn = $("recommendBtn");
   const cravingToggle = $("cravingToggle");
   const recommendHint = $("recommendHint");
@@ -178,6 +179,12 @@
 
     progressDate.textContent = formatLongDate(data.date);
     targetMissing.hidden = hasTargets;
+    if (referenceProfileNote) {
+      referenceProfileNote.hidden = !data.reference_profile;
+      referenceProfileNote.textContent = data.reference_profile
+        ? (data.reference_profile_note || "当前按系统参考画像估算，不是你的真实身体数据；请到「健身档案」填写自己的数据。")
+        : "";
+    }
     recommendHint.textContent = hasTargets
       ? "按你的健身目标、口味和收藏，先看 3 道菜。"
       : "还缺健身档案。点「按目标推荐」会提示先补全档案。";

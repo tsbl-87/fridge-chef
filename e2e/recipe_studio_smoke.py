@@ -1,16 +1,11 @@
-# -*- coding: utf-8 -*-
 """T-49 live acceptance: create a recipe, edit/save it, see it in mine, delete it, mobile."""
 
 import json
 import time
 import urllib.request
-from pathlib import Path
 
+from _support import BASE, SHOTS, wait_for_function
 from playwright.sync_api import sync_playwright
-
-from _support import BASE
-from _support import wait_for_function
-from _support import SHOTS
 
 
 def api(method, path, body=None, token=None):
@@ -52,7 +47,7 @@ def main():
         page = browser.new_page(viewport={"width": 1280, "height": 1100})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.add_init_script("localStorage.setItem('fridgechef_token', %r);" % token)
+        page.add_init_script(f"localStorage.setItem('fridgechef_token', {token!r});")
 
         request_body = {}
 
@@ -81,11 +76,13 @@ def main():
         assert request_body["extra_ingredients"] == ["鸡蛋", "番茄", "牛腩", "土豆"]
         assert request_body["goal"] == "gain_muscle"
         assert request_body["cuisine"] == "家常"
-        assert request_body["servings"] == 2
+        assert "servings" not in request_body
+        assert page.locator("#servingsInput").input_value() == "2"
+        assert page.locator("#draftServings").input_value() == "2"
         assert page.locator("#draftTitle").input_value() == "番茄牛腩小锅"
         assert page.locator("#ingredientRows .ingredient-edit-row").count() == 3
         assert page.locator("#stepRows .step-edit-row").count() == 3
-        print("PASS: generate request carries free-text ingredients/goal/cuisine/servings and preview is editable")
+        print("PASS: generate request carries free-text ingredients/goal/cuisine, keeps the default serving contract and preview is editable")
 
         page.fill("#draftTitle", "我改过的番茄牛腩小锅")
         page.click("#addStepBtn")
@@ -166,7 +163,7 @@ def main():
 
         # A failed generation is visible and does not wipe the form.
         page2 = browser.new_page(viewport={"width": 900, "height": 800})
-        page2.add_init_script("localStorage.setItem('fridgechef_token', %r);" % token)
+        page2.add_init_script(f"localStorage.setItem('fridgechef_token', {token!r});")
 
         def fail_generate(route):
             route.fulfill(status=502, content_type="application/json", body='{"detail":"生成失败，请重试"}')

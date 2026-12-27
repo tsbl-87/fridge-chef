@@ -17,4 +17,10 @@
   if (!signedIn) return;
   document.documentElement.classList.add("auth-boot-pending");
   if (document.body) document.body.classList.add("is-authenticated");
+  for (const href of ["/ui/health", "/ui/fitness", "/ui/recipes", "/ui/health-rules", "/ui/tools", "/ui/settings"]) {
+    const link = document.createElement("link");
+    link.rel = "prefetch";
+    link.href = href;
+    document.head.appendChild(link);
+  }
 })();

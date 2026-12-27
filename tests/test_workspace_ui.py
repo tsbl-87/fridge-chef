@@ -7,9 +7,20 @@ from urllib.parse import parse_qs, urlparse
 
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import WORKSPACES, app
 
 client = TestClient(app)
+
+
+def test_workspace_specs_are_the_single_source_for_tabs_panels_and_scripts() -> None:
+    """新增标签时必须同时登记配置、HTML 标签、面板与懒加载脚本组。"""
+    for name, spec in WORKSPACES.items():
+        html = client.get(f"/ui/{name}").text
+        assert set(re.findall(r'data-workspace-tab="([^"]+)"', html)) == set(spec.tabs)
+        assert set(re.findall(r'data-workspace-panel="([^"]+)"', html)) == set(spec.tabs)
+        assert set(re.findall(r'data-workspace-script-group="([^"]+)"', html)) == set(spec.tabs)
+        assert spec.default_tab in spec.tabs
+        assert spec.filename.endswith(".html")
 
 
 def _location(response) -> tuple[str, dict[str, list[str]]]:
@@ -125,6 +136,8 @@ def test_shared_sidebar_shows_conversation_history_on_workspace_pages() -> None:
         "/api/chat/conversations",
         "appConversations",
         "appConversationList",
+        "appMobileConversations",
+        "appMobileConversationList",
         "对话记录",
         "/ui?conversation=",
     ):
@@ -204,3 +217,28 @@ def test_workspace_pages_render_active_tab_before_javascript() -> None:
 
     default = client.get("/ui/health").text
     assert 'data-workspace-panel="today" role="tabpanel" aria-labelledby="tab-today">' in default
+
+
+def test_workspace_scripts_are_lazy_loaded_per_tab() -> None:
+    health = client.get("/ui/health").text
+    assert '<template data-workspace-script-group="today">' in health
+    assert '<template data-workspace-script-group="week">' in health
+    assert '<template data-workspace-script-group="shopping">' in health
+    assert '<script src="/static/report.js"></script>' in health
+    assert '<script src="/static/progress.js" defer></script>' not in health
+
+    fitness = client.get("/ui/fitness").text
+    assert '<template data-workspace-script-group="profile">' in fitness
+    recipes = client.get("/ui/recipes").text
+    assert '<template data-workspace-script-group="favorites">' in recipes
+    assert '<template data-workspace-script-group="mine">' in recipes
+
+    js = client.get("/static/workspace-tabs.js").text
+    for token in (
+        "data-workspace-script-group",
+        "ensureWorkspaceScripts",
+        "loadScriptSource",
+        "script.async = false",
+        "scriptGroupLoads",
+    ):
+        assert token in js, token

@@ -79,6 +79,8 @@ class LLMStream:
     finish_reason: str | None = None
     tool_calls: list[ToolCall] = field(default_factory=list)
     usage: dict[str, Any] | None = None
+    # 深度思考模型会在 delta 里返回 reasoning_content；单独收集，不混入正文增量。
+    reasoning_parts: list[str] = field(default_factory=list)
     _partial_tools: dict[int, dict[str, str]] = field(default_factory=dict, repr=False)
 
     async def __aiter__(self) -> AsyncIterator[str]:
@@ -117,6 +119,9 @@ class LLMStream:
                     continue
                 choice = choices[0]
                 delta = choice.get("delta") or {}
+                reasoning = delta.get("reasoning_content") or delta.get("reasoning")
+                if reasoning:
+                    self.reasoning_parts.append(str(reasoning))
                 content = delta.get("content")
                 if content:
                     yield content

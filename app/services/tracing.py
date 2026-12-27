@@ -13,9 +13,30 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any
 
-from opentelemetry import trace
-from opentelemetry.propagate import extract
-from opentelemetry.trace import SpanKind, Status, StatusCode
+try:
+    from opentelemetry import trace
+    from opentelemetry.propagate import extract
+    from opentelemetry.trace import SpanKind, Status, StatusCode
+except ImportError:  # 轻量部署沙箱不装 OpenTelemetry：追踪保持关闭，业务不受影响
+    class _NoopTrace:
+        @staticmethod
+        def get_tracer(*_args, **_kwargs):
+            return None
+
+    trace = _NoopTrace()  # type: ignore[assignment]
+
+    def extract(*_args, **_kwargs):
+        return None
+
+    class SpanKind:
+        INTERNAL = "INTERNAL"
+
+    class Status:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+    class StatusCode:
+        ERROR = "ERROR"
 
 from app.config import settings
 

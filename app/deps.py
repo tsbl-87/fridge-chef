@@ -12,6 +12,7 @@ from app.database import get_session
 from app.models import RevokedToken, User
 from app.security import decode_access_token
 from app.services.auth_cookies import ACCESS_COOKIE, UNSAFE_METHODS, csrf_ok
+from app.services.fitness import ensure_profile
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -29,38 +30,64 @@ def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     session: Session = Depends(get_session),
 ) -> User:
-    token: str | None = None
-    from_cookie = False
+    # 云沙箱会注入它自己的 Authorization 头；显式 Bearer 也可能只是无效平台头。
+    # 逐个尝试显式自定义头、Bearer、Cookie，只采用第一个能通过验签/吊销/版本的。
+    # 有效的显式 Bearer 走 API 路径，不受 CSRF 限制；只有最终采用 Cookie 时才查 CSRF。
+    candidates: list[tuple[str, str]] = []
+    header_token = (request.headers.get("x-access-token") or "").strip()
+    if header_token:
+        candidates.append((header_token, "header"))
     if (
         credentials is not None
         and credentials.scheme.lower() == "bearer"
         and credentials.credentials
     ):
-        token = credentials.credentials
-    elif settings.auth_cookie_enabled:
-        candidate = request.cookies.get(ACCESS_COOKIE) or ""
-        if candidate:
-            token = candidate
-            from_cookie = True
-    if not token:
+        candidates.append((credentials.credentials, "bearer"))
+    if settings.auth_cookie_enabled:
+        cookie_token = request.cookies.get(ACCESS_COOKIE) or ""
+        if cookie_token:
+            candidates.append((cookie_token, "cookie"))
+    if not candidates:
         raise _unauthorized()
-    if from_cookie and request.method.upper() in UNSAFE_METHODS and not csrf_ok(request):
-        raise HTTPException(status_code=403, detail="CSRF 校验失败，请刷新页面后重试。")
-    try:
-        payload = decode_access_token(token)
-        user_id = int(payload.get("sub", ""))
-        jti = str(payload.get("jti") or "")
-    except (jwt.InvalidTokenError, TypeError, ValueError):
-        raise _unauthorized() from None
-    if not jti or session.get(RevokedToken, jti) is not None:
-        raise _unauthorized()
-    user = session.get(User, user_id)
+
+    user: User | None = None
+    user_id = 0
+    auth_source = ""
+    for token, source in candidates:
+        try:
+            payload = decode_access_token(token)
+            candidate_user_id = int(payload.get("sub", ""))
+            jti = str(payload.get("jti") or "")
+        except (jwt.InvalidTokenError, TypeError, ValueError):
+            continue
+        if not jti or session.get(RevokedToken, jti) is not None:
+            continue
+        candidate_user = session.get(User, candidate_user_id)
+        if candidate_user is None:
+            continue
+        if int(payload.get("ver", 0) or 0) != int(candidate_user.token_version or 0):
+            continue
+        user = candidate_user
+        user_id = candidate_user_id
+        auth_source = "cookie" if source == "cookie" else "bearer"
+        break
     if user is None:
         raise _unauthorized()
-    if int(payload.get("ver", 0) or 0) != int(user.token_version or 0):
-        # 登出全部设备后 token_version 递增，旧 access token 立即失效。
-        raise _unauthorized()
+    if auth_source == "cookie" and request.method.upper() in UNSAFE_METHODS and not csrf_ok(request):
+        raise HTTPException(status_code=403, detail="CSRF 校验失败，请刷新页面后重试。")
     # 给访问日志的 JSON 字段用（不记录用户输入内容）。
     request.state.user_id = user_id
-    request.state.auth_source = "cookie" if from_cookie else "bearer"
+    request.state.auth_source = auth_source
     return user
+
+
+def get_profile_ready_user(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> User:
+    """依赖健身档案的接口用这个依赖：用户没有档案时首次补建通用参考档案。
+
+    补建是幂等的，只有 targets_for_user() 判定缺项时才写库；不改变注册流程。
+    """
+    ensure_profile(session, current_user)
+    return current_user

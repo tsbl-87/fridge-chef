@@ -219,6 +219,16 @@
                 <button id="deleteAccountBtn" class="ghost-button settings-danger" type="button">删除账号</button>
               </div>
               <p id="privacyStatus" class="settings-status" role="status" aria-live="polite"></p>
+              <div id="deleteAccountConfirm" class="delete-confirm" role="alertdialog" aria-labelledby="deleteConfirmTitle" aria-describedby="deleteConfirmDesc" hidden>
+                <p id="deleteConfirmTitle" class="delete-confirm-title"><strong>删除账号会永久清除你的档案、记录和聊天，无法恢复。</strong></p>
+                <p id="deleteConfirmDesc" class="field-hint">如确认删除，请输入当前密码；删除后无法找回。</p>
+                <label class="delete-confirm-label" for="deleteAccountPassword">当前密码</label>
+                <input id="deleteAccountPassword" class="delete-confirm-input" type="password" autocomplete="current-password" maxlength="72" placeholder="输入当前密码确认">
+                <div class="settings-actions">
+                  <button id="confirmDeleteAccountBtn" class="ghost-button settings-danger" type="button">确认永久删除</button>
+                  <button id="cancelDeleteAccountBtn" class="ghost-button" type="button">取消</button>
+                </div>
+              </div>
             </section>
 
             <section class="settings-section" aria-labelledby="consentHeading" id="consentSection">

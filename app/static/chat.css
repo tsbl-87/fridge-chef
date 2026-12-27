@@ -14,16 +14,16 @@
   --radius: 20px;
 }
 
+@view-transition {
+  navigation: auto;
+}
+
 * {
   box-sizing: border-box;
 }
 
 [hidden] {
   display: none !important;
-}
-
-@view-transition {
-  navigation: auto;
 }
 
 html {
@@ -527,6 +527,7 @@ p {
 
 /* Conversation home */
 .chat-home {
+  position: relative;
   width: 100%;
   max-width: 1040px;
   display: flex;
@@ -714,6 +715,187 @@ p {
 
 .message-bubble p {
   margin: 0;
+}
+
+/* 正在思考图标：灰色圆环 + 一段深色弧，持续旋转（与客户端提示条同款） */
+@keyframes thinking-ring-spin {
+  to { transform: rotate(360deg); }
+}
+
+.thinking-indicator-ring {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #d7d8dc;
+  border-top-color: #6b7280;
+  border-radius: 50%;
+  animation: thinking-ring-spin 0.9s linear infinite;
+}
+
+/* 首个思考事件到来前，气泡里先挂一个「正在思考」胶囊，后台恢复同样适用 */
+.thinking-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin: 0 0 8px;
+  padding: 7px 14px 7px 12px;
+  border-radius: 18px;
+  background: #eceef0;
+  color: #3d444d;
+  font-size: 13px;
+}
+
+/* 模型思考过程：一句一条的可折叠清单，完成后显示耗时，不抢正文视觉 */
+.message-thinking {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: #8a8f8e;
+}
+
+.message-thinking > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 2px 0;
+  color: #7d8581;
+  cursor: pointer;
+  list-style: none;
+}
+
+.message-thinking > summary::-webkit-details-marker {
+  display: none;
+}
+
+.message-thinking > summary::after {
+  content: "⌄";
+  display: inline-block;
+  font-size: 13px;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+
+.message-thinking:not([open]) > summary::after {
+  transform: rotate(-90deg);
+}
+
+.message-thinking.is-done > summary {
+  color: #6f7772;
+}
+
+/* 完成后旋转圆环让位给「已完成」状态，避免一直转 */
+.message-thinking.is-done > summary .thinking-indicator-ring {
+  display: none;
+}
+
+.thinking-duration {
+  color: #6f7772;
+  font-variant-numeric: tabular-nums;
+}
+
+.thinking-steps-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin: 4px 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e7ece8;
+}
+
+.thinking-steps {
+  flex: 1;
+  min-width: 0;
+  /* 不设固定高度：思考内容有多少就显示多少，刻度轨道按实际高度铺满 */
+  max-height: none;
+  overflow-y: visible;
+  scrollbar-width: none;
+  line-height: 1.7;
+}
+
+.thinking-steps::-webkit-scrollbar {
+  display: none;
+}
+
+/* 图4 形态：刻度轨道 + 黑色游标 + 灰色滑块，替换消息区原来的粗灰滚动条。
+   不用 ::-webkit-scrollbar-* 伪元素：headless/overlay 滚动条会把它整个吃掉，
+   改成真实 DOM 覆盖层：贴着消息区右边缘，高度只占消息区一半并垂直居中，
+   尺寸与游标位置由 syncMessagesTickbar() 同步。 */
+body.is-authenticated .chat-home.is-chatting > #messages {
+  scrollbar-width: none;
+}
+
+body.is-authenticated .chat-home.is-chatting > #messages::-webkit-scrollbar {
+  display: none;
+}
+
+.messages-tickbar {
+  position: absolute;
+  z-index: 3;
+  width: 31px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    #cccccc 0 2px,
+    transparent 2px 14px
+  );
+  background-size: 8px 14px;
+  background-repeat: repeat-y;
+  cursor: pointer;
+}
+
+.messages-tickbar[hidden] {
+  display: none;
+}
+
+.messages-tick-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 2px;
+  background: #000000;
+}
+
+.messages-tick-thumb {
+  position: absolute;
+  left: 20px;
+  top: 0;
+  width: 11px;
+  border-radius: 8px;
+  background: #b6b6b6;
+}
+
+/* 逐条渐显：每条步骤进入时轻微淡入，避免一整屏同时铺开 */
+@keyframes thinking-step-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.thinking-step {
+  position: relative;
+  padding: 1px 0 1px 18px;
+  color: #8a8f8e;
+  overflow-wrap: anywhere;
+  animation: thinking-step-in 0.18s ease-out both;
+}
+
+.thinking-step::before {
+  content: "○";
+  position: absolute;
+  left: 2px;
+  top: 0;
+  color: #b7beb9;
+  font-size: 11px;
+}
+
+.thinking-step.is-tool {
+  color: #6f7772;
+}
+
+.thinking-step.is-tool::before {
+  content: "⊖";
+  color: #a4aca7;
 }
 
 .message-bubble.is-speaking {
@@ -1790,4 +1972,60 @@ body.is-authenticated .chat-home > :not(#messages) {
   color: var(--ink);
   font-size: 14px;
   line-height: 1.4;
+}
+
+/* 2026-12-26 老内核兼容兜底（手机 QQ 浏览器划不动修复）：
+   dvh 是较新的视口单位，老内核（如手机 QQ 浏览器内置的旧 X5）在解析期整条丢弃
+   含 dvh 的声明。于是上面「锁一屏 + 内部滚动」的高度全部失效：body 被内容撑高，
+   而 overflow:hidden 仍生效并传播到视口，内外都没有可滚动容器 → 手指划不动。
+   这里只对「不支持 dvh」的内核解锁视口，回退为整页文档滚动（老浏览器最稳的形态）；
+   支持 dvh 的现代浏览器不进入本块，布局与修复前逐像素一致。 */
+@supports not (height: 100dvh) {
+  body.is-authenticated {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  body.is-authenticated .app-shell,
+  body.is-authenticated .app-workspace {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  body.is-authenticated .app-workspace,
+  body.is-authenticated .app-main,
+  body.is-authenticated .chat-home,
+  body.is-authenticated .chat-home.is-chatting {
+    overflow: visible;
+  }
+
+  body.is-authenticated .chat-home {
+    height: auto;
+  }
+
+  /* 消息不再内部滚动，随整页一起滚。 */
+  body.is-authenticated .chat-home.is-chatting > #messages {
+    overflow-y: visible;
+    max-height: none;
+  }
+
+  /* 整页滚动时顶栏保持可见，返回/新对话等入口不随内容滚走。 */
+  body.is-authenticated .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+
+  /* 侧栏（桌面 sticky / 手机抽屉）高度回退到 vh，避免抽屉高度塌陷。 */
+  .app-sidebar,
+  .is-authenticated .app-sidebar {
+    height: 100vh;
+  }
+
+  /* 整页滚动时消息区无内部滚动量，刻度轨道会按 clientHeight 被拉成半个文档高；隐藏之。
+     现代内核不进本块，逐像素不变。JS 侧对应 legacyPageScroll() 分支。 */
+  body.is-authenticated #messagesTickbar {
+    display: none;
+  }
 }

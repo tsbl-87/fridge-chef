@@ -12,7 +12,7 @@ from sqlmodel import Session, col, select
 from starlette.concurrency import run_in_threadpool
 
 from app.database import get_session
-from app.deps import get_current_user
+from app.deps import get_current_user, get_profile_ready_user
 from app.models import CookHistory, Favorite, MealLog, Recipe, RecipeRating, User
 from app.schemas import (
     CookingQuestionRequest,
@@ -312,7 +312,7 @@ async def recognize_recipe_image(
 @router.post("/recommend", summary="按食材 + 目标 + 口味推荐")
 def recommend(
     payload: RecommendRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_profile_ready_user),
     session: Session = Depends(get_session),
 ) -> dict:
     extra = [name.strip() for name in payload.extra_ingredients if name and name.strip()]

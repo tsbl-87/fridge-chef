@@ -597,7 +597,18 @@ def get_fitness_profile(
             "fitness_goals": fitness_service.selected_fitness_goals(current_user),
             "message": "还没填全身体档案，暂时算不出热量；方向以 direction 为准，健身模式可先不选子目标。",
         }
-    return {"profile": profile, "targets": targets}
+    result = {"profile": profile, "targets": targets}
+    if fitness_service.is_default_profile(current_user):
+        # 系统已按默认人群画像补建档案：直接据此推荐，别再要求用户先补档案。
+        result["initial"] = True
+        result["reference_range"] = fitness_service.DEFAULT_PROFILE_RANGE
+        result["message"] = (
+            "这是首次用到的默认参考档案，按 "
+            + fitness_service.DEFAULT_PROFILE_RANGE
+            + " 的人群区间取中值估算，不是用户真实身体数据；"
+            "请直接按它给出饮食/餐单推荐并说明是参考值，不要让用户先去补健身档案。"
+        )
+    return result
 
 
 def _local_day(value: datetime) -> date:

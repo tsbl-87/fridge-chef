@@ -63,7 +63,13 @@ test("401 on normal API refreshes once, retries once and clears legacy keys", as
       fridgechef_refresh_token: "legacy-refresh",
     },
     respond: (url, init, count) => {
-      if (url === "/api/auth/refresh") return { status: 200, ok: true };
+      if (url === "/api/auth/refresh") {
+        return {
+          status: 200,
+          ok: true,
+          json: async () => ({ access_token: "fresh-sandbox-access" }),
+        };
+      }
       return { status: count === 1 ? 401 : 200, ok: count !== 1 };
     },
   });
@@ -83,6 +89,8 @@ test("401 on normal API refreshes once, retries once and clears legacy keys", as
   assert.equal(h.store.has("fridgechef_refresh_token"), false);
   assert.equal(h.calls[2].headers.get("Authorization"), null);
   assert.equal(h.calls[2].headers.get("X-CSRF-Token"), "csrf123");
+  assert.equal(h.store.get("fridgechef_sandbox_access"), "fresh-sandbox-access");
+  assert.equal(h.calls[2].headers.get("X-Access-Token"), "fresh-sandbox-access");
 });
 
 test("401 from auth endpoints never triggers refresh", async () => {

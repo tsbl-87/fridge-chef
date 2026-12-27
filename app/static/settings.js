@@ -45,6 +45,10 @@
   const languageNoResults = $("languageNoResults");
   const exportDataBtn = $("exportDataBtn");
   const deleteAccountBtn = $("deleteAccountBtn");
+  const deleteAccountConfirm = $("deleteAccountConfirm");
+  const deleteAccountPassword = $("deleteAccountPassword");
+  const confirmDeleteAccountBtn = $("confirmDeleteAccountBtn");
+  const cancelDeleteAccountBtn = $("cancelDeleteAccountBtn");
   const privacyStatus = $("privacyStatus");
   const memoryList = $("memoryList");
   const memoryEnabledToggle = $("memoryEnabledToggle");
@@ -371,15 +375,34 @@
     }
   }
 
+  // 删号确认完全放在当前页面内：不弹浏览器 prompt/confirm，避免遮住设置页。
+  function openDeleteConfirm() {
+    setPrivacyStatus("", false);
+    deleteAccountConfirm.hidden = false;
+    deleteAccountBtn.hidden = true;
+    deleteAccountPassword.value = "";
+    deleteAccountPassword.focus();
+  }
+
+  function closeDeleteConfirm() {
+    deleteAccountConfirm.hidden = true;
+    deleteAccountBtn.hidden = false;
+    deleteAccountBtn.disabled = false;
+    confirmDeleteAccountBtn.disabled = false;
+    cancelDeleteAccountBtn.disabled = false;
+    deleteAccountPassword.value = "";
+    setPrivacyStatus("", false);
+  }
+
   async function deleteMyAccount() {
-    const password = window.prompt("删除账号会永久清除你的档案、记录和聊天，无法恢复。请输入当前密码确认：");
-    if (password === null) return;
+    const password = deleteAccountPassword.value;
     if (!password) {
       setPrivacyStatus("未输入密码，账号未删除。", true);
+      deleteAccountPassword.focus();
       return;
     }
-    if (!window.confirm("最后一次确认：确定永久删除账号吗？")) return;
-    deleteAccountBtn.disabled = true;
+    confirmDeleteAccountBtn.disabled = true;
+    cancelDeleteAccountBtn.disabled = true;
     setPrivacyStatus("正在删除账号…", false);
     try {
       const response = await fetch("/api/me", {
@@ -395,7 +418,8 @@
       setPrivacyStatus("账号已删除。即将返回登录页。", false);
       window.setTimeout(() => window.location.assign("/ui"), 800);
     } catch (error) {
-      deleteAccountBtn.disabled = false;
+      confirmDeleteAccountBtn.disabled = false;
+      cancelDeleteAccountBtn.disabled = false;
       setPrivacyStatus(error.message || "删除失败，请稍后再试。", true);
     }
   }
@@ -623,7 +647,17 @@
   ttsVolume.addEventListener("change", onVoiceChange);
   if (profileNameForm) profileNameForm.addEventListener("submit", saveProfileName);
   exportDataBtn.addEventListener("click", exportMyData);
-  deleteAccountBtn.addEventListener("click", deleteMyAccount);
+  deleteAccountBtn.addEventListener("click", openDeleteConfirm);
+  cancelDeleteAccountBtn.addEventListener("click", closeDeleteConfirm);
+  confirmDeleteAccountBtn.addEventListener("click", deleteMyAccount);
+  deleteAccountPassword.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      deleteMyAccount();
+    } else if (event.key === "Escape") {
+      closeDeleteConfirm();
+    }
+  });
   if (memoryEnabledToggle) memoryEnabledToggle.addEventListener("change", updateMemoryEnabled);
   if (preferHighQualityProteinToggle) {
     preferHighQualityProteinToggle.addEventListener("change", updateProteinPreference);

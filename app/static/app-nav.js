@@ -40,10 +40,13 @@
   function renderConversations(rows) {
     const section = document.getElementById("appConversations");
     const list = document.getElementById("appConversationList");
-    if (!section || !list) return;
-    list.replaceChildren();
+    const mobileDetails = document.getElementById("appMobileConversations");
+    const mobileList = document.getElementById("appMobileConversationList");
     const items = Array.isArray(rows) ? rows : [];
-    section.hidden = items.length === 0;
+    if (section) section.hidden = items.length === 0;
+    if (mobileDetails) mobileDetails.hidden = items.length === 0;
+    if (list) list.replaceChildren();
+    if (mobileList) mobileList.replaceChildren();
     for (const item of items) {
       const id = Number(item.id);
       if (!Number.isFinite(id) || id <= 0) continue;
@@ -52,7 +55,8 @@
       anchor.href = "/ui?conversation=" + encodeURIComponent(String(id));
       anchor.setAttribute("role", "listitem");
       anchor.textContent = String(item.title || "新对话");
-      list.appendChild(anchor);
+      if (list) list.appendChild(anchor);
+      if (mobileList) mobileList.appendChild(anchor.cloneNode(true));
     }
   }
 
@@ -64,6 +68,17 @@
       renderConversations(await response.json());
     } catch (_error) {
       // 侧栏对话记录只是辅助入口，失败时保持现有导航可用。
+    }
+  }
+
+  function prefetchNavigation() {
+    if (!likelySignedIn()) return;
+    for (const [href] of [...TOP_NAV, ...FOOT_NAV]) {
+      if (href === path || document.querySelector(`link[rel="prefetch"][href="${href}"]`)) continue;
+      const link = document.createElement("link");
+      link.rel = "prefetch";
+      link.href = href;
+      document.head.appendChild(link);
     }
   }
 
@@ -86,6 +101,19 @@
       nav.appendChild(anchor);
     }
     headerInner.appendChild(nav);
+    const details = document.createElement("details");
+    details.id = "appMobileConversations";
+    details.className = "app-mobile-conversations";
+    details.hidden = true;
+    const summary = document.createElement("summary");
+    summary.textContent = "对话记录";
+    const mobileList = document.createElement("div");
+    mobileList.id = "appMobileConversationList";
+    mobileList.className = "app-mobile-conversation-list";
+    mobileList.setAttribute("role", "list");
+    mobileList.setAttribute("aria-label", "对话记录");
+    details.append(summary, mobileList);
+    headerInner.appendChild(details);
   }
 
   if (!document.getElementById("sharedAppNav")) {
@@ -123,4 +151,5 @@
     void loadConversations();
   }
   buildMobileToolsNav();
+  prefetchNavigation();
 })();

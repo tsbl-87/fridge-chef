@@ -22,8 +22,8 @@ def test_profile_page_and_controls() -> None:
         'id="goalSummary"',
         'id="goalSummaryDetail"',
         'id="sceneSummary"',
-        'href="/ui?prompt=我要选择健身目标"',
-        "去聊天里改",
+        'id="defaultProfileNote"',
+        "初始参考值",
         'id="targetsCard"',
         'id="calorieTarget"',
         'id="saveStatus"',
@@ -35,6 +35,8 @@ def test_profile_page_and_controls() -> None:
     assert 'name="fitness_goals"' not in page.text
     assert 'id="primaryGoal"' not in page.text
     assert 'id="fitnessGoalsPanel"' not in page.text
+    assert 'href="/ui?prompt=我要选择健身目标"' not in page.text
+    assert "去聊天里改" not in page.text
     assert client.get("/static/profile.js").status_code == 200
     assert client.get("/static/profile.css").status_code == 200
 

@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import logging
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -55,6 +56,22 @@ from app.services.web import create_shared_web_client, set_shared_web_client
 
 logger = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+@dataclass(frozen=True)
+class WorkspaceSpec:
+    """一个标签工作区的静态模板、默认标签与合法标签集合。"""
+
+    filename: str
+    default_tab: str
+    tabs: frozenset[str]
+
+
+WORKSPACES: dict[str, WorkspaceSpec] = {
+    "health": WorkspaceSpec("health.html", "today", frozenset({"today", "week", "shopping"})),
+    "fitness": WorkspaceSpec("fitness.html", "today", frozenset({"today", "profile"})),
+    "recipes": WorkspaceSpec("recipes.html", "create", frozenset({"create", "mine", "favorites"})),
+}
 
 
 def _cleanup_tokens_once() -> dict[str, int]:
@@ -227,12 +244,7 @@ def recipe_ui(recipe_id: int) -> FileResponse:
 @app.get("/ui/fitness", include_in_schema=False)
 def fitness_coach_ui(request: Request) -> HTMLResponse:
     """健身工作区：今天练什么（动作、跟练、打卡、提醒）与健身档案同页。"""
-    return _workspace_page(
-        request,
-        "fitness.html",
-        "today",
-        frozenset({"today", "profile"}),
-    )
+    return _workspace_page(request, WORKSPACES["fitness"])
 
 
 def _workspace_redirect(request: Request, path: str, tab: str) -> RedirectResponse:
@@ -254,14 +266,12 @@ def _workspace_redirect(request: Request, path: str, tab: str) -> RedirectRespon
 
 def _workspace_page(
     request: Request,
-    filename: str,
-    default_tab: str,
-    valid_tabs: frozenset[str],
+    workspace: WorkspaceSpec,
 ) -> HTMLResponse:
     """首屏就把选中的面板渲染出来，避免标签内容在 JS 运行前闪空。"""
-    html = (STATIC_DIR / filename).read_text(encoding="utf-8")
+    html = (STATIC_DIR / workspace.filename).read_text(encoding="utf-8")
     requested = request.query_params.get("tab")
-    tab = requested if requested in valid_tabs else default_tab
+    tab = requested if requested in workspace.tabs else workspace.default_tab
     tab_mark = (
         f'data-workspace-tab="{tab}" href="?tab={tab}" '
         f'aria-controls="panel-{tab}" aria-selected="false" tabindex="-1"'
@@ -287,12 +297,7 @@ def profile_ui(request: Request) -> RedirectResponse:
 @app.get("/ui/health", include_in_schema=False)
 def health_workspace_ui(request: Request) -> HTMLResponse:
     """健康工作区：今日总览、周报、购物清单同一页标签切换。"""
-    return _workspace_page(
-        request,
-        "health.html",
-        "today",
-        frozenset({"today", "week", "shopping"}),
-    )
+    return _workspace_page(request, WORKSPACES["health"])
 
 
 @app.get("/ui/progress", include_in_schema=False)
@@ -316,12 +321,7 @@ def shopping_ui(request: Request) -> RedirectResponse:
 @app.get("/ui/recipes", include_in_schema=False)
 def recipes_workspace_ui(request: Request) -> HTMLResponse:
     """菜谱工作区：制定菜谱、我的菜谱、我的收藏同一页标签切换。"""
-    return _workspace_page(
-        request,
-        "recipes.html",
-        "create",
-        frozenset({"create", "mine", "favorites"}),
-    )
+    return _workspace_page(request, WORKSPACES["recipes"])
 
 
 @app.get("/ui/recipes/new", include_in_schema=False)

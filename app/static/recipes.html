@@ -69,6 +69,9 @@
             <p id="dishPhotoStatus" class="form-status" role="status" aria-live="polite"></p>
           </fieldset>
 
+          <!-- 份数不再作为用户设置项；保留隐藏默认值以维持表单契约与后端默认行为。 -->
+          <input id="servingsInput" type="hidden" value="2" aria-label="份数">
+
           <div class="recipe-field">
             <label for="extraIngredients">想吃的 / 手边的食材</label>
             <textarea id="extraIngredients" rows="2" maxlength="500" placeholder="比如：牛腩、番茄、土豆"></textarea>
@@ -88,10 +91,6 @@
                 <option value="body_recomp">塑形</option>
                 <option value="maintain">保持</option>
               </select>
-            </div>
-            <div class="recipe-field">
-              <label for="servingsInput">份数</label>
-              <input id="servingsInput" type="number" min="1" max="10" step="1" value="2" inputmode="numeric">
             </div>
           </div>
 
@@ -145,11 +144,9 @@
                   <option value="medium">中等</option>
                 </select>
               </div>
-              <div class="recipe-field">
-                <label for="draftServings">份数</label>
-                <input id="draftServings" type="number" min="1" max="10" step="1" required inputmode="numeric">
-              </div>
             </div>
+
+            <input id="draftServings" type="hidden" value="2" aria-label="份数">
 
             <div class="nutrition-grid">
               <div class="recipe-field">
@@ -322,11 +319,17 @@
   <script src="/static/online-gate.js" defer></script>
   <script src="/static/auth-session.js" defer></script>
   <script src="/static/workspace-tabs.js" defer></script>
-  <script src="/static/create-recipe.js" defer></script>
-  <script src="/static/create-recipe-image.js" defer></script>
-  <script src="/static/my-recipes.js" defer></script>
-  <script src="/static/favorites.js" defer></script>
-  <script src="/static/cook-history.js" defer></script>
   <script src="/static/app-nav.js" defer></script>
+  <template data-workspace-script-group="create">
+    <script src="/static/create-recipe.js"></script>
+    <script src="/static/create-recipe-image.js"></script>
+  </template>
+  <template data-workspace-script-group="mine">
+    <script src="/static/my-recipes.js"></script>
+  </template>
+  <template data-workspace-script-group="favorites">
+    <script src="/static/favorites.js"></script>
+    <script src="/static/cook-history.js"></script>
+  </template>
 </body>
 </html>

@@ -880,7 +880,7 @@ async def run_agent(
     client: LLMClient | None = None,
     memory_block: str = "",
 ) -> AsyncIterator[dict[str, Any]]:
-    """一次对话：流式文本 → 执行工具（≤3 轮）→ 最终文本。产出 dict 事件。
+    """一次对话：流式文本 → 执行工具（≤3 轮）→ 强制收尾回答。产出 dict 事件。
 
     事件：{"type": "text", "text": ...}
           {"type": "tool_call", "id", "name", "arguments", "result"}
@@ -1177,6 +1177,7 @@ async def run_agent(
                         "name": call.name,
                         "arguments": arguments if isinstance(arguments, dict) else call.arguments,
                         "result": result,
+                        "duration_ms": round(tool_duration_ms, 1),
                     }
                     messages.append({
                         "role": "tool",
@@ -1236,15 +1237,52 @@ async def run_agent(
 
         if plan is not None:
             metrics.record_plan_check(plan.kind, False)
-        if meal_plan_artifact and not "".join(collected_text).strip():
-            plan_only_text = meal_plan_fallback_text(meal_plan_artifact)
-            if plan_only_text:
-                collected_text.append(plan_only_text)
-                yield {"type": "text", "text": plan_only_text}
-        yield {
-            "type": "text",
-            "text": f"工具调用已经超过 {round_limit} 轮了，我先停在这里。你可以换个说法再问我。",
-        }
+        # 轮次用尽不再把问题甩回用户：禁用工具做一次收尾生成，务必给出可用回答。
+        messages.append({
+            "role": "user",
+            "content": (
+                "【收尾指令】本轮不再允许调用任何工具。请直接基于上面已获得的工具结果和"
+                "对话内容，用中文给出对用户有用的最终回答；即使搜索结果不理想，也要给出"
+                "可行的建议或家常做法，不要说无法回答，不要让用户换个说法再问。"
+            ),
+        })
+        used_local_fallback = False
+        try:
+            final_stream = llm.stream_chat(
+                messages,
+                **chat_stream_options(getattr(llm, "model", "")),
+            )
+            final_text = guard_health_output(
+                "".join([delta async for delta in final_stream])
+            )
+        except (LLMNotConfigured, LLMError) as exc:
+            metrics.record_llm_error(type(exc).__name__)
+            final_text = ""
+        if not final_text:
+            # 收尾生成也失败时，用本地推荐给出真实内容，而不是一句"停在这里"。
+            fallback = await anyio.to_thread.run_sync(
+                partial(_fallback_chat_isolated, engine, user_id, message)
+            )
+            final_text = guard_health_output(fallback["text"])
+            used_local_fallback = True
+        if used_local_fallback and meal_plan_artifact:
+            intro = meal_plan_fallback_text(meal_plan_artifact)
+            if intro:
+                final_text = intro + "\n\n" + final_text
+        needs_goal_followup = _needs_fitness_goal_followup(engine, user_id)
+        if not exercise_recommended and not needs_goal_followup:
+            question = suggest_followup(
+                message,
+                successful_tools,
+                final_text,
+                has_meal_plan_card=meal_plan_artifact is not None,
+            )
+            if question:
+                final_text += "\n\n" + question
+        collected_text.append(final_text)
+        yield {"type": "text", "text": final_text}
+        if needs_goal_followup:
+            yield {"type": "text", "text": "\n\n" + FITNESS_GOAL_FOLLOWUP}
         yield {
             "type": "done",
             "finish_reason": "max_tool_rounds",

@@ -10,7 +10,7 @@ from sqlalchemy import asc, desc
 from sqlmodel import Session, col, select
 
 from app.database import get_session
-from app.deps import get_current_user
+from app.deps import get_current_user, get_profile_ready_user
 from app.models import ExerciseLog, MealLog, Recipe, User, WeightLog, utcnow
 from app.schemas import (
     DailyProgressOut,
@@ -26,7 +26,7 @@ from app.schemas import (
 )
 from app.services.ai_usage import ai_quota_guard, record_ai_usage_async
 from app.services.diet_stats import build_monthly_report, build_progress, local_day, meal_logs_for_day
-from app.services.fitness import targets_for_day_type
+from app.services.fitness import DEFAULT_PROFILE_RANGE, is_default_profile, targets_for_day_type
 from app.services.fitness_plan import (
     FitnessPlanError,
     build_fitness_meal_plan,
@@ -414,11 +414,17 @@ def daily_progress(
     day_type: Literal["training", "rest", "normal"] | None = Query(
         default=None, description="健身训练日 / 休息日两套摄入标准；不传按基础目标"
     ),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_profile_ready_user),
     session: Session = Depends(get_session),
 ) -> DailyProgressOut:
     target_day = day or _today()
     data = build_progress(session, current_user, target_day, day_type=day_type)
+    if is_default_profile(current_user):
+        data["reference_profile"] = True
+        data["reference_profile_note"] = (
+            f"当前按系统参考画像（{DEFAULT_PROFILE_RANGE}）估算，不是你的真实身体数据；"
+            "请到「健身档案」填写自己的数据后再参考热量和蛋白质目标。"
+        )
     return DailyProgressOut.model_validate(data)
 
 
@@ -446,7 +452,7 @@ def monthly_report(
 @router.get("/day-targets", summary="训练日 / 休息日两套摄入标准与宏量参考")
 def day_targets(
     day_type: Literal["training", "rest", "normal"] = Query(default="rest"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_profile_ready_user),
 ) -> dict:
     try:
         targets = targets_for_day_type(current_user, day_type)
@@ -462,7 +468,7 @@ def fitness_meal_plan(
     scope: str = Query(default="day"),
     meal_type: str | None = Query(default=None),
     day_type: Literal["training", "rest", "normal"] | None = Query(default=None),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_profile_ready_user),
     session: Session = Depends(get_session),
 ) -> dict:
     try:

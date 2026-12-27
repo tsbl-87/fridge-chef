@@ -65,6 +65,21 @@ def test_settings_links_exist_and_default_mode_is_normal() -> None:
     assert "普通" in profile
 
 
+def test_settings_delete_account_uses_inline_confirmation() -> None:
+    page = client.get("/ui/settings").text
+    for token in (
+        'id="deleteAccountConfirm"',
+        'id="deleteAccountPassword"',
+        'id="confirmDeleteAccountBtn"',
+        'id="cancelDeleteAccountBtn"',
+    ):
+        assert token in page, token
+    script = client.get("/static/settings.js").text
+    assert "window.prompt" not in script
+    assert "window.confirm" not in script
+    assert "deleteAccountConfirm" in script
+
+
 def test_i18n_has_three_languages() -> None:
     js = client.get("/static/i18n.js").text
     for token in (
