@@ -10,6 +10,8 @@
 
 > **2026-12-24 更新**：已下架「我的冰箱」用户功能（左侧入口、`/ui/pantry` 页面、制定菜谱冰箱勾选、首页冰箱问法、临期食材卡片、识图加入冰箱、购物页冰箱链接及 Agent 三个冰箱工具）。菜谱生成/推荐改为直接写想吃的或手边的食材；旧 `/api/pantry` 与 `pantry_item` 表仅保留历史数据兼容，不再有界面入口。SDD 修订见 [docs/45](docs/45-健康饮食管家-SDD-v5.0-2026-12-23.md) 文首说明。
 
+> **2026-12-27 功能融合**：页面从「入口列表」改成真正合并的工作区——`/ui/health`（今日总览 / 周报 / 购物清单）、`/ui/fitness`（今天练什么 / 健身档案）、`/ui/recipes`（制定菜谱 / 我的菜谱 / 我的收藏），旧地址带 `tab` 跳转；底层聊天工具从 37 个收敛到 23 个，删除 14 个旧工具名和兼容包装。详见 [docs/58](docs/58-功能融合-2026-12-27.md)。
+
 ## 一句话
 
 从「手边有什么、身体需要什么」出发 → 每日饮食建议 / 推荐或生成菜谱 → 跟做 → 记一餐、看体重和进度 → 越用越懂你。
@@ -23,7 +25,7 @@
 - 新页面：`/ui/tools`（营养标签 OCR、食材新鲜度、短视频整餐识别、餐盘照片记一餐，均可保存 / 加入冰箱 / 修正）、`/ui/health-rules`（慢病标签、每日上限、红黑榜、进餐顺序、周度风险复盘）；聊天与共享侧栏已加入口。
 - 新能力：慢病标签（2型糖尿病 / 高血压 / 痛风 / 高血脂）与上限校验、餐食风险提示与食材红黑榜；饮食记录字段扩展为三大营养素 + 纤维 / 钠 / GI / 嘌呤 / 添加糖等并支持 GET / PATCH 手动修正；月报与均衡度；训练日 / 休息日两套摄入标准、练后加餐与周度食谱；运动消耗记录与额度上调；同营养量级食材替换 / 整道菜替换；语音口述记餐、读早餐 / 下一道 / 重复一遍与近音确认。
 - 数据：Alembic 新 head `0007_hardening`（`0006_sdd_full_coverage` + 加固迁移 0007 的嘌呤 mg、来源与组合索引）（`food_nutrition`、`exercise_log`、`user.chronic_tags / training_days_per_week`、`meal_log` 扩展列）；本地 71 条食物营养库 `data/food_nutrition.json`（62 条匹配 USDA FDC，逐条来源 `data/food_sources.json`；GI/嘌呤/添加糖仍为本地估算，见 docs/28）。
-- 工具：34 个 Function Calling 工具（新增 `query_nutrition`、`get_monthly_report`、`get_weekly_report`、`set_chronic_tags`、`get_health_rules`、`get_risk_review`、`get_day_targets`、`log_exercise`、`replace_recipe_ingredient`、`build_meal_plan`）。
+- 工具：23 个 Function Calling 工具（`TOOLS` 单一来源）；健康记录、营养、联网、健身建议、慢病规则、长期记忆各用合并入口 `get_health_report`、`lookup_nutrition`、`web_lookup`、`get_fitness_advice`、`health_rules`、`manage_memory`；旧工具名已从注册表删除。
 - 测试：核心与新增用例见 `tests/test_sdd_core.py`、`test_sdd_vision.py`、`test_sdd_recipes_voice.py`、`test_sdd_ui.py`、`test_top_standard_fixes.py`、`test_remediation_coverage.py`、`test_redis_ws_state.py`、`test_sqlite_user_rebuild.py`、`test_diabetes_gl_policy.py`；2026-12-22 覆盖余量补测后全量 pytest（系统 Python 3.14 + coverage，启用本机真实 PostgreSQL 16 / Redis）为 **720 passed / 2 skipped**；覆盖率 **语句 93.79% / 分支 88.38% / 92.41%**；ruff / mypy（73 files）/ node --check / ESLint 9（`npm run lint:js`）通过；20 个 locale JSON 与 EN/ES 均为 506 键（23 语种完整文案，机器翻译待人工审校，见 docs/29）；P1 本机整改：餐单最慢单日 49s→1.3s、周计划 48.7s→9.6s（A/B）；语义新字段、i18n 按语言懒加载（引导器 876 B）、food evidence_level、FDC 脚本入库见 docs/30；第三轮六维本机提升（周计划缓存 cold 1.95s/warm 0.002s、JS locales 单测、helper 分支测试、RTL 冒烟、pip-audit Pillow CVE 记录）见 docs/31；覆盖余量补测（新增 tests/test_branch_buffer.py 63 条、tests/js/i18n-dom.test.mjs 11 条；JS 覆盖率 line 100.00% / branch 91.85% / functions 100.00%，CI 门槛升为语句 93 / 分支 87）见 docs/31 §9；四项残余专项（有界 mutation 完整基线 49.53%、Redis 跨进程周计划缓存、SLO 受控基线、AI 定价生产护栏、Pillow CVE 可达性缓解、Trivy OS 扫描先发现 43 CVE，后改用 digest 固定的 Alpine 基础镜像重建，同口径复扫 0 HIGH/CRITICAL 且容器内全量 pytest 711 passed/13 skipped；用户同意公开 GitHub 仓后，GHCR + GitHub OIDC keyless 发布 workflow 实跑成功（run 51030664237），为 ghcr.io/tsbl-87/fridge-chef@sha256:6903f586… 签名并经本地 cosign 独立验签通过，详见 docs/34）见 docs/32；无障碍审计 13 路由 340/340 Tab、0 issue；Docker 镜像 `fridgechef:local` 本地构建并容器自检通过（docs/29）；全量隔离 E2E 见 docs/27。
 - 供应链：`pip-audit -r requirements.lock --strict --ignore-vuln CVE-2026-137940` 仅余 1 条已记录豁免（Pillow 13.0.0 的 CVE-2026-137940，上游暂无修复版；可达性缓解与退出条件见 `docs/35-CI两处红修复与Pillow审计豁免-2026-12-22.md`）；CycloneDX SBOM 在 `docs/sbom/requirements.cdx.json`；CI 的 supply-chain 阻断审计（除该豁免）与秘密扫描；提供 `Dockerfile`、`.dockerignore`、`docker-compose.yml`（非 root，数据卷，关闭 uvicorn access log）。
 
@@ -49,7 +51,7 @@
 - 后端：Python 3.11+ · FastAPI · Uvicorn · Pydantic v2
 - 数据：SQLModel · SQLite
 - 大模型：OpenAI 兼容接口（对话 + 多模态视觉），流式 SSE
-- 智能体：Function Calling（34 个工具，含营养库 / 公共营养数据库查询、联网搜索 / 读网页、慢病规则、周 / 月统计、餐单与运动消耗；以 `app/services/tools.py` 的 TOOLS 为准）
+- 智能体：Function Calling（23 个工具，含营养库 / 公共营养数据库查询、联网搜索 / 读网页、慢病规则、周 / 月统计、餐单与运动消耗；以 `app/services/tools.py` 的 TOOLS 为准）
 - 语音：浏览器 MediaRecorder 录音 → 本机 Windows System.Speech 离线转写；speechSynthesis（TTS 朗读，优先本地语音）
 - 前端：原生 HTML / CSS / JS（无构建）
 
@@ -57,7 +59,7 @@
 
 - **必备**：智能体（Function Calling）✓ · 语音输入 + TTS ✓ · 图片识别（主动发图 → 菜名/主料 → 收藏优先推荐）✓；识别结果自动填入制定菜谱的食材框尚未实现
 - **技术实现 40 分**：大模型 5 · FastAPI 5 · 智能体 7 · 语音 6 · 视觉 6 · 前端 4 · 数据库 4 · 拓展 3
-- **拓展**：Token 鉴权、**实时联网（web_search + fetch_webpage + /api/web/search）**；临期提醒的定时扫描、RAG / WebSocket 仍为待办
+- **拓展**：Token 鉴权、**实时联网（web_lookup + /api/web/search）**；临期提醒的定时扫描、RAG / WebSocket 仍为待办
 - **健身目标**：BMR / TDEE → **按设定模式算每日摄入热量**（增肌 +250 / 增重 +400 / 减脂 · 减肥 −400 / 塑形 · 保持 = TDEE）；按目标排序推荐；**按目标推荐今天练什么运动**（39 个动作库）；**每日健身建议（训练日 / 恢复日 + 动作 + 营养 / 恢复提示）**；饮食记录、今日进度、体重趋势；营养 / 运动建议仅为参考不构成医疗建议
 - **好吃推荐（v1.7）**：模式控热量之外，按**口味偏好** + **好吃指数**（口味标签 / 1–5 星评分）推荐；**「解馋推荐」**只推今日剩余热量装得下的那一份
 - **v2.0 规划（未全部完成）**：自适应 TDEE、拍照记餐、周报洞察仍是待办；数据导出/删号已补（`/api/me/export`、`DELETE /api/me` + 设置页入口）；过敏原/忌口过滤已落地，固定评测见 `evaluation/`
