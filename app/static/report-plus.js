@@ -156,6 +156,20 @@
 
   async function loadRisk() {
     try {
+      const direction = await api("/api/profile/direction");
+      if (direction.direction !== "medical") {
+        $("monthlyRisk").textContent = "";
+        return;
+      }
+      const reminderSummary = await api("/api/medical/reminder");
+      const archived = Boolean((reminderSummary.lifecycle || {}).archived);
+      const items = (reminderSummary.case_reminders || {}).items || [];
+      const hasCaseTags = items.some((item) => item.source === "chronic_tag");
+      if (archived || !hasCaseTags) {
+        // 风险摘要跟随病例标签，而不是旧的每周提醒开关；归档后不显示。
+        $("monthlyRisk").textContent = "";
+        return;
+      }
       const data = await api("/api/medical/risk-review");
       if (!data.enabled) {
         $("monthlyRisk").textContent = tr("还没有设置慢病标签；可以在「病例录入」里选择后查看近期风险复盘。");

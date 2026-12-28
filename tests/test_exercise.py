@@ -66,10 +66,15 @@ def test_invalid_goal_and_goal_from_profile_in_tool() -> None:
     with pytest.raises(ValueError):
         recommend_exercises(load_exercises(), "not-a-goal")
     user = User(username="锻炼", password_hash="x", goal="gain_muscle")
-    result = execute_tool("recommend_exercises", {"limit": 3}, current_user=user, session=None)
+    result = execute_tool(
+        "get_fitness_advice", {"mode": "exercises", "limit": 3}, current_user=user, session=None
+    )
     assert result["goal"] == "gain_muscle"
     assert len(result["exercises"]) == 3
-    no_goal = execute_tool("recommend_exercises", {}, current_user=User(username="x", password_hash="x"), session=None)
+    no_goal = execute_tool(
+        "get_fitness_advice", {"mode": "exercises"},
+        current_user=User(username="x", password_hash="x"), session=None,
+    )
     assert "error" in no_goal
 
 

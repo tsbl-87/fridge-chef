@@ -146,6 +146,6 @@
     }
   });
 
-  $("retryBtn").addEventListener("click", load);
+  $("shoppingRetryBtn").addEventListener("click", load);
   load();
 })();

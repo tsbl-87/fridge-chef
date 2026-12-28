@@ -37,3 +37,13 @@ def test_root_points_to_docs() -> None:
     response = client.get("/")
     assert response.status_code == 200
     assert response.json()["docs"] == "/docs"
+
+
+def test_root_redirects_browser_to_ui_and_keeps_share_query() -> None:
+    response = client.get(
+        "/?sharecode=7YOC6MA6VD&shareid=abc123",
+        headers={"accept": "text/html,application/xhtml+xml"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 307
+    assert response.headers["location"] == "/ui?sharecode=7YOC6MA6VD&shareid=abc123"

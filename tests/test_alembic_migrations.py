@@ -56,7 +56,15 @@ def test_single_head_and_baseline_chain() -> None:
     assert script.get_revision("0003_adaptive_tdee").down_revision == "0002_audit_event"
     assert script.get_revision("0004_ai_quota_reservation").down_revision == "0003_adaptive_tdee"
     assert script.get_revision("0005_step_images").down_revision == "0004_ai_quota_reservation"
-    assert head.down_revision == "0010_memory_toggle"
+    assert head.down_revision == "0017_chat_meal_plan_artifact"
+    assert script.get_revision("0018_chat_recommendations").down_revision == "0017_chat_meal_plan_artifact"
+    assert script.get_revision("0017_chat_meal_plan_artifact").down_revision == "0016_medical_action_loop"
+    assert script.get_revision("0016_medical_action_loop").down_revision == "0015_medical_reminder_scope"
+    assert script.get_revision("0015_medical_reminder_scope").down_revision == "0014_workout_reminder_scope"
+    assert script.get_revision("0014_workout_reminder_scope").down_revision == "0013_workout_habit"
+    assert script.get_revision("0013_workout_habit").down_revision == "0012_protein_preference"
+    assert script.get_revision("0012_protein_preference").down_revision == "0011_conversations"
+    assert script.get_revision("0011_conversations").down_revision == "0010_memory_toggle"
     assert script.get_revision("0010_memory_toggle").down_revision == "0009_sensitive_consent"
     assert script.get_revision("0009_sensitive_consent").down_revision == "0008_user_memory"
     assert script.get_revision("0008_user_memory").down_revision == "0007_hardening"
@@ -194,6 +202,40 @@ def test_init_db_upgrades_0004_with_step_images(tmp_path, monkeypatch) -> None:
     engine.dispose()
 
 
+def test_init_db_upgrades_0016_adds_chat_meal_plan_column(tmp_path, monkeypatch) -> None:
+    url = "sqlite:///" + (tmp_path / "old-chat-plan.db").as_posix()
+    monkeypatch.setenv("ALEMBIC_DATABASE_URL", url)
+    command.upgrade(_config(), "0016_medical_action_loop")
+    engine = make_engine(url)
+    before = {column["name"] for column in inspect(engine).get_columns("chat_message")}
+    assert "meal_plan" not in before
+    init_db(engine)
+    after = {column["name"] for column in inspect(engine).get_columns("chat_message")}
+    assert "meal_plan" in after
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
+            ALEMBIC_HEAD_REVISION
+        )
+    engine.dispose()
+
+
+def test_init_db_upgrades_0017_adds_chat_recommendations_column(tmp_path, monkeypatch) -> None:
+    url = "sqlite:///" + (tmp_path / "old-chat-recommendations.db").as_posix()
+    monkeypatch.setenv("ALEMBIC_DATABASE_URL", url)
+    command.upgrade(_config(), "0017_chat_meal_plan_artifact")
+    engine = make_engine(url)
+    before = {column["name"] for column in inspect(engine).get_columns("chat_message")}
+    assert "recommendations" not in before
+    init_db(engine)
+    after = {column["name"] for column in inspect(engine).get_columns("chat_message")}
+    assert "recommendations" in after
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
+            ALEMBIC_HEAD_REVISION
+        )
+    engine.dispose()
+
+
 def test_offline_sql_generation_contains_create_table(alembic_url) -> None:
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
@@ -217,5 +259,8 @@ def test_model_metadata_drives_autogenerate() -> None:
         "audit_event", "ai_quota_reservation", "ai_quota_lock",
         "food_nutrition", "exercise_log", "user_memory",
         "conversation",
+        "workout_preference", "workout_checkin",
+        "medical_preference",
+        "medical_action_checkin",
     }
     assert set(SQLModel.metadata.tables) == expected

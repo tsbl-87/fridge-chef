@@ -1,11 +1,13 @@
 """本地食物营养库：每 100g 估算值，用于营养查询工具、慢病规则与餐食估算。
 
-数据是课程演示用常见食物近似值（data/food_nutrition.json），不是权威检测结果。
+生产环境不携带默认食物营养库数据；测试通过环境变量指向测试夹具。
+历史内置样本不是权威检测结果。
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -14,16 +16,28 @@ from sqlmodel import Session, select
 
 from app.models import FoodNutrition
 
-DATA_FILE = Path(__file__).resolve().parent.parent.parent / "data" / "food_nutrition.json"
-SOURCES_FILE = DATA_FILE.with_name("food_sources.json")
+DEFAULT_DATA_FILE = Path(__file__).resolve().parent.parent.parent / "data" / "food_nutrition.json"
+DEFAULT_SOURCES_FILE = DEFAULT_DATA_FILE.with_name("food_sources.json")
 _FOOD_SOURCES_CACHE: dict[str, dict[str, Any]] | None = None
+
+
+def _catalog_file() -> Path:
+    override = os.environ.get("FRIDGECHEF_FOOD_CATALOG_FILE", "").strip()
+    return Path(override) if override else DEFAULT_DATA_FILE
+
+
+def _sources_file() -> Path:
+    override = os.environ.get("FRIDGECHEF_FOOD_SOURCES_FILE", "").strip()
+    if override:
+        return Path(override)
+    return _catalog_file().with_name("food_sources.json")
 
 
 def _food_sources() -> dict[str, dict[str, Any]]:
     global _FOOD_SOURCES_CACHE
     if _FOOD_SOURCES_CACHE is None:
         try:
-            raw = json.loads(SOURCES_FILE.read_text(encoding="utf-8"))
+            raw = json.loads(_sources_file().read_text(encoding="utf-8"))
             items = raw.get("foods") or {}
             _FOOD_SOURCES_CACHE = items if isinstance(items, dict) else {}
         except (OSError, json.JSONDecodeError):
@@ -68,8 +82,11 @@ def _normalize(text: str) -> str:
     return re.sub(r"[\s，,、/（）()]+", "", str(text or "")).lower()
 
 
-def load_food_catalog(path: Path = DATA_FILE) -> list[dict[str, Any]]:
-    with path.open(encoding="utf-8") as fh:
+def load_food_catalog(path: Path | None = None) -> list[dict[str, Any]]:
+    target = Path(path) if path is not None else _catalog_file()
+    if not target.is_file():
+        return []
+    with target.open(encoding="utf-8") as fh:
         rows = json.load(fh)
     return rows if isinstance(rows, list) else []
 

@@ -10,7 +10,7 @@ from sqlalchemy import asc, desc
 from sqlmodel import Session, col, select
 
 from app.database import get_session
-from app.deps import get_current_user
+from app.deps import get_current_user, get_profile_ready_user
 from app.models import ExerciseLog, MealLog, Recipe, User, WeightLog, utcnow
 from app.schemas import (
     DailyProgressOut,
@@ -414,7 +414,7 @@ def daily_progress(
     day_type: Literal["training", "rest", "normal"] | None = Query(
         default=None, description="健身训练日 / 休息日两套摄入标准；不传按基础目标"
     ),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_profile_ready_user),
     session: Session = Depends(get_session),
 ) -> DailyProgressOut:
     target_day = day or _today()
@@ -446,7 +446,7 @@ def monthly_report(
 @router.get("/day-targets", summary="训练日 / 休息日两套摄入标准与宏量参考")
 def day_targets(
     day_type: Literal["training", "rest", "normal"] = Query(default="rest"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_profile_ready_user),
 ) -> dict:
     try:
         targets = targets_for_day_type(current_user, day_type)
@@ -462,7 +462,7 @@ def fitness_meal_plan(
     scope: str = Query(default="day"),
     meal_type: str | None = Query(default=None),
     day_type: Literal["training", "rest", "normal"] | None = Query(default=None),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_profile_ready_user),
     session: Session = Depends(get_session),
 ) -> dict:
     try:

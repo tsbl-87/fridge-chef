@@ -128,7 +128,7 @@ def main():
         page.wait_for_selector("#recipeContent:not([hidden])")
         assert page.locator("#logMealLink").is_visible()
         href = page.locator("#logMealLink").get_attribute("href")
-        assert href == "/ui/progress?recipe=" + tomato, href
+        assert href == "/ui/health?tab=today&recipe=" + tomato, href
         page.locator("#logMealLink").click()
         page.wait_for_selector("#progressPage:not([hidden])")
         assert page.locator("#recipeSelect").input_value() == tomato

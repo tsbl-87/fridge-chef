@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from sqlalchemy import desc, or_
 from sqlmodel import Session, col, select
 
+from app.config import settings
 from app.models import (
     MealLog,
     PantryItem,
@@ -48,6 +49,7 @@ from app.services.recipe_gen import (
     RecipeDraft,
     RecipeGenerationError,
     generate_recipe_draft,
+    generate_recipe_draft_local,
     has_main_ingredient,
 )
 from app.services.recipe_research import search_recipe_references
@@ -125,6 +127,9 @@ def recommend_recipes(
         taste_prefs=taste if taste is not None else (current_user.taste_prefs or []),
         exclude_allergens=current_user.allergens or [],
         exclude_ingredient_terms=context.avoid_terms,
+        prefer_high_quality_protein=bool(
+            getattr(current_user, "prefer_high_quality_protein", True)
+        ),
     )
     recommendations = []
     for row in rows:
@@ -135,6 +140,8 @@ def recommend_recipes(
             "goal_fit": row["goal_fit"],
             "taste_fit": row["taste_fit"],
             "rating_norm": row["rating_norm"],
+            "protein_fit": row["protein_fit"],
+            "protein_badge": row.get("protein_badge") or "",
             "wish_score": row["wish_score"],
             "matched_ingredients": row["matched_ingredients"],
             "missing_ingredients": row["missing_ingredients"],
@@ -177,14 +184,17 @@ async def _generate_recipe_async(
     goal_label = (
         fitness_service.GOAL_LABELS.get(chosen_goal, chosen_goal) if chosen_goal else None
     )
-    references = await anyio.to_thread.run_sync(
-        partial(
-            search_recipe_references,
-            ingredients=list(ingredients or []),
-            extra_ingredients=extra_ingredients,
-            goal_label=goal_label,
+    fast_local = settings.recipe_generate_fast_path
+    references = []
+    if not fast_local:
+        references = await anyio.to_thread.run_sync(
+            partial(
+                search_recipe_references,
+                ingredients=list(ingredients or []),
+                extra_ingredients=extra_ingredients,
+                goal_label=goal_label,
+            )
         )
-    )
     context = build_nutrition_context(current_user, goal_override=goal)
     usages: list[tuple[str, dict | None]] = []
 
@@ -192,16 +202,30 @@ async def _generate_recipe_async(
         usages.append((model, usage))
 
     try:
-        draft = await generate_recipe_draft(
-            ingredients=list(ingredients or []),
-            extra_ingredients=extra_ingredients,
-            goal=chosen_goal,
-            cuisine=cuisine,
-            servings=servings,
-            context=context,
-            research_references=references,
-            on_usage=_collect_usage,
-        )
+        if fast_local:
+            draft = generate_recipe_draft_local(
+                ingredients=list(ingredients or []),
+                extra_ingredients=extra_ingredients,
+                goal=chosen_goal,
+                cuisine=cuisine,
+                servings=servings,
+                context=context,
+                session=session,
+            )
+        else:
+            draft = await generate_recipe_draft(
+                ingredients=list(ingredients or []),
+                extra_ingredients=extra_ingredients,
+                goal=chosen_goal,
+                cuisine=cuisine,
+                servings=servings,
+                context=context,
+                research_references=references,
+                prefer_high_quality_protein=bool(
+                    getattr(current_user, "prefer_high_quality_protein", True)
+                ),
+                on_usage=_collect_usage,
+            )
     except RecipeGenerationError as exc:
         raise ToolError(str(exc)) from exc
     finally:
@@ -426,48 +450,35 @@ def create_reminder(
     }
 
 
-def web_search(
+def web_lookup(
     *,
     current_user: User | None = None,
     session: Session | None = None,
-    query: str,
+    query: str | None = None,
+    url: str | None = None,
     max_results: int = 5,
 ) -> dict[str, Any]:
-    """实时联网搜索（Bing 网页结果）。只返回公开网页的标题 / 链接 / 摘要。"""
+    """联网查询统一入口：给 query 搜索并返回结果列表；给 url 读取网页正文。"""
+    target_url = str(url or "").strip()
+    if target_url:
+        try:
+            page = web_service.fetch_webpage(target_url)
+        except web_service.WebError as exc:
+            raise ToolError(str(exc)) from exc
+        page["mode"] = "page"
+        return page
+    text = str(query or "").strip()
+    if not text:
+        raise ToolError("query 或 url 至少给一个")
     try:
-        return web_service.search_web(query, max_results=max_results)
+        result = web_service.search_web(text, max_results=max_results)
     except web_service.WebError as exc:
         raise ToolError(f"联网搜索失败：{exc}") from exc
+    result["mode"] = "search"
+    return result
 
 
-def search_food_data(
-    *,
-    current_user: User | None = None,
-    session: Session | None = None,
-    query: str,
-    max_results: int = 5,
-) -> dict[str, Any]:
-    """查公开营养数据库 USDA FoodData Central；返回每 100g 能量/蛋白/碳水/脂肪和来源。"""
-    try:
-        return food_data_service.search_food_data(query, max_results=max_results)
-    except food_data_service.FoodDataError as exc:
-        raise ToolError(f"营养数据库查询失败：{exc}") from exc
-
-
-def fetch_webpage(
-    *,
-    current_user: User | None = None,
-    session: Session | None = None,
-    url: str,
-) -> dict[str, Any]:
-    """读取公开网页正文；会拦截 localhost / 内网 / 云元数据地址。"""
-    try:
-        return web_service.fetch_webpage(url)
-    except web_service.WebError as exc:
-        raise ToolError(str(exc)) from exc
-
-
-def recommend_exercises(
+def _recommend_exercises(
     *,
     current_user: User,
     session: Session,
@@ -496,7 +507,7 @@ def recommend_exercises(
     )
 
 
-def get_daily_fitness_advice(
+def _get_daily_fitness_advice(
     *,
     current_user: User,
     session: Session,
@@ -526,6 +537,39 @@ def get_daily_fitness_advice(
         max_time_minutes=max_time_minutes,
         scene=current_user.fitness_scene,
     )
+
+
+def get_fitness_advice(
+    *,
+    current_user: User,
+    session: Session,
+    mode: str = "daily",
+    goal: str | None = None,
+    date: str | None = None,
+    level: str | None = None,
+    max_time_minutes: int | None = None,
+    limit: int = 6,
+) -> dict[str, Any]:
+    """运动推荐与今日健身建议统一入口；mode=exercises / daily。"""
+    if mode == "exercises":
+        return _recommend_exercises(
+            current_user=current_user,
+            session=session,
+            goal=goal,
+            level=level,
+            max_time_minutes=max_time_minutes,
+            limit=limit,
+        )
+    if mode == "daily":
+        return _get_daily_fitness_advice(
+            current_user=current_user,
+            session=session,
+            goal=goal,
+            date=date,
+            level=level,
+            max_time_minutes=max_time_minutes,
+        )
+    raise ToolError("mode 只能是 exercises 或 daily")
 
 
 def set_fitness_scene(
@@ -559,6 +603,13 @@ def get_fitness_profile(
     session: Session,
 ) -> dict[str, Any]:
     """读当前用户的健身档案、选中的多个健身目标和营养目标。"""
+    if fitness_service.profile_direction(current_user) != "fitness":
+        return {
+            "profile": None,
+            "targets": None,
+            "direction": fitness_service.profile_direction(current_user),
+            "message": "只有健身对话中才能查看健身档案，请先切换到健身模式。",
+        }
     profile = fitness_service.profile_dict(current_user)
     targets = fitness_service.targets_for_user(current_user)
     if profile is None:
@@ -694,7 +745,7 @@ def log_meal(
     return result
 
 
-def get_daily_progress(
+def _get_daily_progress(
     *,
     current_user: User,
     session: Session,
@@ -805,7 +856,7 @@ def set_health_mode(
     }
 
 
-def query_nutrition(
+def _query_nutrition(
     *,
     current_user: User,
     session: Session,
@@ -836,7 +887,45 @@ def query_nutrition(
     return result
 
 
-def get_monthly_report(
+def lookup_nutrition(
+    *,
+    current_user: User,
+    session: Session,
+    query: str,
+    weight_g: float = 100,
+    max_results: int = 5,
+) -> dict[str, Any]:
+    """食物营养统一入口：先查本地库，没有命中再查 USDA FoodData Central。"""
+    name = str(query or "").strip()
+    if not name:
+        raise ToolError("query 不能为空，例如：鸡胸肉")
+    local = _query_nutrition(
+        current_user=current_user,
+        session=session,
+        food_name=name,
+        weight_g=weight_g,
+    )
+    if local.get("found"):
+        local["source"] = "local"
+        return local
+    try:
+        usda = food_data_service.search_food_data(name, max_results=max_results)
+    except food_data_service.FoodDataError as exc:
+        raise ToolError(f"本地营养库没有找到这个食物，公开营养数据库查询也失败：{exc}") from exc
+    if not isinstance(usda, dict):
+        usda = {"results": []}
+    result = dict(usda)
+    result["source"] = "usda_fdc"
+    result["local_found"] = False
+    if not result.get("results"):
+        result["message"] = (
+            "本地营养库和 USDA FoodData Central 都没有找到；可以换英文食物名，"
+            "或改用 web_lookup 查公开资料。"
+        )
+    return result
+
+
+def _get_monthly_report(
     *,
     current_user: User,
     session: Session,
@@ -858,7 +947,7 @@ def get_monthly_report(
     }
 
 
-def get_weekly_report(
+def _get_weekly_report(
     *,
     current_user: User,
     session: Session,
@@ -877,7 +966,40 @@ def get_weekly_report(
     return report
 
 
-def set_chronic_tags(
+def get_health_report(
+    *,
+    current_user: User,
+    session: Session,
+    period: str = "day",
+    date: str | None = None,
+    month: str | None = None,
+) -> dict[str, Any]:
+    """饮食记录报告统一入口：period=day / week / month。"""
+    if period == "day":
+        result = _get_daily_progress(
+            current_user=current_user,
+            session=session,
+            date=date,
+        )
+    elif period == "week":
+        result = _get_weekly_report(
+            current_user=current_user,
+            session=session,
+            date=date,
+        )
+    elif period == "month":
+        result = _get_monthly_report(
+            current_user=current_user,
+            session=session,
+            month=month,
+        )
+    else:
+        raise ToolError("period 只能是 day、week 或 month")
+    result["period"] = period
+    return result
+
+
+def _set_chronic_tags(
     *,
     current_user: User,
     session: Session,
@@ -908,7 +1030,7 @@ def set_chronic_tags(
     }
 
 
-def get_health_rules(
+def _get_health_rules(
     *,
     current_user: User,
     session: Session,
@@ -927,6 +1049,7 @@ def get_health_rules(
     return {
         "chronic_tags": tags,
         "labels": chronic_labels(tags),
+        "medical_notes": (current_user.medical_notes or "").strip(),
         "limits": day_limits(current_user),
         "meal_order_advice": meal_order_advice(current_user),
         "red_black_lists": build_red_black_lists(session, current_user),
@@ -936,7 +1059,7 @@ def get_health_rules(
     }
 
 
-def get_risk_review(
+def _get_risk_review(
     *,
     current_user: User,
     session: Session,
@@ -952,6 +1075,36 @@ def get_risk_review(
         except ValueError as exc:
             raise ToolError("date 要写成 YYYY-MM-DD") from exc
     return build_risk_review(session, current_user, end_day=end)
+
+
+def health_rules(
+    *,
+    current_user: User,
+    session: Session,
+    action: str = "rules",
+    tags: list[str] | None = None,
+    date: str | None = None,
+) -> dict[str, Any]:
+    """慢病规则统一入口：action=rules / risk / set_tags。"""
+    if fitness_service.profile_direction(current_user) != "medical":
+        raise ToolError("只有医疗健康对话中才能查看或更新医疗病例，请先切换到医疗健康模式。")
+    if action == "rules":
+        return _get_health_rules(current_user=current_user, session=session)
+    if action == "risk":
+        return _get_risk_review(
+            current_user=current_user,
+            session=session,
+            date=date,
+        )
+    if action == "set_tags":
+        if tags is None:
+            raise ToolError("设置慢病标签时 tags 必填；清空标签传 []")
+        return _set_chronic_tags(
+            current_user=current_user,
+            session=session,
+            tags=tags,
+        )
+    raise ToolError("action 只能是 rules、risk 或 set_tags")
 
 
 def get_day_targets(
@@ -1075,25 +1228,69 @@ def build_meal_plan(
     scope: str = "day",
     meal_type: str | None = None,
     day_type: str | None = None,
+    start: str | None = None,
+    preferences: list[str] | None = None,
+    seed: int = 0,
 ) -> dict[str, Any]:
-    """生成单日 / 单餐 / 周度食谱（训练日或休息日标准；收藏优先）。"""
+    """生成单日 / 单餐 / 周度食谱（训练日或休息日标准；收藏优先）。
+
+    start 仅对 scope=week 生效：today / next_week / this_week / tomorrow。
+    档案不完整时直接要求先填写真实身体档案，不再套用任何默认参考画像。
+    """
     from app.services.fitness_plan import (
         FitnessPlanError,
         build_fitness_meal_plan,
         build_weekly_meal_plan,
+        resolve_plan_start,
     )
+    from app.services.weekly_menu import build_weekly_menu
 
+    if fitness_service.targets_for_user(current_user) is None:
+        raise ToolError("身体档案还不完整，先请你填写性别、年龄、身高、体重和活动量，再生成餐单。")
+    planning_user = current_user
+    reference_mode = False
     try:
         if scope == "week":
-            return build_weekly_meal_plan(session, current_user, day_type=day_type)
-        return build_fitness_meal_plan(
-            session, current_user, scope=scope, meal_type=meal_type, day_type=day_type
-        )
+            start_date = resolve_plan_start(start)
+            if fitness_service.profile_direction(current_user) == "fitness":
+                result = build_weekly_meal_plan(
+                    session,
+                    planning_user,
+                    day_type=day_type,
+                    start_date=start_date,
+                )
+            else:
+                try:
+                    result = build_weekly_menu(
+                        session,
+                        planning_user,
+                        day_type=day_type,
+                        start_date=start_date,
+                        reference_mode=reference_mode,
+                        preferences=preferences,
+                        seed=seed,
+                    )
+                except FitnessPlanError as variety_error:
+                    try:
+                        result = build_weekly_meal_plan(
+                            session,
+                            planning_user,
+                            day_type=day_type,
+                            start_date=start_date,
+                        )
+                        result["planner"] = "strict_fallback"
+                    except FitnessPlanError as strict_error:
+                        raise ToolError(str(variety_error)) from strict_error
+        else:
+            result = build_fitness_meal_plan(
+                session, planning_user, scope=scope, meal_type=meal_type, day_type=day_type
+            )
     except FitnessPlanError as exc:
         raise ToolError(str(exc)) from exc
+    return result
 
 
-def remember_user_fact(
+def _remember_user_fact(
     *,
     current_user: User,
     session: Session,
@@ -1121,7 +1318,7 @@ def remember_user_fact(
     }
 
 
-def forget_user_memory(
+def _forget_user_memory(
     *,
     current_user: User,
     session: Session,
@@ -1133,6 +1330,36 @@ def forget_user_memory(
     return {"ok": True, "id": memory_id}
 
 
+def manage_memory(
+    *,
+    current_user: User,
+    session: Session,
+    action: str = "remember",
+    fact: str | None = None,
+    kind: str = "fact",
+    memory_id: int | None = None,
+) -> dict[str, Any]:
+    """长期记忆统一入口：action=remember / forget。"""
+    if action == "remember":
+        if not str(fact or "").strip():
+            raise ToolError("记住事实时 fact 必填")
+        return _remember_user_fact(
+            current_user=current_user,
+            session=session,
+            fact=str(fact),
+            kind=kind,
+        )
+    if action == "forget":
+        if memory_id is None:
+            raise ToolError("删除记忆时 memory_id 必填")
+        return _forget_user_memory(
+            current_user=current_user,
+            session=session,
+            memory_id=memory_id,
+        )
+    raise ToolError("action 只能是 remember 或 forget")
+
+
 TOOL_FUNCTIONS: dict[str, Callable[..., Any]] = {
     "recommend_recipes": recommend_recipes,
     "get_recipe": get_recipe,
@@ -1141,30 +1368,22 @@ TOOL_FUNCTIONS: dict[str, Callable[..., Any]] = {
     "list_my_recipes": list_my_recipes,
     "add_shopping_items": add_shopping_items,
     "create_reminder": create_reminder,
-    "search_food_data": search_food_data,
-    "web_search": web_search,
-    "fetch_webpage": fetch_webpage,
-    "recommend_exercises": recommend_exercises,
-    "get_daily_fitness_advice": get_daily_fitness_advice,
+    "get_fitness_advice": get_fitness_advice,
     "get_fitness_profile": get_fitness_profile,
     "set_fitness_scene": set_fitness_scene,
     "log_meal": log_meal,
-    "get_daily_progress": get_daily_progress,
     "log_weight": log_weight,
     "set_fitness_goals": set_fitness_goals,
     "set_health_mode": set_health_mode,
-    "query_nutrition": query_nutrition,
-    "get_monthly_report": get_monthly_report,
-    "get_weekly_report": get_weekly_report,
-    "set_chronic_tags": set_chronic_tags,
-    "get_health_rules": get_health_rules,
-    "get_risk_review": get_risk_review,
+    "get_health_report": get_health_report,
+    "lookup_nutrition": lookup_nutrition,
+    "web_lookup": web_lookup,
+    "health_rules": health_rules,
     "get_day_targets": get_day_targets,
     "log_exercise": log_exercise,
     "replace_recipe_ingredient": replace_recipe_ingredient,
     "build_meal_plan": build_meal_plan,
-    "remember_user_fact": remember_user_fact,
-    "forget_user_memory": forget_user_memory,
+    "manage_memory": manage_memory,
 }
 
 
@@ -1175,7 +1394,7 @@ def execute_tool(
     fn = TOOL_FUNCTIONS.get(name)
     if fn is None:
         return {"error": f"未知工具：{name}"}
-    if name in {"remember_user_fact", "forget_user_memory"} and not getattr(
+    if name == "manage_memory" and not getattr(
         current_user, "memory_enabled", True
     ):
         return {"error": "长期记忆已被用户关闭；不能读取、写入或删除记忆。"}
@@ -1364,65 +1583,13 @@ TOOLS = [
         ["text", "remind_at"],
     ),
     _tool(
-        "search_food_data",
-        "查公开营养数据库 USDA FoodData Central：输入食物/菜品名，返回每 100g 能量、蛋白质、碳水、脂肪和 fdc_id/来源链接。用户问热量、营养、食材成分时优先调用；中文名无结果时换英文食物名再查；仍无结果才 web_search 兜底。",
-        {
-            "query": {"type": "string", "description": "食物名称，如 apple、chicken breast、番茄"},
-            "max_results": {"type": "integer", "description": "返回条数 1-10，默认 5"},
-        },
-        ["query"],
-    ),
-    _tool(
-        "web_search",
-        "通用网页搜索兜底（最新信息/新闻/菜谱做法等）；返回标题、链接、摘要和抓取时间。营养/食材成分优先用 search_food_data，只有它无结果或需要最新网页信息时才用本工具。需要细节可再用 fetch_webpage。",
-        {
-            "query": {"type": "string", "description": "搜索关键词，例如：番茄炒蛋 热量"},
-            "max_results": {"type": "integer", "description": "返回条数 1-10，默认 5"},
-        },
-        ["query"],
-    ),
-    _tool(
-        "fetch_webpage",
-        "读取一个公开网页的正文（最多约 6000 字）；只支持 http/https 公网链接，不访问内网。",
-        {"url": {"type": "string", "description": "要读取的公开网页 URL"}},
-        ["url"],
-    ),
-    _tool(
-        "recommend_exercises",
-        "按健身目标推荐今天练的运动。读取记忆中的 fitness_scene：未选场景时返回 plans 两套（居家健身 + 健身房健身），已选时只返回对应的一套。用户问运动/训练/今天练什么时使用；不知道目标就先问目标；必须原样展示 plans，不要漏掉任一场景或补充别的场景。",
-        {
-            "goal": {
-                "type": "string",
-                "enum": ["gain_weight", "gain_muscle", "lose_weight", "lose_fat", "body_recomp", "maintain"],
-                "description": "健身目标；不填就用档案里已设的目标",
-            },
-            "level": {"type": "string", "enum": ["beginner", "intermediate"]},
-            "max_time_minutes": {"type": "integer", "description": "这次能练多久（分钟）"},
-            "limit": {"type": "integer", "description": "推荐动作数量，默认 6"},
-        },
-    ),
-    _tool(
-        "get_daily_fitness_advice",
-        "今天的健身建议：是否训练日 / 恢复日、今天练什么、营养和恢复提示。读取 fitness_scene：未选返回 plans 两套，已选只返回对应一套。用户问今日 / 每日健身建议、今天怎么练时使用；必须原样展示 plans。",
-        {
-            "goal": {
-                "type": "string",
-                "enum": ["gain_weight", "gain_muscle", "lose_weight", "lose_fat", "body_recomp", "maintain"],
-                "description": "健身目标；不填就用档案里的目标",
-            },
-            "date": {"type": "string", "description": "可选 YYYY-MM-DD，默认今天"},
-            "level": {"type": "string", "enum": ["beginner", "intermediate"]},
-            "max_time_minutes": {"type": "integer", "description": "今天能练多久（分钟）"},
-        },
-    ),
-    _tool(
         "get_fitness_profile",
         "读当前用户的档案：方向（健身 / 普通 / 医疗健康）、多选健身目标、主目标、fitness_scene 运动场景记忆以及 BMR / TDEE / 热量 / 蛋白质目标。用户问每天吃多少、目标或模式设置时先调用。",
         {},
     ),
     _tool(
         "set_fitness_scene",
-        "记住用户选择的运动场景：home=居家健身，gym=健身房健身。用户回复「居家健身」或「健身房健身」、明确选择或切换场景时调用；保存后马上再调用 recommend_exercises 或 get_daily_fitness_advice，按新场景重新推荐。",
+        "记住用户选择的运动场景：home=居家健身，gym=健身房健身。用户回复「居家健身」或「健身房健身」、明确选择或切换场景时调用；保存后马上再调用 get_fitness_advice，按新场景重新推荐。",
         {
             "scene": {
                 "type": "string",
@@ -1456,13 +1623,6 @@ TOOLS = [
             "gi_value": {"type": "integer", "description": "血糖生成指数 GI（0-150，可空）", "minimum": 0, "maximum": 150},
             "purine_level": {"type": "string", "enum": ["low", "medium", "high"], "description": "嘌呤等级（可空）"},
             "source": {"type": "string", "enum": ["manual", "voice", "ocr", "photo", "video", "recipe"], "description": "录入来源（可空）"},
-        },
-    ),
-    _tool(
-        "get_daily_progress",
-        "读某天（默认今天）已经吃了多少、每日热量/蛋白质目标与剩余。用户问「今天还能吃多少 / 今日进度 / 已摄入多少」时必须调用。target 是 null 时说明档案不完整，要提示用户先补健身档案，不要编数字。",
-        {
-            "date": {"type": "string", "description": "可选 YYYY-MM-DD，默认今天"},
         },
     ),
     _tool(
@@ -1511,53 +1671,6 @@ TOOLS = [
         ["mode"],
     ),
     _tool(
-        "query_nutrition",
-        "查本地食物营养库（每 100g 及按克数折算的热量、蛋白、碳水、脂肪、纤维、钠、GI、嘌呤）。用户问「100 克鸡胸肉有多少蛋白质」或需要营养数值时必须调用，不要把估算当精确值。",
-        {
-            "food_name": {"type": "string", "description": "食物或食材名，如 鸡胸肉、米饭、苹果"},
-            "weight_g": {"type": "number", "description": "克数，默认 100", "minimum": 1, "maximum": 5000},
-        },
-        ["food_name"],
-    ),
-    _tool(
-        "get_monthly_report",
-        "自然语言月度营养统计：按月汇总热量、蛋白质、碳水、脂肪、纤维的日均值和记录天数、建议。用户问「上个月平均每天吃多少蛋白质 / 这个月怎么样」时调用。",
-        {
-            "month": {"type": "string", "description": "YYYY-MM，可选；默认本月"},
-        },
-    ),
-    _tool(
-        "get_weekly_report",
-        "最近 7 天周报：日均热量、三大营养素、体重变化、记录天数、建议与风险复盘。用户问「这周吃得怎么样 / 本周趋势」时调用。",
-        {
-            "date": {"type": "string", "description": "结束日 YYYY-MM-DD，可选；默认今天"},
-        },
-    ),
-    _tool(
-        "set_chronic_tags",
-        "设置 / 清空慢病标签，供慢病规则校验。tags 可传 type2_diabetes、hypertension、gout、hyperlipidemia，或中文：2型糖尿病、高血压、痛风、高血脂；清空传 []。",
-        {
-            "tags": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "慢病标签列表，可多选；清空传 []",
-            },
-        },
-        ["tags"],
-    ),
-    _tool(
-        "get_health_rules",
-        "读取当前用户的慢病规则：每日上限、进餐顺序建议、食材红榜 / 黑榜。用户问「糖尿病能吃什么 / 高血压怎么吃 / 痛风红黑榜」时调用。",
-        {},
-    ),
-    _tool(
-        "get_risk_review",
-        "周度慢病风险复盘：最近 7 天高盐 / 高糖 / 高嘌呤 / 高脂超限天数与建议。用户问「这周有没有超标 / 控糖复盘」时调用。",
-        {
-            "date": {"type": "string", "description": "结束日 YYYY-MM-DD，可选"},
-        },
-    ),
-    _tool(
         "get_day_targets",
         "读取健身训练日 / 休息日两套摄入标准（热量、蛋白质、碳水、脂肪参考）。用户问「今天训练日该吃多少 / 休息日目标」时调用。",
         {
@@ -1588,35 +1701,123 @@ TOOLS = [
     ),
     _tool(
         "build_meal_plan",
-        "生成食谱餐单：scope=day 单日三餐、meal 单餐、week 周度 7 天；day_type=training 训练日（热量 +150 kcal、碳水提高、带练后加餐）或 rest 休息日。用户说「生成明天训练日的三餐 / 给我一份减脂餐单 / 一周食谱」时调用。返回每餐菜名、份量、热量蛋白与理由，营养为估算。",
+        "生成食谱餐单：scope=day 单日三餐、meal 单餐、week 周度 7 天；day_type=training 训练日（热量 +150 kcal、碳水提高、带练后加餐）或 rest 休息日。用户说「帮我规划下周三餐 / 下周一日三餐 / 一周食谱 / 未来七天吃什么」时调用 scope=week，start=next_week（下周）/this_week（本周）/today（未来七天）；「今天/明天三餐」用 scope=day。用户说省钱/便宜/学生/预算时传 preferences=[\"budget\"]，快手/简单/省时传 [\"quick\"]，低卡/清淡/少油传 [\"light\"]；可叠加。「换一批/换换口味」传不同的 seed 整数（如时间戳后几位）。档案不完整时先要求用户填写真实身体档案。返回菜名、餐次、热量蛋白与理由，营养为估算。",
         {
             "scope": {"type": "string", "enum": ["day", "meal", "week"], "description": "day 单日 / meal 单餐 / week 周度"},
             "meal_type": {"type": "string", "description": "scope=meal 时用：breakfast / lunch / dinner / snack / pre_workout / post_workout / regular"},
             "day_type": {"type": "string", "enum": ["training", "rest", "normal"], "description": "训练日 / 休息日 / 普通日；不传按基础目标"},
+            "start": {
+                "type": "string",
+                "enum": ["today", "tomorrow", "this_week", "next_week"],
+                "description": "scope=week 的起始日：today 今天起 / next_week 下周一 / this_week 本周一 / tomorrow 明天起",
+            },
+            "preferences": {
+                "type": "array",
+                "items": {"type": "string", "enum": ["budget", "quick", "light"]},
+                "description": "预算/省时/低卡偏好：budget 省钱学生、quick 快手简单、light 低卡清淡",
+            },
+            "seed": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "换一批时传不同整数，让周餐单换一套菜；不传保持稳定",
+            },
         },
     ),
     _tool(
-        "remember_user_fact",
-        "把用户明确说出的稳定事实/长期偏好/目标/习惯存入跨会话长期记忆。只在用户要求记住，或明确说出长期不变的偏好时调用；不要凭猜测保存。",
+        "get_health_report",
+        "读取饮食记录和营养统计。period=day 读今天或某天的已摄入、目标与剩余；period=week 读最近 7 天周报；period=month 读某月月报。用户问「今天还能吃多少 / 今日进度」用 day；「这周吃得怎么样」用 week；「上个月平均 / 这个月怎样」用 month。",
         {
-            "fact": {"type": "string", "description": "要记住的稳定事实，如「不吃香菜」「每周一三五健身」「控盐」", "maxLength": 240},
+            "period": {
+                "type": "string",
+                "enum": ["day", "week", "month"],
+                "description": "day 今日/某天进度；week 最近 7 天周报；month 月度报告",
+            },
+            "date": {"type": "string", "description": "day/week 可选 YYYY-MM-DD；week 表示结束日"},
+            "month": {"type": "string", "description": "month 可选 YYYY-MM；默认本月"},
+        },
+        ["period"],
+    ),
+    _tool(
+        "lookup_nutrition",
+        "查食物营养的统一入口：先查本地食物营养库（每 100g 和按克数折算的热量、蛋白、碳水、脂肪、纤维、钠、GI、嘌呤），本地没有命中自动查 USDA FoodData Central（每 100g 和来源链接）。用户问食物热量、营养或食材成分时调用；不要先分别调用两个营养工具。",
+        {
+            "query": {"type": "string", "description": "食物或食材名，如 鸡胸肉、米饭、apple"},
+            "weight_g": {"type": "number", "description": "克数，默认 100；本地命中时用于折算", "minimum": 1, "maximum": 5000},
+            "max_results": {"type": "integer", "description": "USDA 返回条数 1-10，默认 5"},
+        },
+        ["query"],
+    ),
+    _tool(
+        "web_lookup",
+        "通用联网查询。传 query 搜索公开网页（最新信息/新闻/做法等，返回标题、链接、摘要和抓取时间）；传 url 读取公开网页正文（最多约 6000 字，只支持 http/https 公网）。query 和 url 二选一；营养/食材成分优先用 lookup_nutrition。",
+        {
+            "query": {"type": "string", "description": "搜索关键词，例如：番茄炒蛋 热量"},
+            "url": {"type": "string", "description": "要读取的公开网页 URL"},
+            "max_results": {"type": "integer", "description": "搜索结果条数 1-10，默认 5"},
+        },
+    ),
+    _tool(
+        "get_fitness_advice",
+        "健身建议统一入口。mode=exercises：按目标推荐今天练的运动（未选场景返回居家/健身房两套 plans；已选只返回一套）；mode=daily：今天的健身建议（是否训练日/恢复日、训练、营养、恢复提示）。只使用工具返回的动作和组次，按 plans 原样展示并遵守场景选择提示。",
+        {
+            "mode": {
+                "type": "string",
+                "enum": ["exercises", "daily"],
+                "description": "exercises 运动推荐；daily 今日健身建议",
+            },
+            "goal": {
+                "type": "string",
+                "enum": ["gain_weight", "gain_muscle", "lose_weight", "lose_fat", "body_recomp", "maintain"],
+                "description": "健身目标；不填就用档案里已设的目标",
+            },
+            "date": {"type": "string", "description": "daily 可选 YYYY-MM-DD，默认今天"},
+            "level": {"type": "string", "enum": ["beginner", "intermediate"]},
+            "max_time_minutes": {"type": "integer", "description": "这次能练多久（分钟）"},
+            "limit": {"type": "integer", "description": "exercises 动作数量，默认 6"},
+        },
+        ["mode"],
+    ),
+    _tool(
+        "health_rules",
+        "慢病/医疗饮食规则统一入口。action=rules：读取每日上限、进餐顺序、食材红黑榜；action=risk：最近 7 天高盐/高糖/高嘌呤/高脂风险复盘；action=set_tags：设置或清空慢病标签（tags 可传 type2_diabetes、hypertension、gout、hyperlipidemia 或中文；清空传 []）。只做通用饮食提醒，不诊断、不调整药物。",
+        {
+            "action": {
+                "type": "string",
+                "enum": ["rules", "risk", "set_tags"],
+                "description": "rules 看规则；risk 风险复盘；set_tags 保存慢病标签",
+            },
+            "tags": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "action=set_tags 时必填，可多选；清空传 []",
+            },
+            "date": {"type": "string", "description": "action=risk 可选结束日 YYYY-MM-DD"},
+        },
+        ["action"],
+    ),
+    _tool(
+        "manage_memory",
+        "长期记忆统一入口。action=remember：把用户明确说出的稳定事实/长期偏好/目标/习惯写入（fact 必填，不要凭猜测保存）；action=forget：按 memory_id 删除一条记忆（用户要求忘掉或纠正时使用）。只在用户明确要求或明确长期偏好时调用。",
+        {
+            "action": {
+                "type": "string",
+                "enum": ["remember", "forget"],
+                "description": "remember 保存；forget 删除",
+            },
+            "fact": {"type": "string", "description": "action=remember 时必填，稳定事实", "maxLength": 240},
             "kind": {
                 "type": "string",
                 "enum": ["fact", "preference", "goal", "routine"],
                 "description": "fact 事实 / preference 偏好 / goal 目标 / routine 习惯",
             },
+            "memory_id": {"type": "integer", "description": "action=forget 时必填，记忆编号", "minimum": 1},
         },
-        ["fact"],
-    ),
-    _tool(
-        "forget_user_memory",
-        "删除一条长期记忆。用户说「忘掉这个」「不要记得……」或要纠正记忆时调用；memory_id 来自长期记忆列表的编号。",
-        {
-            "memory_id": {"type": "integer", "description": "要删除的记忆编号（系统提示里的 [编号]）", "minimum": 1},
-        },
-        ["memory_id"],
+        ["action"],
     ),
 ]
+
+
+CHAT_TOOLS = TOOLS
 
 
 def tool_result_to_json(result: Any) -> str:
@@ -1625,3 +1826,45 @@ def tool_result_to_json(result: Any) -> str:
     if len(text) > 12000:
         text = text[:11900] + "…（已截断）"
     return text
+
+
+_MEAL_PLAN_INTERNAL_FIELDS = (
+    "recipe_id",
+    "recipe_servings",
+    "calories_per_serving_kcal",
+    "protein_per_serving_g",
+    "carbs_per_serving_g",
+    "fat_per_serving_g",
+)
+_MEAL_PLAN_MODEL_NOTE = (
+    "回复时每餐只介绍一道菜，按一人一餐的参考份量来写；不要出现菜谱 id、几人份、份数、"
+    "倍数或每份换算，热量和蛋白质用该餐合计值；不要额外再建议加一整道菜。"
+)
+
+
+def _meal_plan_for_model_entry(meal: Any) -> Any:
+    if not isinstance(meal, dict):
+        return meal
+    return {key: value for key, value in meal.items() if key not in _MEAL_PLAN_INTERNAL_FIELDS}
+
+
+def tool_result_for_model(name: str, result: Any) -> Any:
+    """返回给 LLM 的工具结果视图：内部计算用的份数不进模型上下文。
+
+    原始工具结果仍完整返回给 API/页面；这里只影响回复给用户听/看的模型输入，
+    从源头避免模型把 ``recipe_servings``（如 2.4 份）误写成「2.4 人份」或「3 人份」。
+    """
+    if name != "build_meal_plan" or not isinstance(result, dict) or result.get("error"):
+        return result
+    visible = dict(result)
+    if isinstance(visible.get("meals"), list):
+        visible["meals"] = [_meal_plan_for_model_entry(meal) for meal in visible["meals"]]
+    if isinstance(visible.get("days"), list):
+        days = []
+        for day in visible["days"]:
+            if isinstance(day, dict) and isinstance(day.get("meals"), list):
+                day = {**day, "meals": [_meal_plan_for_model_entry(meal) for meal in day["meals"]]}
+            days.append(day)
+        visible["days"] = days
+    visible["presentation_note"] = _MEAL_PLAN_MODEL_NOTE
+    return visible

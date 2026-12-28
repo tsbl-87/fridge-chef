@@ -57,13 +57,13 @@ def main():
         "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,
         "activity_level": "moderate", "goal": "gain_muscle", "fitness_goals": ["gain_muscle"],
         "allergens": ["花生"], "dietary_restrictions": ["不吃牛肉"],
-        "medical_notes": "医嘱：避免含糖饮料",
     }
+    api("POST", "/api/profile/direction", {"direction": "fitness"}, token)
     saved = api("PUT", "/api/profile", profile, token)
     assert saved["profile"]["allergens"] == ["花生"]
     assert saved["profile"]["dietary_restrictions"] == ["不吃牛肉"]
-    assert saved["profile"]["medical_notes"] == "医嘱：避免含糖饮料"
-    print("PASS: profile API stores allergens, dietary restrictions and medical notes")
+    assert saved["profile"]["medical_notes"] is None
+    print("PASS: profile API stores allergens and dietary restrictions without exposing medical notes")
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -76,10 +76,9 @@ def main():
         page.wait_for_selector("#profilePage:not([hidden])")
         assert page.locator("#allergens").input_value() == "花生"
         assert page.locator("#dietary_restrictions").input_value() == "不吃牛肉"
-        assert page.locator("#medical_notes").input_value() == "医嘱：避免含糖饮料"
+        assert page.locator("#medical_notes").count() == 0
         page.locator("#allergens").fill("花生、虾")
         page.locator("#dietary_restrictions").fill("不吃牛肉、低糖")
-        page.locator("#medical_notes").fill("医嘱：避免含糖饮料")
         page.locator("#saveBtn").click()
         wait_for_function(page, "document.getElementById('saveStatus').textContent.includes('已保存')")
         profile_after = api("GET", "/api/profile", token=token)["profile"]

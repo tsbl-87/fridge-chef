@@ -27,6 +27,7 @@ def api(method: str, path: str, body=None, token=None):
 def main() -> None:
     username = "dir" + str(int(time.time() * 1000))[-8:]
     token = api("POST", "/api/auth/register", {"username": username, "password": "secret123"})["access_token"]
+    api("POST", "/api/profile/direction", {"direction": "fitness"}, token)
     api("PUT", "/api/profile", {
         "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,
         "activity_level": "moderate", "goal": "maintain", "fitness_goals": [],

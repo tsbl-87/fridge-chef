@@ -233,11 +233,6 @@
 }
 
 .goal-readonly-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
   margin-bottom: 6px;
 }
 
@@ -246,19 +241,10 @@
   font-size: 1.1rem;
 }
 
-.goal-change-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  border-color: #7e8f82;
-  font-size: 0.86rem;
-  text-decoration: none;
-}
-
 .goal-summary {
   margin: 0 0 4px;
-  color: var(--green);
+  /* 默认饮食方向用黑色，不用绿色强调（用户 2026-12-25 要求）。 */
+  color: #000000;
   font-weight: 700;
   line-height: 1.5;
 }

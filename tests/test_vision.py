@@ -135,6 +135,9 @@ def test_recognize_recommends_favorite_first_with_badge(ctx, monkeypatch) -> Non
 def test_recognized_dish_uses_allergen_restrictions_and_profile(ctx, monkeypatch) -> None:
     client, _ = ctx
     headers = _register(client)
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     client.put(
         "/api/profile",
         headers=headers,

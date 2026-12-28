@@ -42,6 +42,7 @@ def main() -> None:
     username = "kbd" + str(int(time.time() * 1000))[-8:]
     registered = api("POST", "/api/auth/register", {"username": username, "password": "secret123"})
     token = registered["access_token"]
+    api("POST", "/api/profile/direction", {"direction": "fitness"}, token)
     api("PUT", "/api/profile", {
         "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,
         "activity_level": "moderate", "goal": "maintain", "fitness_goals": [],

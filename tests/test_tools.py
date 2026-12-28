@@ -5,6 +5,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 from app.models import PantryItem, Recipe, Reminder, ShoppingItem, User
 from app.services.tools import (
+    CHAT_TOOLS,
     TOOL_FUNCTIONS,
     TOOLS,
     execute_tool,
@@ -37,15 +38,26 @@ def test_tool_schemas() -> None:
     assert names == set(TOOL_FUNCTIONS)
     assert names == {
         "recommend_recipes", "get_recipe", "add_shopping_items", "create_reminder",
-    "search_food_data", "web_search", "fetch_webpage", "recommend_exercises", "get_daily_fitness_advice",
-        "get_fitness_profile", "log_meal", "get_daily_progress", "log_weight",
+        "get_fitness_profile", "log_meal", "log_weight",
         "set_fitness_scene", "set_fitness_goals", "set_health_mode",
         "generate_recipe", "save_custom_recipe", "list_my_recipes",
-        "query_nutrition", "get_monthly_report", "get_weekly_report",
-        "set_chronic_tags", "get_health_rules", "get_risk_review", "get_day_targets",
+        "get_day_targets",
         "log_exercise", "replace_recipe_ingredient", "build_meal_plan",
-        "remember_user_fact", "forget_user_memory",
+        "get_health_report", "lookup_nutrition", "web_lookup",
+        "get_fitness_advice", "health_rules", "manage_memory",
     }
+    chat_names = {t["function"]["name"] for t in CHAT_TOOLS}
+    assert len(names) == len(chat_names) == len(TOOL_FUNCTIONS) == 23
+    assert chat_names == names
+    for legacy in (
+        "get_daily_progress", "get_weekly_report", "get_monthly_report",
+        "query_nutrition", "search_food_data", "web_search", "fetch_webpage",
+        "remember_user_fact", "forget_user_memory", "recommend_exercises",
+        "get_daily_fitness_advice", "get_health_rules", "get_risk_review",
+        "set_chronic_tags",
+    ):
+        assert legacy not in names
+        assert legacy not in TOOL_FUNCTIONS
     assert all(t["function"]["parameters"]["type"] == "object" for t in TOOLS)
     assert all("user_id" not in t["function"]["parameters"]["properties"] for t in TOOLS)
 

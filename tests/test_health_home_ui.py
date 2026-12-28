@@ -27,7 +27,11 @@ def test_health_home_uses_sidebar_app_shell() -> None:
         assert token in html
     for old in ("class=\"site-header\"", "class=\"page-shell\"", "把冰箱里的剩菜，变成今晚的一桌饭。"):
         assert old not in html
-    assert "健康总览" in html and "我的收藏" in html
+    assert 'href="/ui/health"' in html and 'href="/ui/recipes"' in html
+    for old in ('href="/ui/progress"', 'href="/ui/report"', 'href="/ui/shopping"',
+                'href="/ui/favorites"', 'href="/ui/my-recipes"', 'href="/ui/recipes/new"',
+                'href="/ui/profile"'):
+        assert old not in html, old
 
 
 def test_health_home_script_handles_modes_and_mobile_sidebar() -> None:
@@ -50,23 +54,25 @@ def test_health_home_script_handles_modes_and_mobile_sidebar() -> None:
 
 def test_shared_sidebar_links_every_function_page_instead_of_chat_prompts() -> None:
     script = client.get("/static/app-nav.js").text
-    for href in (
-        "/ui/progress",
-        "/ui/report",
-        "/ui/shopping",
-        "/ui/profile",
-        "/ui/recipes/new",
-        "/ui/my-recipes",
-        "/ui/recipe/1",
-        "/ui/favorites",
-        "/ui/settings",
+    for href, label in (
+        ("/ui", "新对话"),
+        ("/ui/health", "健康"),
+        ("/ui/fitness", "健身"),
+        ("/ui/recipes", "菜谱"),
+        ("/ui/health-rules", "病例录入"),
+        ("/ui/tools", "识图与录入"),
+        ("/ui/settings", "设置"),
     ):
-        assert f'link("{href}",' in script
+        assert f'["{href}", "{label}"]' in script, href
+    for href in (
+        "/ui/progress", "/ui/report", "/ui/shopping", "/ui/profile",
+        "/ui/recipes/new", "/ui/my-recipes", "/ui/favorites",
+    ):
+        assert f'["{href}",' not in script, href
     assert 'link("/ui?prompt=' not in script
     assert 'link("/ui/pantry"' not in script
     assert "减脂怎么办" not in script
     assert "app-nav-more" not in script
-    assert 'link("/ui/tools", "识图与录入")' not in script
 
 
 def test_health_home_css_has_sidebar_states_and_safe_mobile_layout() -> None:
@@ -87,6 +93,9 @@ def test_non_chat_pages_keep_shared_base_stylesheet() -> None:
         "/ui/recipe/1",
         "/ui/profile",
         "/ui/progress",
+        "/ui/health",
+        "/ui/fitness",
+        "/ui/recipes",
         "/ui/settings",
         "/ui/favorites",
         "/ui/recipes/new",

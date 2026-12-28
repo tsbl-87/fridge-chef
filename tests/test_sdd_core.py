@@ -69,6 +69,10 @@ def _profile(
         payload["chronic_tags"] = chronic_tags
     if trainings is not None:
         payload["training_days_per_week"] = trainings
+    switched = client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    )
+    assert switched.status_code == 200, switched.text
     res = client.put("/api/profile", headers=headers, json=payload)
     assert res.status_code == 200, res.text
     return res.json()
@@ -83,12 +87,14 @@ def test_sdd_profile_chronic_tags_and_day_type_targets(client_ctx) -> None:
         chronic_tags=["高血压", "type2_diabetes"],
         trainings=4,
     )
-    assert saved["profile"]["chronic_tags"] == ["hypertension", "type2_diabetes"]
     assert saved["profile"]["training_days_per_week"] == 4
     targets = saved["targets"]
     assert targets["carbs_target_g"] > 0 and targets["fat_target_g"] > 0
     assert targets["fiber_target_g"] == 25
 
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "medical"}
+    ).status_code == 200
     rules = client.get("/api/medical/rules", headers=headers)
     assert rules.status_code == 200
     body = rules.json()
@@ -98,6 +104,9 @@ def test_sdd_profile_chronic_tags_and_day_type_targets(client_ctx) -> None:
     assert len(body["options"]) == 4
     assert body["meal_order_advice"]
 
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     rest = client.get("/api/fitness/day-targets?day_type=rest", headers=headers).json()
     training = client.get("/api/fitness/day-targets?day_type=training", headers=headers).json()
     assert training["day_type"] == "training" and training["day_type_label"] == "训练日"
@@ -105,6 +114,9 @@ def test_sdd_profile_chronic_tags_and_day_type_targets(client_ctx) -> None:
     assert training["carbs_target_g"] > rest["carbs_target_g"]
     assert training["protein_target_g"] == rest["protein_target_g"]
 
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "medical"}
+    ).status_code == 200
     cleared = client.post("/api/medical/chronic-tags", headers=headers, json={"tags": []})
     assert cleared.status_code == 200 and cleared.json()["tags"] == []
     invalid = client.post("/api/medical/chronic-tags", headers=headers, json={"tags": ["感冒"]})
@@ -115,6 +127,9 @@ def test_case_entry_saves_medical_notes_with_chronic_tags(client_ctx) -> None:
     client, _ = client_ctx
     headers, _ = _register(client, "病例录入用户")
     _profile(client, headers)
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "medical"}
+    ).status_code == 200
     saved = client.post(
         "/api/medical/chronic-tags",
         headers=headers,
@@ -127,8 +142,7 @@ def test_case_entry_saves_medical_notes_with_chronic_tags(client_ctx) -> None:
     assert body["message"] == "已保存病例。"
     rules = client.get("/api/medical/rules", headers=headers).json()
     assert rules["medical_notes"] == "医嘱：少盐，按时复诊"
-    profile = client.get("/api/profile", headers=headers).json()["profile"]
-    assert profile["medical_notes"] == "医嘱：少盐，按时复诊"
+    assert client.get("/api/profile", headers=headers).status_code == 403
 
     cleared = client.post(
         "/api/medical/chronic-tags", headers=headers, json={"tags": [], "medical_notes": ""}
@@ -136,7 +150,7 @@ def test_case_entry_saves_medical_notes_with_chronic_tags(client_ctx) -> None:
     assert cleared.status_code == 200
     assert cleared.json()["medical_notes"] == ""
     assert cleared.json()["message"] == "已清空病例。"
-    assert client.get("/api/profile", headers=headers).json()["profile"]["medical_notes"] is None
+    assert client.get("/api/medical/rules", headers=headers).json()["medical_notes"] == ""
 
 
 def test_sdd_meal_crud_macros_risk_flags_and_progress(client_ctx) -> None:
@@ -313,6 +327,9 @@ def test_sdd_medical_validation_red_black_list_and_weekly_risk_review(client_ctx
     client, engine = client_ctx
     headers, user_id = _register(client, "慢病风控用户")
     _profile(client, headers, chronic_tags=["type2_diabetes", "hypertension", "gout", "hyperlipidemia"])
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "medical"}
+    ).status_code == 200
 
     preview = client.post(
         "/api/medical/validate-meal",

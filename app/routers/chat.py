@@ -1,9 +1,11 @@
-"""聊天接口（T-20）：POST /api/chat → SSE，可看到工具调用事件。"""
+"""聊天接口（T-20）：POST /api/chat → SSE，可看到工具调用事件。
+
+生成过程跑在后台任务里（app.services.chat_jobs），HTTP 流只是订阅事件日志；
+切页/刷新断开连接不会中断生成，可用 /api/chat/jobs 续订。
+"""
 
 from __future__ import annotations
 
-import json
-import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,17 +13,15 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, desc
 from sqlmodel import Session, col, select
 
+from app.config import settings
 from app.database import get_session
-from app.deps import get_current_user
+from app.deps import get_current_user, get_profile_ready_user
 from app.models import ChatMessage, Conversation, User
 from app.schemas import ChatRequest, ConversationRename
+from app.services import chat_jobs, user_memory
 from app.services import conversations as conversation_service
-from app.services import user_memory
-from app.services.agent import run_agent
-from app.services.ai_usage import enforce_ai_quota, release_ai_reservation_async
+from app.services.ai_usage import enforce_ai_quota
 from app.services.home_suggestions import build_home_suggestions_ai
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
@@ -32,10 +32,6 @@ SSE_HEADERS = {
 }
 
 
-def _sse(payload: dict[str, Any]) -> str:
-    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
-
-
 def _tool_summary(name: str, result: Any) -> str:
     """给前端显示的一句话工具摘要（不泄漏内部细节）。"""
     if isinstance(result, dict) and result.get("error"):
@@ -44,14 +40,39 @@ def _tool_summary(name: str, result: Any) -> str:
         return f"返回 {result.get('count', 0)} 道菜"
     if name == "get_recipe":
         return f"已读菜谱「{result.get('title', '')}」"
-    if name == "query_nutrition":
+    if name == "get_health_report":
+        period = result.get("period") if isinstance(result, dict) else ""
+        return {
+            "day": "查看今日进度",
+            "week": "查看周报",
+            "month": "查看月报",
+        }.get(period, "查看健康记录")
+    if name == "lookup_nutrition":
+        if isinstance(result, dict) and result.get("source") == "usda_fdc":
+            return "营养查询（USDA FoodData Central 估算）"
         if isinstance(result, dict) and result.get("found"):
             return "营养查询（GI/嘌呤/添加糖为本地估算，非精确值）"
-        return "本地营养库没有命中"
+        return "营养库没有命中"
+    if name == "web_lookup":
+        return "读取网页" if isinstance(result, dict) and result.get("mode") == "page" else "联网搜索"
+    if name == "get_fitness_advice":
+        return "查看健身建议"
+    if name == "health_rules":
+        return "查看健康规则"
+    if name == "manage_memory":
+        return "更新长期记忆"
     if name == "add_shopping_items":
         return f"已加入购物清单 {result.get('count', 0)} 项"
     if name == "create_reminder":
         return f"已建提醒「{str(result.get('text', ''))[:24]}」"
+    if name == "build_meal_plan":
+        days = result.get("days") if isinstance(result, dict) else None
+        if isinstance(days, list) and days:
+            return f"生成 {len(days)} 天餐单"
+        meals = result.get("meals") if isinstance(result, dict) else None
+        if isinstance(meals, list) and meals:
+            return f"生成 {len(meals)} 餐"
+        return "已生成餐单"
     return "已完成"
 
 
@@ -168,7 +189,7 @@ def clear_chat_history(
 @router.post("", summary="聊天（SSE 流式 + Function Calling）")
 async def chat(
     payload: ChatRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_profile_ready_user),
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
     user_id = current_user.id or 0
@@ -185,8 +206,10 @@ async def chat(
         # Backward-compatible single-thread behavior: continue the user's latest conversation.
         conversation = conversation_service.latest_conversation(session, user_id)
 
-    quota = await enforce_ai_quota(session.get_bind(), user_id)
-    reservation_id = quota.get("reservation_id") if isinstance(quota, dict) else None
+    reservation_id = None
+    if not settings.chat_local_only:
+        quota = await enforce_ai_quota(session.get_bind(), user_id)
+        reservation_id = quota.get("reservation_id") if isinstance(quota, dict) else None
     if conversation is None:
         conversation = conversation_service.create_conversation(session, user_id)
     conversation_id = int(conversation.id or 0)
@@ -213,115 +236,48 @@ async def chat(
         memory_block = ""
 
     bind = session.get_bind()
-    # StreamingResponse 的生成器在依赖清理之后才运行，这里自己开新 session。
+    # 后台任务自己开 session，不依赖请求依赖的生命周期。
     session.close()
 
-    async def event_stream():
-        assistant_parts: list[str] = []
-        tools_used: list[str] = []
-        try:
-            with Session(bind) as db:
-                conv = db.get(Conversation, conversation_id)
-                if conv is not None:
-                    conversation_service.maybe_set_auto_title(db, conv, message)
-                    conversation_service.touch_conversation(conv)
-                    db.add(conv)
-                db.add(ChatMessage(
-                    user_id=user_id,
-                    conversation_id=conversation_id,
-                    role="user",
-                    content=message,
-                ))
-                db.commit()
+    job = chat_jobs.start_job(
+        user_id=user_id,
+        conversation_id=conversation_id,
+        message=message,
+        user_snapshot=user_snapshot,
+        bind=bind,
+        history=history,
+        memory_block=memory_block,
+        reservation_id=reservation_id,
+        tool_summary=_tool_summary,
+    )
+    # job_id 走响应头，SSE 事件序列保持原有契约不变。
+    headers = {**SSE_HEADERS, "X-Chat-Job-Id": job.job_id}
+    return StreamingResponse(
+        chat_jobs.subscribe(job),
+        media_type="text/event-stream",
+        headers=headers,
+    )
 
-                async for event in run_agent(
-                    message,
-                    current_user=user_snapshot,
-                    session=db,
-                    history=history,
-                    memory_block=memory_block,
-                ):
-                    kind = event.get("type")
-                    if kind == "text":
-                        piece = event.get("text") or ""
-                        if piece:
-                            assistant_parts.append(piece)
-                            yield _sse({"type": "delta", "content": piece})
-                    elif kind == "tool_call":
-                        name = event.get("name") or ""
-                        tools_used.append(name)
-                        yield _sse({
-                            "type": "tool_call",
-                            "name": name,
-                            "args": event.get("arguments") or {},
-                            "summary": _tool_summary(name, event.get("result")),
-                        })
-                    elif kind == "done":
-                        final_content = "".join(assistant_parts)
-                        is_fallback = event.get("finish_reason") == "fallback"
-                        engine = event.get("engine") or ("rule" if is_fallback else "llm")
-                        if is_fallback and engine == "rule":
-                            yield _sse({
-                                "type": "error",
-                                "message": "AI 服务暂时不可用，已使用本地推荐",
-                            })
-                        elif is_fallback and engine == "web":
-                            yield _sse({
-                                "type": "error",
-                                "message": "模型暂时不可用，已自动联网搜索",
-                            })
-                        assistant_message_id = None
-                        if final_content:
-                            assistant_message = ChatMessage(
-                                user_id=user_id,
-                                conversation_id=conversation_id,
-                                role="assistant",
-                                content=final_content,
-                            )
-                            db.add(assistant_message)
-                            conv = db.get(Conversation, conversation_id)
-                            if conv is not None:
-                                conversation_service.touch_conversation(conv)
-                                db.add(conv)
-                            db.commit()
-                            db.refresh(assistant_message)
-                            assistant_message_id = assistant_message.id
-                        conv = db.get(Conversation, conversation_id)
-                        yield _sse({
-                            "type": "final",
-                            "content": final_content,
-                            "tools_used": tools_used,
-                            "engine": engine,
-                            "message_id": assistant_message_id,
-                            "conversation_id": conversation_id,
-                            "conversation_title": conv.title if conv is not None else "新对话",
-                        })
-                        yield "data: [DONE]\n\n"
-                        return
 
-            yield _sse({"type": "error", "message": "聊天服务没有返回最终结果，请重试"})
-            yield "data: [DONE]\n\n"
-        except Exception:
-            logger.exception("chat stream failed")
-            if assistant_parts:
-                try:
-                    with Session(bind) as db:
-                        db.add(ChatMessage(
-                            user_id=user_id,
-                            conversation_id=conversation_id,
-                            role="assistant",
-                            content="".join(assistant_parts),
-                        ))
-                        conv = db.get(Conversation, conversation_id)
-                        if conv is not None:
-                            conversation_service.touch_conversation(conv)
-                            db.add(conv)
-                        db.commit()
-                except Exception:  # noqa: BLE001
-                    pass
-            yield _sse({"type": "error", "message": "聊天服务暂时不可用，请稍后再试"})
-            yield "data: [DONE]\n\n"
-        finally:
-            await release_ai_reservation_async(bind, reservation_id)
+@router.get("/jobs", summary="我的后台聊天任务（刷新页面后可续订）")
+def list_chat_jobs(
+    conversation_id: int | None = Query(default=None, ge=1),
+    current_user: User = Depends(get_current_user),
+) -> list[dict[str, Any]]:
+    return chat_jobs.list_jobs(current_user.id or 0, conversation_id)
 
-    return StreamingResponse(event_stream(), media_type="text/event-stream", headers=SSE_HEADERS)
+
+@router.get("/jobs/{job_id}/stream", summary="续订后台聊天任务的 SSE 事件")
+async def stream_chat_job(
+    job_id: str,
+    from_index: int = Query(default=0, ge=0, alias="from"),
+    current_user: User = Depends(get_current_user),
+) -> StreamingResponse:
+    job = chat_jobs.get_job(job_id, current_user.id or 0)
+    if job is None:
+        raise HTTPException(status_code=404, detail="后台任务不存在")
+    return StreamingResponse(
+        chat_jobs.subscribe(job, from_index),
+        media_type="text/event-stream",
+        headers={**SSE_HEADERS, "X-Chat-Job-Id": job.job_id},
+    )

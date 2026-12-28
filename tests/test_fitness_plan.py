@@ -53,6 +53,10 @@ def _register(client: TestClient) -> dict[str, str]:
 
 
 def _profile(client: TestClient, headers: dict[str, str], **overrides) -> None:
+    switched = client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    )
+    assert switched.status_code == 200, switched.text
     response = client.put("/api/profile", headers=headers, json={**BASE_PROFILE, **overrides})
     assert response.status_code == 200, response.text
 
@@ -62,12 +66,19 @@ def _recipe_id(client: TestClient, headers: dict[str, str], title: str) -> int:
     return next(row["id"] for row in rows if row["title"] == title)
 
 
-def test_meal_plan_requires_a_complete_profile(ctx) -> None:
+def test_meal_plan_requires_real_profile_for_a_new_user(ctx) -> None:
     client, _ = ctx
     headers = _register(client)
     response = client.get("/api/fitness/meal-plan", headers=headers)
     assert response.status_code == 400
-    assert "完善" in response.json()["detail"]
+    assert "档案" in response.json()["detail"]
+    denied = client.get("/api/profile", headers=headers)
+    assert denied.status_code == 403
+    assert "健身对话" in denied.json()["detail"]
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
+    assert client.get("/api/profile", headers=headers).json() == {"profile": None, "targets": None}
 
 
 def test_day_plan_has_all_slots_nutrition_targets_and_shopping_list(ctx) -> None:

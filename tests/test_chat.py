@@ -135,6 +135,31 @@ def test_chat_sse_with_fake_llm(ctx, monkeypatch) -> None:
     assert fake.closed is True
 
 
+def test_chat_cloud_recommendation_tools_expose_recipe_actions(ctx, monkeypatch) -> None:
+    client, _engine = ctx
+    headers = _register(client, "推荐按钮用户")
+    fake = FakeLLM([
+        FakeStream(
+            [],
+            "tool_calls",
+            [ToolCall("call_recs", "recommend_recipes", '{"limit": 2}')],
+        ),
+        FakeStream(["推荐两道家常菜。"], "stop"),
+    ])
+    monkeypatch.setattr(agent_module, "LLMClient", lambda: fake)
+
+    response = client.post(
+        "/api/chat", headers=headers, json={"message": "推荐两道家常菜"}
+    )
+    assert response.status_code == 200
+    events, _ = _sse_events(response)
+    final = next(event for event in events if event["type"] == "final")
+    actions = final["recommendations"]
+    assert actions and all("id" in item and "title" in item for item in actions)
+    history = client.get("/api/chat/history", headers=headers).json()
+    assert history[-1]["recommendations"] == actions
+
+
 def test_chat_uses_history_and_validation(ctx, monkeypatch) -> None:
     client, _ = ctx
     headers = _register(client)
@@ -229,6 +254,9 @@ def test_chat_fallback_goal_selection_multi(ctx, monkeypatch) -> None:
         "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,
         "activity_level": "moderate", "goal": "maintain", "fitness_goals": [],
     }
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     assert client.put("/api/profile", headers=headers, json=profile).status_code == 200
     monkeypatch.setattr(
         agent_module, "LLMClient",
@@ -264,7 +292,8 @@ def test_chat_fallback_goal_selection_multi(ctx, monkeypatch) -> None:
     medical_final = next(e for e in medical_events if e["type"] == "final")
     assert "医疗健康" in medical_final["content"]
     assert "不能替代医生" in medical_final["content"]
-    saved = client.get("/api/profile", headers=headers).json()
-    assert saved["profile"]["direction"] == "medical"
-    assert saved["profile"]["fitness_goals"] == []
-    assert saved["profile"]["goal"] == "maintain"
+    assert client.get("/api/profile", headers=headers).status_code == 403
+    state = client.get("/api/profile/direction", headers=headers).json()
+    assert state["direction"] == "medical"
+    assert state["fitness_goals"] == []
+    assert state["primary_goal"] == "maintain"

@@ -45,11 +45,17 @@
   const languageNoResults = $("languageNoResults");
   const exportDataBtn = $("exportDataBtn");
   const deleteAccountBtn = $("deleteAccountBtn");
+  const deleteAccountConfirm = $("deleteAccountConfirm");
+  const deleteAccountPassword = $("deleteAccountPassword");
+  const confirmDeleteAccountBtn = $("confirmDeleteAccountBtn");
+  const cancelDeleteAccountBtn = $("cancelDeleteAccountBtn");
   const privacyStatus = $("privacyStatus");
   const memoryList = $("memoryList");
   const memoryEnabledToggle = $("memoryEnabledToggle");
   const memoryStatus = $("memoryStatus");
   const memoryEmpty = $("memoryEmpty");
+  const preferHighQualityProteinToggle = $("preferHighQualityProteinToggle");
+  const proteinPrefStatus = $("proteinPrefStatus");
   const sensitiveConsentToggle = $("sensitiveConsentToggle");
   const saveSensitiveConsent = $("saveSensitiveConsent");
   const sensitiveConsentStatus = $("sensitiveConsentStatus");
@@ -177,12 +183,22 @@
       setProfileAccountStatus("登录后可以查看账号并修改用户名。", true);
     }
     try {
+      const directionResponse = await fetch("/api/profile/direction", { cache: "no-store" });
+      const directionData = directionResponse.ok ? await directionResponse.json() : {};
+      if (directionData.direction && directionData.direction !== "fitness") {
+        if (settingsProfileSummary) {
+          settingsProfileSummary.textContent = "当前对话模式不能查看健身档案，切到「健身」对话后可查看。";
+        }
+        return;
+      }
       const response = await fetch("/api/profile", { cache: "no-store" });
       if (!response.ok) throw new Error("profile unavailable");
       const data = await response.json();
       if (settingsProfileSummary) settingsProfileSummary.textContent = profileSummaryText(data);
     } catch (_error) {
-      if (settingsProfileSummary) settingsProfileSummary.textContent = "暂时读不到，去健身档案里看看。";
+      if (settingsProfileSummary) {
+        settingsProfileSummary.textContent = "健身档案只在健身对话中显示。";
+      }
     }
   }
 
@@ -369,15 +385,34 @@
     }
   }
 
+  // 删号确认完全放在当前页面内：不弹浏览器 prompt/confirm，避免遮住设置页。
+  function openDeleteConfirm() {
+    setPrivacyStatus("", false);
+    deleteAccountConfirm.hidden = false;
+    deleteAccountBtn.hidden = true;
+    deleteAccountPassword.value = "";
+    deleteAccountPassword.focus();
+  }
+
+  function closeDeleteConfirm() {
+    deleteAccountConfirm.hidden = true;
+    deleteAccountBtn.hidden = false;
+    deleteAccountBtn.disabled = false;
+    confirmDeleteAccountBtn.disabled = false;
+    cancelDeleteAccountBtn.disabled = false;
+    deleteAccountPassword.value = "";
+    setPrivacyStatus("", false);
+  }
+
   async function deleteMyAccount() {
-    const password = window.prompt("删除账号会永久清除你的档案、记录和聊天，无法恢复。请输入当前密码确认：");
-    if (password === null) return;
+    const password = deleteAccountPassword.value;
     if (!password) {
       setPrivacyStatus("未输入密码，账号未删除。", true);
+      deleteAccountPassword.focus();
       return;
     }
-    if (!window.confirm("最后一次确认：确定永久删除账号吗？")) return;
-    deleteAccountBtn.disabled = true;
+    confirmDeleteAccountBtn.disabled = true;
+    cancelDeleteAccountBtn.disabled = true;
     setPrivacyStatus("正在删除账号…", false);
     try {
       const response = await fetch("/api/me", {
@@ -393,7 +428,8 @@
       setPrivacyStatus("账号已删除。即将返回登录页。", false);
       window.setTimeout(() => window.location.assign("/ui"), 800);
     } catch (error) {
-      deleteAccountBtn.disabled = false;
+      confirmDeleteAccountBtn.disabled = false;
+      cancelDeleteAccountBtn.disabled = false;
       setPrivacyStatus(error.message || "删除失败，请稍后再试。", true);
     }
   }
@@ -517,6 +553,52 @@
     }
   }
 
+  async function loadProteinPreference() {
+    if (!preferHighQualityProteinToggle) return;
+    try {
+      const response = await fetch("/api/me/preferences");
+      if (response.status === 401) return;
+      if (!response.ok) throw new Error("preferences unavailable");
+      const data = await response.json();
+      preferHighQualityProteinToggle.checked = data.prefer_high_quality_protein !== false;
+    } catch (_error) {
+      if (proteinPrefStatus) {
+        proteinPrefStatus.textContent = "推荐偏好暂时读不到，请稍后再试。";
+        proteinPrefStatus.style.color = "#8f2c22";
+      }
+    }
+  }
+
+  async function updateProteinPreference() {
+    if (!preferHighQualityProteinToggle) return;
+    const enabled = Boolean(preferHighQualityProteinToggle.checked);
+    preferHighQualityProteinToggle.disabled = true;
+    try {
+      const response = await fetch("/api/me/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prefer_high_quality_protein: enabled }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(errorDetail(data, "推荐偏好没有保存成功。"));
+      preferHighQualityProteinToggle.checked = Boolean(data.prefer_high_quality_protein);
+      if (proteinPrefStatus) {
+        proteinPrefStatus.textContent = data.prefer_high_quality_protein
+          ? "优质蛋白优先已开启：同等条件下会优先推荐并标注优质蛋白菜。"
+          : "优质蛋白优先已关闭：不再加蛋白排序分或显示优质蛋白优先标识。";
+        proteinPrefStatus.style.color = "";
+      }
+    } catch (error) {
+      preferHighQualityProteinToggle.checked = !enabled;
+      if (proteinPrefStatus) {
+        proteinPrefStatus.textContent = error.message || "推荐偏好没有保存成功。";
+        proteinPrefStatus.style.color = "#8f2c22";
+      }
+    } finally {
+      preferHighQualityProteinToggle.disabled = false;
+    }
+  }
+
   languageButton.addEventListener("click", () => {
     if (languageMenu.hidden) openLanguageMenu();
     else closeLanguageMenu(true);
@@ -575,8 +657,21 @@
   ttsVolume.addEventListener("change", onVoiceChange);
   if (profileNameForm) profileNameForm.addEventListener("submit", saveProfileName);
   exportDataBtn.addEventListener("click", exportMyData);
-  deleteAccountBtn.addEventListener("click", deleteMyAccount);
+  deleteAccountBtn.addEventListener("click", openDeleteConfirm);
+  cancelDeleteAccountBtn.addEventListener("click", closeDeleteConfirm);
+  confirmDeleteAccountBtn.addEventListener("click", deleteMyAccount);
+  deleteAccountPassword.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      deleteMyAccount();
+    } else if (event.key === "Escape") {
+      closeDeleteConfirm();
+    }
+  });
   if (memoryEnabledToggle) memoryEnabledToggle.addEventListener("change", updateMemoryEnabled);
+  if (preferHighQualityProteinToggle) {
+    preferHighQualityProteinToggle.addEventListener("change", updateProteinPreference);
+  }
   if (saveSensitiveConsent) {
     saveSensitiveConsent.addEventListener("click", saveSensitiveConsentState);
   }
@@ -601,4 +696,5 @@
   loadProfileHome();
   loadSensitiveConsent();
   loadMemory();
+  loadProteinPreference();
 })();

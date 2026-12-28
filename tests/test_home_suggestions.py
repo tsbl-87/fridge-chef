@@ -72,6 +72,9 @@ def test_suggestions_reflect_favorites_and_fitness_goal(ctx) -> None:
     assert client.post(
         f"/api/recipes/{recipe_id}/favorite", headers=headers, json={"favorite": True}
     ).status_code == 200
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     profile = client.put(
         "/api/profile",
         headers=headers,
@@ -110,14 +113,17 @@ def test_home_markup_has_state_containers_but_no_hardcoded_suggestions() -> None
         assert token in html
     assert 'id="sidebarPromptItems"' not in html
     for href in (
-        "/ui/report",
-        "/ui/shopping",
-        "/ui/profile",
-        "/ui/recipes/new",
-        "/ui/my-recipes",
-        "/ui/recipe/1",
+        "/ui/health",
+        "/ui/fitness",
+        "/ui/recipes",
+        "/ui/health-rules",
+        "/ui/tools",
+        "/ui/settings",
     ):
         assert f'href="{href}"' in html
+    for old in ("/ui/report", "/ui/shopping", "/ui/profile", "/ui/recipes/new",
+                "/ui/my-recipes", "/ui/favorites", "/ui/recipe/1"):
+        assert f'href="{old}"' not in html, old
     assert 'href="/ui/pantry"' not in html
     js = client.get("/static/chat.js").text
     for token in (

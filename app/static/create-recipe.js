@@ -10,7 +10,6 @@
   const ingredientForm = $("ingredientForm");
   const extraIngredients = $("extraIngredients");
   const goalSelect = $("goalSelect");
-  const servingsInput = $("servingsInput");
   const cuisineInput = $("cuisineInput");
   const generateBtn = $("generateBtn");
   const generateTopBtn = $("generateTopBtn");
@@ -22,7 +21,6 @@
   const draftDescription = $("draftDescription");
   const draftTime = $("draftTime");
   const draftDifficulty = $("draftDifficulty");
-  const draftServings = $("draftServings");
   const draftCalories = $("draftCalories");
   const draftProtein = $("draftProtein");
   const draftCarbs = $("draftCarbs");
@@ -196,7 +194,6 @@
     draftDescription.value = draft.description || "";
     draftTime.value = draft.time_minutes ?? "";
     draftDifficulty.value = draft.difficulty === "medium" ? "medium" : "easy";
-    draftServings.value = draft.servings ?? "";
     draftCalories.value = draft.calories_kcal ?? "";
     draftProtein.value = draft.protein_g ?? "";
     draftCarbs.value = draft.carbs_g ?? "";
@@ -307,7 +304,7 @@
       steps,
       time_minutes: readNumber(draftTime, "预计用时", 5, 180, { integer: true }),
       difficulty: draftDifficulty.value === "medium" ? "medium" : "easy",
-      servings: readNumber(draftServings, "份数", 1, 10, { integer: true }),
+      servings: Number(state.draft?.servings) || 2,
       calories_kcal: readNumber(draftCalories, "每份热量", 0, 5000, { integer: true }),
       protein_g: readNumber(draftProtein, "蛋白质", 0, 500),
       carbs_g: readNumber(draftCarbs, "碳水", 0, 1000, { optional: true }),
@@ -336,15 +333,6 @@
       extraIngredients.focus();
       return;
     }
-    let servings;
-    try {
-      servings = readNumber(servingsInput, "份数", 1, 10, { integer: true });
-    } catch (error) {
-      setStatus(generateStatus, error.message, "error");
-      servingsInput.focus();
-      return;
-    }
-
     generateBtn.disabled = true;
     if (generateTopBtn) generateTopBtn.disabled = true;
     const originalLabel = generateBtn.textContent;
@@ -358,7 +346,6 @@
           extra_ingredients: extra,
           goal: goalSelect.value || null,
           cuisine: cuisineInput.value.trim() || null,
-          servings,
         }),
       });
       renderEditor(draft);

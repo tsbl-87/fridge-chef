@@ -227,7 +227,7 @@ test("handles whitespace, empty strings, missing dictionaries and invalid saved 
   assert.equal(harness({ savedLang: "not-a-language" }).i18n.getLanguage(), "zh-CN");
 });
 
-test("setLanguage lazily loads one locale chunk, shares an in-flight load and falls back to EN keys", async () => {
+test("setLanguage lazily loads one locale chunk, shares an in-flight load and keeps Chinese when a locale key is missing", async () => {
   const heading = text("登录", "H1");
   const h = harness({ savedLang: "zh-CN", textNodes: [heading] });
   assert.equal(heading.nodeValue, "登录");
@@ -252,7 +252,7 @@ test("setLanguage lazily loads one locale chunk, shares an in-flight load and fa
   assert.equal(h.document.documentElement.lang, "ja");
   assert.equal(h.events.at(-1).type, "fridgechef:languagechanged");
   assert.equal(h.events.at(-1).detail.language, "ja");
-  assert.equal(h.i18n.t("设置"), "Settings");
+  assert.equal(h.i18n.t("设置"), "设置");
 
   await h.i18n.setLanguage("zh-CN");
   assert.equal(heading.nodeValue, "登录");

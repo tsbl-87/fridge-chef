@@ -63,6 +63,9 @@ def _profile(client: TestClient, headers: dict[str, str], **overrides) -> None:
         "activity_level": "moderate", "goal": "maintain", "fitness_goals": [],
     }
     payload.update(overrides)
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     res = client.put("/api/profile", headers=headers, json=payload)
     assert res.status_code == 200, res.text
 
@@ -180,6 +183,9 @@ def test_sdd_nutrition_scaling_food_data_and_limits(ctx) -> None:
     client, engine = ctx
     headers, _ = _register(client, "口径回归")
     _profile(client, headers, chronic_tags=["hyperlipidemia"])
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "medical"}
+    ).status_code == 200
     with Session(engine) as session:
         assert len(session.exec(select(FoodNutrition)).all()) == 71
         sugar_free = lookup_nutrition(session, "无糖酸奶", 150)

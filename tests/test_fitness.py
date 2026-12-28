@@ -115,14 +115,25 @@ def test_profile_api_empty_save_get_targets_and_switch(client_ctx) -> None:
     user_id = registered.json()["user"]["id"]
     headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
 
+    denied = client.get("/api/profile", headers=headers)
+    assert denied.status_code == 403
+    assert "健身对话" in denied.json()["detail"]
+    assert client.put("/api/profile", json=PROFILE, headers=headers).status_code == 403
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
+
     empty = client.get("/api/profile", headers=headers)
     assert empty.status_code == 200
-    assert empty.json() == {"profile": None, "targets": None}
+    empty_body = empty.json()
+    assert empty_body == {"profile": None, "targets": None}
+    assert "initial" not in empty_body
     assert client.get("/api/profile/targets", headers=headers).json() is None
 
     saved = client.put("/api/profile", json=PROFILE, headers=headers)
     assert saved.status_code == 200
     body = saved.json()
+    assert "initial" not in body
     assert body["profile"]["sex"] == "male"
     assert body["profile"]["weight_kg"] == 70
     assert body["profile"]["goal"] == "gain_muscle"
@@ -170,6 +181,9 @@ def test_profile_api_safety_floor_and_validation(client_ctx) -> None:
         "/api/auth/register", json={"username": "小体重", "password": "secret123"}
     )
     headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     payload = {
         "sex": "female",
         "age": 20,
@@ -196,6 +210,9 @@ def test_profile_two_directions_multi_goals(client_ctx) -> None:
         "/api/auth/register", json={"username": "方向多选", "password": "secret123"}
     )
     headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     multi = {**PROFILE, "goal": "gain_muscle", "fitness_goals": ["gain_muscle", "body_recomp"]}
     response = client.put("/api/profile", json=multi, headers=headers)
     assert response.status_code == 200
@@ -231,6 +248,9 @@ def test_profile_two_directions_multi_goals(client_ctx) -> None:
     assert healthy_body["targets"]["calorie_target_kcal"] == 2594
     assert healthy_body["targets"]["protein_target_g"] == 84
 
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     bad_primary = client.put(
         "/api/profile",
         json={**multi, "goal": "lose_fat"},
@@ -339,6 +359,9 @@ def test_profile_body_update_keeps_goal_choice(client_ctx) -> None:
         "/api/auth/register", json={"username": "只改身体", "password": "secret123"}
     )
     headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     selected = {
         **PROFILE, "goal": "gain_muscle",
         "fitness_goals": ["gain_muscle", "body_recomp"],
@@ -358,7 +381,7 @@ def test_profile_body_update_keeps_goal_choice(client_ctx) -> None:
     assert updated_body["targets"]["calorie_target_kcal"] == 2860
 
 
-def test_medical_direction_survives_body_update(client_ctx) -> None:
+def test_medical_direction_hides_fitness_profile_until_switching_back(client_ctx) -> None:
     client, engine = client_ctx
     registered = client.post(
         "/api/auth/register", json={"username": "医疗模式", "password": "secret123"}
@@ -366,6 +389,9 @@ def test_medical_direction_survives_body_update(client_ctx) -> None:
     assert registered.status_code == 201
     user_id = registered.json()["user"]["id"]
     headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     healthy = {**PROFILE, "goal": "maintain", "fitness_goals": []}
     assert client.put("/api/profile", json=healthy, headers=headers).status_code == 200
     with Session(engine) as session:
@@ -376,21 +402,14 @@ def test_medical_direction_survives_body_update(client_ctx) -> None:
         session.add(user)
         session.commit()
 
-    medical = client.get("/api/profile", headers=headers).json()
-    assert medical["profile"]["direction"] == "medical"
-    assert medical["profile"]["fitness_goals"] == []
-    assert medical["profile"]["goal"] == "maintain"
-    assert medical["targets"]["mode"] == "maintain"
-
-    body_only = {
-        "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 71,
-        "activity_level": "moderate", "target_weight_kg": 75,
-    }
-    updated = client.put("/api/profile", json=body_only, headers=headers)
-    assert updated.status_code == 200
-    assert updated.json()["profile"]["direction"] == "medical"
-    assert updated.json()["profile"]["fitness_goals"] == []
-    assert updated.json()["targets"]["calorie_target_kcal"] == 2610
+    assert client.get("/api/profile", headers=headers).status_code == 403
+    assert client.put("/api/profile", json=healthy, headers=headers).status_code == 403
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
+    recovered = client.get("/api/profile", headers=headers)
+    assert recovered.status_code == 200
+    assert recovered.json()["profile"]["weight_kg"] == 70
 
 
 def test_profile_api_saves_dietary_restrictions_and_medical_notes(client_ctx) -> None:
@@ -399,10 +418,11 @@ def test_profile_api_saves_dietary_restrictions_and_medical_notes(client_ctx) ->
         "/api/auth/register", json={"username": "饮食限制", "password": "secret123"}
     )
     headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     payload = {
         **PROFILE,
-        "goal": "maintain",
-        "fitness_goals": [],
         "allergens": ["Peanut"],
         "dietary_restrictions": [" 不吃牛肉 ", "低糖", "低糖"],
         "medical_notes": " 医嘱：避免含酒精饮料 ",
@@ -412,7 +432,7 @@ def test_profile_api_saves_dietary_restrictions_and_medical_notes(client_ctx) ->
     profile = saved.json()["profile"]
     assert profile["allergens"] == ["peanut"]
     assert profile["dietary_restrictions"] == ["不吃牛肉", "低糖"]
-    assert profile["medical_notes"] == "医嘱：避免含酒精饮料"
+    assert profile["medical_notes"] is None
 
     body_only = {
         "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,
@@ -420,16 +440,21 @@ def test_profile_api_saves_dietary_restrictions_and_medical_notes(client_ctx) ->
     }
     kept = client.put("/api/profile", json=body_only, headers=headers).json()["profile"]
     assert kept["dietary_restrictions"] == ["不吃牛肉", "低糖"]
-    assert kept["medical_notes"] == "医嘱：避免含酒精饮料"
+    assert kept["medical_notes"] is None
 
-    cleared = client.put(
-        "/api/profile",
-        json={**body_only, "allergens": [], "dietary_restrictions": [], "medical_notes": ""},
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "medical"}
+    ).status_code == 200
+    rules = client.get("/api/medical/rules", headers=headers)
+    assert rules.status_code == 200
+    assert rules.json()["medical_notes"] == "医嘱：避免含酒精饮料"
+    cleared = client.post(
+        "/api/medical/chronic-tags",
         headers=headers,
-    ).json()["profile"]
-    assert cleared["allergens"] == []
-    assert cleared["dietary_restrictions"] == []
-    assert cleared["medical_notes"] is None
+        json={"tags": [], "medical_notes": ""},
+    )
+    assert cleared.status_code == 200
+    assert client.get("/api/medical/rules", headers=headers).json()["medical_notes"] == ""
 
 
 def test_targets_for_user_returns_none_when_profile_missing_or_invalid() -> None:
@@ -539,4 +564,29 @@ def test_direction_endpoint_switches_without_chat_and_works_with_empty_profile(c
     assert empty_fitness.json()["fitness_goals"] == []
     medical = client.post("/api/profile/direction", headers=headers, json={"direction": "medical"})
     assert medical.status_code == 200 and medical.json()["direction"] == "medical"
+
+
+def test_new_user_has_no_reference_profile_until_real_data_is_saved(client_ctx) -> None:
+    client, _engine = client_ctx
+    registered = client.post(
+        "/api/auth/register", json={"username": "参考画像用户", "password": "secret123"}
+    )
+    headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+    progress = client.get("/api/fitness/progress", headers=headers)
+    assert progress.status_code == 200
+    body = progress.json()
+    assert "reference_profile" not in body
+    assert "reference_profile_note" not in body
+    assert body["calories"]["target"] is None
+    assert body["protein_g"]["target"] is None
+
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
+    saved = client.put("/api/profile", json=PROFILE, headers=headers)
+    assert saved.status_code == 200
+    after = client.get("/api/fitness/progress", headers=headers).json()
+    assert "reference_profile" not in after
+    assert "reference_profile_note" not in after
+    assert after["calories"]["target"] > 0
     assert client.get("/api/chat/history", headers=headers).json() == []

@@ -42,16 +42,18 @@ def test_progress_page_structure_and_navigation() -> None:
         "/static/progress.js",
     ):
         assert token in page.text
-    assert 'href="/ui/profile"' in page.text
-    assert 'href="/ui/settings"' in page.text
+    assert 'href="/ui/fitness?tab=profile"' in page.text
+    assert "/static/app-nav.js" in page.text
     assert "FridgeChef 需要联网才能使用" in page.text
     assert "营养数据为估算，仅供参考，不构成医疗建议。" in page.text
     assert "营养数据为估算，仅供参考，不构成医疗建议。" in client.get("/ui/recipe/1").text
     for path in ("/static/progress.css", "/static/progress.js"):
         assert client.get(path).status_code == 200
 
-    for url in ("/ui", "/ui/profile", "/ui/settings", "/ui/recipe/1"):
-        assert 'href="/ui/progress"' in client.get(url).text
+    chat = client.get("/ui").text
+    for href in ("/ui/health", "/ui/fitness", "/ui/recipes", "/ui/health-rules", "/ui/tools", "/ui/settings"):
+        assert f'href="{href}"' in chat
+    assert 'href="/ui/progress"' not in chat
 
 
 def test_progress_script_wires_meal_progress_weight_and_chart() -> None:
@@ -97,5 +99,5 @@ def test_recipe_page_can_prefill_meal_form() -> None:
     assert 'id="logMealLink"' in html
     assert "记一餐，更新今日进度" in html
     script = client.get("/static/recipe.js").text
-    assert '"/ui/progress?recipe="' in script
+    assert '"/ui/health?tab=today&recipe="' in script
     assert "logMealLink.hidden = false" in script

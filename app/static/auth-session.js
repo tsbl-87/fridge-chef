@@ -9,6 +9,8 @@
 
   const LEGACY_ACCESS = "fridgechef_token";
   const LEGACY_REFRESH = "fridgechef_refresh_token";
+  const SANDBOX_ACCESS = "fridgechef_sandbox_access";
+  const ACCESS_HEADER = "X-Access-Token";
   const CSRF_COOKIE = "fridgechef_csrf";
   const CSRF_HEADER = "X-CSRF-Token";
   const originalFetch = window.fetch.bind(window);
@@ -31,10 +33,17 @@
   function legacyRefresh() {
     try { return localStorage.getItem(LEGACY_REFRESH) || ""; } catch (_error) { return ""; }
   }
+  function sandboxAccess() {
+    try { return localStorage.getItem(SANDBOX_ACCESS) || ""; } catch (_error) { return ""; }
+  }
+  function saveSandbox(token) {
+    try { localStorage.setItem(SANDBOX_ACCESS, token || ""); } catch (_error) { /* ignore */ }
+  }
   function clearLegacy() {
     try {
       localStorage.removeItem(LEGACY_ACCESS);
       localStorage.removeItem(LEGACY_REFRESH);
+      localStorage.removeItem(SANDBOX_ACCESS);
     } catch (_error) { /* ignore */ }
   }
 
@@ -44,6 +53,9 @@
     headers.delete("Authorization");
     const legacy = legacyAccess();
     if (legacy) headers.set("Authorization", "Bearer " + legacy);
+    // 部署沙箱兜底：Cookie / Authorization 被反向代理吃掉时，用自定义头带 access token。
+    const sandbox = sandboxAccess();
+    if (sandbox) headers.set(ACCESS_HEADER, sandbox);
     const csrf = readCookie(CSRF_COOKIE);
     if (csrf) headers.set(CSRF_HEADER, csrf);
     options.headers = headers;
@@ -68,8 +80,11 @@
         clearLegacy();
         return false;
       }
-      // 新 Cookie 已由响应写入；旧版 localStorage token 不再使用。
+      // 新 Cookie 已由响应写入；旧版 localStorage token 不再使用，
+      // 但沙箱兜底头要换成这次刷新出来的新 access token。
+      const data = await response.json().catch(() => null);
       clearLegacy();
+      if (data && data.access_token) saveSandbox(data.access_token);
       return true;
     } catch (_error) {
       return false;
@@ -105,6 +120,7 @@
 
   window.fridgechefAuth = {
     clear: clearLegacy,
+    save: saveSandbox,
     refresh: refreshSession,
     readCookie: readCookie,
   };

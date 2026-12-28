@@ -14,6 +14,7 @@ from app.models import User
 from app.services import turn_planner
 from app.services.agent import run_agent
 from app.services.metrics import metrics
+from data.seed import seed_recipes
 
 
 def test_build_turn_plan_only_for_multi_step_meal_tasks() -> None:
@@ -29,6 +30,10 @@ def test_build_turn_plan_only_for_multi_step_meal_tasks() -> None:
     generic = turn_planner.build_turn_plan("帮我规划一下明天的饮食安排")
     assert generic is not None and generic.kind == "meal_plan"
     assert "get_fitness_profile" in generic.required_tools
+
+    next_week = turn_planner.build_turn_plan("帮我规划下周三餐")
+    assert next_week is not None and next_week.kind == "week_meal_plan"
+    assert "start=next_week" in next_week.to_prompt()
 
 
 def test_verify_turn_reports_missing_tools_errors_and_empty() -> None:
@@ -77,9 +82,13 @@ class _LLM:
     def __init__(self, streams: list[_Stream]) -> None:
         self.streams = list(streams)
         self.calls: list[list[dict[str, Any]]] = []
+        self.tools: list[list[str]] = []
 
     def stream_chat(self, messages, tools=None):  # noqa: ANN001
         self.calls.append(messages)
+        self.tools.append(
+            [tool["function"]["name"] for tool in (tools or []) if "function" in tool]
+        )
         return self.streams.pop(0)
 
     async def aclose(self) -> None:
@@ -130,26 +139,33 @@ def test_planner_replans_once_when_required_tool_missing(monkeypatch) -> None:
         assert snapshot["checks"] >= before + 1
 
 
-def test_planner_prompt_appears_in_real_week_plan_request() -> None:
+def test_week_plan_is_pre_orchestrated_with_deterministic_reply() -> None:
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
-        user = User(username="周计划用户", password_hash="x")
+        seed_recipes(session)
+        user = User(
+            username="周计划用户",
+            password_hash="x",
+            sex="male",
+            age=25,
+            height_cm=175,
+            weight_kg=70,
+            activity_level="moderate",
+            goal="maintain",
+        )
         session.add(user)
         session.commit()
         session.refresh(user)
-        llm = _LLM([
-            _Stream(["我先看看"], "tool_calls", [_ToolCall(f"c{i}", "get_fitness_profile", "{}")])
-            for i in range(4)
-        ])
+        llm = _LLM([_Stream(["已按参考画像为你生成下周餐单，详情见下方卡片。"])])
 
         async def collect():
             return [
                 event
                 async for event in run_agent(
-                    "帮我安排一周食谱",
+                    "帮我规划下周三餐",
                     current_user=user,
                     session=session,
                     client=llm,
@@ -157,8 +173,65 @@ def test_planner_prompt_appears_in_real_week_plan_request() -> None:
             ]
 
         events = anyio.run(collect)
-        assert len(llm.calls) == 4
-        system = str(llm.calls[0][0]["content"])
-        assert "本轮显式计划" in system and "week_meal_plan" in system
-        assert events[-1]["finish_reason"] == "max_tool_rounds"
-        assert "4 轮" in events[-2]["text"]
+        assert len(llm.calls) == 0
+        assert [event["type"] for event in events] == ["tool_call", "text", "done"]
+        assert events[0]["type"] == "tool_call"
+        assert events[0]["name"] == "build_meal_plan"
+        assert events[0]["arguments"] == {"scope": "week", "start": "next_week"}
+        assert events[-1]["type"] == "done" and events[-1]["finish_reason"] == "stop"
+        assert events[-1]["engine"] == "planner"
+        artifact = events[-1]["meal_plan"]
+        assert artifact is not None and artifact["scope"] == "week"
+        assert len(artifact["days"]) == 7
+        assert events[0]["result"]["planner"] == "variety_first_v1"
+        reply = events[1]["text"]
+        assert artifact["start_date"] in reply and artifact["end_date"] in reply
+        assert "7 天餐单" in reply and "参考画像" not in reply
+        assert "需要我按这份餐单整理采购清单吗？" in reply
+
+
+def test_preferences_and_refresh_are_forwarded_in_pre_orchestration() -> None:
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as session:
+        seed_recipes(session)
+        user = User(
+            username="换菜用户",
+            password_hash="x",
+            sex="male",
+            age=25,
+            height_cm=175,
+            weight_kg=70,
+            activity_level="moderate",
+            goal="maintain",
+        )
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        llm = _LLM([_Stream(["已换一批更省钱、快手的下周餐单。"])])
+
+        async def collect():
+            return [
+                event
+                async for event in run_agent(
+                    "帮我换一批菜，重新规划下周的三餐，要求更省钱、快手",
+                    current_user=user,
+                    session=session,
+                    client=llm,
+                )
+            ]
+
+        events = anyio.run(collect)
+        assert len(llm.calls) == 0
+        arguments = events[0]["arguments"]
+        assert events[0]["name"] == "build_meal_plan"
+        assert arguments["start"] == "next_week"
+        assert arguments["preferences"] == ["budget", "quick"]
+        assert isinstance(arguments.get("seed"), int) and arguments["seed"] > 0
+        artifact = events[-1]["meal_plan"]
+        assert artifact["applied_preferences"] == ["省钱平价", "快手省时"]
+        assert len(artifact["days"]) == 7
+        reply = events[1]["text"]
+        assert "省钱平价" in reply and "快手省时" in reply

@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>健康总览 · FridgeChef</title>
+  <title>健康 · 今日总览 / 周报 / 购物清单 · FridgeChef</title>
   <link rel="stylesheet" href="/static/shared.css">
   <link rel="stylesheet" href="/static/app-nav.css">
   <link rel="stylesheet" href="/static/progress.css">
   <link rel="stylesheet" href="/static/sdd.css">
+  <link rel="stylesheet" href="/static/workspace.css">
   <link rel="stylesheet" href="/static/appearance.css">
   <script src="/static/appearance.js"></script>
 </head>
@@ -19,22 +20,22 @@
         <span class="brand-mark" aria-hidden="true">FC</span>
         <p class="progress-brand-title">FridgeChef <span>健康饮食管家</span></p>
       </div>
-      <nav class="progress-nav" aria-label="健康总览页面导航">
-        <a class="ghost-button progress-nav-link" href="/ui">返回聊天</a>
-        <a class="ghost-button progress-nav-link" href="/ui/report">周报</a>
-        <a class="ghost-button progress-nav-link" href="/ui/profile">健身档案</a>
-        <a class="ghost-button progress-nav-link" href="/ui/settings">设置</a>
-      </nav>
     </div>
   </header>
 
-  <main id="mainContent" class="page-shell progress-page" tabindex="-1">
+  <main id="mainContent" class="page-shell workspace-page" tabindex="-1">
+  <nav class="workspace-tabs" role="tablist" aria-label="健康工作区">
+    <a class="workspace-tab" role="tab" id="tab-today" data-workspace-tab="today" href="?tab=today" aria-controls="panel-today" aria-selected="false" tabindex="-1">今日总览</a>
+    <a class="workspace-tab" role="tab" id="tab-week" data-workspace-tab="week" href="?tab=week" aria-controls="panel-week" aria-selected="false" tabindex="-1">周报</a>
+    <a class="workspace-tab" role="tab" id="tab-shopping" data-workspace-tab="shopping" href="?tab=shopping" aria-controls="panel-shopping" aria-selected="false" tabindex="-1">购物清单</a>
+  </nav>
+  <section class="progress-page workspace-panel" id="panel-today" data-workspace-panel="today" role="tabpanel" aria-labelledby="tab-today" hidden>
     <p id="progressLoading" class="paper-card progress-state" role="status">正在读取今天的饮食和体重记录…</p>
 
     <div id="progressError" class="paper-card progress-state is-error" role="alert" hidden>
       <p id="progressErrorText"></p>
       <div class="progress-error-actions">
-        <button id="retryBtn" class="ghost-button" type="button">重新加载</button>
+        <button id="progressRetryBtn" class="ghost-button" type="button">重新加载</button>
         <a class="ghost-button progress-nav-link" href="/ui">返回聊天</a>
       </div>
     </div>
@@ -53,7 +54,7 @@
             <p class="section-kicker">每日目标</p>
             <h2 id="todayHeading">今天还能吃多少</h2>
           </div>
-          <a class="ghost-button" href="/ui/profile">调整目标</a>
+          <a class="ghost-button" href="/ui/fitness?tab=profile">调整目标</a>
         </div>
 
         <p id="progressSummary" class="progress-summary sr-only" aria-live="polite">正在计算…</p>
@@ -305,9 +306,153 @@
       </div>
       <p class="page-disclaimer">营养数据为估算，仅供参考，不构成医疗建议。</p>
     </div>
+  
+  </section>
+  <section class="progress-page workspace-panel" id="panel-week" data-workspace-panel="week" role="tabpanel" aria-labelledby="tab-week" hidden>
+    <p id="reportLoading" class="paper-card progress-state" role="status">正在加载本周周报…</p>
+
+    <div id="reportError" class="paper-card progress-state is-error" role="alert" hidden>
+      <p id="reportErrorText"></p>
+      <div class="progress-error-actions">
+        <button id="reportRetryBtn" class="ghost-button" type="button">重新加载</button>
+        <a class="ghost-button progress-nav-link" href="/ui">返回聊天</a>
+      </div>
+    </div>
+
+    <div id="reportPage" hidden>
+      <header class="progress-intro">
+        <p class="section-kicker">周报</p>
+        <h1>这一周，吃得怎么样</h1>
+        <p id="reportPeriod" class="progress-date"></p>
+      </header>
+
+      <p id="reportInsufficient" class="paper-card progress-state" role="status" hidden>
+        记录还不够，本周先坚持记 3 天。下面的数字只作参考。
+      </p>
+
+      <section class="paper-card" aria-labelledby="reportSummaryHeading">
+        <h2 id="reportSummaryHeading">本周概览</h2>
+        <div class="report-grid">
+          <div class="report-stat"><span>记录天数</span><strong id="reportDays">—</strong><small class="report-stat-note">本周共 7 天</small></div>
+          <div class="report-stat"><span>日均热量</span><strong id="reportCalories">—</strong><small class="report-stat-note">按有记录日均值</small></div>
+          <div class="report-stat"><span>日均蛋白质</span><strong id="reportProtein">—</strong><small class="report-stat-note">按有记录日均值</small></div>
+          <div class="report-stat"><span>体重变化</span><strong id="reportWeightChange">—</strong><small class="report-stat-note">本周首尾称重差</small></div>
+        </div>
+        <p id="reportTopDish"></p>
+        <div id="reportWeightChartWrap" hidden>
+          <h3>体重趋势</h3>
+          <svg id="reportWeightChart" viewBox="0 0 600 190" role="img" aria-labelledby="reportWeightChartTitle reportWeightChartDesc" preserveAspectRatio="xMidYMid meet">
+            <title id="reportWeightChartTitle">最近七天体重趋势折线图</title>
+            <desc id="reportWeightChartDesc"></desc>
+            <defs>
+              <linearGradient id="reportWeightAreaFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#2e7d5b" stop-opacity="0.24"></stop>
+                <stop offset="100%" stop-color="#2e7d5b" stop-opacity="0.01"></stop>
+              </linearGradient>
+            </defs>
+            <g id="reportWeightGrid" aria-hidden="true"></g>
+            <polygon id="reportWeightArea" fill="url(#reportWeightAreaFill)" points=""></polygon>
+            <polyline id="reportWeightLine" fill="none" stroke="#2e7d5b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points=""></polyline>
+            <g id="reportWeightPoints" aria-hidden="true"></g>
+            <g id="reportWeightLabels" aria-hidden="true"></g>
+          </svg>
+          <p class="report-chart-note">仅显示本周有称重记录的日期；未称重的日期没有数据点，不补造数值。</p>
+        </div>
+      </section>
+
+      <section class="paper-card" aria-labelledby="reportDailyHeading">
+        <h2 id="reportDailyHeading">每日摄入</h2>
+        <table class="report-table" aria-label="最近七天每日热量和蛋白质">
+          <thead>
+            <tr><th scope="col">日期</th><th scope="col">热量 (kcal)</th><th scope="col">蛋白质 (g)</th><th scope="col">餐数</th></tr>
+          </thead>
+          <tbody id="reportDailyRows"></tbody>
+        </table>
+      </section>
+
+      <section class="paper-card" aria-labelledby="reportSuggestionsHeading">
+        <h2 id="reportSuggestionsHeading">给你的建议</h2>
+        <ul id="reportSuggestions"></ul>
+        <p><a class="ghost-button" href="/ui/health?tab=today">去记录今天的一餐</a></p>
+      </section>
+
+      <section class="paper-card sdd-card" id="monthlyReportSection" aria-labelledby="monthlyReportHeading" aria-busy="false">
+        <p class="section-kicker">月报</p>
+        <h2 id="monthlyReportHeading">自然月日均统计</h2>
+        <div class="sdd-actions">
+          <label for="monthlyMonth">选择月份 <input id="monthlyMonth" type="text" maxlength="7" placeholder="YYYY-MM" autocomplete="off" enterkeyhint="go" aria-describedby="monthlyMonthHint"></label>
+          <button id="monthlyBtn" class="ghost-button" type="button" aria-busy="false">查看月报</button>
+        </div>
+        <p id="monthlyMonthHint" class="field-hint">格式 YYYY-MM，例如 2026-12；不能晚于当前月，输入后按 Enter 也可查看。</p>
+        <p id="monthlyStatus" class="form-status" role="status" aria-live="polite">正在读取本月统计…</p>
+        <p id="monthlyShownMonth" class="field-hint sdd-shown-month" aria-live="polite" hidden></p>
+        <div id="monthlyNumbers" class="sdd-numbers"></div>
+        <p id="monthlySummary"></p>
+        <ul id="monthlySuggestions" class="sdd-list"></ul>
+        <p id="monthlyRisk" class="field-hint"></p>
+      </section>
+      <p class="page-disclaimer">营养数据为估算，仅供参考，不构成医疗建议。</p>
+    </div>
+  
+  </section>
+  <section class="progress-page workspace-panel" id="panel-shopping" data-workspace-panel="shopping" role="tabpanel" aria-labelledby="tab-shopping" hidden>
+    <p id="shoppingLoading" class="paper-card progress-state" role="status">正在读取购物清单…</p>
+    <div id="shoppingError" class="paper-card progress-state is-error" role="alert" hidden>
+      <p id="shoppingErrorText"></p>
+      <div class="progress-error-actions">
+        <button id="shoppingRetryBtn" class="ghost-button" type="button">重新加载</button>
+        <a class="ghost-button progress-nav-link" href="/ui">返回聊天</a>
+      </div>
+    </div>
+
+    <div id="shoppingPage" hidden>
+      <header class="progress-intro">
+        <p class="section-kicker">购物清单</p>
+        <h1>下一趟要买什么</h1>
+        <p class="progress-lede">把缺的食材记在这里，买到了打个勾。菜谱详情页里缺的食材也能一键加进来。</p>
+      </header>
+
+      <section class="paper-card" aria-labelledby="shoppingAddHeading">
+        <h2 id="shoppingAddHeading">加一项要买的</h2>
+        <form id="shoppingForm">
+          <div class="shopping-form-grid">
+            <div class="field">
+              <label for="shoppingName">食材名</label>
+              <input id="shoppingName" name="name" type="text" maxlength="100" required placeholder="比如：牛奶">
+            </div>
+            <div class="field">
+              <label for="shoppingQuantity">数量（可选）</label>
+              <input id="shoppingQuantity" name="quantity" type="text" maxlength="30" placeholder="比如：2">
+            </div>
+            <div class="field">
+              <label for="shoppingUnit">单位（可选）</label>
+              <input id="shoppingUnit" name="unit" type="text" maxlength="20" placeholder="盒 / 个 / 克">
+            </div>
+            <button id="shoppingSubmit" class="primary-button" type="submit">加入清单</button>
+          </div>
+          <p id="shoppingStatus" class="form-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="paper-card" aria-labelledby="shoppingListHeading">
+        <div class="detail-head">
+          <div>
+            <p class="section-kicker">待买</p>
+            <h2 id="shoppingListHeading">购物清单</h2>
+          </div>
+          <p id="shoppingCount" class="count-label"></p>
+        </div>
+        <p id="shoppingEmpty" class="empty-state" hidden>清单是空的。可以手动加，也可以去菜谱详情页把缺的食材加进来。</p>
+        <ul id="shoppingList" aria-label="购物清单条目"></ul>
+        <p><a class="ghost-button" href="/ui/recipe/1">去菜谱页试试「缺的食材加清单」</a></p>
+      </section>
+      <p class="page-disclaimer">购物清单只记录你想买的东西，不会自动下单或付款。</p>
+    </div>
+  
+  </section>
   </main>
 
-  <footer class="site-footer">FridgeChef · 今天记下来，明天更好调</footer>
+  <footer class="site-footer">FridgeChef · 记录、复盘、采购都在这一页</footer>
   <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
     <div class="offline-card">
       <p class="offline-kicker">当前离线</p>
@@ -321,9 +466,19 @@
   <script src="/static/i18n.js" defer></script>
   <script src="/static/online-gate.js" defer></script>
   <script src="/static/auth-session.js" defer></script>
-  <script src="/static/progress.js" defer></script>
-  <script src="/static/sdd-progress.js" defer></script>
-  <script src="/static/photo-meal.js" defer></script>
+  <script src="/static/workspace-tabs.js" defer></script>
   <script src="/static/app-nav.js" defer></script>
+  <template data-workspace-script-group="today">
+    <script src="/static/progress.js"></script>
+    <script src="/static/sdd-progress.js"></script>
+    <script src="/static/photo-meal.js"></script>
+  </template>
+  <template data-workspace-script-group="week">
+    <script src="/static/report.js"></script>
+    <script src="/static/report-plus.js"></script>
+  </template>
+  <template data-workspace-script-group="shopping">
+    <script src="/static/shopping.js"></script>
+  </template>
 </body>
 </html>

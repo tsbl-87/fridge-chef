@@ -20,6 +20,10 @@
   display: none !important;
 }
 
+@view-transition {
+  navigation: auto;
+}
+
 html {
   background: var(--paper);
 }

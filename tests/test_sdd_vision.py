@@ -19,7 +19,7 @@ from app.main import app
 from app.routers import vision as vision_router
 from app.services import vision as vision_service
 from app.services.video_meal import extract_keyframes
-from app.services.vision import FreshnessResult, MealEstimate, NutritionLabel
+from app.services.vision import FreshnessResult, MealEstimate, MedicalRecordExtraction, NutritionLabel
 
 
 @pytest.fixture(autouse=True)
@@ -65,6 +65,9 @@ def _picture(name: str = "label.jpg") -> dict:
 def test_sdd_ocr_scales_by_serving_saves_and_checks_chronic_rules(client_ctx, monkeypatch) -> None:
     client, _ = client_ctx
     headers = _register(client, "OCR用户")
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     profile = client.put(
         "/api/profile",
         headers=headers,
@@ -308,3 +311,73 @@ def test_sdd_ocr_upstream_failure_is_502_not_not_food(client_ctx, monkeypatch) -
     res = client.post("/api/vision/ocr", headers=headers, files=_picture())
     assert res.status_code == 502
     assert "视觉识别服务暂时不可用" in res.json()["detail"]
+
+
+def test_medical_record_photo_returns_draft_and_maps_chronic_tags(client_ctx, monkeypatch) -> None:
+    client, _ = client_ctx
+    headers = _register(client, "病例拍照用户")
+
+    async def fake_record(image_bytes: bytes, mime_type: str, *, on_usage=None):
+        assert image_bytes and mime_type == "image/jpeg"
+        if on_usage:
+            on_usage("fake-vision", {"total_tokens": 5})
+        return MedicalRecordExtraction(
+            is_medical_record=True,
+            record_text="……诊断：高血压、2型糖尿病……",
+            diagnoses=["高血压", "2型糖尿病"],
+            doctor_advice=["低盐饮食", "少喝含糖饮料"],
+            summary="诊断：高血压、2型糖尿病；医嘱：低盐饮食，少喝含糖饮料",
+            confidence="high",
+        )
+
+    monkeypatch.setattr(vision_service, "extract_medical_record", fake_record)
+    res = client.post(
+        "/api/vision/medical-record",
+        headers=headers,
+        files=_picture("case.jpg"),
+        data={"consent": "true"},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["recognized"] is True
+    assert body["diagnoses"] == ["高血压", "2型糖尿病"]
+    assert body["doctor_advice"] == ["低盐饮食", "少喝含糖饮料"]
+    assert body["chronic_tags"] == ["type2_diabetes", "hypertension"]
+    assert "不保存原图" in body["notice"]
+    assert "不调整药物" in body["disclaimer"]
+
+    no_consent = client.post(
+        "/api/vision/medical-record",
+        headers=headers,
+        files=_picture("case.jpg"),
+        data={"consent": "false"},
+    )
+    assert no_consent.status_code == 400
+    assert "发送至第三方视觉模型" in no_consent.json()["detail"]
+
+
+def test_medical_record_photo_not_recognized_and_upstream_failure(client_ctx, monkeypatch) -> None:
+    client, _ = client_ctx
+    headers = _register(client, "病例拍照失败")
+
+    async def not_record(image_bytes: bytes, mime_type: str, *, on_usage=None):
+        return None
+
+    monkeypatch.setattr(vision_service, "extract_medical_record", not_record)
+    res = client.post(
+        "/api/vision/medical-record", headers=headers, files=_picture("case.jpg"),
+        data={"consent": "true"},
+    )
+    assert res.status_code == 200 and res.json()["recognized"] is False
+
+    async def failed(image_bytes: bytes, mime_type: str, *, on_usage=None):
+        vision_service._LAST_VISION_ERROR.set(("medical_record", "http_503"))
+        return None
+
+    monkeypatch.setattr(vision_service, "extract_medical_record", failed)
+    failed_res = client.post(
+        "/api/vision/medical-record", headers=headers, files=_picture("case.jpg"),
+        data={"consent": "true"},
+    )
+    assert failed_res.status_code == 502
+    assert "视觉识别服务暂时不可用" in failed_res.json()["detail"]

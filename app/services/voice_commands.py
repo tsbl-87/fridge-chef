@@ -299,7 +299,12 @@ def parse_progress_question(message: str, *, current_user: User, session: Sessio
         target_date = (datetime.now().astimezone().date() - timedelta(days=1)).isoformat()
     from app.services.tools import execute_tool
 
-    result = execute_tool("get_daily_progress", {"date": target_date} if target_date else {}, current_user=current_user, session=session)
+    result = execute_tool(
+        "get_health_report",
+        {"period": "day", **({"date": target_date} if target_date else {})},
+        current_user=current_user,
+        session=session,
+    )
     if not isinstance(result, dict) or result.get("error"):
         return "暂时读不到今日进度，请稍后再试。"
     cal = result.get("calories", {})

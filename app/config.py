@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.deepseek.com"
     llm_api_key: str = ""
     llm_model: str = "deepseek-chat"
+    # 对话优先用本地确定性推理完整回答（目标 1 秒内）；本地答不了的再交给云端模型。
+    chat_fast_path: bool = True
+    # 可选硬开关：只允许本地回答，完全不调用云端模型。默认保留云端兜底。
+    chat_local_only: bool = False
+    # 首页建议先返回本地规则版，模型结果在后台刷新并缓存；显式传入模型客户端时仍同步返回。
+    home_suggestions_fast_path: bool = True
+    # 制定菜谱先走本地确定性草稿，不联网、不等待模型；需要旧模型质量时可显式关闭。
+    recipe_generate_fast_path: bool = True
 
     vision_base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
     vision_api_key: str = ""

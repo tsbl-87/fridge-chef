@@ -95,13 +95,15 @@ def test_agent_max_three_rounds() -> None:
         FakeStream(["先查"], "tool_calls", [ToolCall("c1", "get_fitness_profile", "{}")]),
         FakeStream(["再查"], "tool_calls", [ToolCall("c2", "get_fitness_profile", "{}")]),
         FakeStream(["还查"], "tool_calls", [ToolCall("c3", "get_fitness_profile", "{}")]),
+        FakeStream(["基于已有结果，最后整理给用户。"]),
     ])
     events = anyio.run(
         lambda: _collect(run_agent("x", current_user=user, session=session, client=llm))
     )
-    assert len(llm.calls) == 3
+    assert len(llm.calls) == 4
     assert events[-1]["finish_reason"] == "max_tool_rounds"
-    assert "3 轮" in events[-2]["text"]
+    assert "最后整理给用户" in events[-2]["text"]
+    assert llm.calls[-1][-1]["content"].startswith("【收尾指令】")
 
 
 def test_agent_bad_tool_arguments_turn_into_error_and_continue() -> None:

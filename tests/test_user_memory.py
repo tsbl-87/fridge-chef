@@ -131,15 +131,15 @@ def test_memory_tools_and_prompt_block() -> None:
         session.refresh(user)
 
         first = execute_tool(
-            "remember_user_fact",
-            {"fact": "我周一三五健身", "kind": "routine"},
+            "manage_memory",
+            {"action": "remember", "fact": "我周一三五健身", "kind": "routine"},
             current_user=user,
             session=session,
         )
         assert first["ok"] is True and first["created"] is True
         second = execute_tool(
-            "remember_user_fact",
-            {"fact": "我周一三五健身"},
+            "manage_memory",
+            {"action": "remember", "fact": "我周一三五健身"},
             current_user=user,
             session=session,
         )
@@ -151,12 +151,13 @@ def test_memory_tools_and_prompt_block() -> None:
         assert "我周一三五健身" in block and f"[{first['id']}]" in block
 
         missing = execute_tool(
-            "forget_user_memory", {"memory_id": 999999}, current_user=user, session=session
+            "manage_memory", {"action": "forget", "memory_id": 999999},
+            current_user=user, session=session,
         )
         assert "没找到" in missing["error"]
         gone = execute_tool(
-            "forget_user_memory",
-            {"memory_id": first["id"]},
+            "manage_memory",
+            {"action": "forget", "memory_id": first["id"]},
             current_user=user,
             session=session,
         )

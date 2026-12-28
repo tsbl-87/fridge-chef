@@ -124,6 +124,71 @@ def test_generate_is_draft_only_and_passes_user_context(ctx, monkeypatch) -> Non
     assert failed.json()["detail"] == "生成失败，请重试"
 
 
+def test_generate_goal_none_ignores_fitness_goal_but_keeps_safety(ctx, monkeypatch) -> None:
+    """制定菜谱选「无」：不沿用档案的减脂目标/宏量约束，但过敏、忌口、慢病限制仍在。"""
+    client, _engine = ctx
+    headers, _user_id = _register(client, "无目标验收")
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
+    saved = client.put(
+        "/api/profile",
+        headers=headers,
+        json={
+            "sex": "male", "age": 30, "height_cm": 175, "weight_kg": 70,
+            "activity_level": "moderate", "goal": "lose_fat",
+            "fitness_goals": ["lose_fat"], "allergens": ["花生"],
+            "dietary_restrictions": ["不吃香菜"], "chronic_tags": ["hypertension"],
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    assert client.get("/api/profile/direction", headers=headers).json()["direction"] == "fitness"
+    captured = {}
+
+    async def fake_generate(**kwargs):
+        captured.update(kwargs)
+        return RecipeDraft.model_validate(_draft())
+
+    monkeypatch.setattr(recipes_router, "generate_recipe_draft", fake_generate)
+    monkeypatch.setattr(recipes_router, "search_recipe_references", lambda **_kwargs: [])
+
+    # 对照：不传 goal 时沿用档案的 fitness / 减脂目标上下文。
+    followed = client.post(
+        "/api/recipes/generate", headers=headers,
+        json={"ingredients": ["鸡蛋"], "extra_ingredients": ["番茄", "土豆"]},
+    )
+    assert followed.status_code == 200, followed.text
+    assert captured["goal"] == "lose_fat"
+    assert captured["context"].direction == "fitness"
+    assert captured["context"].daily_calorie_target is not None
+
+    # 选「无」：本次 goal=None，走普通均衡提示，不给健身目标宏量数字。
+    captured.clear()
+    plain = client.post(
+        "/api/recipes/generate", headers=headers,
+        json={"ingredients": ["鸡蛋"], "extra_ingredients": ["番茄", "土豆"], "goal": "none"},
+    )
+    assert plain.status_code == 200, plain.text
+    assert captured["goal"] is None
+    context = captured["context"]
+    assert context.direction == "healthy"
+    assert context.daily_calorie_target is None and context.protein_target_g is None
+    assert context.summary.startswith("普通饮食")
+    assert "减脂" not in context.prompt and "每日蛋白质目标" not in context.prompt
+    # 安全边界必须保留。
+    assert {"花生", "不吃香菜"}.issubset(set(context.avoid_terms))
+    assert "高血压" in context.prompt and "每日钠不超过约 2000 mg" in context.prompt
+    # 显式选了具体目标时仍按覆盖值生效（向后兼容）。
+    captured.clear()
+    override = client.post(
+        "/api/recipes/generate", headers=headers,
+        json={"ingredients": ["鸡蛋"], "goal": "gain_muscle"},
+    )
+    assert override.status_code == 200, override.text
+    assert captured["goal"] == "gain_muscle"
+    assert captured["context"].direction == "fitness"
+
+
 def test_custom_save_mine_visibility_and_patch_delete(ctx) -> None:
     client, engine = ctx
     headers, user_id = _register(client, "我的菜谱用户")
@@ -178,6 +243,9 @@ def test_custom_save_mine_visibility_and_patch_delete(ctx) -> None:
 def test_generate_passes_medical_limits_and_attaches_web_references(ctx, monkeypatch) -> None:
     client, engine = ctx
     headers, user_id = _register(client, "医疗忌口验收")
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     saved = client.put(
         "/api/profile",
         headers=headers,

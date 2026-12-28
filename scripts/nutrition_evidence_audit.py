@@ -1,6 +1,6 @@
 """营养证据台账审计：区分权威宏量匹配与仍待外部审校的本地估计字段。
 
-只读 data/food_nutrition.json 与 data/food_sources.json，输出机器可读审计摘要；
+只读测试夹具 food_nutrition.json 与 food_sources.json，输出机器可读审计摘要；
 不会生成或冒充注册营养师/临床评审结论。
 """
 
@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def build_audit() -> dict[str, Any]:
-    foods = json.loads((ROOT / "data" / "food_nutrition.json").read_text(encoding="utf-8"))
-    sources = json.loads((ROOT / "data" / "food_sources.json").read_text(encoding="utf-8"))
+    foods = json.loads((ROOT / "test_support" / "fixtures" / "food_nutrition.json").read_text(encoding="utf-8"))
+    sources = json.loads((ROOT / "test_support" / "fixtures" / "food_sources.json").read_text(encoding="utf-8"))
     registry = sources.get("foods") or {}
     rows = []
     status_counts: Counter[str] = Counter()
@@ -43,7 +43,7 @@ def build_audit() -> dict[str, Any]:
     gi_local = [row["food_name"] for row in rows if row["gi_source_declares_local"]]
     return {
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        "scope": "data/food_nutrition.json 71 rows vs data/food_sources.json; documentation/provenance audit only",
+        "scope": "test_support/fixtures food_nutrition.json 71 rows vs food_sources.json; documentation/provenance audit only",
         "total_foods": len(foods),
         "macro_evidence_status_counts": dict(status_counts),
         "fields": {

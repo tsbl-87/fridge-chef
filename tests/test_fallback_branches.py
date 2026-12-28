@@ -61,7 +61,7 @@ def test_tracking_fallback_meal_record_and_missing_meal_type(db) -> None:
 
 
 def test_sdd_fallback_empty_month_reports_nutrition_and_risk(db) -> None:
-    user = _user(db, "sdd_basic")
+    user = _user(db, "sdd_basic", profile_direction="medical")
     assert _sdd_fallback("", current_user=user, session=db) is None
     for message in (
         "上个月平均每天吃多少蛋白质", "上个月平均每天吃多少热量", "上个月平均怎么样",
@@ -81,7 +81,7 @@ def test_sdd_fallback_empty_month_reports_nutrition_and_risk(db) -> None:
 
 
 def test_sdd_fallback_chronic_tags_exercises_and_day_targets(db) -> None:
-    user = _user(db, "sdd_chronic")
+    user = _user(db, "sdd_chronic", profile_direction="medical")
     tags = _sdd_fallback("我有糖尿病、高血压、痛风、高血脂", current_user=user, session=db)
     assert tags is not None and "已设置慢病标签" in tags["text"]
     db.refresh(user)

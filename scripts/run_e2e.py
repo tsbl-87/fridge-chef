@@ -29,7 +29,9 @@ TESTS = [
     "health_ui_smoke.py",
     "home_dynamic_smoke.py",
     "personalized_nutrition_smoke.py",
-    "profile_medical_smoke.py",
+    "mode_access_smoke.py",
+    "local_chat_speed_smoke.py",
+    "other_speed_smoke.py",
     "progress_smoke.py",
     "recipe_autoplay_smoke.py",
     "recipe_studio_smoke.py",
@@ -104,10 +106,20 @@ def main() -> int:
             "PYTHONUTF8": "1",
             "PYTHONIOENCODING": "utf-8",
             "HOME_SUGGESTIONS_AI_ENABLED": "0",
+            # 生产默认数据已移除；E2E 仅用显式夹具生成测试样本。
+            "FRIDGECHEF_RECIPE_SEED_FILE": str(
+                ROOT / "test_support" / "fixtures" / "recipes.json"
+            ),
+            "FRIDGECHEF_FOOD_CATALOG_FILE": str(
+                ROOT / "test_support" / "fixtures" / "food_nutrition.json"
+            ),
+            "FRIDGECHEF_FOOD_SOURCES_FILE": str(
+                ROOT / "test_support" / "fixtures" / "food_sources.json"
+            ),
         }
     )
     seeded = subprocess.run(
-        [sys.executable, "-m", "data.seed"],
+        [sys.executable, "-m", "test_support.seed_fixtures"],
         cwd=ROOT,
         env=env,
         text=True,

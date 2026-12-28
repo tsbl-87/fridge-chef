@@ -23,6 +23,8 @@ from app.models import (
     ExerciseLog,
     Favorite,
     MealLog,
+    MedicalActionCheckin,
+    MedicalPreference,
     PantryItem,
     Recipe,
     RecipeRating,
@@ -32,6 +34,8 @@ from app.models import (
     User,
     UserMemory,
     WeightLog,
+    WorkoutCheckin,
+    WorkoutPreference,
 )
 from app.security import verify_password
 from app.services.ai_usage import usage_summary
@@ -43,6 +47,14 @@ router = APIRouter(prefix="/api/me", tags=["me"])
 
 class DeleteAccountRequest(BaseModel):
     password: str = Field(min_length=1, max_length=72)
+
+
+class PreferencesOut(BaseModel):
+    prefer_high_quality_protein: bool
+
+
+class PreferencesUpdate(BaseModel):
+    prefer_high_quality_protein: bool
 
 
 def _dump_rows(rows: list[Any]) -> list[dict[str, Any]]:
@@ -87,6 +99,7 @@ def export_my_data(
         "sensitive_consent_version",
         "sensitive_consent_at",
         "memory_enabled",
+        "prefer_high_quality_protein",
     )
     custom_recipes = list(
         session.exec(select(Recipe).where(Recipe.owner_id == user_id)).all()
@@ -107,6 +120,10 @@ def export_my_data(
         "meal_logs": _mine(session, MealLog, user_id),
         "weight_logs": _mine(session, WeightLog, user_id),
         "exercise_logs": _mine(session, ExerciseLog, user_id),
+        "workout_checkins": _mine(session, WorkoutCheckin, user_id),
+        "workout_preferences": _mine(session, WorkoutPreference, user_id),
+        "medical_preferences": _mine(session, MedicalPreference, user_id),
+        "medical_action_checkins": _mine(session, MedicalActionCheckin, user_id),
         "shopping_items": _mine(session, ShoppingItem, user_id),
         "reminders": _mine(session, Reminder, user_id),
         "cook_history": _mine(session, CookHistory, user_id),
@@ -133,6 +150,39 @@ def my_audit_log(
         "count": len(events),
         "events": [event.model_dump(mode="json") for event in events],
     }
+
+
+@router.get("/preferences", response_model=PreferencesOut, summary="我的推荐偏好")
+def get_my_preferences(current_user: User = Depends(get_current_user)) -> PreferencesOut:
+    return PreferencesOut(
+        prefer_high_quality_protein=bool(getattr(current_user, "prefer_high_quality_protein", True))
+    )
+
+
+@router.patch("/preferences", response_model=PreferencesOut, summary="打开或关闭优质蛋白优先")
+def update_my_preferences(
+    payload: PreferencesUpdate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> PreferencesOut:
+    if bool(current_user.prefer_high_quality_protein) != payload.prefer_high_quality_protein:
+        current_user.prefer_high_quality_protein = payload.prefer_high_quality_protein
+        session.add(current_user)
+        session.commit()
+        session.refresh(current_user)
+        record_audit(
+            session,
+            action=(
+                "settings.protein_priority_enabled"
+                if payload.prefer_high_quality_protein
+                else "settings.protein_priority_disabled"
+            ),
+            user_id=current_user.id,
+            request=request,
+            detail={"prefer_high_quality_protein": payload.prefer_high_quality_protein},
+        )
+    return PreferencesOut(prefer_high_quality_protein=bool(current_user.prefer_high_quality_protein))
 
 
 @router.get("/ai-usage", summary="我的 AI token 日/月用量与预算")
@@ -172,6 +222,10 @@ def delete_my_account(
         UserMemory,
         MealLog,
         ExerciseLog,
+        WorkoutCheckin,
+        WorkoutPreference,
+        MedicalPreference,
+        MedicalActionCheckin,
         WeightLog,
         RecipeRating,
         AIUsageRecord,

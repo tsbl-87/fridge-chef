@@ -15,6 +15,19 @@ from app.services.metrics import metrics
 _shared_http_client: httpx.AsyncClient | None = None
 
 
+def chat_stream_options(model: str | None) -> dict[str, str]:
+    """聊天工具循环的模型选项。
+
+    豆包 Pro 默认深度思考，普通聊天要经过多轮工具调用时延迟会很高；
+    聊天链路使用 minimal（关闭思考、直接回答），复杂餐单仍由确定性规划器
+    或明确工具结果承担；生成菜谱等质量敏感链路不传这个选项。
+    其他模型不传这个参数，行为不变。
+    """
+    if str(model or "").lower().startswith("doubao-"):
+        return {"reasoning_effort": "minimal"}
+    return {}
+
+
 def create_shared_http_client() -> httpx.AsyncClient:
     """应用级共享 AsyncClient：LLM / 视觉请求复用连接池（keep-alive）。"""
     return httpx.AsyncClient(
@@ -66,6 +79,8 @@ class LLMStream:
     finish_reason: str | None = None
     tool_calls: list[ToolCall] = field(default_factory=list)
     usage: dict[str, Any] | None = None
+    # 深度思考模型会在 delta 里返回 reasoning_content；单独收集，不混入正文增量。
+    reasoning_parts: list[str] = field(default_factory=list)
     _partial_tools: dict[int, dict[str, str]] = field(default_factory=dict, repr=False)
 
     async def __aiter__(self) -> AsyncIterator[str]:
@@ -104,6 +119,9 @@ class LLMStream:
                     continue
                 choice = choices[0]
                 delta = choice.get("delta") or {}
+                reasoning = delta.get("reasoning_content") or delta.get("reasoning")
+                if reasoning:
+                    self.reasoning_parts.append(str(reasoning))
                 content = delta.get("content")
                 if content:
                     yield content

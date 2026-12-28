@@ -410,7 +410,8 @@ class WeightHistoryOut(BaseModel):
 class RecipeGenerateRequest(BaseModel):
     ingredients: list[str] = Field(default_factory=list, max_length=30)
     extra_ingredients: list[str] = Field(default_factory=list, max_length=30)
-    goal: FitnessGoal | None = None
+    # None / 省略 = 跟随档案；"none" = 这次不按健身目标（仍保留过敏、忌口和慢病约束）。
+    goal: FitnessGoal | Literal["none"] | None = None
     cuisine: str | None = Field(default=None, max_length=30)
     servings: int | None = Field(default=None, ge=1, le=10)
 

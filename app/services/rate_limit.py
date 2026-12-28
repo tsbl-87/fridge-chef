@@ -21,7 +21,21 @@ from functools import partial
 from typing import Any
 
 import anyio
-import redis
+
+try:
+    import redis
+except ImportError:  # 轻量部署沙箱不装 Redis 客户端：database / memory 后端照常可用
+    class _RedisUnavailable:
+        class RedisError(Exception):
+            pass
+
+        class Redis:
+            @staticmethod
+            def from_url(*_args, **_kwargs):
+                raise RuntimeError("未安装 redis 客户端，RATE_LIMIT_BACKEND=redis 不可用")
+
+    redis = _RedisUnavailable()  # type: ignore[assignment]
+
 from fastapi import HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert

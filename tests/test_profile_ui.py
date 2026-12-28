@@ -22,8 +22,6 @@ def test_profile_page_and_controls() -> None:
         'id="goalSummary"',
         'id="goalSummaryDetail"',
         'id="sceneSummary"',
-        'href="/ui?prompt=我要选择健身目标"',
-        "去聊天里改",
         'id="targetsCard"',
         'id="calorieTarget"',
         'id="saveStatus"',
@@ -35,15 +33,20 @@ def test_profile_page_and_controls() -> None:
     assert 'name="fitness_goals"' not in page.text
     assert 'id="primaryGoal"' not in page.text
     assert 'id="fitnessGoalsPanel"' not in page.text
+    assert 'id="defaultProfileNote"' not in page.text
+    assert "初始参考值" not in page.text
+    assert 'href="/ui?prompt=我要选择健身目标"' not in page.text
+    assert "去聊天里改" not in page.text
     assert client.get("/static/profile.js").status_code == 200
     assert client.get("/static/profile.css").status_code == 200
 
 
 def test_chat_sidebar_links_to_profile_page() -> None:
     html = client.get("/ui").text
-    assert 'href="/ui/profile"' in html
+    assert 'href="/ui/fitness"' in html
+    assert 'href="/ui/profile"' not in html
     assert "更多工具" not in html
-    assert "健身档案" in html
+    assert "健身" in html
     assert 'data-prompt="我要选择健身目标"' in html
     assert 'data-prompt="我要切换到医疗健康模式"' in html
 

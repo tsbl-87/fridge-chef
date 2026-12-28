@@ -143,6 +143,9 @@ def recommend_from_image(
         exclude_ingredient_terms=list(context.avoid_terms),
         favorite_recipe_ids=profile["favorite_ids"],
         favorite_profile=profile,
+        prefer_high_quality_protein=bool(
+            getattr(user, "prefer_high_quality_protein", True)
+        ),
         diversify=True,
     )
     recommendations: list[dict] = []
@@ -162,6 +165,8 @@ def recommend_from_image(
             "is_favorite": is_favorite,
             "badge": "你的收藏" if is_favorite else ("和你口味接近" if (row.get("profile_fit") or 0) >= 0.25 else "通用适配"),
             "reason": row.get("reason") or "",
+            "protein_fit": row.get("protein_fit") or 0.0,
+            "protein_badge": row.get("protein_badge") or "",
             "matched_ingredients": row.get("matched_ingredients") or [],
             "missing_ingredients": row.get("missing_ingredients") or [],
         })
@@ -326,6 +331,65 @@ async def parse_nutrition_label(
     if all(
         getattr(result, field) is None
         for field in ("calories_kcal", "protein_g", "carbs_g", "fat_g", "sodium_mg")
+    ):
+        return None
+    return result
+
+
+MEDICAL_RECORD_NOTICE = "没看清病例，请把病例拍正、拍全并保证光线充足，或手动填写病例。"
+MEDICAL_RECORD_PROMPT = """你是病例照片文字提取助手。只读取照片里清晰可见的病例、出院小结、检查单或医生医嘱页，不诊断、不推测、不补充照片里没有的内容。
+如果不是病例/检查单/医嘱，或看不清，返回 {"is_medical_record": false}。
+只返回 JSON，不要解释：
+{"is_medical_record": true,
+ "record_text": "按病历原顺序提取与本次病例相关的文字，最多1200字；看不清处用省略号",
+ "diagnoses": ["照片明确写出的确诊诊断或疾病名称，最多8项；没有就空数组；不要写排除、待查、家族史"],
+ "doctor_advice": ["照片明确写出的饮食、生活方式或复诊医嘱，逐条；没有就空数组；只写饮食生活方式相关，不抄药物剂量"],
+ "summary": "用不超过300字概括照片里明确写出的确诊诊断和与饮食相关的医嘱，不改写、不推断；没有就留空",
+ "confidence": "low 或 medium 或 high"}
+不要抄录姓名、身份证号、电话、地址等身份信息。不要抄录具体药物名称、剂量或用法；如果照片提到用药，只写「用药遵医嘱」。急症、用药和个体化治疗请以医生为准。"""
+
+
+class MedicalRecordExtraction(BaseModel):
+    is_medical_record: bool = True
+    record_text: str = Field(default="", max_length=1500)
+    diagnoses: list[str] = Field(default_factory=list, max_length=12)
+    doctor_advice: list[str] = Field(default_factory=list, max_length=16)
+    summary: str = Field(default="", max_length=500)
+    confidence: Literal["low", "medium", "high"] = "medium"
+
+    @field_validator("diagnoses", "doctor_advice")
+    @classmethod
+    def clean_medical_items(cls, values: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for value in values:
+            text = str(value).strip()
+            if text and text not in cleaned:
+                cleaned.append(text)
+        return cleaned
+
+
+async def extract_medical_record(
+    image_bytes: bytes,
+    mime_type: str,
+    *,
+    on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
+) -> MedicalRecordExtraction | None:
+    """病例照片 OCR：只提取诊断和饮食/生活医嘱，结果交用户核对，不自动保存。"""
+    result = await _vision_json(
+        MEDICAL_RECORD_PROMPT,
+        image_bytes,
+        mime_type,
+        MedicalRecordExtraction,
+        on_usage=on_usage,
+        operation="medical_record",
+    )
+    if not isinstance(result, MedicalRecordExtraction) or not result.is_medical_record:
+        return None
+    if not (
+        result.record_text.strip()
+        or result.diagnoses
+        or result.doctor_advice
+        or result.summary.strip()
     ):
         return None
     return result

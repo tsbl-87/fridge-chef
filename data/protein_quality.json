@@ -1,0 +1,614 @@
+{
+  "version": "2026-12-26.4",
+  "target_per_serving_g": 20.0,
+  "note": "课程演示用估算口径：按常见食材的每 100g 蛋白量和常见份量换算，不是个体营养检测数据。每项带 evidence_level；sources 按顺序匹配，具体食材必须排在泛称之前。",
+  "sources": [
+    {
+      "key": "egg",
+      "label": "鸡蛋",
+      "group": "蛋类",
+      "aliases": [
+        "鸡蛋",
+        "蛋清",
+        "鸡蛋白",
+        "鸡蛋液"
+      ],
+      "protein_per_100g": 12.6,
+      "grams_per_unit": {
+        "个": 50,
+        "只": 50,
+        "枚": 50
+      },
+      "default_portion_grams": 50,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 171287,
+      "evidence_note": "USDA FoodData Central FDC 171287；与本地食物营养库同值"
+    },
+    {
+      "key": "tofu",
+      "label": "豆腐",
+      "group": "豆制品",
+      "aliases": [
+        "豆腐",
+        "嫩豆腐",
+        "老豆腐",
+        "北豆腐",
+        "南豆腐"
+      ],
+      "exclude_terms": [
+        "豆干",
+        "豆腐干",
+        "香干",
+        "豆皮",
+        "千张",
+        "百叶",
+        "百页",
+        "豆腐皮",
+        "腐皮",
+        "腐竹"
+      ],
+      "protein_per_100g": 8.08,
+      "grams_per_unit": {
+        "块": 300,
+        "盒": 300
+      },
+      "default_portion_grams": 150,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 172476,
+      "evidence_note": "USDA FoodData Central FDC 172476；与本地食物营养库同值"
+    },
+    {
+      "key": "dried_tofu",
+      "label": "豆干",
+      "group": "豆制品",
+      "aliases": [
+        "豆干",
+        "豆腐干",
+        "香干"
+      ],
+      "protein_per_100g": 17.3,
+      "grams_per_unit": {
+        "块": 50,
+        "片": 20
+      },
+      "default_portion_grams": 100,
+      "evidence_level": "usda_fdc_proxy",
+      "evidence_note": "USDA FoodData Central FDC 172475：Tofu, raw, firm, prepared with calcium sulfate（SR Legacy，每100g蛋白17.3g）；以 firm tofu 作为豆干/香干的代理条目；市售豆干水分更低，实际值会有差异。",
+      "fdc_id": 172475,
+      "evidence_description": "Tofu, raw, firm, prepared with calcium sulfate"
+    },
+    {
+      "key": "soy_milk",
+      "label": "豆浆",
+      "group": "豆制品",
+      "aliases": [
+        "豆浆"
+      ],
+      "protein_per_100g": 2.62,
+      "grams_per_unit": {
+        "杯": 250,
+        "盒": 250
+      },
+      "default_portion_grams": 250,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 173768,
+      "evidence_note": "USDA FoodData Central FDC 173768；与本地食物营养库同值"
+    },
+    {
+      "key": "tofu_skin",
+      "label": "豆皮（千张）",
+      "group": "豆制品",
+      "aliases": [
+        "豆皮",
+        "千张",
+        "百叶"
+      ],
+      "protein_per_100g": 24.5,
+      "grams_per_unit": {
+        "张": 50
+      },
+      "default_portion_grams": 100,
+      "evidence_level": "cn_cdc",
+      "evidence_id": "345",
+      "evidence_url": "https://nlc.chinanutri.cn/fq/foodinfo/345.html",
+      "evidence_note": "中国疾病预防控制中心营养与健康所食物营养成分查询平台（中国食物成分表）：千张[百页]，每100g蛋白质24.5g。"
+    },
+    {
+      "key": "tofu_skin_dry",
+      "label": "豆腐皮",
+      "group": "豆制品",
+      "aliases": [
+        "豆腐皮",
+        "腐皮"
+      ],
+      "protein_per_100g": 44.6,
+      "grams_per_unit": {
+        "张": 50
+      },
+      "default_portion_grams": 50,
+      "evidence_level": "cn_cdc",
+      "evidence_id": "342",
+      "evidence_url": "https://nlc.chinanutri.cn/fq/foodinfo/342.html",
+      "evidence_note": "中国疾病预防控制中心营养与健康所食物营养成分查询平台（中国食物成分表）：豆腐皮，每100g蛋白质44.6g。与千张[百页]24.5g是不同条目，按用户具体用词分别匹配。"
+    },
+    {
+      "key": "yuba",
+      "label": "腐竹",
+      "group": "豆制品",
+      "aliases": [
+        "腐竹"
+      ],
+      "protein_per_100g": 44.6,
+      "grams_per_unit": {
+        "根": 30
+      },
+      "default_portion_grams": 60,
+      "evidence_level": "cn_cdc",
+      "evidence_id": "344",
+      "evidence_url": "https://nlc.chinanutri.cn/fq/foodinfo/344.html",
+      "evidence_note": "中国疾病预防控制中心营养与健康所食物营养成分查询平台（中国食物成分表）：腐竹，每100g蛋白质44.6g。"
+    },
+    {
+      "key": "soybean",
+      "label": "黄豆",
+      "group": "豆制品",
+      "aliases": [
+        "黄豆",
+        "大豆"
+      ],
+      "protein_per_100g": 36.5,
+      "grams_per_unit": {
+        "把": 30
+      },
+      "default_portion_grams": 50,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 174270：Soybeans, mature seeds, raw（SR Legacy，每100g蛋白36.5g）；干黄豆（成熟大豆种子，生）。",
+      "fdc_id": 174270,
+      "evidence_description": "Soybeans, mature seeds, raw"
+    },
+    {
+      "key": "edamame",
+      "label": "毛豆",
+      "group": "豆制品",
+      "aliases": [
+        "毛豆"
+      ],
+      "protein_per_100g": 11.9,
+      "grams_per_unit": {
+        "把": 50
+      },
+      "default_portion_grams": 100,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 168411：Edamame, frozen, prepared（SR Legacy，每100g蛋白11.9g）；冷冻熟制毛豆；生毛豆 FDC 168410 为 11.2g/100g。",
+      "fdc_id": 168411,
+      "evidence_description": "Edamame, frozen, prepared"
+    },
+    {
+      "key": "chickpea",
+      "label": "鹰嘴豆",
+      "group": "豆制品",
+      "aliases": [
+        "鹰嘴豆",
+        "熟鹰嘴豆"
+      ],
+      "protein_per_100g": 8.86,
+      "grams_per_unit": {
+        "把": 30
+      },
+      "default_portion_grams": 80,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 173757,
+      "evidence_note": "USDA FoodData Central FDC 173757；与本地食物营养库同值"
+    },
+    {
+      "key": "chicken_breast",
+      "label": "鸡胸肉",
+      "group": "禽肉",
+      "aliases": [
+        "鸡胸肉",
+        "鸡胸"
+      ],
+      "protein_per_100g": 22.5,
+      "grams_per_unit": {
+        "块": 200,
+        "片": 30
+      },
+      "default_portion_grams": 150,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 2646170,
+      "evidence_note": "USDA FoodData Central FDC 2646170；与本地食物营养库同值"
+    },
+    {
+      "key": "chicken_thigh",
+      "label": "鸡腿肉",
+      "group": "禽肉",
+      "aliases": [
+        "鸡腿肉",
+        "鸡腿"
+      ],
+      "protein_per_100g": 16.5,
+      "grams_per_unit": {
+        "个": 150,
+        "只": 150
+      },
+      "default_portion_grams": 150,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 172385,
+      "evidence_note": "USDA FoodData Central FDC 172385；与本地食物营养库同值"
+    },
+    {
+      "key": "chicken_wing",
+      "label": "鸡翅",
+      "group": "禽肉",
+      "aliases": [
+        "鸡翅中",
+        "鸡翅"
+      ],
+      "protein_per_100g": 17.5,
+      "grams_per_unit": {
+        "个": 40,
+        "只": 40
+      },
+      "default_portion_grams": 80,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 172390,
+      "evidence_note": "USDA FoodData Central FDC 172390；与本地食物营养库同值"
+    },
+    {
+      "key": "chicken",
+      "label": "鸡肉",
+      "group": "禽肉",
+      "aliases": [
+        "鸡肉"
+      ],
+      "protein_per_100g": 21.4,
+      "grams_per_unit": {},
+      "default_portion_grams": 100,
+      "evidence_level": "usda_fdc_proxy",
+      "evidence_note": "USDA FoodData Central FDC 171052：Chicken, broilers or fryers, meat only, raw（SR Legacy，每100g蛋白21.4g）；去皮鸡肉代理；带皮鸡肉条目更低，具体部位差异大。",
+      "fdc_id": 171052,
+      "evidence_description": "Chicken, broilers or fryers, meat only, raw"
+    },
+    {
+      "key": "duck",
+      "label": "鸭肉",
+      "group": "禽肉",
+      "aliases": [
+        "鸭肉",
+        "鸭胸"
+      ],
+      "protein_per_100g": 18.3,
+      "grams_per_unit": {
+        "个": 150,
+        "只": 150
+      },
+      "default_portion_grams": 120,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 172410：Duck, domesticated, meat only, raw（SR Legacy，每100g蛋白18.3g）；家鸭去皮肉，生。",
+      "fdc_id": 172410,
+      "evidence_description": "Duck, domesticated, meat only, raw"
+    },
+    {
+      "key": "beef_brisket",
+      "label": "牛腩",
+      "group": "红肉",
+      "aliases": [
+        "牛腩"
+      ],
+      "protein_per_100g": 17.9,
+      "grams_per_unit": {
+        "块": 100
+      },
+      "default_portion_grams": 100,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 168666,
+      "evidence_note": "USDA FoodData Central FDC 168666；与本地食物营养库同值"
+    },
+    {
+      "key": "beef_tenderloin",
+      "label": "牛里脊",
+      "group": "红肉",
+      "aliases": [
+        "牛里脊",
+        "牛柳"
+      ],
+      "protein_per_100g": 21.1,
+      "grams_per_unit": {
+        "块": 100
+      },
+      "default_portion_grams": 100,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 2727573：Beef, tenderloin steak, raw（Foundation，每100g蛋白21.1g）；牛里脊/牛柳（tenderloin steak，生）。",
+      "fdc_id": 2727573,
+      "evidence_description": "Beef, tenderloin steak, raw"
+    },
+    {
+      "key": "fat_beef",
+      "label": "肥牛",
+      "group": "红肉",
+      "aliases": [
+        "肥牛"
+      ],
+      "protein_per_100g": 18.7,
+      "grams_per_unit": {
+        "片": 15,
+        "卷": 15
+      },
+      "default_portion_grams": 100,
+      "evidence_level": "usda_fdc_proxy",
+      "evidence_note": "USDA FoodData Central FDC 2646172：Beef, ribeye, steak, boneless, choice, raw（Foundation，每100g蛋白18.7g）；以带脂肋眼牛排作为肥牛卷的代理；肥瘦比例会改变实际蛋白值。",
+      "fdc_id": 2646172,
+      "evidence_description": "Beef, ribeye, steak, boneless, choice, raw"
+    },
+    {
+      "key": "beef",
+      "label": "牛肉",
+      "group": "红肉",
+      "aliases": [
+        "牛肉",
+        "牛肉末",
+        "牛肉馅",
+        "瘦牛肉"
+      ],
+      "protein_per_100g": 22.0,
+      "grams_per_unit": {
+        "块": 100
+      },
+      "default_portion_grams": 100,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 171776,
+      "evidence_note": "USDA FoodData Central FDC 171776；与本地食物营养库同值"
+    },
+    {
+      "key": "lamb",
+      "label": "羊肉",
+      "group": "红肉",
+      "aliases": [
+        "羊肉",
+        "羊排"
+      ],
+      "protein_per_100g": 18.9,
+      "grams_per_unit": {
+        "块": 100
+      },
+      "default_portion_grams": 100,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 172481,
+      "evidence_note": "USDA FoodData Central FDC 172481；与本地食物营养库同值"
+    },
+    {
+      "key": "pork_tenderloin",
+      "label": "猪里脊",
+      "group": "红肉",
+      "aliases": [
+        "瘦猪肉",
+        "猪里脊",
+        "猪瘦肉",
+        "猪里脊肉",
+        "猪肉末",
+        "猪肉馅",
+        "里脊"
+      ],
+      "protein_per_100g": 20.6,
+      "grams_per_unit": {
+        "块": 100
+      },
+      "default_portion_grams": 100,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 168312,
+      "evidence_note": "USDA FoodData Central FDC 168312；与本地食物营养库同值"
+    },
+    {
+      "key": "sea_bass",
+      "label": "鲈鱼",
+      "group": "鱼虾",
+      "aliases": [
+        "鲈鱼"
+      ],
+      "protein_per_100g": 18.9,
+      "grams_per_unit": {
+        "条": 500,
+        "块": 100
+      },
+      "default_portion_grams": 150,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 174184,
+      "evidence_note": "USDA FoodData Central FDC 174184；与本地食物营养库同值"
+    },
+    {
+      "key": "salmon",
+      "label": "三文鱼",
+      "group": "鱼虾",
+      "aliases": [
+        "三文鱼",
+        "鲑鱼"
+      ],
+      "protein_per_100g": 19.8,
+      "grams_per_unit": {
+        "块": 150,
+        "片": 30
+      },
+      "default_portion_grams": 150,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 173686,
+      "evidence_note": "USDA FoodData Central FDC 173686；与本地食物营养库同值"
+    },
+    {
+      "key": "cod",
+      "label": "鳕鱼",
+      "group": "鱼虾",
+      "aliases": [
+        "鳕鱼"
+      ],
+      "protein_per_100g": 17.8,
+      "grams_per_unit": {
+        "块": 120,
+        "片": 30
+      },
+      "default_portion_grams": 150,
+      "evidence_level": "usda_fdc_proxy",
+      "evidence_note": "USDA FoodData Central FDC 171955：Fish, cod, Atlantic, raw（SR Legacy，每100g蛋白17.8g）；以该条目代理通用鳕鱼；太平洋鳕鱼 FDC 174191 为 15.3g/100g，鳕鱼类并非单一物种。",
+      "fdc_id": 171955,
+      "evidence_description": "Fish, cod, Atlantic, raw"
+    },
+    {
+      "key": "shrimp",
+      "label": "虾",
+      "group": "鱼虾",
+      "aliases": [
+        "虾仁",
+        "虾",
+        "大虾",
+        "基围虾",
+        "明虾"
+      ],
+      "protein_per_100g": 20.1,
+      "grams_per_unit": {
+        "只": 15,
+        "个": 15
+      },
+      "default_portion_grams": 100,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 175179,
+      "evidence_note": "USDA FoodData Central FDC 175179；与本地食物营养库同值"
+    },
+    {
+      "key": "crab",
+      "label": "蟹",
+      "group": "鱼虾",
+      "aliases": [
+        "螃蟹",
+        "蟹",
+        "梭子蟹"
+      ],
+      "protein_per_100g": 18.06,
+      "grams_per_unit": {
+        "只": 150,
+        "个": 150
+      },
+      "default_portion_grams": 150,
+      "evidence_level": "usda_fdc_proxy",
+      "fdc_id": 174204,
+      "evidence_description": "Crustaceans, crab, blue, raw",
+      "evidence_note": "USDA FoodData Central FDC 174204：Crustaceans, crab, blue, raw（SR Legacy，每100g蛋白18.06g）；以蓝蟹生肉代理通用蟹/梭子蟹；珍宝蟹17.41、皇后蟹18.5、帝王蟹18.29，品种差异明显。"
+    },
+    {
+      "key": "shellfish",
+      "label": "贝类",
+      "group": "鱼虾",
+      "aliases": [
+        "扇贝",
+        "蛤蜊",
+        "牡蛎",
+        "生蚝",
+        "花甲",
+        "青口",
+        "贝类"
+      ],
+      "protein_per_100g": 14.67,
+      "grams_per_unit": {
+        "只": 20,
+        "个": 20
+      },
+      "default_portion_grams": 100,
+      "evidence_level": "usda_fdc_proxy",
+      "fdc_id": 174214,
+      "evidence_description": "Mollusks, clam, mixed species, raw",
+      "evidence_note": "USDA FoodData Central FDC 174214：Mollusks, clam, mixed species, raw（SR Legacy，每100g蛋白14.67g）；以蛤蜊混合种生肉代理通用贝类；扇贝12.06、青口11.9、太平洋牡蛎9.45，差异明显。"
+    },
+    {
+      "key": "fish",
+      "label": "鱼类",
+      "group": "鱼虾",
+      "aliases": [
+        "鱼肉",
+        "鱼"
+      ],
+      "exclude_terms": [
+        "鱼露",
+        "鱼香"
+      ],
+      "protein_per_100g": 17.2,
+      "grams_per_unit": {
+        "条": 500,
+        "块": 100,
+        "片": 30
+      },
+      "default_portion_grams": 150,
+      "evidence_level": "usda_fdc_proxy",
+      "fdc_id": 2706223,
+      "evidence_description": "Fish, raw",
+      "evidence_note": "USDA FoodData Central FNDDS 2021-2023 FDC 2706223：Fish, raw（每100g蛋白17.2g）；以未细分生鱼代理通用鱼类；Fish, NFS (FDC 2706224) 为19.3g/100g，鱼种和烹饪方式差异大。"
+    },
+    {
+      "key": "milk",
+      "label": "牛奶",
+      "group": "奶类",
+      "aliases": [
+        "低脂奶",
+        "脱脂奶",
+        "纯牛奶",
+        "鲜牛奶",
+        "牛奶",
+        "鲜奶"
+      ],
+      "protein_per_100g": 3.15,
+      "grams_per_unit": {
+        "杯": 250,
+        "盒": 250,
+        "瓶": 250
+      },
+      "default_portion_grams": 250,
+      "evidence_level": "usda_fdc",
+      "fdc_id": 171265,
+      "evidence_note": "USDA FoodData Central FDC 171265；与本地食物营养库同值"
+    },
+    {
+      "key": "yogurt",
+      "label": "酸奶",
+      "group": "奶类",
+      "aliases": [
+        "无糖酸奶",
+        "酸奶"
+      ],
+      "protein_per_100g": 3.47,
+      "grams_per_unit": {
+        "杯": 200,
+        "盒": 200,
+        "瓶": 200
+      },
+      "default_portion_grams": 200,
+      "evidence_level": "usda_fdc",
+      "evidence_note": "USDA FoodData Central FDC 171284：Yogurt, plain, whole milk（SR Legacy，每100g蛋白3.47g）；原味全脂酸奶；市售含糖/风味酸奶与希腊酸奶差别大。",
+      "fdc_id": 171284,
+      "evidence_description": "Yogurt, plain, whole milk"
+    },
+    {
+      "key": "cheese",
+      "label": "奶酪",
+      "group": "奶类",
+      "aliases": [
+        "奶酪",
+        "芝士",
+        "干酪"
+      ],
+      "protein_per_100g": 22.2,
+      "grams_per_unit": {
+        "片": 20,
+        "块": 20
+      },
+      "default_portion_grams": 30,
+      "evidence_level": "usda_fdc_proxy",
+      "evidence_note": "USDA FoodData Central FDC 170845：Cheese, mozzarella, whole milk（SR Legacy，每100g蛋白22.2g）；以全脂马苏里拉奶酪作为通用奶酪代理；切达等硬质奶酪可能更高，不能外推到所有奶酪。",
+      "fdc_id": 170845,
+      "evidence_description": "Cheese, mozzarella, whole milk"
+    }
+  ],
+  "evidence_summary": {
+    "usda_fdc": 20,
+    "usda_fdc_proxy": 8,
+    "cn_cdc": 3,
+    "local_estimate": 0,
+    "note": "usda_fdc 为同名/同种食材与 USDA FDC 对齐；usda_fdc_proxy 为有明确说明的 FDC 代表条目；cn_cdc 为中国疾控中心营养与健康所食物营养成分查询平台（中国食物成分表）页面逐项核对；已无未标注的课程估算。任何一项都不能替代个体营养处方。"
+  }
+}

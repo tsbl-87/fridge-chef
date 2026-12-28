@@ -62,6 +62,7 @@ PROFILE_DIRECTION_LABELS = {
 }
 
 DISCLAIMER = "按 Mifflin-St Jeor 估算，仅供参考，不构成医疗建议。"
+
 DAY_TYPE_LABELS = {"training": "训练日", "rest": "休息日", "normal": "普通日"}
 TRAINING_DAY_CALORIE_BONUS = 150
 TRAINING_DAY_FAT_RATIO = 0.22
@@ -313,7 +314,5 @@ def profile_dict(user: User) -> dict[str, Any] | None:
         "taste_prefs": user.taste_prefs or [],
         "allergens": user.allergens or [],
         "dietary_restrictions": user.dietary_restrictions or [],
-        "medical_notes": user.medical_notes or None,
-        "chronic_tags": list(getattr(user, "chronic_tags", None) or []),
         "training_days_per_week": getattr(user, "training_days_per_week", None),
     }

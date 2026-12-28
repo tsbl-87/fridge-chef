@@ -1,0 +1,49 @@
+.auth-boot {
+  display: block;
+  width: min(100%, 470px);
+  margin: auto;
+  padding: 34px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.auth-boot::before {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin: 0 auto;
+  border: 3px solid var(--line);
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: auth-boot-spin 0.8s linear infinite;
+}
+
+.auth-boot p {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+
+html.auth-boot-pending #authPanel {
+  display: none;
+}
+
+html.auth-boot-pending .auth-boot {
+  display: none;
+}
+
+html.auth-boot-pending #chatPanel {
+  display: flex !important;
+}
+
+@keyframes auth-boot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-boot::before {
+    animation: none;
+  }
+}

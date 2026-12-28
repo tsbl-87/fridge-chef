@@ -33,6 +33,16 @@
     "自动朗读": "Auto read aloud",
     "停止朗读": "Stop reading",
     "新对话": "New chat",
+    "对话记录": "Conversations",
+    "思考中…": "Thinking…",
+    "正在思考…": "Thinking…",
+    "后台思考中…": "Thinking in the background…",
+    "已完成": "Done",
+    "已中断": "Interrupted",
+    "上一条回复没有完成": "Previous reply did not finish",
+    "可能是切换页面或网络中断打断了生成。直接再问一次就行，不用等。": "It may have been interrupted by switching pages or a network drop. Just ask again.",
+    "这条回复正在后台生成，切页或刷新也不会中断，完成后会自动出现。": "This reply is being generated in the background; switching pages or refreshing won't interrupt it, and it will appear automatically when done.",
+    "后台生成时间较长，稍后刷新页面即可看到完整回复。": "Background generation is taking a while; refresh the page later to see the full reply.",
     "快捷问题": "Quick prompts",
     "看看冰箱": "Check the fridge",
     "今天吃什么": "What should I eat?",
@@ -84,6 +94,7 @@
     "计算结果": "Results",
     "每天吃多少": "How much to eat daily",
     "档案保存后，这里会算出你的 BMR、TDEE、每天的热量和蛋白质目标。": "After you save, your BMR, TDEE, daily calories and protein targets appear here.",
+    "这是一份初始参考值（21–22 岁男性、身高 175–185 cm、体重 120–140 kg，取区间中值估算），不代表你的身体数据；请按实际修改后再参考热量与蛋白质目标。": "These are starter reference values (male, 21–22 years, 175–185 cm, 120–140 kg, estimated from the middle of the range), not your real body data. Update them before relying on the calorie and protein targets.",
     "kcal / 天": "kcal / day",
     "基础代谢 BMR": "Basal metabolism BMR",
     "每日消耗 TDEE": "Daily expenditure TDEE",
@@ -169,6 +180,16 @@
     "自动朗读": "Leer en voz alta",
     "停止朗读": "Detener lectura",
     "新对话": "Nueva conversación",
+    "对话记录": "Conversaciones",
+    "思考中…": "Pensando…",
+    "正在思考…": "Pensando…",
+    "后台思考中…": "Pensando en segundo plano…",
+    "已完成": "Completado",
+    "已中断": "Interrumpido",
+    "上一条回复没有完成": "La respuesta anterior no terminó",
+    "可能是切换页面或网络中断打断了生成。直接再问一次就行，不用等。": "Puede haberse interrumpido al cambiar de página o por un corte de red. Vuelve a preguntar.",
+    "这条回复正在后台生成，切页或刷新也不会中断，完成后会自动出现。": "Esta respuesta se está generando en segundo plano; cambiar de página o recargar no la interrumpe y aparecerá automáticamente al terminar.",
+    "后台生成时间较长，稍后刷新页面即可看到完整回复。": "La generación en segundo plano está tardando; recarga la página más tarde para ver la respuesta completa.",
     "快捷问题": "Preguntas rápidas",
     "看看冰箱": "Ver la nevera",
     "今天吃什么": "¿Qué como hoy?",
@@ -220,6 +241,7 @@
     "计算结果": "Resultados",
     "每天吃多少": "¿Cuánto comer al día?",
     "档案保存后，这里会算出你的 BMR、TDEE、每天的热量和蛋白质目标。": "Al guardar, aquí verás tu BMR, TDEE, calorías y objetivo de proteínas diarios.",
+    "这是一份初始参考值（21–22 岁男性、身高 175–185 cm、体重 120–140 kg，取区间中值估算），不代表你的身体数据；请按实际修改后再参考热量与蛋白质目标。": "Son valores de referencia iniciales (hombre de 21–22 años, 175–185 cm, 120–140 kg, estimados con el punto medio del rango), no tus datos reales. Modifícalos antes de basarte en los objetivos de calorías y proteínas.",
     "kcal / 天": "kcal / día",
     "基础代谢 BMR": "Metabolismo basal BMR",
     "每日消耗 TDEE": "Gasto diario TDEE",
@@ -734,7 +756,8 @@
     if (!dict) return interpolate(source, params);
     const trimmed = source.trim();
     if (!trimmed) return source;
-    const hit = dict[trimmed] || EN[trimmed];
+    // 中文为主：当前语种没有对应词条时保留中文源文案，不回退成英文。
+    const hit = dict[trimmed];
     if (!hit) return interpolate(source, params);
     return interpolate(source.replace(trimmed, hit), params);
   }

@@ -1,0 +1,549 @@
+/* 聊天里的结构化餐单卡片：桌面表格式总览，窄屏自动变按天卡片。 */
+.meal-plan-card {
+  margin: 12px 0 4px;
+  width: 100%;
+  min-width: min(100%, 560px);
+  max-width: 100%;
+  border: 1px solid #d7e4d8;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #1b2a1f;
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: normal;
+  overflow: hidden;
+  box-shadow: 0 8px 22px rgba(27, 75, 43, 0.07);
+  text-align: left;
+}
+
+.meal-plan-card * {
+  box-sizing: border-box;
+}
+
+.mpc-head {
+  padding: 15px 17px 13px;
+  background:
+    radial-gradient(circle at 95% 0%, rgba(255, 232, 181, 0.55), transparent 46%),
+    linear-gradient(135deg, #f4faf4 0%, #ecf6ee 100%);
+  border-bottom: 1px solid #e2ede3;
+}
+
+.mpc-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.mpc-kicker {
+  color: #2f7d4f;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mpc-head-tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.mpc-copy {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid #c8ddce;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #21613a;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.mpc-copy:hover {
+  background: #ffffff;
+  border-color: #9fc5aa;
+}
+
+.mpc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed #dbe8dd;
+}
+
+.mpc-actions-label {
+  color: #55705f;
+  font-size: 12px;
+}
+
+.mpc-action {
+  padding: 4px 10px;
+  border: 1px solid #c8ddce;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #21613a;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.mpc-action:hover {
+  background: #eaf5ec;
+  border-color: #9fc5aa;
+}
+
+.mpc-action:focus-visible {
+  outline: 2px solid #1d6b43;
+  outline-offset: 2px;
+}
+
+.mpc-copy:focus-visible {
+  outline: 2px solid #1d6b43;
+  outline-offset: 2px;
+}
+
+.mpc-title {
+  margin: 0 0 8px;
+  color: #153522;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+}
+
+.mpc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mpc-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #d8e6da;
+  color: #2e4a38;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.mpc-table {
+  width: 100%;
+}
+
+.mpc-tr {
+  display: grid;
+  grid-template-columns: 86px repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border-top: 1px solid #edf2ee;
+}
+
+.mpc-tr:nth-child(even) {
+  background: #fbfdfb;
+}
+
+.mpc-thead {
+  background: #f8fbf8;
+  border-top: 0;
+  color: #61766a;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.mpc-th {
+  padding: 8px 10px;
+}
+
+.mpc-td {
+  padding: 10px 10px 11px;
+  min-width: 0;
+  border-left: 1px solid #f0f4f1;
+}
+
+.mpc-td:first-child {
+  border-left: 0;
+}
+
+.mpc-day-cell {
+  background: #f6faf6;
+}
+
+.mpc-weekday {
+  color: #163b25;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.mpc-date {
+  margin-top: 1px;
+  color: #6a7f70;
+  font-size: 11.5px;
+}
+
+.mpc-daytype {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #e8f3ea;
+  color: #2a6b43;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.mpc-daytype:only-of-type {
+  display: inline-block;
+}
+
+.mpc-daykcal {
+  margin-top: 5px;
+  color: #506658;
+  font-size: 11.5px;
+}
+
+.mpc-partial {
+  margin-top: 4px;
+  color: #99620e;
+  font-size: 11px;
+}
+
+.mpc-dish {
+  min-width: 0;
+}
+
+.mpc-dish-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.mpc-dish-name {
+  display: block;
+  color: #163b25;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.45;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.mpc-dish-name:hover {
+  color: #1d7a48;
+  text-decoration: underline;
+}
+
+a.mpc-dish-name:focus-visible {
+  outline: 2px solid #1d6b43;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.mpc-dish-meta {
+  margin-top: 3px;
+  color: #74877a;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.mpc-empty {
+  color: #a3b2a6;
+}
+
+.mpc-extras {
+  padding: 6px 12px 8px 96px;
+  border-top: 1px dashed #e6eee8;
+  background: #fcfefc;
+  font-size: 12.5px;
+}
+
+.mpc-extra-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 4px;
+  margin: 3px 0;
+}
+
+.mpc-extra-slot {
+  color: #526a59;
+  font-weight: 700;
+}
+
+.mpc-extra-line .mpc-dish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.mpc-extra-line .mpc-dish-name {
+  display: inline;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.mpc-extra-line .mpc-dish-meta {
+  display: inline;
+  margin-top: 0;
+  font-size: 11px;
+}
+
+.mpc-foot {
+  padding: 10px 17px 12px;
+  border-top: 1px solid #edf2ee;
+  background: #fbfdfb;
+}
+
+.mpc-warnings {
+  margin: 0 0 6px;
+}
+
+.mpc-warnings summary {
+  color: #7a5412;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mpc-warnings-list {
+  margin: 5px 0 0;
+  padding-left: 18px;
+  color: #6d5a38;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.mpc-shopping {
+  margin: 0 0 6px;
+}
+
+.mpc-shopping-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 8px 10px;
+  border: 1px solid #d7e4d8;
+  border-radius: 10px;
+  background: #f6faf6;
+}
+
+.mpc-shopping-question {
+  margin-right: 2px;
+  color: #2b6443;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.mpc-shopping summary {
+  color: #2b6443;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mpc-shopping-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  color: #3f5648;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.mpc-shopping-item {
+  padding: 1px 0;
+}
+
+.mpc-shopping-item.is-home {
+  color: #94a497;
+  text-decoration: line-through;
+}
+
+.mpc-shopping-more {
+  margin: 5px 0 0;
+  color: #8a9a8d;
+  font-size: 11px;
+}
+
+.mpc-warning + .mpc-warning {
+  margin-top: 3px;
+}
+
+.mpc-warning-title {
+  font-weight: 700;
+}
+
+.mpc-note,
+.mpc-variety,
+.mpc-disclaimer {
+  margin: 6px 0 0;
+  color: #6d8173;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.mpc-variety {
+  color: #8a5a12;
+}
+
+.mpc-disclaimer {
+  padding-top: 6px;
+  border-top: 1px dashed #e4ece5;
+  color: #8a9a8d;
+}
+
+.mpc-day-list {
+  padding: 4px 16px 2px;
+}
+
+.mpc-day-meal {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid #eef3ee;
+}
+
+.mpc-day-meal:first-child {
+  border-top: 0;
+}
+
+.mpc-slot-badge {
+  flex: none;
+  min-width: 44px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: #eaf4ec;
+  color: #1f5d37;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.mpc-day-meal .mpc-dish {
+  flex: 1;
+  min-width: 0;
+}
+
+.mpc-advice {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: #4f6657;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+  .meal-plan-card {
+    min-width: 0;
+    border-radius: 14px;
+  }
+
+  .mpc-head {
+    padding: 12px 13px 11px;
+  }
+
+  .mpc-title {
+    font-size: 16px;
+  }
+
+  .mpc-tr.mpc-thead {
+    display: none;
+  }
+
+  .mpc-tr {
+    display: block;
+    padding: 9px 13px 7px;
+  }
+
+  .mpc-td {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 8px;
+    padding: 4px 0;
+    border-left: 0;
+  }
+
+  .mpc-td::before {
+    content: attr(data-label);
+    color: #7b8f80;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
+  .mpc-day-cell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 8px;
+    margin: 0 0 4px;
+    padding: 0 0 6px;
+    background: transparent;
+    border-bottom: 1px solid #e8f0e9;
+  }
+
+  .mpc-day-cell::before {
+    display: none;
+  }
+
+  .mpc-day-cell .mpc-weekday {
+    font-size: 15px;
+  }
+
+  .mpc-day-cell .mpc-daytype,
+  .mpc-day-cell .mpc-daykcal,
+  .mpc-day-cell .mpc-partial {
+    margin-top: 0;
+  }
+
+  .mpc-meal-cell .mpc-dish-list {
+    display: block;
+  }
+
+  .mpc-meal-cell .mpc-dish {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 1px 8px;
+    margin-bottom: 3px;
+  }
+
+  .mpc-meal-cell .mpc-dish-name {
+    font-size: 14px;
+  }
+
+  .mpc-extras {
+    padding: 6px 13px 8px;
+  }
+
+  .mpc-foot {
+    padding: 9px 13px 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meal-plan-card {
+    box-shadow: none;
+  }
+}

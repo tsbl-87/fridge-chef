@@ -1,17 +1,12 @@
-# -*- coding: utf-8 -*-
 """T-45 live acceptance: profile gate, goal recommendation cards, formula targets, disclaimer."""
 
 import json
 import time
 import urllib.error
 import urllib.request
-from pathlib import Path
 
+from _support import BASE, SHOTS, wait_for_function
 from playwright.sync_api import sync_playwright
-
-from _support import BASE
-from _support import wait_for_function
-from _support import SHOTS
 
 
 def api(method, path, body=None, token=None):
@@ -32,21 +27,25 @@ def main():
         page = browser.new_page(viewport={"width": 1280, "height": 1000})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.add_init_script("localStorage.setItem('fridgechef_token', %r);" % token)
+        page.add_init_script(f"localStorage.setItem('fridgechef_token', {token!r});")
 
-        # AC-11c: no profile -> clicking the goal recommendation button asks to fill the profile.
+        # AC-11c: 新用户没有任何默认档案；推荐前必须补全真实档案。
         page.goto(BASE + "/ui/progress", wait_until="networkidle")
         page.wait_for_selector("#progressPage:not([hidden])")
+        assert page.locator("#referenceProfileNote").count() == 0
         page.click("#recommendBtn")
         assert "先完善健身档案" in page.locator("#recommendStatus").inner_text()
         assert page.locator(".recommend-item").count() == 0
-        print("PASS AC-11c: unset profile blocks goal recommendation with a clear prompt")
+        print("PASS AC-11c: empty profile blocks recommendations until real data is saved")
 
         profile = {
             "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,
             "activity_level": "moderate", "goal": "gain_muscle",
             "fitness_goals": ["gain_muscle"], "target_weight_kg": 75,
         }
+        assert api(
+            "POST", "/api/profile/direction", {"direction": "fitness"}, token
+        )["direction"] == "fitness"
         saved = api("PUT", "/api/profile", profile, token)
         targets = saved["targets"]
         assert round(targets["bmr"], 2) == 1673.75
@@ -59,8 +58,8 @@ def main():
             api("POST", "/api/pantry/items", {"name": name, "quantity": 1, "unit": "份"}, token)
         page.reload(wait_until="networkidle")
         page.wait_for_selector("#progressPage:not([hidden])")
-        assert page.locator(".page-disclaimer").is_visible()
-        assert "营养数据为估算，仅供参考，不构成医疗建议。" in page.locator(".page-disclaimer").inner_text()
+        assert page.locator(".page-disclaimer:visible").is_visible()
+        assert "营养数据为估算，仅供参考，不构成医疗建议。" in page.locator(".page-disclaimer:visible").inner_text()
         print("PASS AC-16a: nutrition result page shows the required disclaimer")
 
         page.click("#recommendBtn")
@@ -95,7 +94,7 @@ def main():
 
         page.goto(BASE + "/ui/recipe/1", wait_until="networkidle")
         page.wait_for_selector("#recipeContent:not([hidden])")
-        assert page.locator(".page-disclaimer").is_visible()
+        assert page.locator(".page-disclaimer:visible").is_visible()
         print("PASS AC-16a: recipe nutrition page also shows the disclaimer")
 
         assert errors == [], errors

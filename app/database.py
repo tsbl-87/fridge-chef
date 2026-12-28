@@ -17,7 +17,7 @@ from app.config import settings
 
 # 与 migrations/versions/ 下的 revision 对应。
 ALEMBIC_BASELINE_REVISION = "0001_baseline"
-ALEMBIC_HEAD_REVISION = "0011_conversations"
+ALEMBIC_HEAD_REVISION = "0018_chat_recommendations"
 ALEMBIC_PRIOR_REVISIONS = {
     ALEMBIC_BASELINE_REVISION,
     "0002_audit_event",
@@ -29,6 +29,13 @@ ALEMBIC_PRIOR_REVISIONS = {
     "0008_user_memory",
     "0009_sensitive_consent",
     "0010_memory_toggle",
+    "0011_conversations",
+    "0012_protein_preference",
+    "0013_workout_habit",
+    "0014_workout_reminder_scope",
+    "0015_medical_reminder_scope",
+    "0016_medical_action_loop",
+    "0017_chat_meal_plan_artifact",
 }
 
 
@@ -236,6 +243,10 @@ def _migrate_sqlite(target_engine: Engine) -> None:
             conn.exec_driver_sql(
                 "ALTER TABLE user ADD COLUMN memory_enabled BOOLEAN NOT NULL DEFAULT 1"
             )
+        if "prefer_high_quality_protein" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE user ADD COLUMN prefer_high_quality_protein BOOLEAN NOT NULL DEFAULT 1"
+            )
         if "tdee_confidence" not in columns:
             conn.exec_driver_sql(
                 "ALTER TABLE user ADD COLUMN tdee_confidence VARCHAR"
@@ -330,6 +341,12 @@ def _migrate_sqlite(target_engine: Engine) -> None:
         }
         if "conversation_id" not in chat_columns:
             conn.exec_driver_sql("ALTER TABLE chat_message ADD COLUMN conversation_id INTEGER")
+        if "meal_plan" not in chat_columns:
+            conn.exec_driver_sql("ALTER TABLE chat_message ADD COLUMN meal_plan JSON")
+        if "recommendations" not in chat_columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE chat_message ADD COLUMN recommendations JSON"
+            )
         conn.exec_driver_sql(
             "CREATE INDEX IF NOT EXISTS ix_chat_message_conversation_id "
             "ON chat_message (conversation_id)"
@@ -337,6 +354,12 @@ def _migrate_sqlite(target_engine: Engine) -> None:
         conn.exec_driver_sql(
             "CREATE INDEX IF NOT EXISTS ix_conversation_user_id ON conversation (user_id)"
         )
+        workout_columns = {
+            row[1]
+            for row in conn.exec_driver_sql("PRAGMA table_info(workout_preference)").fetchall()
+        }
+        if workout_columns and "archived_at" not in workout_columns:
+            conn.exec_driver_sql("ALTER TABLE workout_preference ADD COLUMN archived_at DATETIME")
 
 
 def _rebuild_sqlite_user_autoincrement(target_engine: Engine) -> None:

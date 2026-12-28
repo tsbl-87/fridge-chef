@@ -1,0 +1,74 @@
+{
+  "version": "2026-12-27",
+  "notice": "以下是针对已选慢病标签的通用日常饮食小行动，不是处方，也不能替代医生、用药或个体化营养方案。急症或用药问题请直接联系医生。",
+  "tags": {
+    "type2_diabetes": [
+      {
+        "id": "type2_diabetes.sugary_drinks",
+        "title": "含糖饮料今天先换成白水或无糖茶",
+        "detail": "可乐、奶茶、甜果汁饮料先不选；如果医生对饮水量有限制，按医嘱。"
+      },
+      {
+        "id": "type2_diabetes.sweets",
+        "title": "今天不额外加甜点或糖果",
+        "detail": "想吃甜的，先看份量，优先选新鲜水果并计入总量；具体按医生或营养师方案。"
+      },
+      {
+        "id": "type2_diabetes.meal_order",
+        "title": "吃饭先吃菜和蛋白质，再吃主食",
+        "detail": "细嚼慢咽，主食按医生或营养师给的量；不要自行改药或停胰岛素。"
+      }
+    ],
+    "hypertension": [
+      {
+        "id": "hypertension.salt",
+        "title": "做菜少放盐、酱油和咸味调料",
+        "detail": "用葱姜蒜、醋、柠檬、香辛料提味；家里用限盐勺更直观。"
+      },
+      {
+        "id": "hypertension.processed",
+        "title": "腌菜、火腿、香肠等高钠加工食品今天先少选",
+        "detail": "买包装食品时看营养成分表的钠含量，优先选钠更低的。"
+      },
+      {
+        "id": "hypertension.soup_sauce",
+        "title": "少喝咸汤，少用蘸料和重口味外卖",
+        "detail": "汤底、火锅蘸料和酱汁的钠容易忽略；需要时用清水涮一涮。"
+      }
+    ],
+    "gout": [
+      {
+        "id": "gout.high_purine",
+        "title": "动物内脏、浓肉汤和部分高嘌呤海鲜今天先避开",
+        "detail": "如肝、腰子、浓汤、沙丁鱼、凤尾鱼、贝类等；具体禁忌按医生和用药情况。"
+      },
+      {
+        "id": "gout.alcohol",
+        "title": "今天不喝酒，尤其不喝啤酒",
+        "detail": "酒精会影响尿酸排泄；如正在用降尿酸药或处在痛风急性期，按医嘱。"
+      },
+      {
+        "id": "gout.hydration",
+        "title": "如果医生没有限制饮水，今天分次喝够水",
+        "detail": "不要一次猛灌；心、肾功能不全或医生限水者按医嘱，不自行加量。"
+      }
+    ],
+    "hyperlipidemia": [
+      {
+        "id": "hyperlipidemia.fried",
+        "title": "油炸食品、肥肉、奶油点心今天先少选",
+        "detail": "换成蒸、煮、炖、烤等少油做法；坚果也注意份量。"
+      },
+      {
+        "id": "hyperlipidemia.cooking",
+        "title": "做菜少放油，用蒸煮炖替代煎炸",
+        "detail": "使用带刻度的油壶，少喝菜汤、少拌酱汁。"
+      },
+      {
+        "id": "hyperlipidemia.fiber",
+        "title": "每餐加一份蔬菜，优先全谷物和豆制品",
+        "detail": "用全谷物或杂豆替代一部分精米白面；具体份量按医生或营养师方案。"
+      }
+    ]
+  }
+}

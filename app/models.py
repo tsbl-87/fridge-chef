@@ -55,6 +55,8 @@ class User(SQLModel, table=True):
     sensitive_consent_at: datetime | None = None
     # 长期记忆总开关：开启时自动注入并在对话里自动记录稳定偏好；关闭时不注入、不写。
     memory_enabled: bool = True
+    # 优质蛋白优先：开启时在既有优先级之后给真正含优质主料的菜小幅加分与标识；可随时关闭。
+    prefer_high_quality_protein: bool = True
 
 
 class PantryItem(SQLModel, table=True):
@@ -175,6 +177,14 @@ class ChatMessage(SQLModel, table=True):
     conversation_id: int | None = Field(default=None, index=True)
     role: str  # user / assistant
     content: str
+    # 结构化餐单卡片（周计划/单日计划），与助手消息一起持久化，历史回放可重现卡片。
+    meal_plan: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSON, nullable=True)
+    )
+    # 推荐菜按钮关联的菜谱 id/标题；与回答一起持久化，历史回放仍可点“看做法”。
+    recommendations: list[dict[str, Any]] | None = Field(
+        default=None, sa_column=Column(JSON, nullable=True)
+    )
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -371,6 +381,79 @@ class ExerciseLog(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class WorkoutPreference(SQLModel, table=True):
+    """健身习惯偏好：每周目标与站内训练提醒设置。"""
+
+    __tablename__ = "workout_preference"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True, unique=True)
+    reminder_enabled: bool = False
+    reminder_time: str = Field(default="19:30", max_length=5)
+    reminder_days: list[int] = Field(default_factory=lambda: [1, 3, 5], sa_column=Column(JSON))
+    weekly_goal: int = 3
+    archived_at: datetime | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class WorkoutCheckin(SQLModel, table=True):
+    """每天一条轻打卡：训练或主动恢复日都算保持习惯。"""
+
+    __tablename__ = "workout_checkin"
+    __table_args__ = (
+        UniqueConstraint("user_id", "checkin_date", name="uq_workout_checkin_user_date"),
+        Index("ix_workout_checkin_user_date", "user_id", "checkin_date"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    checkin_date: date = Field(index=True)
+    kind: str = Field(default="workout", max_length=16)  # workout / rest
+    workout_id: str = Field(default="", max_length=64)
+    workout_name: str = Field(default="", max_length=80)
+    minutes: int = 0
+    energy_before: str = Field(default="ok", max_length=16)
+    soreness_before: str = Field(default="none", max_length=16)
+    completed_items: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    note: str | None = Field(default=None, max_length=200)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class MedicalPreference(SQLModel, table=True):
+    """医疗线偏好：仅用户主动开启、且在医疗方向未归档时发送每周风险提醒。"""
+
+    __tablename__ = "medical_preference"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True, unique=True)
+    reminder_enabled: bool = False
+    reminder_time: str = Field(default="09:00", max_length=5)
+    reminder_weekday: int = 1  # 周一=1 … 周日=7
+    archived_at: datetime | None = None
+    last_acknowledged_on: date | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class MedicalActionCheckin(SQLModel, table=True):
+    """医疗每日小行动：一天一条，只记录用户勾选完成的通用饮食行动，不代替治疗。"""
+
+    __tablename__ = "medical_action_checkin"
+    __table_args__ = (
+        UniqueConstraint("user_id", "checkin_date", name="uq_medical_action_checkin_user_date"),
+        Index("ix_medical_action_checkin_user_date", "user_id", "checkin_date"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    checkin_date: date = Field(index=True)
+    action_ids: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
 ALL_TABLES = [
     "user",
     "pantry_item",
@@ -388,4 +471,8 @@ ALL_TABLES = [
     "rate_limit_bucket",
     "ai_usage_record",
     "audit_event",
+    "workout_preference",
+    "workout_checkin",
+    "medical_preference",
+    "medical_action_checkin",
 ]

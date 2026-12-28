@@ -275,6 +275,9 @@ def build_health_diet_plan(
         exclude_ingredient_terms=list(context.avoid_terms),
         favorite_recipe_ids=profile["favorite_ids"],
         favorite_profile=profile,
+        prefer_high_quality_protein=bool(
+            getattr(user, "prefer_high_quality_protein", True)
+        ),
         diversify=False,
     )
     excluded: list[dict[str, Any]] = []
@@ -310,6 +313,7 @@ def build_health_diet_plan(
         key=lambda row: (
             tier_of(row),
             -_fiber_score(row["recipe"]) if code == "fiber" else 0,
+            -float(row.get("protein_fit") or 0),
             -rating_norm(row["recipe"]),
             -float(row.get("profile_fit") or 0),
             row["recipe"].id or 0,
@@ -319,6 +323,9 @@ def build_health_diet_plan(
     for row in allowed[:limit]:
         recipe = row["recipe"]
         tier = tier_of(row)
+        reason = _health_reason(row, config["label"], tier)
+        if tier != 0 and row.get("protein_badge"):
+            reason += "；含优质蛋白主料，优先考虑"
         recommendations.append({
             "recipe_id": recipe.id,
             "title": recipe.title,
@@ -333,7 +340,7 @@ def build_health_diet_plan(
             "flavor_tags": list(recipe.flavor_tags or []),
             "is_favorite": bool(row.get("is_favorite")),
             "tier": "favorite" if tier == 0 else "similar" if tier == 1 else "general",
-            "reason": _health_reason(row, config["label"], tier),
+            "reason": reason,
             "fiber_score": _fiber_score(recipe) if code == "fiber" else None,
         })
     return {

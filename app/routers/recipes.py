@@ -11,8 +11,9 @@ from sqlalchemy import desc, func, or_, text
 from sqlmodel import Session, col, select
 from starlette.concurrency import run_in_threadpool
 
+from app.config import settings
 from app.database import get_session
-from app.deps import get_current_user
+from app.deps import get_current_user, get_profile_ready_user
 from app.models import CookHistory, Favorite, MealLog, Recipe, RecipeRating, User
 from app.schemas import (
     CookingQuestionRequest,
@@ -33,12 +34,14 @@ from app.services.medical_rules import recipe_risk_flags
 from app.services.nutrition_context import build_nutrition_context, detect_allergens
 from app.services.recipe_engine import recommend_recipes
 from app.services.recipe_gen import (
+    CONFLICT_INGREDIENTS_ERROR,
     EMPTY_INGREDIENTS_ERROR,
     GENERATION_ERROR,
     UNREASONABLE_INGREDIENTS_ERROR,
     RecipeDraft,
     RecipeGenerationError,
     generate_recipe_draft,
+    generate_recipe_draft_local,
     has_main_ingredient,
 )
 from app.services.recipe_helper import scale_recipe, substitution_advice
@@ -312,7 +315,7 @@ async def recognize_recipe_image(
 @router.post("/recommend", summary="按食材 + 目标 + 口味推荐")
 def recommend(
     payload: RecommendRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_profile_ready_user),
     session: Session = Depends(get_session),
 ) -> dict:
     extra = [name.strip() for name in payload.extra_ingredients if name and name.strip()]
@@ -354,6 +357,9 @@ def recommend(
         exclude_ingredient_terms=context.avoid_terms,
         favorite_recipe_ids=favorite_profile["favorite_ids"],
         favorite_profile=favorite_profile,
+        prefer_high_quality_protein=bool(
+            getattr(current_user, "prefer_high_quality_protein", True)
+        ),
     )
     result: dict = {"recommendations": rows, "engine": "rule"}
     if current_user.chronic_tags:
@@ -383,36 +389,63 @@ async def generate_recipe(
         raise HTTPException(status_code=400, detail=UNREASONABLE_INGREDIENTS_ERROR)
     if screen_health_question(" ".join(cleaned)).get("blocked"):
         raise HTTPException(status_code=400, detail=MEDICAL_REDLINE)
-    context = build_nutrition_context(current_user, goal_override=payload.goal)
-    chosen_goal = payload.goal or current_user.goal
+    if payload.goal == "none":
+        # 用户主动选了「无」：仅本次生成不看档案里的健身目标；
+        # 过敏、忌口、慢病/医疗约束仍由 nutrition_context 原样注入。
+        context = build_nutrition_context(current_user, ignore_goal=True)
+        chosen_goal = None
+    else:
+        context = build_nutrition_context(current_user, goal_override=payload.goal)
+        chosen_goal = payload.goal or current_user.goal
     goal_label = GOAL_LABELS.get(chosen_goal, chosen_goal) if chosen_goal else None
-    references = await run_in_threadpool(
-        search_recipe_references,
-        ingredients=payload.ingredients,
-        extra_ingredients=payload.extra_ingredients,
-        goal_label=goal_label,
-    )
+    fast_local = settings.recipe_generate_fast_path
+    if fast_local:
+        references = []
+    else:
+        references = await run_in_threadpool(
+            search_recipe_references,
+            ingredients=payload.ingredients,
+            extra_ingredients=payload.extra_ingredients,
+            goal_label=goal_label,
+        )
     usages: list[tuple[str, dict | None]] = []
 
     def _collect_usage(model: str, usage: dict | None) -> None:
         usages.append((model, usage))
 
     try:
-        draft = await generate_recipe_draft(
-            ingredients=payload.ingredients,
-            extra_ingredients=payload.extra_ingredients,
-            goal=chosen_goal,
-            cuisine=payload.cuisine,
-            servings=payload.servings,
-            context=context,
-            research_references=references,
-            on_usage=_collect_usage,
-        )
-        research_note = (
-            f"已参考网络检索的 {len(references)} 条结果，并结合你的个人情况生成。"
-            if references
-            else "这次没有检索到可用的网络参考，已按食材和你的个人情况生成。"
-        )
+        if fast_local:
+            draft = generate_recipe_draft_local(
+                ingredients=payload.ingredients,
+                extra_ingredients=payload.extra_ingredients,
+                goal=chosen_goal,
+                cuisine=payload.cuisine,
+                servings=payload.servings,
+                context=context,
+                session=session,
+            )
+            research_note = (
+                "本地快速生成：未联网检索；做法与营养为通用草稿，保存前可修改。"
+            )
+        else:
+            draft = await generate_recipe_draft(
+                ingredients=payload.ingredients,
+                extra_ingredients=payload.extra_ingredients,
+                goal=chosen_goal,
+                cuisine=payload.cuisine,
+                servings=payload.servings,
+                context=context,
+                research_references=references,
+                prefer_high_quality_protein=bool(
+                    getattr(current_user, "prefer_high_quality_protein", True)
+                ),
+                on_usage=_collect_usage,
+            )
+            research_note = (
+                f"已参考网络检索的 {len(references)} 条结果，并结合你的个人情况生成。"
+                if references
+                else "这次没有检索到可用的网络参考，已按食材和你的个人情况生成。"
+            )
         updates: dict[str, Any] = {"research_note": research_note}
         if payload.cuisine:
             updates["cuisine"] = payload.cuisine.strip()[:30]
@@ -420,7 +453,11 @@ async def generate_recipe(
         return draft.model_copy(update=updates)
     except RecipeGenerationError as exc:
         message = str(exc)
-        if message in {EMPTY_INGREDIENTS_ERROR, UNREASONABLE_INGREDIENTS_ERROR}:
+        if message in {
+            EMPTY_INGREDIENTS_ERROR,
+            UNREASONABLE_INGREDIENTS_ERROR,
+            CONFLICT_INGREDIENTS_ERROR,
+        }:
             raise HTTPException(status_code=400, detail=message) from exc
         raise HTTPException(status_code=502, detail=GENERATION_ERROR) from exc
     finally:

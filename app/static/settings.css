@@ -381,6 +381,50 @@
   background: #fdf0ee;
 }
 
+/* 删号确认：页内展开，不调用浏览器 prompt/confirm */
+.delete-confirm {
+  margin: 14px 0 0;
+  padding: 14px 16px 16px;
+  border: 1px solid #e3b9b3;
+  border-radius: 12px;
+  background: #fdf6f5;
+}
+
+.delete-confirm[hidden] {
+  display: none;
+}
+
+.delete-confirm-title {
+  margin: 0 0 12px;
+  color: #8f2c22;
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+
+.delete-confirm-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.delete-confirm-input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 340px;
+  padding: 10px 12px;
+  border: 1px solid #cfd8d1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
+.delete-confirm-input:focus {
+  outline: 2px solid rgba(143, 44, 34, 0.22);
+  border-color: #a33b2f;
+}
+
 @media (max-width: 520px) {
   .settings-brand-title {
     font-size: 1.02rem;
