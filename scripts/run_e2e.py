@@ -104,10 +104,20 @@ def main() -> int:
             "PYTHONUTF8": "1",
             "PYTHONIOENCODING": "utf-8",
             "HOME_SUGGESTIONS_AI_ENABLED": "0",
+            # 生产默认数据已移除；E2E 仅用显式夹具生成测试样本。
+            "FRIDGECHEF_RECIPE_SEED_FILE": str(
+                ROOT / "test_support" / "fixtures" / "recipes.json"
+            ),
+            "FRIDGECHEF_FOOD_CATALOG_FILE": str(
+                ROOT / "test_support" / "fixtures" / "food_nutrition.json"
+            ),
+            "FRIDGECHEF_FOOD_SOURCES_FILE": str(
+                ROOT / "test_support" / "fixtures" / "food_sources.json"
+            ),
         }
     )
     seeded = subprocess.run(
-        [sys.executable, "-m", "data.seed"],
+        [sys.executable, "-m", "test_support.seed_fixtures"],
         cwd=ROOT,
         env=env,
         text=True,

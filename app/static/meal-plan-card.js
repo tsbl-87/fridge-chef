@@ -87,7 +87,6 @@
   function buildViewModel(plan) {
     if (!plan || typeof plan !== "object") return null;
     var scope = String(plan.scope || (plan.days ? "week" : "day"));
-    var referenceNote = plan.reference_profile ? String(plan.reference_profile_note || "") : "";
     var warnings = Array.isArray(plan.warnings) ? plan.warnings : [];
     var disclaimer = String(plan.disclaimer || "");
     if (scope === "week") {
@@ -131,7 +130,7 @@
       if (numberOrNull(avg.protein_g) !== null) {
         chips.push("蛋白质约 " + formatNumber(avg.protein_g, 1) + " g/日");
       }
-      if (numberOrNull(targets.calories_kcal) !== null && !plan.reference_profile) {
+      if (numberOrNull(targets.calories_kcal) !== null) {
         chips.push("目标 " + formatNumber(targets.calories_kcal, 0) + " kcal");
       }
       if (preferences.length) chips.push("偏好：" + preferences.join(" · "));
@@ -141,7 +140,6 @@
         kicker: "FRIDGECHEF · 一周餐单",
         chips: chips,
         days: dayViews,
-        referenceNote: referenceNote,
         warnings: warnings,
         varietyNote: String(plan.variety_note || ""),
         note: String(plan.note || ""),
@@ -168,7 +166,6 @@
       kicker: "FRIDGECHEF · 餐单",
       chips: singleChips,
       meals: singleMeals,
-      referenceNote: referenceNote,
       warnings: warnings,
       advice: Array.isArray(plan.advice) ? plan.advice.map(String) : [],
       note: String(plan.note || ""),
@@ -223,7 +220,6 @@
         lines.push(day.weekday + (day.shortDate ? " " + day.shortDate : "") + "\n  " + items.join("\n  "));
       }
       lines.push("日均：" + view.chips.slice(1).join(" · "));
-      if (view.referenceNote) lines.push(view.referenceNote);
       if (view.disclaimer) lines.push(view.disclaimer);
     } else {
       lines.push("【" + view.title + "】" + (view.chips.length ? view.chips.join(" · ") : ""));
@@ -231,7 +227,6 @@
         var only = view.meals[s];
         lines.push(only.slotLabel + "：" + only.title + (only.calories ? "（约 " + only.calories + " kcal）" : ""));
       }
-      if (view.referenceNote) lines.push(view.referenceNote);
       if (view.disclaimer) lines.push(view.disclaimer);
     }
     return lines.join("\n");
@@ -468,9 +463,6 @@
       for (var c = 0; c < view.chips.length; c++) chips.appendChild(el("span", "mpc-chip", view.chips[c]));
       head.appendChild(chips);
     }
-    if (view.referenceNote) {
-      head.appendChild(el("p", "mpc-reference-note", view.referenceNote));
-    }
     appendActions(head, plan, options);
     card.appendChild(head);
 
@@ -544,7 +536,6 @@
       for (var c = 0; c < view.chips.length; c++) chips.appendChild(el("span", "mpc-chip", view.chips[c]));
       head.appendChild(chips);
     }
-    if (view.referenceNote) head.appendChild(el("p", "mpc-reference-note", view.referenceNote));
     appendActions(head, plan, options);
     card.appendChild(head);
 

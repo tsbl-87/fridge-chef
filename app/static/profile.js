@@ -197,8 +197,6 @@
   function applyResponse(data) {
     fillProfile(data.profile);
     renderTargets(data.targets);
-    const note = $("defaultProfileNote");
-    if (note) note.hidden = !data.initial;
   }
 
   async function loadProfile() {

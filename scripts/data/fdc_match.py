@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 _parser = argparse.ArgumentParser(description="按描述词+宏量给本地食物列 USDA FDC 候选，供人工审定")
 _parser.add_argument("--index", default=str(ROOT / ".fdc_cache" / "fdc_index.json"))
-_parser.add_argument("--foods", default=str(ROOT / "data" / "food_nutrition.json"))
+_parser.add_argument("--foods", default=str(ROOT / "test_support" / "fixtures" / "food_nutrition.json"))
 _parser.add_argument("--out", default=str(ROOT / ".fdc_cache" / "fdc_candidates.json"))
 _args = _parser.parse_args()
 idx = json.loads(Path(_args.index).read_text(encoding="utf-8"))

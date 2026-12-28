@@ -1,6 +1,6 @@
 """本地菜谱问答检索固定金标（T-191）。
 
-用 data/recipes.json 的菜谱标题 × 四种自然问法检查 answer_recipe_question
+用测试夹具 recipes.json 的菜谱标题 × 四种自然问法检查 answer_recipe_question
 的 top1 是否返回该菜；未知菜查询不得硬凑答案。只覆盖检索回归，
 不代表 LLM 自由回答质量、真实语音识别率或医疗/营养准确性。
 """
@@ -26,7 +26,7 @@ RESULTS_PATH = ROOT / "evaluation" / "results" / "retrieval.json"
 
 
 def _load_recipes() -> list[Recipe]:
-    raw = json.loads((ROOT / "data" / "recipes.json").read_text(encoding="utf-8"))
+    raw = json.loads((ROOT / "test_support" / "fixtures" / "recipes.json").read_text(encoding="utf-8"))
     return [Recipe.model_validate({**item, "id": index}) for index, item in enumerate(raw, 1)]
 
 

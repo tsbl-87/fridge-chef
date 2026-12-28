@@ -14,7 +14,6 @@ from app.schemas import NutritionTargets, ProfileOut, ProfileResponse, ProfileUp
 from app.services.fitness import (
     apply_goal_choice,
     apply_profile_direction,
-    is_default_profile,
     normalize_goal_choice,
     profile_dict,
     profile_direction,
@@ -55,7 +54,6 @@ def _response(user: User) -> ProfileResponse:
     return ProfileResponse(
         profile=ProfileOut.model_validate(profile_data),
         targets=NutritionTargets.model_validate(targets_data),
-        initial=is_default_profile(user),
     )
 
 

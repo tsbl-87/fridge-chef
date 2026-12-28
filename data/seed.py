@@ -1,10 +1,11 @@
-"""把 data/recipes.json 的内置菜谱导入 SQLite（T-15）。
+"""仅测试/开发使用的菜谱夹具导入器。
 
-用法：python -m data.seed
-可重复执行：同名的内置菜谱不会重复插入。
+生产环境不再携带或自动导入内置菜谱；默认的 data/recipes.json 不存在。
+测试进程通过 FRIDGECHEF_RECIPE_SEED_FILE 指向 test_support/fixtures/recipes.json。
 """
 
 import json
+import os
 from pathlib import Path
 
 from sqlmodel import Session, select
@@ -15,8 +16,16 @@ from app.models import Recipe
 DATA_FILE = Path(__file__).with_name("recipes.json")
 
 
-def load_recipes(path: Path = DATA_FILE) -> list[dict]:
-    with path.open(encoding="utf-8") as f:
+def _fixture_file() -> Path:
+    override = os.environ.get("FRIDGECHEF_RECIPE_SEED_FILE", "").strip()
+    return Path(override) if override else DATA_FILE
+
+
+def load_recipes(path: Path | None = None) -> list[dict]:
+    target = Path(path) if path is not None else _fixture_file()
+    if not target.is_file():
+        return []
+    with target.open(encoding="utf-8") as f:
         return json.load(f)
 
 

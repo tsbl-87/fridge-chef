@@ -136,7 +136,9 @@ def test_system_prompt_requires_cooking_answers_and_passive_photo_rule() -> None
 
 def test_builtin_guides_are_curated_per_step_and_do_not_repeat() -> None:
     root = Path(__file__).resolve().parents[1]
-    recipes = json.loads((root / "data" / "recipes.json").read_text(encoding="utf-8"))
+    recipes = json.loads(
+        (root / "test_support" / "fixtures" / "recipes.json").read_text(encoding="utf-8")
+    )
     curated = json.loads(
         (root / "data" / "cooking_guides.json").read_text(encoding="utf-8")
     )["recipes"]
@@ -162,7 +164,7 @@ def test_builtin_guides_are_curated_per_step_and_do_not_repeat() -> None:
 
 def test_tomato_egg_guide_matches_the_step_not_keywords() -> None:
     recipes = json.loads(
-        (Path(__file__).resolve().parents[1] / "data" / "recipes.json").read_text(
+        (Path(__file__).resolve().parents[1] / "test_support" / "fixtures" / "recipes.json").read_text(
             encoding="utf-8"
         )
     )

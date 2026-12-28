@@ -47,7 +47,6 @@ from app.routers.ws import router as ws_router
 from app.services import tracing
 from app.services.adaptive_tdee import calibrate_due_users
 from app.services.connectivity import is_online
-from app.services.food_nutrition import seed_food_nutrition
 from app.services.llm import create_shared_http_client, set_shared_http_client
 from app.services.logging_setup import configure_logging
 from app.services.scheduler import mark_due_reminders
@@ -119,11 +118,6 @@ async def lifespan(_: FastAPI):
     configure_logging(settings.log_json)
     tracer_provider = tracing.setup_tracing()
     init_db()
-    try:
-        with Session(engine) as seed_session:
-            seed_food_nutrition(seed_session)
-    except Exception:  # noqa: BLE001
-        logger.exception("食物营养库初始化失败")
     try:
         _cleanup_tokens_once()
     except Exception:  # noqa: BLE001

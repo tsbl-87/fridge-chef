@@ -12,7 +12,9 @@
 
 > **2026-12-27 功能融合**：页面从「入口列表」改成真正合并的工作区——`/ui/health`（今日总览 / 周报 / 购物清单）、`/ui/fitness`（今天练什么 / 健身档案）、`/ui/recipes`（制定菜谱 / 我的菜谱 / 我的收藏），旧地址带 `tab` 跳转；底层聊天工具从 37 个收敛到 23 个，删除 14 个旧工具名和兼容包装。详见 [docs/58](docs/58-功能融合-2026-12-27.md)。
 
-> **2026-12-28 收尾加固**：部署副本热修已回灌仓库；健康页参考画像明确标注「不是你的真实身体数据」；三组工作区改为选中标签才加载对应脚本；已登录导航预取其他工作区，移动端共享导航补齐对话记录；补全回归与 13 路由无障碍审计；工作区配置集中登记并加契约测试。最终云端发布 `deploy=3a12b02b`，分享链接保持不变。详见 [docs/58](docs/58-功能融合-2026-12-27.md) 的「2026-12-28 收尾加固」。
+> **2026-12-28 收尾加固**：部署副本热修已回灌仓库；三组工作区改为选中标签才加载对应脚本；已登录导航预取其他工作区，移动端共享导航补齐对话记录；补全回归与 13 路由无障碍审计；工作区配置集中登记并加契约测试。最终云端发布 `deploy=3a12b02b`，分享链接保持不变。详见 [docs/58](docs/58-功能融合-2026-12-27.md) 的「2026-12-28 收尾加固」。
+
+> **2026-12-28 移除默认数据**：按用户确认，删除新用户默认参考画像、52 道内置菜谱与食物营养库种子；生产不再自动导入，原始样本移到测试夹具。线上数据库一次性清空全部用户、记录与默认数据（清理后首次注册 id=1），随后浏览器复验通过并删除验证账号。新用户现在从空档案、空菜谱、空营养库开始。详细记录见 [docs/59](docs/59-移除默认数据-2026-12-28.md)。最终发布 `deploy=1c5269e1`，分享链接不变。
 
 ## 一句话
 
@@ -26,7 +28,7 @@
 
 - 新页面：`/ui/tools`（营养标签 OCR、食材新鲜度、短视频整餐识别、餐盘照片记一餐，均可保存 / 加入冰箱 / 修正）、`/ui/health-rules`（慢病标签、每日上限、红黑榜、进餐顺序、周度风险复盘）；聊天与共享侧栏已加入口。
 - 新能力：慢病标签（2型糖尿病 / 高血压 / 痛风 / 高血脂）与上限校验、餐食风险提示与食材红黑榜；饮食记录字段扩展为三大营养素 + 纤维 / 钠 / GI / 嘌呤 / 添加糖等并支持 GET / PATCH 手动修正；月报与均衡度；训练日 / 休息日两套摄入标准、练后加餐与周度食谱；运动消耗记录与额度上调；同营养量级食材替换 / 整道菜替换；语音口述记餐、读早餐 / 下一道 / 重复一遍与近音确认。
-- 数据：Alembic 新 head `0007_hardening`（`0006_sdd_full_coverage` + 加固迁移 0007 的嘌呤 mg、来源与组合索引）（`food_nutrition`、`exercise_log`、`user.chronic_tags / training_days_per_week`、`meal_log` 扩展列）；本地 71 条食物营养库 `data/food_nutrition.json`（62 条匹配 USDA FDC，逐条来源 `data/food_sources.json`；GI/嘌呤/添加糖仍为本地估算，见 docs/28）。
+- 数据：Alembic 新 head `0007_hardening`（`0006_sdd_full_coverage` + 加固迁移 0007 的嘌呤 mg、来源与组合索引）（`food_nutrition`、`exercise_log`、`user.chronic_tags / training_days_per_week`、`meal_log` 扩展列）。历史默认食物营养库 71 条（62 条匹配 USDA FDC，逐条来源清单；GI/嘌呤/添加糖仍为本地估算，见 docs/28）已于 2026-12-28 迁到 `test_support/fixtures/`，生产不再默认导入。
 - 工具：23 个 Function Calling 工具（`TOOLS` 单一来源）；健康记录、营养、联网、健身建议、慢病规则、长期记忆各用合并入口 `get_health_report`、`lookup_nutrition`、`web_lookup`、`get_fitness_advice`、`health_rules`、`manage_memory`；旧工具名已从注册表删除。
 - 测试：核心与新增用例见 `tests/test_sdd_core.py`、`test_sdd_vision.py`、`test_sdd_recipes_voice.py`、`test_sdd_ui.py`、`test_top_standard_fixes.py`、`test_remediation_coverage.py`、`test_redis_ws_state.py`、`test_sqlite_user_rebuild.py`、`test_diabetes_gl_policy.py`；2026-12-22 覆盖余量补测后全量 pytest（系统 Python 3.14 + coverage，启用本机真实 PostgreSQL 16 / Redis）为 **720 passed / 2 skipped**；覆盖率 **语句 93.79% / 分支 88.38% / 92.41%**；ruff / mypy（73 files）/ node --check / ESLint 9（`npm run lint:js`）通过；20 个 locale JSON 与 EN/ES 均为 506 键（23 语种完整文案，机器翻译待人工审校，见 docs/29）；P1 本机整改：餐单最慢单日 49s→1.3s、周计划 48.7s→9.6s（A/B）；语义新字段、i18n 按语言懒加载（引导器 876 B）、food evidence_level、FDC 脚本入库见 docs/30；第三轮六维本机提升（周计划缓存 cold 1.95s/warm 0.002s、JS locales 单测、helper 分支测试、RTL 冒烟、pip-audit Pillow CVE 记录）见 docs/31；覆盖余量补测（新增 tests/test_branch_buffer.py 63 条、tests/js/i18n-dom.test.mjs 11 条；JS 覆盖率 line 100.00% / branch 91.85% / functions 100.00%，CI 门槛升为语句 93 / 分支 87）见 docs/31 §9；四项残余专项（有界 mutation 完整基线 49.53%、Redis 跨进程周计划缓存、SLO 受控基线、AI 定价生产护栏、Pillow CVE 可达性缓解、Trivy OS 扫描先发现 43 CVE，后改用 digest 固定的 Alpine 基础镜像重建，同口径复扫 0 HIGH/CRITICAL 且容器内全量 pytest 711 passed/13 skipped；用户同意公开 GitHub 仓后，GHCR + GitHub OIDC keyless 发布 workflow 实跑成功（run 51030664237），为 ghcr.io/tsbl-87/fridge-chef@sha256:6903f586… 签名并经本地 cosign 独立验签通过，详见 docs/34）见 docs/32；无障碍审计 13 路由 340/340 Tab、0 issue；Docker 镜像 `fridgechef:local` 本地构建并容器自检通过（docs/29）；全量隔离 E2E 见 docs/27。
 - 供应链：`pip-audit -r requirements.lock --strict --ignore-vuln CVE-2026-137940` 仅余 1 条已记录豁免（Pillow 13.0.0 的 CVE-2026-137940，上游暂无修复版；可达性缓解与退出条件见 `docs/35-CI两处红修复与Pillow审计豁免-2026-12-22.md`）；CycloneDX SBOM 在 `docs/sbom/requirements.cdx.json`；CI 的 supply-chain 阻断审计（除该豁免）与秘密扫描；提供 `Dockerfile`、`.dockerignore`、`docker-compose.yml`（非 root，数据卷，关闭 uvicorn access log）。

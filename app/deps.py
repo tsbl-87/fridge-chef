@@ -12,7 +12,6 @@ from app.database import get_session
 from app.models import RevokedToken, User
 from app.security import decode_access_token
 from app.services.auth_cookies import ACCESS_COOKIE, UNSAFE_METHODS, csrf_ok
-from app.services.fitness import ensure_profile
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -83,11 +82,6 @@ def get_current_user(
 
 def get_profile_ready_user(
     current_user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
 ) -> User:
-    """依赖健身档案的接口用这个依赖：用户没有档案时首次补建通用参考档案。
-
-    补建是幂等的，只有 targets_for_user() 判定缺项时才写库；不改变注册流程。
-    """
-    ensure_profile(session, current_user)
+    """历史兼容依赖：不再补建默认档案，缺项时由调用方返回明确提示。"""
     return current_user

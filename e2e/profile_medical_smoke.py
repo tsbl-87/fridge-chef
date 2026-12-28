@@ -44,7 +44,7 @@ def main():
         assert page.locator('input[name="fitness_goals"]').count() == 0
         assert page.locator("#primaryGoal").count() == 0
         assert page.locator(".goal-change-link").count() == 0
-        assert page.locator("#defaultProfileNote").count() == 1
+        assert page.locator("#defaultProfileNote").count() == 0
         page.screenshot(path=WS + r"\profile_medical.png", full_page=True)
         assert errors == [], errors
         browser.close()

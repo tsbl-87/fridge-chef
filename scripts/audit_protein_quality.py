@@ -17,8 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 QUALITY = ROOT / "data" / "protein_quality.json"
-NUTRITION = ROOT / "data" / "food_nutrition.json"
-SOURCES = ROOT / "data" / "food_sources.json"
+NUTRITION = ROOT / "test_support" / "fixtures" / "food_nutrition.json"
+SOURCES = ROOT / "test_support" / "fixtures" / "food_sources.json"
 LOOKUP = ROOT / "evaluation" / "results" / "usda-protein-lookup.json"
 CNCDC_LOOKUP = ROOT / "evaluation" / "results" / "cncdc-protein-lookup.json"
 

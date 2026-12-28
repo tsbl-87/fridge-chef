@@ -84,6 +84,19 @@ def _events(response) -> list[dict]:
 def test_week_plan_sse_persists_meal_plan_and_history_returns_it(ctx, monkeypatch) -> None:
     client, engine = ctx
     headers = _headers(client, "周餐用户")
+    saved = client.put(
+        "/api/profile",
+        headers=headers,
+        json={
+            "sex": "male",
+            "age": 25,
+            "height_cm": 175,
+            "weight_kg": 70,
+            "activity_level": "moderate",
+            "goal": "maintain",
+        },
+    )
+    assert saved.status_code == 200, saved.text
     fake = FakeLLM([FakeStream(["已按参考画像为你生成下周餐单，详情见下方卡片。"], "stop")])
     monkeypatch.setattr(agent_module, "LLMClient", lambda: fake)
 
@@ -101,9 +114,9 @@ def test_week_plan_sse_persists_meal_plan_and_history_returns_it(ctx, monkeypatc
     artifact = final["meal_plan"]
     assert artifact["scope"] == "week"
     assert len(artifact["days"]) == 7
-    assert artifact["reference_profile"] is True
+    assert "reference_profile" not in artifact
     assert len(artifact["days"][0]["meals"]) == 7
-    assert "reference_profile_note" in artifact
+    assert "reference_profile_note" not in artifact
     assert "需要我按这份餐单整理采购清单吗？" in final["content"]
 
     history = client.get("/api/chat/history", headers=headers).json()

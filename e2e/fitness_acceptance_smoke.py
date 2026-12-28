@@ -29,15 +29,14 @@ def main():
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.add_init_script(f"localStorage.setItem('fridgechef_token', {token!r});")
 
-        # AC-11c: 新用户先展示系统默认参考画像；明确提示不是真实身体数据，同时不再阻止推荐。
+        # AC-11c: 新用户没有任何默认档案；推荐前必须补全真实档案。
         page.goto(BASE + "/ui/progress", wait_until="networkidle")
         page.wait_for_selector("#progressPage:not([hidden])")
-        assert page.locator("#referenceProfileNote").is_visible()
-        assert "参考画像" in page.locator("#referenceProfileNote").inner_text()
+        assert page.locator("#referenceProfileNote").count() == 0
         page.click("#recommendBtn")
-        wait_for_function(page, "document.querySelectorAll('.recommend-item').length === 3")
-        assert "先完善健身档案" not in page.locator("#recommendStatus").inner_text()
-        print("PASS AC-11c: default reference profile is clearly labelled and still allows recommendations")
+        assert "先完善健身档案" in page.locator("#recommendStatus").inner_text()
+        assert page.locator(".recommend-item").count() == 0
+        print("PASS AC-11c: empty profile blocks recommendations until real data is saved")
 
         profile = {
             "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,

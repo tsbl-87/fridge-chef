@@ -89,15 +89,6 @@ def _slim_meals(meals: Any) -> list[dict[str, Any]]:
     return slim
 
 
-def _reference_fields(result: dict[str, Any]) -> dict[str, Any]:
-    reference = bool(result.get("reference_profile"))
-    return {
-        "reference_profile": reference,
-        "reference_profile_note": str(result.get("reference_profile_note") or "")[:240]
-        if reference else "",
-    }
-
-
 def _collect_warnings(warnings: Any, limit: int = 4) -> list[dict[str, str]]:
     collected: list[dict[str, str]] = []
     seen: set[tuple[str, str]] = set()
@@ -196,7 +187,6 @@ def build_meal_plan_artifact(result: Any) -> dict[str, Any] | None:
                 if code in (result.get("applied_preferences") or [])
             ],
             "shopping": _slim_shopping(result.get("shopping_list")),
-            **_reference_fields(result),
         }
         return artifact
 
@@ -222,7 +212,6 @@ def build_meal_plan_artifact(result: Any) -> dict[str, Any] | None:
         "note": str(result.get("note") or "")[:240],
         "disclaimer": str(result.get("disclaimer") or "")[:240],
         "shopping": _slim_shopping(result.get("shopping_list")),
-        **_reference_fields(result),
     }
     return artifact
 
@@ -267,7 +256,6 @@ def meal_plan_model_summary(result: Any) -> dict[str, Any] | None:
             })
         if not days:
             return None
-        reference = _reference_fields(result)
         summary: dict[str, Any] = {
             "范围": "周计划",
             "开始日期": result.get("start_date"),
@@ -281,12 +269,8 @@ def meal_plan_model_summary(result: Any) -> dict[str, Any] | None:
             "免责声明": result.get("disclaimer"),
             "菜式数量": result.get("unique_recipe_count"),
             "提示": "营养数字为估算；回答中不要逐日罗列全部菜名，界面卡片已展示完整餐单。",
+            "目标": _slim_targets(result.get("targets")),
         }
-        if not reference["reference_profile"]:
-            summary["目标"] = _slim_targets(result.get("targets"))
-        if reference["reference_profile"]:
-            summary["参考档案说明"] = reference["reference_profile_note"]
-            summary["参考模式说明"] = "按参考画像的日常搭配思路生成，不按画像精确热量目标配比；不要拿目标热量对比说偏高或偏低。"
         applied = [
             label for code, label in _PREFERENCE_LABELS.items()
             if code in (result.get("applied_preferences") or [])
@@ -318,9 +302,6 @@ def meal_plan_model_summary(result: Any) -> dict[str, Any] | None:
         "免责声明": result.get("disclaimer"),
         "提示": "营养数字为估算；回答中不要逐项复述全部菜名，界面卡片已展示完整餐单。",
     }
-    reference = _reference_fields(result)
-    if reference["reference_profile"]:
-        summary["参考档案说明"] = reference["reference_profile_note"]
     return summary
 
 
@@ -353,9 +334,6 @@ def meal_plan_fallback_text(artifact: Any) -> str:
             "或点「更省钱 / 更快手 / 低卡一点 / 换一批」调整。",
             "需要我按这份餐单整理采购清单吗？需要的话，在卡片里点「需要，列出来」就行。",
         ])
-        note = artifact.get("reference_profile_note")
-        if note:
-            lines.append(str(note))
         disclaimer = artifact.get("disclaimer")
         if disclaimer:
             lines.append(str(disclaimer))
@@ -364,9 +342,6 @@ def meal_plan_fallback_text(artifact: Any) -> str:
     totals = artifact.get("totals") or {}
     lines = [f"已为你生成餐单（{len(meals)} 餐），详情见下方卡片。",
              f"合计约 {totals.get('calories_kcal') or '—'} kcal、蛋白质约 {totals.get('protein_g') or '—'} g（估算）。"]
-    note = artifact.get("reference_profile_note")
-    if note:
-        lines.append(str(note))
     disclaimer = artifact.get("disclaimer")
     if disclaimer:
         lines.append(str(disclaimer))

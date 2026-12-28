@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlmodel import Session
-
 from app.models import User
 
 ACTIVITY_FACTORS = {
@@ -64,20 +62,6 @@ PROFILE_DIRECTION_LABELS = {
 }
 
 DISCLAIMER = "按 Mifflin-St Jeor 估算，仅供参考，不构成医疗建议。"
-
-# 首次用到健身档案时补建的参考画像：不是用户真实身体数据，前端会显著提示按实际修改。
-# 用户指定的人群区间是「21–22 岁男性、身高 175–185 cm、体重 120–140 kg」，
-# 热量/蛋白质公式需要单值，故取区间中值（22 岁 / 180 cm / 130 kg）落库，
-# 对外说明始终带上 DEFAULT_PROFILE_RANGE，避免把中值误说成用户真实数据。
-DEFAULT_PROFILE: dict[str, Any] = {
-    "sex": "male",
-    "age": 22,
-    "height_cm": 180.0,
-    "weight_kg": 130.0,
-    "activity_level": "moderate",
-    "goal": "maintain",
-}
-DEFAULT_PROFILE_RANGE = "21–22 岁男性、身高 175–185 cm、体重 120–140 kg"
 
 DAY_TYPE_LABELS = {"training": "训练日", "rest": "休息日", "normal": "普通日"}
 TRAINING_DAY_CALORIE_BONUS = 150
@@ -193,33 +177,6 @@ def targets_for_user(user: User) -> dict[str, Any] | None:
         )
     except (ValueError, TypeError):
         return None
-
-
-def is_default_profile(user: User) -> bool:
-    """五项仍是通用参考值 = 档案尚未按用户实际数据改过。"""
-    return all(getattr(user, key, None) == value for key, value in DEFAULT_PROFILE.items())
-
-
-def ensure_profile(session: Session, user: User) -> bool:
-    """首次用到档案时补建一份通用参考档案；已有完整档案时不做任何写操作。
-
-    只填补空缺字段，保留用户已经填过的部分，不覆盖真实数据。返回本次是否新建成功。
-    """
-    if targets_for_user(user) is not None:
-        return False
-    for key, value in DEFAULT_PROFILE.items():
-        if getattr(user, key, None) is None:
-            setattr(user, key, value)
-    targets = targets_for_user(user)
-    if targets is None:
-        return False
-    # 进度页/推荐等也读这两个目标字段，补建时一并同步。
-    user.daily_calorie_target = targets["calorie_target_kcal"]
-    user.protein_target_g = targets["protein_target_g"]
-    session.add(user)
-    session.commit()
-    session.refresh(user)
-    return True
 
 
 def targets_for_day_type(user: User, day_type: str | None = None) -> dict[str, Any] | None:

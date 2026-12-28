@@ -29,7 +29,7 @@ from app.services.recipe_engine import recommend_recipes  # noqa: E402
 CASES_PATH = ROOT / "evaluation" / "recommendation_cases.json"
 PROTEIN_CASES_PATH = ROOT / "evaluation" / "protein_priority_cases.json"
 RESULTS_PATH = ROOT / "evaluation" / "results" / "latest.json"
-RECIPES_PATH = ROOT / "data" / "recipes.json"
+RECIPES_PATH = ROOT / "test_support" / "fixtures" / "recipes.json"
 NUTRITION_TOLERANCE_PCT = 15.0
 
 

@@ -1,4 +1,4 @@
-"""把 USDA FDC 权威成分应用到本地食物库，并生成逐条来源清单 data/food_sources.json。"""
+"""把 USDA FDC 权威成分应用到测试夹具食物库，并生成逐条来源清单。"""
 from __future__ import annotations
 
 import argparse
@@ -14,14 +14,14 @@ _args = _parser.parse_args()
 REPO = Path(_args.repo)
 idx = json.loads(Path(_args.index).read_text(encoding="utf-8"))
 existing_sources = {}
-_sources_path = REPO / "data" / "food_sources.json"
+_sources_path = REPO / "test_support" / "fixtures" / "food_sources.json"
 if _sources_path.exists():
     try:
         existing_sources = json.loads(_sources_path.read_text(encoding="utf-8")).get("foods", {})
     except json.JSONDecodeError:
         existing_sources = {}
 by_id = {int(x["id"]): x for x in idx}
-foods_path = REPO / "data" / "food_nutrition.json"
+foods_path = REPO / "test_support" / "fixtures" / "food_nutrition.json"
 foods = json.loads(foods_path.read_text(encoding="utf-8"))
 
 # 本地食物 -> 选定的 USDA FDC id（None = 没有可靠对应条目，保留本地估算并标 local_estimate）
@@ -163,5 +163,5 @@ prov = {
     ],
     "foods": sources,
 }
-(REPO / "data" / "food_sources.json").write_text(json.dumps(prov, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+(REPO / "test_support" / "fixtures" / "food_sources.json").write_text(json.dumps(prov, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print("matched", matched, "local", len(out_foods) - matched)

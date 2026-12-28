@@ -152,7 +152,9 @@ def test_extreme_diet_warnings_zero_bmr_returns_empty(db, monkeypatch) -> None:
 
 def test_food_sources_read_error_falls_back_to_source_text(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(fn, "_FOOD_SOURCES_CACHE", None)
-    monkeypatch.setattr(fn, "SOURCES_FILE", tmp_path / "missing_sources.json")
+    monkeypatch.setenv(
+        "FRIDGECHEF_FOOD_SOURCES_FILE", str(tmp_path / "missing_sources.json")
+    )
     assert fn.evidence_level_for("鸡蛋", "USDA FoodData Central 代理") == "fdc_proxy"
     assert fn.evidence_level_for("鸡蛋", "本地估算") == "local_estimate"
     assert isinstance(fn._FOOD_SOURCES_CACHE, dict)

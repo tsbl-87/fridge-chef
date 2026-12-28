@@ -6,10 +6,11 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "test_support" / "fixtures"
 
 
 def _load(name: str) -> dict:
-    return json.loads((ROOT / "data" / name).read_text(encoding="utf-8"))
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
 def test_food_sources_cover_all_foods_with_truthful_status() -> None:

@@ -286,18 +286,6 @@
   margin-bottom: 0;
 }
 
-.default-profile-note {
-  margin: 0 0 10px;
-  padding: 10px 12px;
-  border: 1px solid #d8b45c;
-  border-radius: 10px;
-  background: #fff8e8;
-  /* 默认档案提示同样用黑色文字，避免棕黄色弱化可读性。 */
-  color: #000000;
-  font-size: 0.9rem;
-  line-height: 1.6;
-}
-
 .target-empty {
   min-height: 150px;
   border-style: dashed;

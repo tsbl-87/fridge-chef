@@ -26,7 +26,7 @@ from app.schemas import (
 )
 from app.services.ai_usage import ai_quota_guard, record_ai_usage_async
 from app.services.diet_stats import build_monthly_report, build_progress, local_day, meal_logs_for_day
-from app.services.fitness import DEFAULT_PROFILE_RANGE, is_default_profile, targets_for_day_type
+from app.services.fitness import targets_for_day_type
 from app.services.fitness_plan import (
     FitnessPlanError,
     build_fitness_meal_plan,
@@ -419,12 +419,6 @@ def daily_progress(
 ) -> DailyProgressOut:
     target_day = day or _today()
     data = build_progress(session, current_user, target_day, day_type=day_type)
-    if is_default_profile(current_user):
-        data["reference_profile"] = True
-        data["reference_profile_note"] = (
-            f"当前按系统参考画像（{DEFAULT_PROFILE_RANGE}）估算，不是你的真实身体数据；"
-            "请到「健身档案」填写自己的数据后再参考热量和蛋白质目标。"
-        )
     return DailyProgressOut.model_validate(data)
 
 

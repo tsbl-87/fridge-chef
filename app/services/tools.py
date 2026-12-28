@@ -597,18 +597,7 @@ def get_fitness_profile(
             "fitness_goals": fitness_service.selected_fitness_goals(current_user),
             "message": "还没填全身体档案，暂时算不出热量；方向以 direction 为准，健身模式可先不选子目标。",
         }
-    result = {"profile": profile, "targets": targets}
-    if fitness_service.is_default_profile(current_user):
-        # 系统已按默认人群画像补建档案：直接据此推荐，别再要求用户先补档案。
-        result["initial"] = True
-        result["reference_range"] = fitness_service.DEFAULT_PROFILE_RANGE
-        result["message"] = (
-            "这是首次用到的默认参考档案，按 "
-            + fitness_service.DEFAULT_PROFILE_RANGE
-            + " 的人群区间取中值估算，不是用户真实身体数据；"
-            "请直接按它给出饮食/餐单推荐并说明是参考值，不要让用户先去补健身档案。"
-        )
-    return result
+    return {"profile": profile, "targets": targets}
 
 
 def _local_day(value: datetime) -> date:
@@ -1207,30 +1196,6 @@ def replace_recipe_ingredient(
     return result
 
 
-_REFERENCE_PROFILE_DEFAULTS: dict[str, Any] = {
-    "sex": "male",
-    "age": 22,
-    "height_cm": 180.0,
-    "weight_kg": 130.0,
-    "activity_level": "moderate",
-    "goal": "maintain",
-}
-_REFERENCE_PROFILE_RANGE = "21–22 岁男性、身高 175–185 cm、体重 120–140 kg"
-
-
-def _meal_plan_planning_user(user: User) -> tuple[User, bool]:
-    """档案不完整时补一份参考画像用于本次规划，不改写用户真实档案。"""
-    if fitness_service.targets_for_user(user) is not None:
-        return user, False
-    defaults = getattr(fitness_service, "DEFAULT_PROFILE", None) or _REFERENCE_PROFILE_DEFAULTS
-    updates = {
-        key: value
-        for key, value in defaults.items()
-        if getattr(user, key, None) is None
-    }
-    return user.model_copy(update=updates), True
-
-
 def build_meal_plan(
     *,
     current_user: User,
@@ -1245,7 +1210,7 @@ def build_meal_plan(
     """生成单日 / 单餐 / 周度食谱（训练日或休息日标准；收藏优先）。
 
     start 仅对 scope=week 生效：today / next_week / this_week / tomorrow。
-    档案不完整时按参考画像生成并显式标记 reference_profile，不编造用户数据。
+    档案不完整时直接要求先填写真实身体档案，不再套用任何默认参考画像。
     """
     from app.services.fitness_plan import (
         FitnessPlanError,
@@ -1255,10 +1220,10 @@ def build_meal_plan(
     )
     from app.services.weekly_menu import build_weekly_menu
 
-    planning_user, used_reference = _meal_plan_planning_user(current_user)
-    default_checker = getattr(fitness_service, "is_default_profile", None)
-    is_default = bool(callable(default_checker) and default_checker(current_user))
-    reference_mode = used_reference or is_default
+    if fitness_service.targets_for_user(current_user) is None:
+        raise ToolError("身体档案还不完整，先请你填写性别、年龄、身高、体重和活动量，再生成餐单。")
+    planning_user = current_user
+    reference_mode = False
     try:
         if scope == "week":
             start_date = resolve_plan_start(start)
@@ -1297,15 +1262,6 @@ def build_meal_plan(
             )
     except FitnessPlanError as exc:
         raise ToolError(str(exc)) from exc
-    if reference_mode:
-        reference_range = getattr(
-            fitness_service, "DEFAULT_PROFILE_RANGE", _REFERENCE_PROFILE_RANGE
-        )
-        result["reference_profile"] = True
-        result["reference_profile_note"] = (
-            f"当前餐单按系统参考画像（{reference_range} 的中值）估算，不是你的真实身体数据；"
-            "到「健身档案」改成自己的数据后重新生成，会更贴合你。"
-        )
     return result
 
 
@@ -1720,7 +1676,7 @@ TOOLS = [
     ),
     _tool(
         "build_meal_plan",
-        "生成食谱餐单：scope=day 单日三餐、meal 单餐、week 周度 7 天；day_type=training 训练日（热量 +150 kcal、碳水提高、带练后加餐）或 rest 休息日。用户说「帮我规划下周三餐 / 下周一日三餐 / 一周食谱 / 未来七天吃什么」时调用 scope=week，start=next_week（下周）/this_week（本周）/today（未来七天）；「今天/明天三餐」用 scope=day。用户说省钱/便宜/学生/预算时传 preferences=[\"budget\"]，快手/简单/省时传 [\"quick\"]，低卡/清淡/少油传 [\"light\"]；可叠加。「换一批/换换口味」传不同的 seed 整数（如时间戳后几位）。档案不完整时也会返回参考画像餐单并标记 reference_profile。返回菜名、餐次、热量蛋白与理由，营养为估算。",
+        "生成食谱餐单：scope=day 单日三餐、meal 单餐、week 周度 7 天；day_type=training 训练日（热量 +150 kcal、碳水提高、带练后加餐）或 rest 休息日。用户说「帮我规划下周三餐 / 下周一日三餐 / 一周食谱 / 未来七天吃什么」时调用 scope=week，start=next_week（下周）/this_week（本周）/today（未来七天）；「今天/明天三餐」用 scope=day。用户说省钱/便宜/学生/预算时传 preferences=[\"budget\"]，快手/简单/省时传 [\"quick\"]，低卡/清淡/少油传 [\"light\"]；可叠加。「换一批/换换口味」传不同的 seed 整数（如时间戳后几位）。档案不完整时先要求用户填写真实身体档案。返回菜名、餐次、热量蛋白与理由，营养为估算。",
         {
             "scope": {"type": "string", "enum": ["day", "meal", "week"], "description": "day 单日 / meal 单餐 / week 周度"},
             "meal_type": {"type": "string", "description": "scope=meal 时用：breakfast / lunch / dinner / snack / pre_workout / post_workout / regular"},

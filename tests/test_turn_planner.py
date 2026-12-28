@@ -146,7 +146,16 @@ def test_week_plan_is_pre_orchestrated_with_deterministic_reply() -> None:
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
         seed_recipes(session)
-        user = User(username="周计划用户", password_hash="x")
+        user = User(
+            username="周计划用户",
+            password_hash="x",
+            sex="male",
+            age=25,
+            height_cm=175,
+            weight_kg=70,
+            activity_level="moderate",
+            goal="maintain",
+        )
         session.add(user)
         session.commit()
         session.refresh(user)
@@ -174,11 +183,10 @@ def test_week_plan_is_pre_orchestrated_with_deterministic_reply() -> None:
         artifact = events[-1]["meal_plan"]
         assert artifact is not None and artifact["scope"] == "week"
         assert len(artifact["days"]) == 7
-        assert artifact["reference_profile"] is True
         assert events[0]["result"]["planner"] == "variety_first_v1"
         reply = events[1]["text"]
         assert artifact["start_date"] in reply and artifact["end_date"] in reply
-        assert "7 天餐单" in reply and "参考画像" in reply
+        assert "7 天餐单" in reply and "参考画像" not in reply
         assert "需要我按这份餐单整理采购清单吗？" in reply
 
 
@@ -189,7 +197,16 @@ def test_preferences_and_refresh_are_forwarded_in_pre_orchestration() -> None:
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
         seed_recipes(session)
-        user = User(username="换菜用户", password_hash="x")
+        user = User(
+            username="换菜用户",
+            password_hash="x",
+            sex="male",
+            age=25,
+            height_cm=175,
+            weight_kg=70,
+            activity_level="moderate",
+            goal="maintain",
+        )
         session.add(user)
         session.commit()
         session.refresh(user)

@@ -11,8 +11,6 @@ const plan = {
   end_date: "2027-01-03",
   average_totals: { calories_kcal: 1900, protein_g: 120 },
   unique_recipe_count: 30,
-  reference_profile: true,
-  reference_profile_note: "当前餐单按系统参考画像估算",
   days: [
     {
       date: "2026-12-28",
@@ -50,7 +48,7 @@ test("周餐视图按早餐/午餐/晚餐聚合同一餐的多道菜", () => {
   assert.equal(view.days[0].main[1].length, 3);
   assert.equal(view.days[0].main[2].length, 2);
   assert.ok(view.chips.includes("共 30 种菜"));
-  assert.ok(view.referenceNote.includes("参考画像"));
+  assert.equal(view.referenceNote, undefined);
 });
 
 test("复制文本保留餐次和多道菜、且不含人份/份数写法", () => {
@@ -59,7 +57,6 @@ test("复制文本保留餐次和多道菜、且不含人份/份数写法", () =
   assert.ok(text.includes("早餐：燕麦牛奶杯 + 番茄炒蛋"));
   assert.ok(text.includes("午餐：香煎三文鱼 + 紫菜蛋花汤 + 蛋炒饭"));
   assert.ok(text.includes("晚餐：麻婆豆腐 + 凉拌黄瓜"));
-  assert.ok(text.includes("参考画像"));
   assert.ok(!text.includes("人份"));
   assert.ok(!text.includes("菜谱 id"));
 });

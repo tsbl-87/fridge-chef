@@ -139,17 +139,6 @@
   line-height: 1.5;
 }
 
-.mpc-reference-note {
-  margin: 9px 0 0;
-  padding: 7px 10px;
-  border-left: 3px solid #e2a93b;
-  border-radius: 0 8px 8px 0;
-  background: #fff8e8;
-  color: #6a4a13;
-  font-size: 12.5px;
-  line-height: 1.55;
-}
-
 .mpc-table {
   width: 100%;
 }
