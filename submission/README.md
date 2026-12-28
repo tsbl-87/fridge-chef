@@ -9,7 +9,7 @@
 | 细 则 清 单 | 本次提交位置 | 说明 |
 |---|---|---|
 | 1. Git 远程仓库链接（含完整提交历史） | Gitee：<https://gitee.com/tsbl-87/fridge-chef>；GitHub：<https://github.com/tsbl-87/fridge-chef> | 主分支 `main` 收录最终文档合并；功能链保留在 `feat/protein-quality-hardening` 及 50+ 条 feature/fix 历史中。按 **1 人组**申报，独立完成，不伪造 PR/MR。 |
-| 2. SDD 文档 | [规格说明书](SDD/01-规格说明书.md)、[技术设计文档](SDD/02-技术设计文档.md)、[任务清单](SDD/03-任务清单.md) | 2026-12-28 最终版 v7.0；与代码基线 `f9fc7e9`、线上版本 `f5334a94` 对齐。 |
+| 2. SDD 文档 | [FridgeChef 期末 SDD（单一文档）](SDD/FridgeChef-期末SDD-2026-12-28.md) | 只有这一份 SDD，内含规格说明书、技术设计文档、任务清单三部分；2026-12-28 最终版 v7.0，与代码基线 `f9fc7e9`、线上版本 `f5334a94` 对齐。 |
 | 3. 项目源码 + README + 部署运行说明 | 仓库根目录、[根 README](../README.md)、本页“部署运行” | 源码、静态资源、迁移、测试、Docker/Compose 与运行手册都在仓库内。 |
 | 4. 汇报 PPT | [PPTX](PPT/FridgeChef-5min-v5-2026-12-28.pptx)、[PDF 预览](PPT/FridgeChef-5min-v5-2026-12-28.pdf)、[5 分钟提词卡](PPT/5分钟答辩提词卡.md) | 13 页、16:9、每页含时间标记的讲稿备注；第 4 页含最终版 SDD 文档与真实 Git 提交记录截图；按 3 分钟讲解 + 2 分钟演示设计。 |
 
@@ -17,7 +17,7 @@
 
 FridgeChef 是一个“健康饮食 → 健身 → 医疗健康”三线合一的个人健康智能体：从档案、过敏/忌口、口味和目标出发，完成菜谱推荐/生成、餐单、记餐、体重/运动、今天练什么、今天怎么管、周/月复盘，并用语音输入/朗读与图片/视频识别把能力嵌进真实流程。
 
-最终功能与验收以三份 SDD 为准，关键实现事实：
+最终功能与验收以这一份 SDD 为准，关键实现事实：
 
 - 云端大模型：OpenAI 兼容接口，流式 SSE，Function Calling **23 个工具**。
 - 语音：浏览器录音 → WebSocket → Windows System.Speech 离线转写 → 同一 Agent → 浏览器 TTS；Linux 环境明确降级为文字与 TTS。
@@ -112,7 +112,7 @@ python e2e\accessibility_smoke.py
   - `cf530af`：移除默认演示数据，线上清理验证账号；
   - `eec6354`：普通/健身/医疗模式访问边界；
   - `e91da0e` → `f9fc7e9`：本地快答、1 秒路径、推荐“看做法”按钮。
-- 对应 SDD：`submission/SDD/01` 的 FR/US，`02` 的架构/接口/工具，`03` 的 F11–F20 与提交追溯表。
+- 对应单一 SDD：第一部分的 FR/US，第二部分的架构/接口/工具，第三部分的 F11–F20 与提交追溯表。
 
 ## 7. 小组口径与边界
 
