@@ -135,6 +135,31 @@ def test_chat_sse_with_fake_llm(ctx, monkeypatch) -> None:
     assert fake.closed is True
 
 
+def test_chat_cloud_recommendation_tools_expose_recipe_actions(ctx, monkeypatch) -> None:
+    client, _engine = ctx
+    headers = _register(client, "推荐按钮用户")
+    fake = FakeLLM([
+        FakeStream(
+            [],
+            "tool_calls",
+            [ToolCall("call_recs", "recommend_recipes", '{"limit": 2}')],
+        ),
+        FakeStream(["推荐两道家常菜。"], "stop"),
+    ])
+    monkeypatch.setattr(agent_module, "LLMClient", lambda: fake)
+
+    response = client.post(
+        "/api/chat", headers=headers, json={"message": "推荐两道家常菜"}
+    )
+    assert response.status_code == 200
+    events, _ = _sse_events(response)
+    final = next(event for event in events if event["type"] == "final")
+    actions = final["recommendations"]
+    assert actions and all("id" in item and "title" in item for item in actions)
+    history = client.get("/api/chat/history", headers=headers).json()
+    assert history[-1]["recommendations"] == actions
+
+
 def test_chat_uses_history_and_validation(ctx, monkeypatch) -> None:
     client, _ = ctx
     headers = _register(client)

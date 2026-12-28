@@ -1033,6 +1033,7 @@ async def run_agent(
                 "finish_reason": "stop",
                 "engine": "local",
                 "meal_plan": local_result.get("meal_plan"),
+                "recommendations": local_result.get("recommendations") or [],
             }
             return
     owns_client = client is None
@@ -1246,6 +1247,7 @@ async def run_agent(
                     "engine": fallback.get("engine", "rule"),
                     "error": str(exc),
                     "meal_plan": meal_plan_artifact,
+                    "recommendations": fallback.get("recommendations") or [],
                 }
                 return
 

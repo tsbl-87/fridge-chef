@@ -181,6 +181,10 @@ class ChatMessage(SQLModel, table=True):
     meal_plan: dict[str, Any] | None = Field(
         default=None, sa_column=Column(JSON, nullable=True)
     )
+    # 推荐菜按钮关联的菜谱 id/标题；与回答一起持久化，历史回放仍可点“看做法”。
+    recommendations: list[dict[str, Any]] | None = Field(
+        default=None, sa_column=Column(JSON, nullable=True)
+    )
     created_at: datetime = Field(default_factory=utcnow)
 
 

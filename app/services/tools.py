@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from sqlalchemy import desc, or_
 from sqlmodel import Session, col, select
 
+from app.config import settings
 from app.models import (
     MealLog,
     PantryItem,
@@ -48,6 +49,7 @@ from app.services.recipe_gen import (
     RecipeDraft,
     RecipeGenerationError,
     generate_recipe_draft,
+    generate_recipe_draft_local,
     has_main_ingredient,
 )
 from app.services.recipe_research import search_recipe_references
@@ -182,14 +184,17 @@ async def _generate_recipe_async(
     goal_label = (
         fitness_service.GOAL_LABELS.get(chosen_goal, chosen_goal) if chosen_goal else None
     )
-    references = await anyio.to_thread.run_sync(
-        partial(
-            search_recipe_references,
-            ingredients=list(ingredients or []),
-            extra_ingredients=extra_ingredients,
-            goal_label=goal_label,
+    fast_local = settings.recipe_generate_fast_path
+    references = []
+    if not fast_local:
+        references = await anyio.to_thread.run_sync(
+            partial(
+                search_recipe_references,
+                ingredients=list(ingredients or []),
+                extra_ingredients=extra_ingredients,
+                goal_label=goal_label,
+            )
         )
-    )
     context = build_nutrition_context(current_user, goal_override=goal)
     usages: list[tuple[str, dict | None]] = []
 
@@ -197,19 +202,30 @@ async def _generate_recipe_async(
         usages.append((model, usage))
 
     try:
-        draft = await generate_recipe_draft(
-            ingredients=list(ingredients or []),
-            extra_ingredients=extra_ingredients,
-            goal=chosen_goal,
-            cuisine=cuisine,
-            servings=servings,
-            context=context,
-            research_references=references,
-            prefer_high_quality_protein=bool(
-                getattr(current_user, "prefer_high_quality_protein", True)
-            ),
-            on_usage=_collect_usage,
-        )
+        if fast_local:
+            draft = generate_recipe_draft_local(
+                ingredients=list(ingredients or []),
+                extra_ingredients=extra_ingredients,
+                goal=chosen_goal,
+                cuisine=cuisine,
+                servings=servings,
+                context=context,
+                session=session,
+            )
+        else:
+            draft = await generate_recipe_draft(
+                ingredients=list(ingredients or []),
+                extra_ingredients=extra_ingredients,
+                goal=chosen_goal,
+                cuisine=cuisine,
+                servings=servings,
+                context=context,
+                research_references=references,
+                prefer_high_quality_protein=bool(
+                    getattr(current_user, "prefer_high_quality_protein", True)
+                ),
+                on_usage=_collect_usage,
+            )
     except RecipeGenerationError as exc:
         raise ToolError(str(exc)) from exc
     finally:

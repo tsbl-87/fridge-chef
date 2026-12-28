@@ -18,6 +18,7 @@ from app.main import app
 from app.models import FoodNutrition, Recipe, User
 from app.services import agent as agent_module
 from app.services import food_nutrition as food_nutrition_service
+from app.services.chat_jobs import _recipe_actions
 from app.services.food_nutrition import seed_food_nutrition
 from app.services.local_chat import local_chat_answer
 from data.seed import seed_recipes
@@ -258,3 +259,54 @@ def test_fast_answers_without_default_recipe_or_nutrition_seed(local_ctx, monkey
     assert final["engine"] == "local"
     assert "没有找到" in final["content"]
     assert elapsed < 1.0
+
+
+def test_recommendation_actions_reach_sse_history_and_frontend(local_ctx) -> None:
+    client, _engine = local_ctx
+    headers = _register(client, "看做法按钮用户")
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
+    assert client.put(
+        "/api/profile",
+        headers=headers,
+        json={
+            "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,
+            "activity_level": "moderate", "goal": "gain_muscle",
+            "fitness_goals": ["gain_muscle"], "allergens": ["花生"],
+            "dietary_restrictions": ["不吃牛肉"],
+        },
+    ).status_code == 200
+
+    _elapsed, events = _ask(client, headers, "推荐几道高蛋白的家常菜")
+    final = next(event for event in events if event["type"] == "final")
+    actions = final["recommendations"]
+    assert actions
+    assert all(isinstance(item["id"], int) and item["id"] > 0 for item in actions)
+    assert all(item["title"] for item in actions)
+
+    history = client.get("/api/chat/history", headers=headers).json()
+    assistant = [row for row in history if row["role"] == "assistant"]
+    assert assistant and assistant[-1]["recommendations"] == actions
+
+    js = client.get("/static/chat.js").text
+    css = client.get("/static/chat.css").text
+    assert 'link.className = "message-recipe-action"' in js
+    assert 'link.href = "/ui/recipe/"' in js
+    assert "看做法 · " in js
+    assert 'renderRecipeActions(bubble, data.recommendations)' in js
+    assert 'renderRecipeActions(bubble, row.recommendations)' in js
+    assert ".message-recipe-actions" in css
+
+
+def test_recipe_action_normalizer_handles_tool_and_image_shapes() -> None:
+    assert _recipe_actions([
+        {"recipe": {"id": 7, "title": "番茄炒蛋"}},
+        {"recipe_id": 8, "title": "清蒸鱼"},
+        {"id": 7, "title": "重复项"},
+        {"id": 0, "title": "无效ID"},
+        {"title": "没有ID"},
+    ]) == [
+        {"id": 7, "title": "番茄炒蛋"},
+        {"id": 8, "title": "清蒸鱼"},
+    ]

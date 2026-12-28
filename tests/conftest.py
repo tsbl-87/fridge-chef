@@ -20,6 +20,9 @@ os.environ.setdefault("HOME_SUGGESTIONS_AI_ENABLED", "0")
 # 既有对话用例覆盖云端模型路径；本地快答与纯本地模式用独立用例显式打开。
 os.environ.setdefault("CHAT_FAST_PATH", "0")
 os.environ.setdefault("CHAT_LOCAL_ONLY", "0")
+# 既有模型生成/首页建议用例保持同步模型路径；1 秒快路径由独立用例覆盖。
+os.environ.setdefault("HOME_SUGGESTIONS_FAST_PATH", "0")
+os.environ.setdefault("RECIPE_GENERATE_FAST_PATH", "0")
 
 # 生产默认数据已移除；测试通过显式夹具路径保留历史覆盖样本。
 _FIXTURE_DIR = Path(__file__).resolve().parents[1] / "test_support" / "fixtures"

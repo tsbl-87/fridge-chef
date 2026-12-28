@@ -71,6 +71,19 @@ SLOT_LABELS = {
     "regular": "日常正餐",
 }
 
+# 餐单搜索的确定性预算：结果仍只按原达标口径判定，预算只限制穷举深度。
+# 菜谱很少、宏量目标无法达到时，原来会扫满 48 个 variant 并对每种日型做 500 次重启；
+# 这些搜索不能把不可行组合变成达标，却会把一次回复拖到数秒以上。
+_DAILY_RESTART_TRIALS = 250
+_DAILY_RESTART_PASSES: int | None = 1
+_DAILY_RESTART_STARTS = ("ones",)
+_DAILY_RESTART_REFINE = False
+_WEEKLY_SCAN_MAX_VARIANTS = 48
+_WEEKLY_SCAN_MAX_MISSES = 8
+_WEEKLY_SCAN_BUDGET_SECONDS = 0.95
+_ALT_SEARCH_CANDIDATES = 8
+_ALT_SEARCH_PASSES = 2
+
 
 class FitnessPlanError(ValueError):
     """健身餐单缺少必要档案或参数时给出可读原因。"""
@@ -372,42 +385,68 @@ def _build_penalty_scorer(
     gout_meal_coef = 30.0 / 40000.0
     fat_meal_coef = 18.0 / 625.0
 
+    macro_entries = tuple((entry[0], entry[1], entry[2], entry[3]) for entry in entries)
+    need_sodium = has_hypertension or bool(sodium_inv_base)
+    need_sugar = has_diabetes or bool(sugar_inv_base)
+    need_purine = has_gout or bool(purine_inv_base)
+    sodium_entries = tuple(entry[4] for entry in entries) if need_sodium else ()
+    sugar_entries = tuple(entry[5] for entry in entries) if need_sugar else ()
+    purine_entries = tuple(entry[6] for entry in entries) if need_purine else ()
+    diabetes_entries = tuple((entry[2], entry[7], entry[8]) for entry in entries) if has_diabetes else ()
+    fat_entries = tuple(entry[3] for entry in entries) if has_hyperlipidemia else ()
+
     def score(portions: list[float]) -> float:
-        kcal = protein = carbs = fat = sodium = sugar = purine = 0.0
-        value = 0.0
-        for (ek, ep, ec, ef, es, esu, epu, gi, gl), portion in zip(entries, portions, strict=True):
-            meal_carbs = ec * portion
-            meal_fat = ef * portion
-            meal_sodium = es * portion
-            meal_sugar = esu * portion
+        kcal = protein = carbs = fat = 0.0
+        for (ek, ep, ec, ef), portion in zip(macro_entries, portions, strict=True):
             kcal += ek * portion
             protein += ep * portion
-            carbs += meal_carbs
-            fat += meal_fat
-            sodium += meal_sodium
-            sugar += meal_sugar
-            purine += epu * portion
-            if has_diabetes:
-                # 规划护栏与 evaluate_meal 的教育提醒阈值分开：这里只把每餐估算 GL 压到 ≤ 40；
-                # 已知 GI 用 GL，未知 GI 用“餐碳水 ≤ 40 g”的保守等价约束。
+            carbs += ec * portion
+            fat += ef * portion
+
+        value = 0.0
+        if has_diabetes:
+            # 规划护栏与 evaluate_meal 的教育提醒阈值分开：这里只把每餐估算 GL 压到 ≤ 40；
+            # 已知 GI 用 GL，未知 GI 用“餐碳水 ≤ 40 g”的保守等价约束。
+            for (ec, gi, gl), portion in zip(diabetes_entries, portions, strict=True):
+                meal_carbs = ec * portion
                 meal_gl = float(gl) * portion if (gi is not None and gl is not None) else meal_carbs
                 excess = meal_gl - diab_ceiling
                 if excess > 0.0:
                     value += diab_coef * excess * excess
-                if meal_sugar > 9.5:
+
+        sodium = 0.0
+        if need_sodium:
+            for es, portion in zip(sodium_entries, portions, strict=True):
+                meal_sodium = es * portion
+                sodium += meal_sodium
+                if has_hypertension and meal_sodium > 590.0:
+                    excess_sodium = meal_sodium - 590.0
+                    value += sodium_meal_coef * excess_sodium * excess_sodium
+
+        sugar = 0.0
+        if need_sugar:
+            for esu, portion in zip(sugar_entries, portions, strict=True):
+                meal_sugar = esu * portion
+                sugar += meal_sugar
+                if has_diabetes and meal_sugar > 9.5:
                     excess_sugar = meal_sugar - 9.5
                     value += sugar_meal_coef * excess_sugar * excess_sugar
-            if has_hypertension and meal_sodium > 590.0:
-                excess_sodium = meal_sodium - 590.0
-                value += sodium_meal_coef * excess_sodium * excess_sodium
-            if has_gout and epu > 0.0:
+
+        purine = 0.0
+        if need_purine:
+            for epu, portion in zip(purine_entries, portions, strict=True):
                 meal_purine = epu * portion
-                if meal_purine > 195.0:
+                purine += meal_purine
+                if has_gout and meal_purine > 195.0:
                     excess_purine = meal_purine - 195.0
                     value += gout_meal_coef * excess_purine * excess_purine
-            if has_hyperlipidemia and meal_fat > 24.5:
-                excess_fat = meal_fat - 24.5
-                value += fat_meal_coef * excess_fat * excess_fat
+
+        if has_hyperlipidemia:
+            for ef, portion in zip(fat_entries, portions, strict=True):
+                meal_fat = ef * portion
+                if meal_fat > 24.5:
+                    excess_fat = meal_fat - 24.5
+                    value += fat_meal_coef * excess_fat * excess_fat
 
         # 目标贴近度（内联 _rel_sq）。
         if inv_tk:
@@ -483,37 +522,54 @@ def _optimize_portions(
     targets: dict[str, float],
     limits: dict[str, float | None],
     tags: set[str],
+    *,
+    max_passes: int = 6,
+    refine: bool = True,
 ) -> tuple[list[float], float]:
-    """在 0.5–2.5 份内对已选菜做坐标下降，联合收敛热量/三大营养素与慢病上限。"""
+    """在 0.5–3.0 份内对已选菜做坐标下降，联合收敛热量/三大营养素与慢病上限。
+
+    每个坐标上的目标函数是平方残差与平方铰链约束之和（凸函数），用黄金分割
+    直接求极小点，比逐点网格打分少约一半评估次数，且精度高于原 0.01 份网格。
+    """
     score = _build_penalty_scorer(chosen, targets, limits, tags)
+    iterations = 18 if refine else 12
+    golden = (5 ** 0.5 - 1) / 2
 
     def descend(start: list[float]) -> tuple[list[float], float]:
         p = [max(0.5, min(3.0, float(value))) for value in start]
-        for _ in range(6):
+        for _ in range(max(1, int(max_passes))):
             changed = False
             pass_start_score = score(p)
             for index in range(len(p)):
                 original = p[index]
-                best_x, best_s = original, pass_start_score
-                # 先 0.1 步长粗扫（26 点），再在 ±0.1 邻域用 0.01 精修（21 点）；
-                # 覆盖与旧 0.05 粗扫等价的可行域，但每次坐标更新少 35% 打分。
-                for step in range(26):
-                    x = round(0.5 + step * 0.1, 2)
-                    p[index] = x
-                    value = score(p)
-                    if value < best_s - 1e-12:
-                        best_x, best_s = x, value
+                best_x, best_s = original, score(p)
+                left, right = 0.5, 3.0
+                probe_left = right - golden * (right - left)
+                probe_right = left + golden * (right - left)
+                p[index] = probe_left
+                score_left = score(p)
+                p[index] = probe_right
+                score_right = score(p)
+                for _ in range(iterations):
+                    if score_left < score_right:
+                        right = probe_right
+                        probe_right, score_right = probe_left, score_left
+                        probe_left = right - golden * (right - left)
+                        p[index] = probe_left
+                        score_left = score(p)
+                    else:
+                        left = probe_left
+                        probe_left, score_left = probe_right, score_right
+                        probe_right = left + golden * (right - left)
+                        p[index] = probe_right
+                        score_right = score(p)
                 p[index] = original
-                lo = max(0.5, best_x - 0.1)
-                hi = min(3.0, best_x + 0.1)
-                step_count = int(round((hi - lo) / 0.01)) + 1
-                for step in range(step_count):
-                    x = round(lo + step * 0.01, 2)
-                    p[index] = x
-                    value = score(p)
-                    if value < best_s - 1e-12:
-                        best_x, best_s = x, value
-                p[index] = original
+                if score_left <= score_right:
+                    candidate_x, candidate_s = probe_left, score_left
+                else:
+                    candidate_x, candidate_s = probe_right, score_right
+                if candidate_s < best_s - 1e-12:
+                    best_x, best_s = candidate_x, candidate_s
                 if abs(best_x - original) > 0.001:
                     p[index] = best_x
                     changed = True
@@ -690,6 +746,7 @@ def _build_fitness_meal_plan_core(
     meal_type: str | None = None,
     day_type: str | None = None,
     variant: int = 0,
+    _options_cache: dict[tuple[str, float], list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """生成单日或单餐健身搭配，包含层级理由、份量营养和采购清单。"""
     if scope not in {"day", "meal"}:
@@ -783,21 +840,33 @@ def _build_fitness_meal_plan_core(
             )
         ).all()
     )
-    rows = recommend_recipes(
-        recipes,
-        [],
-        limit=max(1, len(recipes)),
-        goal=goal,
-        taste_prefs=list(user.taste_prefs or []),
-        exclude_allergens=list(user.allergens or []),
-        exclude_ingredient_terms=list(context.avoid_terms),
-        favorite_recipe_ids=profile["favorite_ids"],
-        favorite_profile=profile,
-        prefer_high_quality_protein=bool(
-            getattr(user, "prefer_high_quality_protein", True)
-        ),
-        diversify=False,
+    prefer_hq = bool(getattr(user, "prefer_high_quality_protein", True))
+    recommend_key = (
+        goal,
+        tuple(user.taste_prefs or []),
+        tuple(user.allergens or []),
+        tuple(context.avoid_terms),
+        json.dumps(profile, ensure_ascii=False, sort_keys=True, default=str),
+        prefer_hq,
+        tuple(int(recipe.id or 0) for recipe in recipes),
     )
+    recommend_cache = session.info.setdefault("_fitness_recommendation_rows", {})
+    rows = recommend_cache.get(recommend_key)
+    if rows is None:
+        rows = recommend_recipes(
+            recipes,
+            [],
+            limit=max(1, len(recipes)),
+            goal=goal,
+            taste_prefs=list(user.taste_prefs or []),
+            exclude_allergens=list(user.allergens or []),
+            exclude_ingredient_terms=list(context.avoid_terms),
+            favorite_recipe_ids=profile["favorite_ids"],
+            favorite_profile=profile,
+            prefer_high_quality_protein=prefer_hq,
+            diversify=False,
+        )
+        recommend_cache[recommend_key] = rows
     metrics_by_id: dict[int, dict[str, Any]] = {}
     allowed_rows: list[dict[str, Any]] = []
     for row in rows:
@@ -832,6 +901,18 @@ def _build_fitness_meal_plan_core(
             raise FitnessPlanError("单餐的 meal_type 可选：早餐、午餐、晚餐、加餐、练前餐、练后餐、日常正餐")
 
     def _options_for_slot(slot: str, share: float) -> list[dict[str, Any]]:
+        cache_key = (slot, share)
+        base_options = _options_cache.get(cache_key) if _options_cache is not None else None
+        if base_options is not None:
+            options = list(base_options)
+            if variant and len(options) > 1:
+                if variant == 1:
+                    shift = 1 % len(options)
+                    return options[shift:] + options[:shift]
+                head = list(options[:12])
+                random.Random(20261221 + variant).shuffle(head)
+                return head + options[12:]
+            return options
         target_kcal = float(context.daily_calorie_target or 0) * share
         target_protein = float(context.protein_target_g or 0) * share
         target_carbs = float(context.carbs_target_g or 0) * share
@@ -864,6 +945,8 @@ def _build_fitness_meal_plan_core(
         well_fitted = [option for option in options if option["fit"] >= 0.7]
         if well_fitted:
             options = well_fitted
+        if _options_cache is not None:
+            _options_cache[cache_key] = list(options)
         if variant and len(options) > 1:
             if variant == 1:
                 # variant=1 是默认入口的确定性快速通道：保持单次循环移位（实测 32 个慢病日
@@ -999,21 +1082,29 @@ def _build_fitness_meal_plan_core(
             [float(_portion_for(item["row"]["recipe"], item["target_kcal"])) for item in chosen],
             [1.0] * len(chosen),
         ]
-        best_portions, best_penalty = _optimize_portions(chosen, starts, targets4, limits, tags)
+        best_portions, best_penalty = _optimize_portions(
+            chosen, starts, targets4, limits, tags
+        )
         # 初始贪心+份数下降若没进容差，有限地尝试逐槽替换（每槽 Top 10 候选、两轮）。
         if not _acceptable(chosen, best_portions):
             for _ in range(2 if variant == 0 else 1):
                 improved = False
                 for index, options in enumerate(active_slot_options):
                     used_ids = {int(item["row"]["recipe"].id) for j, item in enumerate(chosen) if j != index}
-                    for alternative in options[1:9]:
+                    for alternative in options[1:_ALT_SEARCH_CANDIDATES + 1]:
                         alt_id = int(alternative["row"]["recipe"].id)
                         if alt_id in used_ids or alt_id == int(chosen[index]["row"]["recipe"].id):
                             continue
                         trial = list(chosen)
                         trial[index] = alternative
                         trial_p, trial_score = _optimize_portions(
-                            trial, [best_portions, starts[1]], targets4, limits, tags
+                            trial,
+                            [best_portions],
+                            targets4,
+                            limits,
+                            tags,
+                            max_passes=_ALT_SEARCH_PASSES,
+                            refine=False,
                         )
                         if trial_score < best_penalty - 1e-7:
                             chosen, best_portions, best_penalty = trial, trial_p, trial_score
@@ -1047,7 +1138,7 @@ def _build_fitness_meal_plan_core(
             # 新增候选会改变贪心起点，单槽替换仍可能卡在局部最优；用固定种子做候选组合重启，
             # 只接受满足同一套阈值/上限的可行解，不放松任何容差。
             rng = random.Random(20261221)
-            for _ in range(500):
+            for _ in range(_DAILY_RESTART_TRIALS):
                 trial_chosen: list[dict[str, Any]] = []
                 used_recipe_ids: set[int] = set()
                 for options in active_slot_options:
@@ -1066,8 +1157,22 @@ def _build_fitness_meal_plan_core(
                     float(_portion_for(option["row"]["recipe"], option["target_kcal"]))
                     for option in trial_chosen
                 ]
+                restart_starts: list[list[float]] = []
+                if "guess" in _DAILY_RESTART_STARTS:
+                    restart_starts.append(start_guess)
+                if "ones" in _DAILY_RESTART_STARTS:
+                    restart_starts.append([1.0] * len(trial_chosen))
+                restart_options: dict[str, int] = {}
+                if _DAILY_RESTART_PASSES is not None:
+                    restart_options["max_passes"] = _DAILY_RESTART_PASSES
                 trial_p, trial_score = _optimize_portions(
-                    trial_chosen, [start_guess, [1.0] * len(trial_chosen)], targets4, limits, tags
+                    trial_chosen,
+                    restart_starts,
+                    targets4,
+                    limits,
+                    tags,
+                    refine=_DAILY_RESTART_REFINE,
+                    **restart_options,
                 )
                 if _acceptable(trial_chosen, trial_p):
                     chosen, best_portions, best_penalty = trial_chosen, trial_p, trial_score
@@ -1450,26 +1555,43 @@ def build_weekly_meal_plan(
     pools: dict[str, list[dict[str, Any]]] = {}
     fallback_plan: dict[str, dict[str, Any]] = {}
     seen_signatures: set[tuple[int, ...]] = set()
+    scan_deadline = time.monotonic() + _WEEKLY_SCAN_BUDGET_SECONDS
+    options_cache: dict[tuple[str, float], list[dict[str, Any]]] = {}
     for kind, need in needed.items():
         pool: list[dict[str, Any]] = []
         variant_cursor = 0
-        while len(pool) < need and variant_cursor < 48:
+        consecutive_misses = 0
+        while len(pool) < need and variant_cursor < _WEEKLY_SCAN_MAX_VARIANTS:
+            # 每种日型至少尝试一次（拿 fallback），其余扫描受总预算约束。
+            if variant_cursor > 0 and time.monotonic() >= scan_deadline:
+                break
             try:
                 candidate = build_fitness_meal_plan(
-                    session, user, scope="day", day_type=kind, variant=variant_cursor
+                    session, user, scope="day", day_type=kind, variant=variant_cursor,
+                    _options_cache=options_cache,
                 )
             except FitnessPlanError:
                 variant_cursor += 1
+                consecutive_misses += 1
+                if consecutive_misses >= _WEEKLY_SCAN_MAX_MISSES:
+                    break
                 continue
             variant_cursor += 1
             if kind not in fallback_plan:
                 fallback_plan[kind] = candidate
             checks = candidate.get("plan_checks", {})
             if not checks.get("target_achieved") or checks.get("partial"):
+                consecutive_misses += 1
+                if consecutive_misses >= _WEEKLY_SCAN_MAX_MISSES:
+                    break
                 continue
             signature = tuple(int(meal.get("recipe_id") or 0) for meal in candidate.get("meals", []))
             if signature in seen_signatures:
+                consecutive_misses += 1
+                if consecutive_misses >= _WEEKLY_SCAN_MAX_MISSES:
+                    break
                 continue
+            consecutive_misses = 0
             seen_signatures.add(signature)
             pool.append(candidate)
         pools[kind] = pool
@@ -1488,7 +1610,10 @@ def build_weekly_meal_plan(
             plan = copy.deepcopy(fallback_plan[kind])
         else:
             # 该 kind 在扫描上限内连可返回的餐单都没有：沿用原行为把错误抛给调用方。
-            plan = build_fitness_meal_plan(session, user, scope="day", day_type=kind, variant=index)
+            plan = build_fitness_meal_plan(
+                session, user, scope="day", day_type=kind, variant=index,
+                _options_cache=options_cache,
+            )
         day_date = start + timedelta(days=offset)
         days.append({
             "date": day_date.isoformat(),
@@ -1577,6 +1702,7 @@ def build_fitness_meal_plan(
     meal_type: str | None = None,
     day_type: str | None = None,
     variant: int = 0,
+    _options_cache: dict[tuple[str, float], list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """公开入口：慢病训练日若安全上限不可达，回退到同目标休息日安全基线并明确标记 partial。"""
     if scope == "day" and variant == 0 and user.chronic_tags:
@@ -1586,7 +1712,8 @@ def build_fitness_meal_plan(
         # 不必先跑完默认 variant 的整段替换搜索再重复一遍休息日搜索。
         try:
             fast = _build_fitness_meal_plan_core(
-                session, user, scope=scope, meal_type=meal_type, day_type=day_type, variant=1
+                session, user, scope=scope, meal_type=meal_type, day_type=day_type, variant=1,
+                _options_cache=_options_cache,
             )
         except FitnessPlanError:
             fast = None
@@ -1597,7 +1724,8 @@ def build_fitness_meal_plan(
         if day_type == "training":
             try:
                 rest_fast = _build_fitness_meal_plan_core(
-                    session, user, scope=scope, meal_type=meal_type, day_type="rest", variant=1
+                    session, user, scope=scope, meal_type=meal_type, day_type="rest", variant=1,
+                    _options_cache=_options_cache,
                 )
             except FitnessPlanError:
                 rest_fast = None
@@ -1607,13 +1735,15 @@ def build_fitness_meal_plan(
                     return _mark_training_day_fallback(rest_fast)
     try:
         return _build_fitness_meal_plan_core(
-            session, user, scope=scope, meal_type=meal_type, day_type=day_type, variant=variant
+            session, user, scope=scope, meal_type=meal_type, day_type=day_type, variant=variant,
+            _options_cache=_options_cache,
         )
     except FitnessPlanError as exc:
         if scope != "day" or day_type != "training" or not user.chronic_tags or "慢病日上限" not in str(exc):
             raise
         plan = _build_fitness_meal_plan_core(
-            session, user, scope=scope, meal_type=meal_type, day_type="rest", variant=variant
+            session, user, scope=scope, meal_type=meal_type, day_type="rest", variant=variant,
+            _options_cache=_options_cache,
         )
         return _mark_training_day_fallback(plan)
 

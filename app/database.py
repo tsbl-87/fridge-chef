@@ -17,7 +17,7 @@ from app.config import settings
 
 # 与 migrations/versions/ 下的 revision 对应。
 ALEMBIC_BASELINE_REVISION = "0001_baseline"
-ALEMBIC_HEAD_REVISION = "0017_chat_meal_plan_artifact"
+ALEMBIC_HEAD_REVISION = "0018_chat_recommendations"
 ALEMBIC_PRIOR_REVISIONS = {
     ALEMBIC_BASELINE_REVISION,
     "0002_audit_event",
@@ -35,6 +35,7 @@ ALEMBIC_PRIOR_REVISIONS = {
     "0014_workout_reminder_scope",
     "0015_medical_reminder_scope",
     "0016_medical_action_loop",
+    "0017_chat_meal_plan_artifact",
 }
 
 
@@ -342,6 +343,10 @@ def _migrate_sqlite(target_engine: Engine) -> None:
             conn.exec_driver_sql("ALTER TABLE chat_message ADD COLUMN conversation_id INTEGER")
         if "meal_plan" not in chat_columns:
             conn.exec_driver_sql("ALTER TABLE chat_message ADD COLUMN meal_plan JSON")
+        if "recommendations" not in chat_columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE chat_message ADD COLUMN recommendations JSON"
+            )
         conn.exec_driver_sql(
             "CREATE INDEX IF NOT EXISTS ix_chat_message_conversation_id "
             "ON chat_message (conversation_id)"

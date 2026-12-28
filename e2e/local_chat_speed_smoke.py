@@ -1,14 +1,11 @@
-# -*- coding: utf-8 -*-
 """Local fast chat: common diet questions show a complete answer within 1 second in the UI."""
 
 from __future__ import annotations
 
 import time
 
+from _support import BASE, wait_for_function
 from playwright.sync_api import sync_playwright
-
-from _support import BASE
-from _support import wait_for_function
 
 PROFILE = {
     "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,
@@ -91,6 +88,7 @@ def main() -> None:
         assert saved["status"] == 200, saved
         print("PASS: fitness profile saved through the real browser session")
 
+        recipe_action_href = ""
         for text, expected in PROMPTS:
             result = _send_and_time(page, text)
             print(f"LOCAL CHAT {result['ms']:.1f}ms  {text}  ->  {result['text'][:70]!r}")
@@ -99,7 +97,18 @@ def main() -> None:
             assert expected in result["text"], (text, expected, result["text"][:200])
             assert result["ms"] < 1000, (text, round(result["ms"], 1))
             page.wait_for_function("!document.getElementById('sendBtn').disabled")
+            if text == "推荐几道高蛋白的家常菜":
+                action = page.locator(".message-recipe-actions .message-recipe-action").first
+                action.wait_for(state="visible", timeout=5000)
+                assert action.inner_text().startswith("看做法"), action.inner_text()
+                recipe_action_href = action.get_attribute("href") or ""
+                assert recipe_action_href.startswith("/ui/recipe/"), recipe_action_href
+                print(f"PASS: recommendation shows a 看做法 button -> {recipe_action_href}")
 
+        page.locator(".message-recipe-action").first.click()
+        page.wait_for_selector("#recipeContent:not([hidden])", timeout=10000)
+        assert "/ui/recipe/" in page.url, page.url
+        assert page.locator("#recipeContent").is_visible()
         assert errors == [], errors
         browser.close()
     print("LOCAL CHAT SPEED UI SMOKE PASSED")

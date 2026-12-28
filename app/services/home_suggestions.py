@@ -107,8 +107,40 @@ def build_home_suggestions(session: Session, user: User) -> dict[str, Any]:
 
 logger = logging.getLogger(__name__)
 _SUGGESTION_CACHE: dict[tuple[int, int], tuple[str, float, dict[str, Any]]] = {}
+_REFRESHING: set[tuple[int, int]] = set()
+_REFRESH_TASKS: set[asyncio.Task[Any]] = set()
 _CACHE_SECONDS = 300
 _ALLOWED_ICONS = {"bowl", "leaf", "bookmark"}
+
+
+def _schedule_home_suggestions_refresh(bind: Any, user_id: int) -> None:
+    """立即返回规则版，后台再生成模型版并写入缓存；同一用户同时只跑一个刷新。"""
+    key = (id(bind), user_id)
+    if key in _REFRESHING:
+        return
+    _REFRESHING.add(key)
+
+    async def _refresh() -> None:
+        try:
+            with Session(bind) as worker_session:
+                user = worker_session.get(User, user_id)
+                if user is not None:
+                    await build_home_suggestions_ai(
+                        worker_session, user, _background=True
+                    )
+        except Exception:  # noqa: BLE001 - 首页刷新失败不能影响已返回的页面
+            logger.exception("home suggestions background refresh failed")
+        finally:
+            _REFRESHING.discard(key)
+
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        _REFRESHING.discard(key)
+        return
+    task = loop.create_task(_refresh())
+    _REFRESH_TASKS.add(task)
+    task.add_done_callback(_REFRESH_TASKS.discard)
 
 
 def _clean_text(value: Any, limit: int) -> str:
@@ -198,6 +230,7 @@ async def build_home_suggestions_ai(
     user: User,
     *,
     client: LLMClient | None = None,
+    _background: bool = False,
 ) -> dict[str, Any]:
     """规则版是保底；有模型且开关开时，用模型按用户饮食偏好重写问法/轮播/播报。"""
     base = build_home_suggestions(session, user)
@@ -209,6 +242,13 @@ async def build_home_suggestions_ai(
     cached = _SUGGESTION_CACHE.get(cache_key)
     if cached and cached[0] == fingerprint and time.monotonic() - cached[1] < _CACHE_SECONDS:
         return cached[2]
+    if (
+        client is None
+        and settings.home_suggestions_fast_path
+        and not _background
+    ):
+        _schedule_home_suggestions_refresh(session.get_bind(), int(user.id or 0))
+        return base
 
     bind = session.get_bind()
     user_id = user.id or 0

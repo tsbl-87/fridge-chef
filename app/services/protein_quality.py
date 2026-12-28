@@ -80,6 +80,7 @@ def _ingredient_names(recipe: Recipe) -> list[tuple[str, str, str]]:
     return out
 
 
+@lru_cache(maxsize=1024)
 def _match_source(name: str) -> dict[str, Any] | None:
     normalized = _normalize(name)
     for source in _config()["sources"]:

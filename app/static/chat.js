@@ -1469,6 +1469,37 @@
     return bubble;
   }
 
+  function renderRecipeActions(bubble, items) {
+    const previous = bubble.querySelector(".message-recipe-actions");
+    if (previous) previous.remove();
+    if (!Array.isArray(items) || !items.length) return;
+    const wrap = document.createElement("div");
+    wrap.className = "message-recipe-actions";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", "查看推荐菜做法");
+    const seen = new Set();
+    for (const item of items) {
+      if (!item || typeof item !== "object") continue;
+      const recipe = item.recipe && typeof item.recipe === "object" ? item.recipe : item;
+      const rawId = recipe.id ?? recipe.recipe_id ?? item.recipe_id;
+      const recipeId = Number(rawId);
+      const title = String(recipe.title || item.title || "").trim();
+      if (!Number.isInteger(recipeId) || recipeId <= 0 || seen.has(recipeId) || !title) continue;
+      seen.add(recipeId);
+      const link = document.createElement("a");
+      link.className = "message-recipe-action";
+      link.href = "/ui/recipe/" + encodeURIComponent(String(recipeId));
+      link.textContent = "看做法 · " + title;
+      link.setAttribute("aria-label", "查看「" + title + "」的做法");
+      wrap.appendChild(link);
+      if (seen.size >= 8) break;
+    }
+    if (!wrap.childElementCount) return;
+    const paragraph = bubble.querySelector("p");
+    if (paragraph && paragraph.parentNode === bubble) paragraph.after(wrap);
+    else bubble.appendChild(wrap);
+  }
+
   function setBusy(value) {
     busy = value;
     sendBtn.disabled = value;
@@ -1552,7 +1583,10 @@
     for (const row of rows) {
       if (row.role === "user" || row.role === "assistant") {
         const bubble = addMessage(row.role, row.content || "", row.id);
-        if (row.role === "assistant" && row.meal_plan) renderMealPlanCard(bubble, row.meal_plan);
+        if (row.role === "assistant") {
+          if (row.meal_plan) renderMealPlanCard(bubble, row.meal_plan);
+          if (row.recommendations) renderRecipeActions(bubble, row.recommendations);
+        }
       }
     }
     // 最后一条只有用户消息、没有助手回复：说明上一次生成被切页/刷新/断网打断，
@@ -2048,6 +2082,7 @@
       if (data.conversation_id) {
         applyConversationMeta(data.conversation_id, data.conversation_title);
       }
+      if (data.recommendations) renderRecipeActions(bubble, data.recommendations);
       if (data.meal_plan) renderMealPlanCard(bubble, data.meal_plan, true);
     }
     scrollMessages();
@@ -2286,6 +2321,7 @@
         : data.message || "没能准确识别出照片里的食材或菜品，你可以直接告诉我手边有什么食材，我来帮你推荐～";
       const displayText = plainAssistantText(text);
       bubble.querySelector("p").textContent = displayText;
+      if (data.recommendations) renderRecipeActions(bubble, data.recommendations);
       scrollMessages();
       speakReply(displayText, bubble);
     } catch (_error) {

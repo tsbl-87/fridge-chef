@@ -36,6 +36,33 @@ def sse(payload: dict[str, Any]) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
+def _recipe_actions(items: Any) -> list[dict[str, Any]]:
+    """把推荐结果统一成前端按钮需要的 {id, title}，只接受可跳转的本地菜谱。"""
+    if not isinstance(items, list):
+        return []
+    actions: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        recipe = item.get("recipe") if isinstance(item.get("recipe"), dict) else item
+        raw_id = recipe.get("id", recipe.get("recipe_id", item.get("recipe_id")))
+        title = str(recipe.get("title") or item.get("title") or "").strip()[:80]
+        if isinstance(raw_id, bool) or raw_id is None:
+            continue
+        try:
+            recipe_id = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        if recipe_id <= 0 or recipe_id in seen:
+            continue
+        seen.add(recipe_id)
+        actions.append({"id": recipe_id, "title": title or f"菜谱 {recipe_id}"})
+        if len(actions) >= 8:
+            break
+    return actions
+
+
 @dataclass
 class ChatJob:
     job_id: str
@@ -144,6 +171,18 @@ async def _run_job(
 ) -> None:
     assistant_parts: list[str] = []
     tools_used: list[str] = []
+    recommendations: list[dict[str, Any]] = []
+
+    def remember_recommendations(items: Any) -> None:
+        known = {item["id"] for item in recommendations}
+        for item in _recipe_actions(items):
+            if item["id"] in known:
+                continue
+            recommendations.append(item)
+            known.add(item["id"])
+            if len(recommendations) >= 8:
+                break
+
     try:
         with Session(bind) as db:
             conv = db.get(Conversation, job.conversation_id)
@@ -179,6 +218,9 @@ async def _run_job(
                 elif kind == "tool_call":
                     name = event.get("name") or ""
                     tools_used.append(name)
+                    result = event.get("result")
+                    if isinstance(result, dict):
+                        remember_recommendations(result.get("recommendations"))
                     job.publish(sse({
                         "type": "tool_call",
                         "name": name,
@@ -187,6 +229,7 @@ async def _run_job(
                         "summary": tool_summary(name, event.get("result")),
                     }))
                 elif kind == "done":
+                    remember_recommendations(event.get("recommendations"))
                     final_content = "".join(assistant_parts)
                     meal_plan = event.get("meal_plan")
                     if meal_plan and not final_content.strip():
@@ -211,6 +254,7 @@ async def _run_job(
                             role="assistant",
                             content=final_content,
                             meal_plan=meal_plan,
+                            recommendations=recommendations or None,
                         )
                         db.add(assistant_message)
                         conv = db.get(Conversation, job.conversation_id)
@@ -230,6 +274,7 @@ async def _run_job(
                         "conversation_id": job.conversation_id,
                         "conversation_title": conv.title if conv is not None else "新对话",
                         "meal_plan": meal_plan,
+                        "recommendations": recommendations,
                     }))
                     job.publish(DONE_BLOCK)
                     job.finish("done")

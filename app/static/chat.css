@@ -937,6 +937,50 @@ body.is-authenticated .chat-home.is-chatting > #messages::-webkit-scrollbar {
   font-size: 13px;
 }
 
+.message-recipe-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  white-space: normal;
+}
+
+.message-recipe-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  background: var(--green);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.message-recipe-action:hover {
+  background: #175637;
+}
+
+.message-recipe-action:focus-visible {
+  outline: 3px solid #175637;
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  .message-recipe-actions {
+    gap: 6px;
+  }
+
+  .message-recipe-action {
+    width: 100%;
+  }
+}
+
 .feedback-button {
   min-height: 44px;
   padding: 6px 12px;
