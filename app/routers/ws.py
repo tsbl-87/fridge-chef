@@ -353,7 +353,9 @@ def _voice_command_reply(question: str, user_id: int, session: Session) -> dict 
             voice_confirmation_required=True, candidate_intent=best,
         )
     # 7) 其余走本地规则兜底（月度 / 周度 / 慢病 / 替换等），不再外网搜时也返回文字
-    fallback = agent_service.fallback_chat(text, current_user=user, session=session)
+    fallback = agent_service.fallback_chat(
+        text, current_user=user, session=session, allow_web=False, local_only=True
+    )
     if isinstance(fallback, dict) and fallback.get("text"):
         return _voice_reply(str(fallback["text"]), mode="rule", recommendations=fallback.get("recommendations", []))
     return None

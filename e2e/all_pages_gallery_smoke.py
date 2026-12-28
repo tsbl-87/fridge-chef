@@ -48,6 +48,7 @@ def api(method: str, path: str, body=None, token=None):
 def seed_account() -> str:
     username = "gallery" + str(int(time.time() * 1000))[-8:]
     token = api("POST", "/api/auth/register", {"username": username, "password": "secret123"})["access_token"]
+    api("POST", "/api/profile/direction", {"direction": "fitness"}, token)
     api("PUT", "/api/profile", {
         "sex": "female", "age": 28, "height_cm": 165, "weight_kg": 60,
         "activity_level": "light", "goal": "lose_fat", "fitness_goals": ["lose_fat"],

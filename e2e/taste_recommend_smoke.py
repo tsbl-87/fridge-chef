@@ -29,9 +29,10 @@ def main() -> None:
     token = api("POST", "/api/auth/register", {"username": username, "password": "secret123"})["access_token"]
     profile = {
         "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,
-        "activity_level": "moderate", "goal": "maintain",
+        "activity_level": "moderate", "goal": "lose_fat", "fitness_goals": ["lose_fat"],
         "taste_prefs": ["香辣"],
     }
+    api("POST", "/api/profile/direction", {"direction": "fitness"}, token)
     api("PUT", "/api/profile", profile, token)
 
     with sync_playwright() as p:

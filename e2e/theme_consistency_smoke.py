@@ -25,6 +25,7 @@ def api(method, path, body=None, token=None):
 def main():
     username = "theme" + str(int(time.time() * 1000))[-8:]
     token = api("POST", "/api/auth/register", {"username": username, "password": "secret123"})["access_token"]
+    api("POST", "/api/profile/direction", {"direction": "fitness"}, token)
     # Set a profile so the overview and profile pages have data worth looking at.
     api("PUT", "/api/profile", {
         "sex": "male", "age": 25, "height_cm": 175, "weight_kg": 70,

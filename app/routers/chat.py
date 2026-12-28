@@ -13,6 +13,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, desc
 from sqlmodel import Session, col, select
 
+from app.config import settings
 from app.database import get_session
 from app.deps import get_current_user, get_profile_ready_user
 from app.models import ChatMessage, Conversation, User
@@ -205,8 +206,10 @@ async def chat(
         # Backward-compatible single-thread behavior: continue the user's latest conversation.
         conversation = conversation_service.latest_conversation(session, user_id)
 
-    quota = await enforce_ai_quota(session.get_bind(), user_id)
-    reservation_id = quota.get("reservation_id") if isinstance(quota, dict) else None
+    reservation_id = None
+    if not settings.chat_local_only:
+        quota = await enforce_ai_quota(session.get_bind(), user_id)
+        reservation_id = quota.get("reservation_id") if isinstance(quota, dict) else None
     if conversation is None:
         conversation = conversation_service.create_conversation(session, user_id)
     conversation_id = int(conversation.id or 0)

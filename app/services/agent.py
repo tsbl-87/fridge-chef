@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from collections.abc import AsyncIterator
@@ -14,6 +15,7 @@ import anyio
 from sqlalchemy import or_
 from sqlmodel import Session, col, select
 
+from app.config import settings
 from app.models import Recipe, User
 from app.services import exercise_engine, fitness_advice, tracing, turn_planner
 from app.services import fitness as fitness_service
@@ -41,6 +43,7 @@ from app.services.recipe_engine import recommend_recipes
 from app.services.tools import CHAT_TOOLS, execute_tool, tool_result_for_model, tool_result_to_json
 
 MAX_TOOL_ROUNDS = 3
+logger = logging.getLogger(__name__)
 FITNESS_GOAL_FOLLOWUP = (
     "最后想确认一下：你已经在健身模式，想以增肌、增重、减脂、减肥还是塑形为目标？"
     "可以多选，也告诉我哪个是主目标，我再帮你把每日热量和蛋白质目标算准。"
@@ -64,6 +67,9 @@ _WEB_TRIGGER_WORDS = (
 _RECIPE_QUERY_WORDS = ("做法", "怎么做", "怎么烧", "怎么煮", "菜谱", "教程", "步骤", "用料")
 _NUTRITION_QUERY_WORDS = (
     "热量", "卡路里", "千卡", "大卡", "营养", "能量", "蛋白质", "碳水", "脂肪", "成分",
+)
+_EXPLICIT_NETWORK_WORDS = (
+    "联网", "搜索", "搜一下", "查一下", "查一查", "最新", "实时", "新闻", "价格", "多少钱",
 )
 
 
@@ -534,7 +540,13 @@ def _tracking_fallback(
     return None
 
 
-def _sdd_fallback(message: str, *, current_user: User, session: Session) -> dict[str, Any] | None:
+def _sdd_fallback(
+    message: str,
+    *,
+    current_user: User,
+    session: Session,
+    allow_remote: bool = True,
+) -> dict[str, Any] | None:
     """SDD V1.0 新功能在无大模型时也能用的本地意图：统计、营养查询、慢病、运动、口述记餐。"""
     from app.services import voice_commands
     from app.services.medical_rules import normalize_chronic_tags
@@ -606,12 +618,25 @@ def _sdd_fallback(message: str, *, current_user: User, session: Session) -> dict
     grams_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:克|g|G)\s*([^\s，。？?]+)", text)
     if grams_match and any(word in text for word in ("多少", "热量", "蛋白", "碳水", "脂肪", "营养", "GI", "gi", "嘌呤", "钠")):
         name = re.sub(r"(的|里|中|有多少|多少)$", "", grams_match.group(2))
-        result = execute_tool(
-            "lookup_nutrition",
-            {"query": name, "weight_g": float(grams_match.group(1))},
-            current_user=current_user,
-            session=session,
-        )
+        if allow_remote:
+            result = execute_tool(
+                "lookup_nutrition",
+                {"query": name, "weight_g": float(grams_match.group(1))},
+                current_user=current_user,
+                session=session,
+            )
+        else:
+            from app.services.tools import ToolError, _query_nutrition
+
+            try:
+                result = _query_nutrition(
+                    current_user=current_user,
+                    session=session,
+                    food_name=name,
+                    weight_g=float(grams_match.group(1)),
+                )
+            except ToolError as exc:
+                result = {"error": str(exc)}
         if isinstance(result, dict) and result.get("found"):
             n = result["nutrition"]
             return {
@@ -719,7 +744,14 @@ def _sdd_fallback(message: str, *, current_user: User, session: Session) -> dict
     return None
 
 
-def fallback_chat(message: str, *, current_user: User, session: Session) -> dict[str, Any]:
+def fallback_chat(
+    message: str,
+    *,
+    current_user: User,
+    session: Session,
+    allow_web: bool = True,
+    local_only: bool = False,
+) -> dict[str, Any]:
     """大模型不可用时的兜底：本地优先；找不到就自动联网，不提示用户自己去搜。"""
     message = (message or "").strip()
     from app.services.health_diet import screen_health_question
@@ -732,7 +764,12 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
     )
     if goal_answer is not None:
         return goal_answer
-    sdd_answer = _sdd_fallback(message, current_user=current_user, session=session)
+    sdd_answer = _sdd_fallback(
+        message,
+        current_user=current_user,
+        session=session,
+        allow_remote=allow_web and not local_only,
+    )
     if sdd_answer is not None:
         return sdd_answer
     exercise_answer = _exercise_fallback(message, current_user, session)
@@ -757,10 +794,24 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
             "engine": "rule",
             "recommendations": [],
         }
-    if any(word in message for word in _WEB_TRIGGER_WORDS):
+    if allow_web and any(word in message for word in _WEB_TRIGGER_WORDS):
         web_answer = _web_fallback_answer(message)
         if web_answer is not None:
             return web_answer
+    if (
+        local_only
+        and not allow_web
+        and any(word in message for word in _EXPLICIT_NETWORK_WORDS)
+    ):
+        return {
+            "text": (
+                "当前是本地快速回答，不调用云端模型、不联网搜索。"
+                "这个问题需要联网查询，我无法在本地确认；可以改用本地已有的菜谱、营养库或你的记录来问。"
+            ),
+            "engine": "local",
+            "recommendations": [],
+            "local_intent": "network_unavailable",
+        }
 
     recipes = list(
         session.exec(
@@ -781,13 +832,25 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
             "text": _local_recipe_text(local_hit),
             "engine": "rule",
             "recommendations": [{"id": local_hit.id, "title": local_hit.title}],
+            "local_intent": "recipe",
         }
 
     # 点名了本地没有的菜 / 问做法：不用等用户说「联网」，直接自动搜。
     if any(word in message for word in _RECIPE_QUERY_WORDS):
-        web_answer = _web_fallback_answer(message)
-        if web_answer is not None:
-            return web_answer
+        if allow_web:
+            web_answer = _web_fallback_answer(message)
+            if web_answer is not None:
+                return web_answer
+        elif local_only:
+            return {
+                "text": (
+                    "你的本地菜谱里没有这道菜。当前是本地快速回答，不联网，我不会编造做法。"
+                    "可以把它保存到「我的菜谱」后再问我。"
+                ),
+                "engine": "local",
+                "recommendations": [],
+                "local_intent": "recipe_missing",
+            }
 
     all_names: list[str] = []
     for r in recipes:
@@ -813,13 +876,25 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
         ),
     )
     if not rows:
-        web_answer = _web_fallback_answer(message)
-        if web_answer is not None:
-            return web_answer
+        if allow_web:
+            web_answer = _web_fallback_answer(message)
+            if web_answer is not None:
+                return web_answer
+        if local_only:
+            return {
+                "text": "你的本地菜谱库暂时没有可用菜谱，我不能编造具体菜名。",
+                "engine": "local",
+                "recommendations": [],
+                "local_intent": "recipe_empty",
+            }
         text = "AI 服务暂时不可用，已用本地规则。暂时没找到合适的菜谱，可以告诉我想吃什么或手边有哪些食材。"
         return {"text": text, "engine": "rule", "recommendations": []}
 
-    lines = ["AI 服务暂时不可用，已用本地规则给你推荐："]
+    lines = [
+        "按你的档案和现有菜谱，我筛了这几道（本地规则，营养为估算）："
+        if local_only
+        else "AI 服务暂时不可用，已用本地规则给你推荐："
+    ]
     recs = []
     for i, row in enumerate(rows, 1):
         r = row["recipe"]
@@ -837,7 +912,12 @@ def fallback_chat(message: str, *, current_user: User, session: Session) -> dict
             "missing_ingredients": row["missing_ingredients"],
         })
     lines.append("（以上为本地规则推荐，营养为估算。）")
-    return {"text": "\n".join(lines), "engine": "rule", "recommendations": recs}
+    return {
+        "text": "\n".join(lines),
+        "engine": "local" if local_only else "rule",
+        "recommendations": recs,
+        "local_intent": "recipe_recommendation" if local_only else "recipe",
+    }
 
 
 def _tool_call_payload(call: Any) -> dict[str, Any]:
@@ -871,6 +951,30 @@ def _fallback_chat_isolated(engine: Any, user_id: int, message: str) -> dict[str
         )
 
 
+def _local_chat_isolated(
+    engine: Any, user_id: int, message: str, local_only: bool
+) -> dict[str, Any]:
+    with Session(engine) as worker_session:
+        worker_user = worker_session.get(User, user_id)
+        if worker_user is None:
+            return {
+                "handled": True,
+                "text": "账号不存在。",
+                "engine": "local",
+                "intent": "account_missing",
+                "recommendations": [],
+                "meal_plan": None,
+            }
+        from app.services.local_chat import local_chat_answer
+
+        return local_chat_answer(
+            message,
+            current_user=worker_user,
+            session=worker_session,
+            local_only=local_only,
+        )
+
+
 async def run_agent(
     message: str,
     *,
@@ -894,10 +998,45 @@ async def run_agent(
         yield {"type": "text", "text": str(screening["message"])}
         yield {"type": "done", "finish_reason": "stop", "engine": "rule"}
         return
-    owns_client = client is None
-    llm = client or LLMClient()
     engine = session.get_bind()
     user_id = current_user.id or 0
+    if client is None and (settings.chat_fast_path or settings.chat_local_only):
+        try:
+            local_result = await anyio.to_thread.run_sync(
+                partial(
+                    _local_chat_isolated,
+                    engine,
+                    user_id,
+                    message,
+                    settings.chat_local_only,
+                )
+            )
+        except Exception:  # noqa: BLE001 - 本地快答失败不能拖垮云端兜底
+            logger.exception("local chat fast path failed")
+            local_result = {
+                "handled": False,
+                "text": "",
+                "engine": "local",
+                "intent": "local_error",
+                "recommendations": [],
+                "meal_plan": None,
+            }
+            if settings.chat_local_only:
+                local_result["handled"] = True
+                local_result["text"] = "本地快答暂时出错，请稍后再试或换一个问法。"
+        if local_result.get("handled") or settings.chat_local_only:
+            local_text = str(local_result.get("text") or "").strip()
+            if local_text:
+                yield {"type": "text", "text": local_text}
+            yield {
+                "type": "done",
+                "finish_reason": "stop",
+                "engine": "local",
+                "meal_plan": local_result.get("meal_plan"),
+            }
+            return
+    owns_client = client is None
+    llm = client or LLMClient()
     exercise_recommended = False
     memory_enabled = bool(getattr(current_user, "memory_enabled", True))
     active_tools = [

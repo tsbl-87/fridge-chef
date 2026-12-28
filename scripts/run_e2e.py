@@ -30,6 +30,7 @@ TESTS = [
     "home_dynamic_smoke.py",
     "personalized_nutrition_smoke.py",
     "mode_access_smoke.py",
+    "local_chat_speed_smoke.py",
     "progress_smoke.py",
     "recipe_autoplay_smoke.py",
     "recipe_studio_smoke.py",
