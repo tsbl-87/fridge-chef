@@ -128,6 +128,9 @@ def test_generate_goal_none_ignores_fitness_goal_but_keeps_safety(ctx, monkeypat
     """制定菜谱选「无」：不沿用档案的减脂目标/宏量约束，但过敏、忌口、慢病限制仍在。"""
     client, _engine = ctx
     headers, _user_id = _register(client, "无目标验收")
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     saved = client.put(
         "/api/profile",
         headers=headers,
@@ -240,6 +243,9 @@ def test_custom_save_mine_visibility_and_patch_delete(ctx) -> None:
 def test_generate_passes_medical_limits_and_attaches_web_references(ctx, monkeypatch) -> None:
     client, engine = ctx
     headers, user_id = _register(client, "医疗忌口验收")
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     saved = client.put(
         "/api/profile",
         headers=headers,

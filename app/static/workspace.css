@@ -44,6 +44,17 @@
   min-width: 0;
 }
 
+.mode-access-note {
+  margin: 0 0 18px;
+  padding: 10px 12px;
+  border: 1px solid #b9d2c0;
+  border-radius: 10px;
+  background: #f3f8f4;
+  color: var(--ink);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
 @media (max-width: 720px) {
   .workspace-tabs {
     margin-bottom: 18px;

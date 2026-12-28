@@ -63,8 +63,11 @@ def main():
         }
         for href, label in expected_links.items():
             link = page.locator(f"#appSidebar a.side-item[href='{href}']")
-            assert link.is_visible(), href
             assert label in link.inner_text(), (href, link.inner_text())
+            if href == "/ui/health-rules":
+                assert link.is_hidden(), "普通模式下病例录入入口应隐藏"
+            else:
+                assert link.is_visible(), href
         assert page.locator("#appSidebar a.side-item").count() == len(expected_links)
         assert page.locator("#appSidebar [data-prompt]").count() == 0
         assert page.locator("#appSidebar #newChatBtn").is_visible()

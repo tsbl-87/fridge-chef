@@ -43,6 +43,9 @@ def main():
             "activity_level": "moderate", "goal": "gain_muscle",
             "fitness_goals": ["gain_muscle"], "target_weight_kg": 75,
         }
+        assert api(
+            "POST", "/api/profile/direction", {"direction": "fitness"}, token
+        )["direction"] == "fitness"
         saved = api("PUT", "/api/profile", profile, token)
         targets = saved["targets"]
         assert round(targets["bmr"], 2) == 1673.75

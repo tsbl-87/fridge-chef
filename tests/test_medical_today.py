@@ -44,19 +44,14 @@ def test_medical_today_plan_checkin_and_daily_status() -> None:
         with client:
             headers = _register(client, "医疗行动用户")
             inactive = client.get("/api/medical/today", headers=headers)
-            assert inactive.status_code == 200, inactive.text
-            body = inactive.json()
-            assert body["active"] is False
-            assert body["status"] == "inactive"
-            assert body["actions"] == []
-            assert body["checkin"] is None
-            assert body["today"]["meal_count"] == 0
+            assert inactive.status_code == 403
+            assert "医疗健康对话" in inactive.json()["detail"]
             no_checkin = client.post(
                 "/api/medical/today/checkins",
                 headers=headers,
                 json={"completed_action_ids": ["hypertension.salt"]},
             )
-            assert no_checkin.status_code == 400
+            assert no_checkin.status_code == 403
 
             entered = client.post(
                 "/api/profile/direction", headers=headers, json={"direction": "medical"}
@@ -158,14 +153,13 @@ def test_medical_today_plan_checkin_and_daily_status() -> None:
                 "/api/profile/direction", headers=headers, json={"direction": "healthy"}
             )
             assert left.status_code == 200
-            left_today = client.get("/api/medical/today", headers=headers).json()
-            assert left_today["active"] is False and left_today["actions"] == []
+            assert client.get("/api/medical/today", headers=headers).status_code == 403
             left_checkin = client.post(
                 "/api/medical/today/checkins",
                 headers=headers,
                 json={"completed_action_ids": [first_ids[0]]},
             )
-            assert left_checkin.status_code == 400
+            assert left_checkin.status_code == 403
             back = client.post(
                 "/api/profile/direction", headers=headers, json={"direction": "medical"}
             )

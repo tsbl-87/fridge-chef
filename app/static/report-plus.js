@@ -156,6 +156,11 @@
 
   async function loadRisk() {
     try {
+      const direction = await api("/api/profile/direction");
+      if (direction.direction !== "medical") {
+        $("monthlyRisk").textContent = "";
+        return;
+      }
       const reminderSummary = await api("/api/medical/reminder");
       const archived = Boolean((reminderSummary.lifecycle || {}).archived);
       const items = (reminderSummary.case_reminders || {}).items || [];

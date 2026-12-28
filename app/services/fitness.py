@@ -314,7 +314,5 @@ def profile_dict(user: User) -> dict[str, Any] | None:
         "taste_prefs": user.taste_prefs or [],
         "allergens": user.allergens or [],
         "dietary_restrictions": user.dietary_restrictions or [],
-        "medical_notes": user.medical_notes or None,
-        "chronic_tags": list(getattr(user, "chronic_tags", None) or []),
         "training_days_per_week": getattr(user, "training_days_per_week", None),
     }

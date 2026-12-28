@@ -183,12 +183,22 @@
       setProfileAccountStatus("登录后可以查看账号并修改用户名。", true);
     }
     try {
+      const directionResponse = await fetch("/api/profile/direction", { cache: "no-store" });
+      const directionData = directionResponse.ok ? await directionResponse.json() : {};
+      if (directionData.direction && directionData.direction !== "fitness") {
+        if (settingsProfileSummary) {
+          settingsProfileSummary.textContent = "当前对话模式不能查看健身档案，切到「健身」对话后可查看。";
+        }
+        return;
+      }
       const response = await fetch("/api/profile", { cache: "no-store" });
       if (!response.ok) throw new Error("profile unavailable");
       const data = await response.json();
       if (settingsProfileSummary) settingsProfileSummary.textContent = profileSummaryText(data);
     } catch (_error) {
-      if (settingsProfileSummary) settingsProfileSummary.textContent = "暂时读不到，去健身档案里看看。";
+      if (settingsProfileSummary) {
+        settingsProfileSummary.textContent = "健身档案只在健身对话中显示。";
+      }
     }
   }
 

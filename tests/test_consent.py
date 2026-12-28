@@ -92,6 +92,9 @@ def test_production_profile_gate_requires_sensitive_consent(monkeypatch) -> None
     with _client(engine) as client:
         headers = _register(client, "生产闸门用户")
         monkeypatch.setattr(profile_router.settings, "app_env", "production")
+        assert client.post(
+            "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+        ).status_code == 200
         blocked = client.put("/api/profile", headers=headers, json=_profile_payload())
         assert blocked.status_code == 403
         assert "单独同意" in blocked.text

@@ -50,6 +50,9 @@ def _register(client: TestClient, username: str) -> tuple[dict[str, str], int]:
 
 
 def _profile(client: TestClient, headers: dict[str, str], *, trainings: int = 4) -> dict:
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     res = client.put(
         "/api/profile",
         headers=headers,
@@ -255,6 +258,9 @@ def test_sdd_fallback_chat_stats_and_nutrition_query(client_ctx) -> None:
 def test_sdd_diabetic_plan_only_uses_low_gi_options(client_ctx) -> None:
     client, _ = client_ctx
     headers, _ = _register(client, "糖尿病餐单用户")
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     res = client.put(
         "/api/profile",
         headers=headers,

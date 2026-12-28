@@ -8,7 +8,7 @@ from sqlmodel import Session
 
 from app.config import settings
 from app.database import get_session
-from app.deps import get_current_user, get_profile_ready_user
+from app.deps import get_current_user, get_fitness_mode_user
 from app.models import User
 from app.schemas import NutritionTargets, ProfileOut, ProfileResponse, ProfileUpdate
 from app.services.fitness import (
@@ -48,7 +48,6 @@ def _response(user: User) -> ProfileResponse:
         **profile_data,
         "daily_calorie_target": user.daily_calorie_target,
         "protein_target_g": user.protein_target_g,
-        "chronic_tags": list(user.chronic_tags or []),
         "training_days_per_week": user.training_days_per_week,
     }
     return ProfileResponse(
@@ -58,14 +57,14 @@ def _response(user: User) -> ProfileResponse:
 
 
 @router.get("", response_model=ProfileResponse, summary="我的健身档案 + 营养目标")
-def get_profile(current_user: User = Depends(get_profile_ready_user)) -> ProfileResponse:
+def get_profile(current_user: User = Depends(get_fitness_mode_user)) -> ProfileResponse:
     return _response(current_user)
 
 
 @router.put("", response_model=ProfileResponse, summary="保存健身档案并重算营养目标")
 def put_profile(
     payload: ProfileUpdate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_fitness_mode_user),
     session: Session = Depends(get_session),
 ) -> ProfileResponse:
     if settings.app_env.strip().lower() in {"production", "prod"} and not current_user.sensitive_consent_version:
@@ -167,7 +166,7 @@ def set_direction(
 
 
 @router.get("/targets", response_model=NutritionTargets | None, summary="计算我的每日营养目标")
-def get_targets(current_user: User = Depends(get_profile_ready_user)) -> NutritionTargets | None:
+def get_targets(current_user: User = Depends(get_fitness_mode_user)) -> NutritionTargets | None:
     targets_data = targets_for_user(current_user)
     if targets_data is None:
         return None

@@ -45,6 +45,9 @@ def _profile_user(client: TestClient, name: str) -> tuple[dict[str, str], int]:
     assert res.status_code == 201, res.text
     token = res.json()["access_token"]
     headers = {"Authorization": "Bearer " + token}
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     profile = client.put(
         "/api/profile", headers=headers,
         json={
@@ -59,7 +62,10 @@ def _profile_user(client: TestClient, name: str) -> tuple[dict[str, str], int]:
 
 def test_tool_wrappers_cover_success_and_error_branches(env, monkeypatch) -> None:
     client, engine = env
-    _, uid = _profile_user(client, "工具覆盖")
+    headers, uid = _profile_user(client, "工具覆盖")
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "medical"}
+    ).status_code == 200
     monkeypatch.setattr(
         tools_mod.food_data_service,
         "search_food_data",
@@ -112,7 +118,10 @@ def test_tool_wrappers_cover_success_and_error_branches(env, monkeypatch) -> Non
 
 def test_fallback_sdd_intents_branches(env) -> None:
     client, engine = env
-    _, uid = _profile_user(client, "回退覆盖")
+    headers, uid = _profile_user(client, "回退覆盖")
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "medical"}
+    ).status_code == 200
     with Session(engine) as session:
         user = session.get(User, uid)
         assert user is not None

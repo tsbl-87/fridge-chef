@@ -9,12 +9,16 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session
 
 from app.database import get_session
-from app.deps import get_current_user
+from app.deps import get_current_user, get_medical_mode_user
 from app.models import User
 from app.services import medical_reminder, medical_today
 from app.services.audit import record_audit
 
-router = APIRouter(prefix="/api/medical", tags=["medical-reminder"])
+router = APIRouter(
+    prefix="/api/medical",
+    tags=["medical-reminder"],
+    dependencies=[Depends(get_medical_mode_user)],
+)
 
 
 class MedicalReminderPreferenceIn(BaseModel):

@@ -85,6 +85,7 @@ def test_web_lookup_switches_between_search_and_page(monkeypatch) -> None:
 
 def test_fitness_health_and_memory_actions(monkeypatch) -> None:
     user = _user()
+    user.profile_direction = "medical"
     monkeypatch.setattr(
         tools_module,
         "_recommend_exercises",

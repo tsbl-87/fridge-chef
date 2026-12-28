@@ -39,6 +39,9 @@ def _register(client: TestClient, username: str) -> dict[str, str]:
 
 
 def _profile(client: TestClient, headers: dict[str, str]) -> None:
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     response = client.put(
         "/api/profile",
         headers=headers,

@@ -11,6 +11,8 @@
     ["/ui/tools", "识图与录入"],
   ];
   const FOOT_NAV = [["/ui/settings", "设置"]];
+  const MODE_REQUIRED = {"/ui/health-rules": "medical"};
+  let currentMode = "healthy";
   const ICON_PATHS = {
     "/ui": '<path d="M12 5v14M5 12h14"/>',
     "/ui/health": '<path d="M4 19V5M4 19h16M8 15l3-4 3 2 4-6"/>',
@@ -74,11 +76,35 @@
   function prefetchNavigation() {
     if (!likelySignedIn()) return;
     for (const [href] of [...TOP_NAV, ...FOOT_NAV]) {
+      if (MODE_REQUIRED[href] && MODE_REQUIRED[href] !== currentMode) continue;
       if (href === path || document.querySelector(`link[rel="prefetch"][href="${href}"]`)) continue;
       const link = document.createElement("link");
       link.rel = "prefetch";
       link.href = href;
       document.head.appendChild(link);
+    }
+  }
+
+  function applyModeAccess(direction) {
+    currentMode = direction || "healthy";
+    for (const item of document.querySelectorAll("[data-mode-required]")) {
+      item.hidden = item.dataset.modeRequired !== currentMode;
+    }
+  }
+
+  async function loadModeAccess() {
+    if (!likelySignedIn()) {
+      applyModeAccess("healthy");
+      return;
+    }
+    try {
+      const response = await fetch("/api/profile/direction", { cache: "no-store" });
+      if (!response.ok) return;
+      const data = await response.json();
+      applyModeAccess(data.direction || "healthy");
+      prefetchNavigation();
+    } catch (_error) {
+      // 方向读取失败时保留安全默认：病例入口保持隐藏。
     }
   }
 
@@ -97,6 +123,11 @@
       const label = document.createElement("span");
       label.textContent = text;
       anchor.appendChild(label);
+      const required = MODE_REQUIRED[href];
+      if (required) {
+        anchor.dataset.modeRequired = required;
+        anchor.hidden = required !== currentMode;
+      }
       if (isCurrent(href)) anchor.setAttribute("aria-current", "page");
       nav.appendChild(anchor);
     }
@@ -117,8 +148,13 @@
   }
 
   if (!document.getElementById("sharedAppNav")) {
-    const link = (href, label) =>
-      `<a class="app-nav-link" href="${href}">${iconMarkup(href)}<span>${label}</span></a>`;
+    const link = (href, label) => {
+      const required = MODE_REQUIRED[href];
+      const modeAttrs = required
+        ? ` data-mode-required="${required}"${required !== currentMode ? " hidden" : ""}`
+        : "";
+      return `<a class="app-nav-link" href="${href}"${modeAttrs}>${iconMarkup(href)}<span>${label}</span></a>`;
+    };
     const aside = document.createElement("aside");
     aside.id = "sharedAppNav";
     aside.className = "app-nav-rail";
@@ -151,5 +187,6 @@
     void loadConversations();
   }
   buildMobileToolsNav();
+  void loadModeAccess();
   prefetchNavigation();
 })();

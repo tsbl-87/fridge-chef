@@ -53,6 +53,10 @@ def _register(client: TestClient) -> dict[str, str]:
 
 
 def _profile(client: TestClient, headers: dict[str, str], **overrides) -> None:
+    switched = client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    )
+    assert switched.status_code == 200, switched.text
     response = client.put("/api/profile", headers=headers, json={**BASE_PROFILE, **overrides})
     assert response.status_code == 200, response.text
 
@@ -68,6 +72,12 @@ def test_meal_plan_requires_real_profile_for_a_new_user(ctx) -> None:
     response = client.get("/api/fitness/meal-plan", headers=headers)
     assert response.status_code == 400
     assert "档案" in response.json()["detail"]
+    denied = client.get("/api/profile", headers=headers)
+    assert denied.status_code == 403
+    assert "健身对话" in denied.json()["detail"]
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     assert client.get("/api/profile", headers=headers).json() == {"profile": None, "targets": None}
 
 

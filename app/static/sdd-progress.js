@@ -152,8 +152,8 @@
 
   async function loadDirection() {
     try {
-      const data = await api("/api/profile");
-      const direction = data && data.profile ? data.profile.direction : null;
+      const data = await api("/api/profile/direction");
+      const direction = data && data.direction ? data.direction : null;
       if (direction === "fitness") directionKnown = true;
       else if (typeof direction === "string") directionKnown = false;
       if (lastProgress) updateDayTypePresentation(lastProgress);

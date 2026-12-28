@@ -26,12 +26,18 @@ def main() -> None:
         page.fill("#password", "secret123")
         page.click("#authSubmit")
         page.wait_for_selector("#chatPanel:not([hidden])")
-        page.wait_for_selector("#appSidebar a.side-item[href='/ui/health-rules']")
+        page.wait_for_selector(
+            "#appSidebar a.side-item[href='/ui/health-rules']", state="attached"
+        )
         link = page.locator("#appSidebar a.side-item[href='/ui/health-rules']")
         assert link.inner_text().strip() == "病例录入", link.inner_text()
         assert page.locator("#appSidebar a.side-item", has_text="慢病规则").count() == 0
+        assert link.is_hidden(), "普通模式下病例录入入口应隐藏"
         print("PASS: sidebar label is 病例录入 (no old 慢病规则 label)")
 
+        page.click(".mode-tab[data-direction='medical']")
+        wait_for_function(page, "document.querySelector(\".mode-tab[data-direction='medical']\").getAttribute('aria-pressed') === 'true'")
+        page.wait_for_selector("#appSidebar a.side-item[href='/ui/health-rules']", state="visible", timeout=10000)
         page.click("#appSidebar a.side-item[href='/ui/health-rules']")
         page.wait_for_selector("#rulesPage:not([hidden])")
         assert page.locator(".sdd-intro .section-kicker").inner_text().strip() == "病例录入"

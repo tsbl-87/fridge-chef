@@ -44,27 +44,10 @@ def test_medical_reminder_scope_archive_and_restore() -> None:
         with client:
             headers = _register(client, "医疗提醒用户")
             initial = client.get("/api/medical/reminder", headers=headers)
-            assert initial.status_code == 200, initial.text
-            body = initial.json()
-            assert body["preferences"] == {
-                "reminder_enabled": False,
-                "reminder_time": "09:00",
-                "reminder_weekday": 1,
-                "last_acknowledged_on": None,
-            }
-            assert body["lifecycle"] == {
-                "direction": "healthy",
-                "archived": False,
-                "archived_at": None,
-                "in_medical": False,
-                "reminder_allowed": False,
-            }
-            assert body["reminder"]["enabled"] is False
-            assert body["reminder"]["preference_enabled"] is False
-            assert body["reminder"]["banner"] is False
-            assert body["reminder"]["suppressed_reason"] == "disabled"
+            assert initial.status_code == 403
+            assert "医疗健康对话" in initial.json()["detail"]
             no_reminder = client.post("/api/medical/reminder/acknowledge", headers=headers)
-            assert no_reminder.status_code == 400
+            assert no_reminder.status_code == 403
 
             today = date.today()
             payload = {
@@ -75,8 +58,7 @@ def test_medical_reminder_scope_archive_and_restore() -> None:
             outside = client.patch(
                 "/api/medical/reminder/preferences", headers=headers, json=payload
             )
-            assert outside.status_code == 400
-            assert "不在医疗方向" in outside.json()["detail"]
+            assert outside.status_code == 403
             entered = client.post("/api/profile/direction", headers=headers, json={"direction": "medical"})
             assert entered.status_code == 200, entered.text
             in_medical_off = client.get("/api/medical/reminder", headers=headers).json()
@@ -128,17 +110,7 @@ def test_medical_reminder_scope_archive_and_restore() -> None:
                     "/api/profile/direction", headers=headers, json={"direction": direction}
                 )
                 assert switched.status_code == 200, switched.text
-                summary = client.get("/api/medical/reminder", headers=headers).json()
-                assert summary["preferences"]["reminder_enabled"] is True
-                assert summary["reminder"]["preference_enabled"] is True
-                assert summary["reminder"]["enabled"] is False
-                assert summary["reminder"]["scheduled_today"] is False
-                assert summary["reminder"]["due"] is False
-                assert summary["reminder"]["banner"] is False
-                assert summary["reminder"]["next_at"] is None
-                assert summary["reminder"]["message"] == ""
-                assert summary["reminder"]["suppressed_reason"] == "outside_medical"
-                assert summary["lifecycle"]["in_medical"] is False
+                assert client.get("/api/medical/reminder", headers=headers).status_code == 403
 
             back = client.post("/api/profile/direction", headers=headers, json={"direction": "medical"})
             assert back.status_code == 200, back.text
@@ -243,6 +215,9 @@ def test_case_reminders_come_from_case_tags_and_medical_notes() -> None:
     try:
         with client:
             headers = _register(client, "病例提醒内容用户")
+            assert client.post(
+                "/api/profile/direction", headers=headers, json={"direction": "medical"}
+            ).status_code == 200
             saved = client.post(
                 "/api/medical/chronic-tags",
                 headers=headers,

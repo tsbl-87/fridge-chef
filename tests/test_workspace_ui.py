@@ -242,3 +242,28 @@ def test_workspace_scripts_are_lazy_loaded_per_tab() -> None:
         "scriptGroupLoads",
     ):
         assert token in js, token
+
+
+def test_mode_access_gates_profile_tab_and_medical_entry() -> None:
+    fitness = client.get("/ui/fitness").text
+    assert 'data-workspace-requires="fitness"' in fitness
+    assert 'id="modeAccessNotice"' in fitness
+    chat = client.get("/ui").text
+    assert 'href="/ui/health-rules" data-mode-required="medical" hidden' in chat
+
+    nav = client.get("/static/app-nav.js").text
+    for token in (
+        '"/ui/health-rules": "medical"',
+        "data-mode-required",
+        "/api/profile/direction",
+        "loadModeAccess",
+    ):
+        assert token in nav, token
+    tabs = client.get("/static/workspace-tabs.js").text
+    for token in ("workspaceRequires", "/api/profile/direction", "modeAccessNotice"):
+        assert token in tabs, token
+    progress = client.get("/static/sdd-progress.js").text
+    assert 'api("/api/profile/direction")' in progress
+    assert 'api("/api/profile")' not in progress
+    settings = client.get("/static/settings.js").text
+    assert "健身档案只在健身对话中显示" in settings

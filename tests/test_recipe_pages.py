@@ -129,13 +129,15 @@ def test_chat_header_links_to_recipe_pages_and_assets_are_served() -> None:
         assert client.get(path).status_code == 200
 
 
-def test_profile_page_has_dietary_restrictions_and_medical_note_fields() -> None:
+def test_profile_page_has_dietary_fields_but_not_medical_case_fields() -> None:
     page = client.get("/ui/profile").text
-    for token in ('id="allergens"', 'id="dietary_restrictions"', 'id="medical_notes"'):
+    for token in ('id="allergens"', 'id="dietary_restrictions"'):
         assert token in page
+    assert 'id="medical_notes"' not in page
     script = client.get("/static/profile.js").text
-    for token in ("profile.allergens", "profile.dietary_restrictions", "profile.medical_notes"):
+    for token in ("profile.allergens", "profile.dietary_restrictions"):
         assert token in script
+    assert "profile.medical_notes" not in script
 
 
 def test_favorites_page_groups_notes_and_detail_favorite_control() -> None:

@@ -256,6 +256,7 @@ def main() -> None:
     username = "a11y" + str(int(time.time() * 1000))[-8:]
     registered = api("POST", "/api/auth/register", {"username": username, "password": "secret123"})
     token = registered["access_token"]
+    api("POST", "/api/profile/direction", {"direction": "fitness"}, token)
     api(
         "PUT",
         "/api/profile",
@@ -266,6 +267,7 @@ def main() -> None:
         token,
     )
     api("POST", "/api/pantry/items", {"name": "鸡蛋", "quantity": 3, "unit": "个"}, token)
+    api("POST", "/api/profile/direction", {"direction": "medical"}, token)
     api("POST", "/api/medical/chronic-tags", {"tags": ["type2_diabetes", "hypertension"]}, token)
     api(
         "POST",
@@ -285,6 +287,11 @@ def main() -> None:
 
     results = []
     issues_total: list[str] = []
+    current_mode = "medical"
+    route_modes = {
+        "/ui/fitness?tab=profile": "fitness",
+        "/ui/health-rules": "medical",
+    }
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(viewport={"width": 1280, "height": 1000})
@@ -293,6 +300,15 @@ def main() -> None:
         page_errors: list[str] = []
         page.on("pageerror", lambda exc: page_errors.append(str(exc)))
         for route in ROUTES:
+            required_mode = route_modes.get(route, "healthy")
+            if required_mode != current_mode:
+                api(
+                    "POST",
+                    "/api/profile/direction",
+                    {"direction": required_mode},
+                    token,
+                )
+                current_mode = required_mode
             page.goto(BASE + route, wait_until="networkidle")
             page.wait_for_timeout(200)
             report = page.evaluate(AUDIT_JS)

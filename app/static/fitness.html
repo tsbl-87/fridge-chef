@@ -27,8 +27,9 @@
   <main id="mainContent" class="page-shell workspace-page" tabindex="-1">
   <nav class="workspace-tabs" role="tablist" aria-label="健身工作区">
     <a class="workspace-tab" role="tab" id="tab-today" data-workspace-tab="today" href="?tab=today" aria-controls="panel-today" aria-selected="false" tabindex="-1">今天练什么</a>
-    <a class="workspace-tab" role="tab" id="tab-profile" data-workspace-tab="profile" href="?tab=profile" aria-controls="panel-profile" aria-selected="false" tabindex="-1">健身档案</a>
+    <a class="workspace-tab" role="tab" id="tab-profile" data-workspace-tab="profile" href="?tab=profile" aria-controls="panel-profile" aria-selected="false" tabindex="-1" data-workspace-requires="fitness">健身档案</a>
   </nav>
+  <p id="modeAccessNotice" class="mode-access-note" role="status" hidden>健身档案只在健身对话中显示。请先回到聊天切换到「健身」模式，再查看或修改。</p>
   <section class="progress-page fitness-page workspace-panel" id="panel-today" data-workspace-panel="today" role="tabpanel" aria-labelledby="tab-today" hidden>
     <p id="fitnessLoading" class="paper-card progress-state" role="status">正在准备今天的训练…</p>
     <div id="fitnessError" class="paper-card progress-state is-error" role="alert" hidden>
@@ -290,8 +291,8 @@
           </fieldset>
 
           <fieldset class="form-section">
-            <legend>饮食限制与医嘱</legend>
-            <p class="field-hint">填写后，制定菜谱和推荐会先避开这些食材。医疗健康模式优先遵循这里的说明；它不能替代医生或营养师。</p>
+            <legend>饮食限制与口味</legend>
+            <p class="field-hint">填写后，制定菜谱和推荐会先避开这些食材。医疗健康模式另有「病例录入」页，病例与医嘱不在健身档案中显示。</p>
             <div class="field-grid">
               <div class="field">
                 <label for="allergens">过敏原</label>
@@ -315,11 +316,6 @@
               </div>
               <p class="field-hint">推荐时会更偏向你选的口味；可选，之后随时改。</p>
             </fieldset>
-            <div class="field restriction-notes-field">
-              <label for="medical_notes">医嘱或疾病相关饮食说明（可选）</label>
-              <textarea id="medical_notes" name="medical_notes" rows="3" maxlength="500" placeholder="只填你确认过的饮食注意事项，比如：糖尿病，避免含糖饮料"></textarea>
-              <p class="field-hint">用逗号或顿号分隔多个项目。没有医嘱可以留空；急症或用药问题请直接咨询医生。</p>
-            </div>
           </fieldset>
 
           <section class="goal-readonly" aria-labelledby="goalReadonlyTitle">

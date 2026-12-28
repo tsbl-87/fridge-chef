@@ -84,6 +84,9 @@ def _events(response) -> list[dict]:
 def test_week_plan_sse_persists_meal_plan_and_history_returns_it(ctx, monkeypatch) -> None:
     client, engine = ctx
     headers = _headers(client, "周餐用户")
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     saved = client.put(
         "/api/profile",
         headers=headers,

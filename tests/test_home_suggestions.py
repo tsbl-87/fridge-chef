@@ -72,6 +72,9 @@ def test_suggestions_reflect_favorites_and_fitness_goal(ctx) -> None:
     assert client.post(
         f"/api/recipes/{recipe_id}/favorite", headers=headers, json={"favorite": True}
     ).status_code == 200
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     profile = client.put(
         "/api/profile",
         headers=headers,

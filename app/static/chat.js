@@ -2347,6 +2347,9 @@
       tab.classList.toggle("is-active", active);
       tab.setAttribute("aria-pressed", String(active));
     }
+    for (const item of document.querySelectorAll("[data-mode-required]")) {
+      item.hidden = item.dataset.modeRequired !== nextDirection;
+    }
   }
 
   async function loadDirection() {

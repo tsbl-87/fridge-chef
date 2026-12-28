@@ -29,7 +29,7 @@ TESTS = [
     "health_ui_smoke.py",
     "home_dynamic_smoke.py",
     "personalized_nutrition_smoke.py",
-    "profile_medical_smoke.py",
+    "mode_access_smoke.py",
     "progress_smoke.py",
     "recipe_autoplay_smoke.py",
     "recipe_studio_smoke.py",

@@ -65,6 +65,9 @@ def _picture(name: str = "label.jpg") -> dict:
 def test_sdd_ocr_scales_by_serving_saves_and_checks_chronic_rules(client_ctx, monkeypatch) -> None:
     client, _ = client_ctx
     headers = _register(client, "OCR用户")
+    assert client.post(
+        "/api/profile/direction", headers=headers, json={"direction": "fitness"}
+    ).status_code == 200
     profile = client.put(
         "/api/profile",
         headers=headers,

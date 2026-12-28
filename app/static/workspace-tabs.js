@@ -6,8 +6,8 @@
   const panels = Array.from(document.querySelectorAll("[data-workspace-panel]"));
   if (!tabs.length || !panels.length) return;
 
-  const validTabs = tabs.map((tab) => tab.dataset.workspaceTab);
-  const fallback = validTabs[0];
+  let validTabs = tabs.map((tab) => tab.dataset.workspaceTab);
+  let fallback = validTabs[0];
   const loadedScripts = new Set();
   const scriptGroupLoads = new Map();
 
@@ -47,6 +47,37 @@
     return loading;
   }
 
+  async function applyModeAccess() {
+    const restricted = tabs.filter((tab) => tab.dataset.workspaceRequires);
+    if (!restricted.length) return;
+    let direction = "";
+    try {
+      const response = await fetch("/api/profile/direction", { cache: "no-store" });
+      if (response.ok) {
+        const data = await response.json();
+        direction = String(data.direction || "");
+      }
+    } catch (_error) {
+      // 方向读取失败时保留原状；后端仍会拒绝未授权模式的接口数据。
+    }
+    if (!direction) return;
+    for (const tab of tabs) {
+      const required = tab.dataset.workspaceRequires;
+      const allowed = !required || required === direction;
+      tab.hidden = !allowed;
+      if (!allowed) {
+        const panel = document.getElementById(tab.getAttribute("aria-controls"));
+        if (panel) panel.hidden = true;
+      }
+    }
+    validTabs = tabs.filter((tab) => !tab.hidden).map((tab) => tab.dataset.workspaceTab);
+    fallback = validTabs[0] || tabs[0].dataset.workspaceTab;
+    const notice = document.getElementById("modeAccessNotice");
+    if (notice) {
+      notice.hidden = !restricted.some((tab) => tab.dataset.workspaceRequires !== direction);
+    }
+  }
+
   function tabFromUrl() {
     const requested = new URLSearchParams(window.location.search).get("tab");
     return validTabs.includes(requested) ? requested : fallback;
@@ -81,27 +112,41 @@
     window.dispatchEvent(new CustomEvent("workspace-tab-change", { detail: selected }));
   }
 
-  for (const link of tabs) {
-    link.addEventListener("click", (event) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      select(link.dataset.workspaceTab);
-    });
-    link.addEventListener("keydown", (event) => {
-      const index = validTabs.indexOf(link.dataset.workspaceTab);
-      let next = null;
-      if (event.key === "ArrowRight") next = validTabs[(index + 1) % validTabs.length];
-      if (event.key === "ArrowLeft") next = validTabs[(index - 1 + validTabs.length) % validTabs.length];
-      if (event.key === "Home") next = validTabs[0];
-      if (event.key === "End") next = validTabs[validTabs.length - 1];
-      if (!next) return;
-      event.preventDefault();
-      select(next);
-      const target = tabs.find((tab) => tab.dataset.workspaceTab === next);
-      if (target) target.focus();
-    });
+  function bindTabs() {
+    for (const link of tabs) {
+      link.addEventListener("click", (event) => {
+        if (link.hidden) return;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        select(link.dataset.workspaceTab);
+      });
+      link.addEventListener("keydown", (event) => {
+        if (link.hidden) return;
+        const index = validTabs.indexOf(link.dataset.workspaceTab);
+        let next = null;
+        if (event.key === "ArrowRight") next = validTabs[(index + 1) % validTabs.length];
+        if (event.key === "ArrowLeft") next = validTabs[(index - 1 + validTabs.length) % validTabs.length];
+        if (event.key === "Home") next = validTabs[0];
+        if (event.key === "End") next = validTabs[validTabs.length - 1];
+        if (!next) return;
+        event.preventDefault();
+        select(next);
+        const target = tabs.find((tab) => tab.dataset.workspaceTab === next);
+        if (target) target.focus();
+      });
+    }
+    window.addEventListener("popstate", () => select(tabFromUrl(), { updateUrl: false }));
   }
 
-  window.addEventListener("popstate", () => select(tabFromUrl(), { updateUrl: false }));
-  select(tabFromUrl(), { updateUrl: false });
+  async function start() {
+    await applyModeAccess();
+    bindTabs();
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    const blocked = tabs.some(
+      (tab) => tab.dataset.workspaceTab === requested && tab.hidden
+    );
+    select(tabFromUrl(), { updateUrl: blocked });
+  }
+
+  void start();
 })();

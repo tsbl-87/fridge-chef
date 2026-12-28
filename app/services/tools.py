@@ -587,6 +587,13 @@ def get_fitness_profile(
     session: Session,
 ) -> dict[str, Any]:
     """读当前用户的健身档案、选中的多个健身目标和营养目标。"""
+    if fitness_service.profile_direction(current_user) != "fitness":
+        return {
+            "profile": None,
+            "targets": None,
+            "direction": fitness_service.profile_direction(current_user),
+            "message": "只有健身对话中才能查看健身档案，请先切换到健身模式。",
+        }
     profile = fitness_service.profile_dict(current_user)
     targets = fitness_service.targets_for_user(current_user)
     if profile is None:
@@ -1063,6 +1070,8 @@ def health_rules(
     date: str | None = None,
 ) -> dict[str, Any]:
     """慢病规则统一入口：action=rules / risk / set_tags。"""
+    if fitness_service.profile_direction(current_user) != "medical":
+        raise ToolError("只有医疗健康对话中才能查看或更新医疗病例，请先切换到医疗健康模式。")
     if action == "rules":
         return _get_health_rules(current_user=current_user, session=session)
     if action == "risk":

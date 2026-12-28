@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 import anyio
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -18,7 +18,9 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import settings
 from app.database import engine, init_db
+from app.deps import get_page_user
 from app.middleware import security_and_request_log_middleware
+from app.models import User
 from app.routers.auth import router as auth_router
 from app.routers.chat import router as chat_router
 from app.routers.consent import router as consent_router
@@ -47,6 +49,7 @@ from app.routers.ws import router as ws_router
 from app.services import tracing
 from app.services.adaptive_tdee import calibrate_due_users
 from app.services.connectivity import is_online
+from app.services.fitness import profile_direction
 from app.services.llm import create_shared_http_client, set_shared_http_client
 from app.services.logging_setup import configure_logging
 from app.services.scheduler import mark_due_reminders
@@ -235,10 +238,24 @@ def recipe_ui(recipe_id: int) -> FileResponse:
     return FileResponse(STATIC_DIR / "recipe.html")
 
 
-@app.get("/ui/fitness", include_in_schema=False)
-def fitness_coach_ui(request: Request) -> HTMLResponse:
+@app.get("/ui/fitness", include_in_schema=False, response_model=None)
+def fitness_coach_ui(
+    request: Request,
+    current_user: User | None = Depends(get_page_user),
+) -> HTMLResponse | RedirectResponse:
     """健身工作区：今天练什么（动作、跟练、打卡、提醒）与健身档案同页。"""
-    return _workspace_page(request, WORKSPACES["fitness"])
+    if (
+        current_user is not None
+        and profile_direction(current_user) != "fitness"
+        and request.query_params.get("tab") == "profile"
+    ):
+        return _workspace_redirect(request, "/ui/fitness", "today")
+    hidden_tabs = (
+        {"profile"}
+        if current_user is not None and profile_direction(current_user) != "fitness"
+        else set()
+    )
+    return _workspace_page(request, WORKSPACES["fitness"], hidden_tabs=hidden_tabs)
 
 
 def _workspace_redirect(request: Request, path: str, tab: str) -> RedirectResponse:
@@ -261,11 +278,17 @@ def _workspace_redirect(request: Request, path: str, tab: str) -> RedirectRespon
 def _workspace_page(
     request: Request,
     workspace: WorkspaceSpec,
+    *,
+    hidden_tabs: set[str] | None = None,
 ) -> HTMLResponse:
     """首屏就把选中的面板渲染出来，避免标签内容在 JS 运行前闪空。"""
     html = (STATIC_DIR / workspace.filename).read_text(encoding="utf-8")
     requested = request.query_params.get("tab")
     tab = requested if requested in workspace.tabs else workspace.default_tab
+    for hidden_tab in hidden_tabs or set():
+        html = html.replace(
+            f'id="tab-{hidden_tab}"', f'id="tab-{hidden_tab}" hidden', 1
+        )
     tab_mark = (
         f'data-workspace-tab="{tab}" href="?tab={tab}" '
         f'aria-controls="panel-{tab}" aria-selected="false" tabindex="-1"'
@@ -348,9 +371,28 @@ def recognition_tools_ui() -> FileResponse:
     return FileResponse(STATIC_DIR / "tools.html")
 
 
-@app.get("/ui/health-rules", include_in_schema=False)
-def health_rules_ui() -> FileResponse:
+@app.get("/ui/health-rules", include_in_schema=False, response_model=None)
+def health_rules_ui(
+    current_user: User | None = Depends(get_page_user),
+) -> FileResponse | HTMLResponse:
     """SDD V1.0：慢病标签、每日上限、红黑榜与周度风险复盘。"""
+    if current_user is not None and profile_direction(current_user) != "medical":
+        return HTMLResponse(
+            status_code=403,
+            content=(
+                '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+                '<meta name="viewport" content="width=device-width, initial-scale=1">'
+                "<title>病例录入 · FridgeChef</title>"
+                '<link rel="stylesheet" href="/static/shared.css">'
+                '<link rel="stylesheet" href="/static/app-nav.css"></head>'
+                '<body><main id="mainContent" tabindex="-1" class="page-shell">'
+                '<section class="paper-card sdd-card"><p class="section-kicker">病例录入</p>'
+                "<h1>当前对话不能查看医疗病例</h1>"
+                "<p>医疗病例只会在「医疗健康」对话中显示。请先回到聊天，切换到医疗健康模式，再从导航进入。</p>"
+                '<p><a class="primary-button" href="/ui">返回聊天并切换模式</a></p>'
+                "</section></main></body></html>"
+            ),
+        )
     return FileResponse(STATIC_DIR / "health-rules.html")
 
 

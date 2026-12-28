@@ -12,6 +12,7 @@ from app.database import get_session
 from app.models import RevokedToken, User
 from app.security import decode_access_token
 from app.services.auth_cookies import ACCESS_COOKIE, UNSAFE_METHODS, csrf_ok
+from app.services.fitness import profile_direction
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -85,3 +86,50 @@ def get_profile_ready_user(
 ) -> User:
     """历史兼容依赖：不再补建默认档案，缺项时由调用方返回明确提示。"""
     return current_user
+
+
+def _require_direction(current_user: User, expected: str, label: str) -> User:
+    if profile_direction(current_user) != expected:
+        raise HTTPException(
+            status_code=403,
+            detail=f"只有{label}对话中才能查看，请先切换到「{label}」模式。",
+        )
+    return current_user
+
+
+def get_fitness_mode_user(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """健身档案只允许在健身模式对话中查看/保存。"""
+    return _require_direction(current_user, "fitness", "健身")
+
+
+def get_medical_mode_user(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """医疗病例只允许在医疗健康模式对话中查看/更新。"""
+    return _require_direction(current_user, "medical", "医疗健康")
+
+
+def get_page_user(
+    request: Request,
+    session: Session = Depends(get_session),
+) -> User | None:
+    """读取当前浏览器 Cookie 会话，供 HTML 页面按对话模式限制访问。"""
+    if not settings.auth_cookie_enabled:
+        return None
+    token = (request.cookies.get(ACCESS_COOKIE) or "").strip()
+    if not token:
+        return None
+    try:
+        payload = decode_access_token(token)
+        user_id = int(payload.get("sub", ""))
+        jti = str(payload.get("jti") or "")
+    except (jwt.InvalidTokenError, TypeError, ValueError):
+        return None
+    if not jti or session.get(RevokedToken, jti) is not None:
+        return None
+    user = session.get(User, user_id)
+    if user is None or int(payload.get("ver", 0) or 0) != int(user.token_version or 0):
+        return None
+    return user
