@@ -24,7 +24,7 @@
 
 > **2026-12-28 推荐菜看做法按钮**：聊天推荐结果在回答文字后显示 `看做法 · 菜名` 按钮，点击进入对应菜谱做法页；按钮随 SSE final 下发并存入聊天历史，刷新、重进对话仍可用；兼容本地快答、云端工具推荐与图片推荐。`ChatMessage` 新增 `recommendations` 列，Alembic 迁移到 `0018_chat_recommendations`，旧 SQLite 库启动自动补列。全量 pytest **860 passed / 11 skipped**，线上推荐返回 3 个做法入口、历史原样返回、菜谱详情 200；发布 `deploy=f5334a94`，分享链接不变。详见 [docs/63](docs/63-推荐菜看做法按钮-2026-12-28.md)。
 
-> **2026-12-28 期末提交物已定稿**：按课程评审细则整理四类提交物——Git 双远程与完整历史、最终版 SDD 三件套、源码/README/部署说明、汇报 PPT v5。统一入口见 [submission/README.md](submission/README.md)：[规格说明书](submission/SDD/01-规格说明书.md)、[技术设计文档](submission/SDD/02-技术设计文档.md)、[任务清单](submission/SDD/03-任务清单.md)、[5 分钟汇报 PPT v5（含 SDD/Git 实拍）](submission/PPT/FridgeChef-5min-v5-2026-12-28.pptx)。全量回归 **860 passed / 11 skipped**，线上发布 `deploy=f5334a94`。
+> **2026-12-28 期末提交物已定稿**：按课程评审细则整理四类提交物——Git 双远程与完整历史、一份最终 SDD（内含规格说明书、技术设计文档、任务清单）、源码/README/部署说明、汇报 PPT v5。统一入口见 [submission/README.md](submission/README.md)：[FridgeChef 期末 SDD](submission/SDD/FridgeChef-期末SDD-2026-12-28.md)、[5 分钟汇报 PPT v5（含 SDD/Git 实拍）](submission/PPT/FridgeChef-5min-v5-2026-12-28.pptx)。全量回归 **860 passed / 11 skipped**，线上发布 `deploy=f5334a94`。
 
 ## 一句话
 
@@ -51,12 +51,10 @@
 
 | 文档 | 内容 |
 |---|---|
-| [规格说明书](submission/SDD/01-规格说明书.md) | 功能需求 FR-01～FR-16、用户故事与 Given-When-Then 验收、非功能需求、专业边界 |
-| [技术设计文档](submission/SDD/02-技术设计文档.md) | 架构、模块、关键流程、26 张表、接口、23 个工具、语音/视觉、安全部署 |
-| [任务清单](submission/SDD/03-任务清单.md) | F01–F20 WBS、代表提交、需求→设计→任务→测试追踪、未完成边界 |
+| [FridgeChef 期末 SDD（单一文档）](submission/SDD/FridgeChef-期末SDD-2026-12-28.md) | 第一部分规格（FR-01～FR-16、用户故事/验收）；第二部分技术设计（架构、26 表、接口、23 工具、语音/视觉、安全部署）；第三部分任务清单（F01–F20、提交追溯、测试矩阵、边界） |
 | [期末提交说明](submission/README.md) | 四类提交物索引、双远端链接、本地/线上部署运行、验证命令、2 分钟演示与提词 |
 
-> 历史记录：`docs/01-03`（v4.0）与 `docs/45`（2026-12-27 阶段性 SDD）保留用于过程追溯，其中旧工具数量/迁移号/测试数不代表最终状态。课程评阅、现场答辩和提交请以 `submission/SDD/` 的 v7.0 三件套与 `submission/PPT/` 的 v5 为准。
+> 历史记录：`docs/01-03`（v4.0）与 `docs/45`（2026-12-27 阶段性 SDD）保留用于过程追溯，其中旧工具数量/迁移号/测试数不代表最终状态。课程评阅、现场答辩和提交请以 `submission/SDD/` 的 v7.0 单一 SDD 与 `submission/PPT/` 的 v5 为准。
 
 ## 技术栈
 
@@ -76,7 +74,7 @@
 - **技术综合度**：JWT/Cookie + CSRF、联网搜索/抓取、定时提醒扫描、WebSocket 语音、本地字词检索/菜谱 RAG（**不冒充向量数据库或 MCP**）、可观测与 token 预算。
 - **个性化闭环**：BMR/TDEE 目标、过敏/忌口/慢病硬约束、蛋白证据排序、健身 20 动作/6 套课表、医疗每日小行动；训练/休息日餐单与周报。
 - **1 秒体验**：常见聊天、首页建议、制定菜谱、日/周餐单走本地快路径；视觉推理和本地无法完整回答的云端开放问题不纳入 1 秒硬指标。
-- **期末提交**：规格/设计/任务三件套 + PPT v5 见 [submission/README.md](submission/README.md)；1 人组独立完成，不伪造 PR/MR。
+- **期末提交**：一份 SDD（内含规格/设计/任务清单）+ PPT v5 见 [submission/README.md](submission/README.md)；1 人组独立完成，不伪造 PR/MR。
 
 ## 当前状态
 
