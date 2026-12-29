@@ -38,6 +38,8 @@
 
 > **2026-12-29 聊天图片多选（本地完成，待上传）**：聊天输入区的「发送图片」改为「图片选择（可多选）」，文件选择框加 `multiple`；多选后按顺序逐张识别并分别显示缩略图和菜谱回答，单张失败不阻断后续图片。本地浏览器实测两张图片分别显示并识别；全量 pytest **881 passed / 12 skipped**，Node 42 passed。线上仍是 `1e0b35c7`，与识图模块合并一起待上传。
 
+> **2026-12-29 新对话输入区居中（本地完成，待上传）**：新对话空态且视口足够高时，输入区停在页面中部；用户发出第一条消息（输入或点击推荐问法）后，立刻回到底部。空间不足的矮屏/手机仍自动回退贴底，不遮挡推荐内容；新对话与初始首页统一空态，不再显示额外的「新的一页」空提示。本地 921×1471 浏览器实测输入区中心为 735px（视口中线），提问后 31ms 内贴底；原有 `chat_layout_smoke.py` 7 项通过。全量 pytest **882 passed / 12 skipped**，Node 42 passed；线上仍是 `1e0b35c7`，这项改动待上传。详见 [docs/68](docs/68-聊天空态输入区居中-2026-12-29.md)。
+
 ## 一句话
 
 从「手边有什么、身体需要什么」出发 → 每日饮食建议 / 推荐或生成菜谱 → 跟做 → 记一餐、看体重和进度 → 越用越懂你。
@@ -245,7 +247,7 @@ Linux / 线上服务器语音：`pip install -r requirements.txt` 会安装 `she
 ```powershell
 # 全量测试（Windows 本机；没有语音环境的相关项自动跳过）
 .\.venv\Scripts\python.exe -m pytest -q
-# 最终一次全量：881 passed / 12 skipped / 0 failed
+# 最终一次全量：882 passed / 12 skipped / 0 failed
 
 # 质量门禁（需 requirements-e2e.txt）
 python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py

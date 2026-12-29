@@ -1,14 +1,13 @@
-# -*- coding: utf-8 -*-
-"""Chat layout contract: initial mode tabs, hide after first user message, pinned composer, transcript-only scroll."""
+"""Chat layout contract: short-viewport fallback (mode tabs, first-message hide, pinned composer, transcript-only scroll).
+
+Tall empty-state composer centering is covered by chat_empty_center_smoke.py.
+"""
 
 import json
 import time
 
+from _support import BASE, SHOTS, wait_for_function
 from playwright.sync_api import sync_playwright
-
-from _support import BASE
-from _support import SHOTS
-from _support import wait_for_function
 
 
 def _geom(page):
@@ -68,7 +67,7 @@ def main():
         page.wait_for_selector(".quick-prompts .prompt-chip:visible")
         page.wait_for_timeout(250)
 
-        # Initial homepage: the three mode tabs are visible and composer sits at the viewport bottom.
+        # 1280×900 放不下居中的空态，初始页按回退规则贴底；三个模式标签仍可见。
         assert page.locator(".mode-switch").is_visible()
         assert page.locator(".mode-tab").all_inner_texts() == ["健身", "普通", "医疗健康"]
         assert page.locator("#messages").is_hidden()
@@ -132,7 +131,7 @@ def main():
         print("PASS: messages area scrolls independently, page scroll is 0, bottom controls remain placed")
 
         # This mocked /api/chat never reaches the server, so reload has no server history:
-        # the page is a fresh initial state again (tabs visible, composer pinned).
+        # the page is a fresh initial state again (tabs visible, fallback pinned at this height).
         page.reload(wait_until="networkidle")
         page.wait_for_selector("#chatPanel:not([hidden])")
         wait_for_function(page, "getComputedStyle(document.querySelector('.mode-switch')).display !== 'none'")

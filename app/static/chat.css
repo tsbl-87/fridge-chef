@@ -1819,8 +1819,8 @@ body.is-authenticated .chat-home.is-chatting > #messages::-webkit-scrollbar {
 }
 
 /* 2026-12-23 chat viewport layout:
-   - initial: mode tabs visible; composer pinned to viewport bottom;
-   - after first user message (.is-chatting): tabs hidden, only messages area scrolls. */
+   - initial/empty: mode tabs visible; composer centered when height allows, otherwise pinned bottom;
+   - after first user message (.is-chatting): tabs hidden, only messages area scrolls, composer pinned. */
 body.is-authenticated {
   height: 100dvh;
   overflow: hidden;
@@ -1872,6 +1872,19 @@ body.is-authenticated .chat-home > .chat-bottom {
   bottom: 0;
   z-index: 4;
   background: var(--bg);
+}
+
+/* 新对话还没有发出任何消息且视口够高时，脚本给 .chat-home 加上 .is-empty-centered
+   并算出 --empty-composer-pad，让输入区停在页面中部；空间不够时保持上面的贴底布局。
+   发出第一条消息后 .is-chatting 立即生效，输入区恢复贴底。 */
+body.is-authenticated .chat-home.is-empty-centered:not(.is-chatting) {
+  padding-bottom: var(--empty-composer-pad, 0px);
+}
+
+body.is-authenticated .chat-home.is-empty-centered:not(.is-chatting) > .chat-bottom {
+  margin-top: auto;
+  margin-bottom: auto;
+  position: static;
 }
 
 body.is-authenticated .chat-home > .chat-bottom > .composer {

@@ -1513,6 +1513,7 @@
     const hasMessages = Boolean(messagesBox.querySelector(".message-row"));
     const chatting = hasMessages || askedSinceNewChat;
     chatPanel.classList.toggle("is-chatting", chatting);
+    syncEmptyComposerLayout();
     // 提问后直接置 hidden，不再只靠 .is-chatting 的 CSS 规则（避免旧缓存/时序残留）。
     for (const element of [quickPromptsHeading, quickPrompts, morePrompts]) {
       if (element) element.hidden = chatting;
@@ -1532,6 +1533,51 @@
       : "新的对话";
   }
 
+  // 空态输入区：空间足够时居中，空间不足时保留贴底布局，避免输入框遮住推荐问法。
+  function syncEmptyComposerLayout() {
+    if (!chatPanel) return;
+    const active = !chatPanel.classList.contains("is-chatting")
+      && !chatPanel.hidden
+      && document.body.classList.contains("is-authenticated");
+    if (!active) {
+      chatPanel.classList.remove("is-empty-centered");
+      chatPanel.style.removeProperty("--empty-composer-pad");
+      return;
+    }
+    const chatBottom = chatPanel.querySelector(".chat-bottom");
+    const composer = chatPanel.querySelector(".composer");
+    if (!chatBottom || !composer) return;
+    const panelRect = chatPanel.getBoundingClientRect();
+    const bottomRect = chatBottom.getBoundingClientRect();
+    const composerRect = composer.getBoundingClientRect();
+    if (!bottomRect.height || !composerRect.height) {
+      chatPanel.classList.remove("is-empty-centered");
+      chatPanel.style.removeProperty("--empty-composer-pad");
+      return;
+    }
+    let topBottom = 0;
+    for (const element of [chatPanel.querySelector(".chat-intro"), quickPromptsHeading, quickPrompts, morePrompts]) {
+      if (!element) continue;
+      const rect = element.getBoundingClientRect();
+      if (rect.height > 0) topBottom = Math.max(topBottom, rect.bottom);
+    }
+    const topEnd = topBottom - panelRect.top;
+    const blockHeight = bottomRect.height;
+    const composerOffset = composerRect.top + composerRect.height / 2 - bottomRect.top;
+    const pad = Math.ceil(
+      chatPanel.clientHeight + topEnd - window.innerHeight
+      + 2 * panelRect.top + 2 * composerOffset - blockHeight
+    );
+    const free = chatPanel.clientHeight - topEnd - blockHeight - pad;
+    if (pad < 0 || free < 24) {
+      chatPanel.classList.remove("is-empty-centered");
+      chatPanel.style.removeProperty("--empty-composer-pad");
+      return;
+    }
+    chatPanel.style.setProperty("--empty-composer-pad", pad + "px");
+    chatPanel.classList.add("is-empty-centered");
+  }
+
   function showEmptyNote(title, text) {
     removeEmptyNotes();
     const note = document.createElement("div");
@@ -1545,6 +1591,7 @@
     note.appendChild(textLine);
     messagesBox.appendChild(note);
     messagesBox.hidden = false;
+    syncEmptyComposerLayout();
   }
 
   function attachFeedbackControls(bubble, messageId) {
@@ -2913,7 +2960,6 @@
     clearMessages();
     renderConversations();
     syncConversationChrome();
-    showEmptyNote("新的一页", "想问点什么？");
     if (document.body.classList.contains("sidebar-open")) setSidebarOpen(false);
     messageInput.focus();
   }
@@ -2993,6 +3039,25 @@
     if (messagesBox) tickObserver.observe(messagesBox, { attributes: true, attributeFilter: ["hidden"] });
   }
   syncMessagesTickbar();
+
+  window.addEventListener("resize", syncEmptyComposerLayout);
+  if (typeof ResizeObserver !== "undefined" && chatPanel) {
+    const emptyComposerObserver = new ResizeObserver(syncEmptyComposerLayout);
+    for (const element of [
+      chatPanel,
+      messagesBox,
+      chatPanel.querySelector(".chat-intro"),
+      quickPromptsHeading,
+      quickPrompts,
+      morePrompts,
+      chatPanel.querySelector(".chat-bottom"),
+    ]) {
+      if (element) emptyComposerObserver.observe(element);
+    }
+  } else {
+    window.addEventListener("load", syncEmptyComposerLayout);
+  }
+  syncEmptyComposerLayout();
 
   setMode("login");
   setDirectionTabs("healthy");

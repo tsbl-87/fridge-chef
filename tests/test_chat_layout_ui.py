@@ -1,4 +1,4 @@
-"""Chat viewport layout contract: mode tabs initial/hidden, independent transcript scroll, bottom composer."""
+"""Chat viewport layout contract: empty-state centering, first-message bottom pin, transcript-only scroll."""
 
 from pathlib import Path
 
@@ -36,6 +36,12 @@ def test_chat_layout_css_contract() -> None:
     assert "body.is-authenticated .chat-home > .chat-bottom > .composer" in css
     assert "body.is-authenticated .chat-home > .chat-bottom > .chat-options" in css
     assert "body.is-authenticated {\n  height: 100dvh;\n  overflow: hidden;\n}" in css
+    # 空态只有视口够高时才居中；空间不足仍走上面的贴底规则。
+    assert "body.is-authenticated .chat-home.is-empty-centered:not(.is-chatting) {" in css
+    assert "padding-bottom: var(--empty-composer-pad, 0px);" in css
+    assert "body.is-authenticated .chat-home.is-empty-centered:not(.is-chatting) > .chat-bottom {" in css
+    assert "margin-bottom: auto;" in css
+    assert "position: static;" in css
 
 
 def test_chat_layout_initial_state_hides_only_empty_transcript() -> None:
@@ -45,3 +51,25 @@ def test_chat_layout_initial_state_hides_only_empty_transcript() -> None:
     assert 'showEmptyNote("还没开始聊"' not in js
     # Clear/new-chat/mode-switch guide still explicitly unhides its note.
     assert "messagesBox.hidden = false;" in js
+
+
+def test_empty_composer_centering_is_calibrated_and_released_on_first_message() -> None:
+    js = (ROOT / "app" / "static" / "chat.js").read_text(encoding="utf-8")
+    for token in (
+        "function syncEmptyComposerLayout()",
+        'chatPanel.classList.add("is-empty-centered")',
+        'chatPanel.classList.remove("is-empty-centered")',
+        'chatPanel.style.setProperty("--empty-composer-pad", pad + "px")',
+        "new ResizeObserver(syncEmptyComposerLayout)",
+        'window.addEventListener("resize", syncEmptyComposerLayout)',
+        "messagesBox.appendChild(note);\n    messagesBox.hidden = false;\n    syncEmptyComposerLayout();",
+    ):
+        assert token in js, token
+    # 通话状态切换时同步布局；首条消息在请求发出前就把输入区放回底部。
+    assert (
+        'chatPanel.classList.toggle("is-chatting", chatting);\n'
+        "    syncEmptyComposerLayout();"
+    ) in js
+    assert "askedSinceNewChat = true;\n    syncConversationChrome();" in js
+    # 新对话与初始首页保持同一个空态，不再插入额外的「新的一页」占位。
+    assert 'showEmptyNote("新的一页"' not in js

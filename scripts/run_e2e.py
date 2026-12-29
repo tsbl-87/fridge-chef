@@ -23,6 +23,7 @@ ARTIFACTS = ROOT / "e2e-artifacts"
 TESTS = [
     "accessibility_smoke.py",
     "auth_refresh_smoke.py",
+    "chat_empty_center_smoke.py",
     "chat_image_multi_smoke.py",
     "cooking_smoke.py",
     "favorites_smoke.py",
