@@ -3,9 +3,9 @@
 | 项目 | 内容 |
 |---|---|
 | 文档 | 期末提交版 · 单一 SDD（规格说明书 + 技术设计文档 + 任务清单） |
-| 版本 | v7.0 · 2026-12-28 |
-| 功能基线 | `f9fc7e9`（功能冻结） |
-| 线上版本 | `deploy=f5334a94` |
+| 版本 | v7.1 · 2026-12-29 |
+| 功能基线 | `f9fc7e9`（功能冻结）；2026-12-29 HTTP Origin 安全加固 |
+| 线上版本 | `deploy=c607dc9f` |
 | 归档说明 | 历史 v4.0 三册稿与 2026-12-27 阶段稿（见 `docs/` 目录）仅作过程追溯；本文是最终提交的唯一 SDD。 |
 
 > 本文一份文档包含三部分：第一部分回答“做什么、给谁做、如何验收”；第二部分回答“怎么设计、如何实现与部署”；第三部分回答“做了哪些任务、证据在哪里、哪些边界没有做”。三部分使用同一版本与同一代码基线。
@@ -16,7 +16,7 @@
 |---|---|---|
 | 第一部分 · 规格说明书 | 选题价值、功能需求 FR-01～FR-16、用户故事/Given-When-Then、非功能需求 | 需求与方案、规格说明书 |
 | 第二部分 · 技术设计文档 | 架构、模块、关键流程、26 张表、接口、23 个工具、语音/视觉、安全部署 | 技术设计、技术实现、工程规范 |
-| 第三部分 · 任务清单与实施跟踪 | F01–F20 WBS、提交记录、需求→设计→任务→测试追踪、未完成边界 | 任务拆解、过程追溯、答辩 |
+| 第三部分 · 任务清单与实施跟踪 | F01–F21 WBS、提交记录、需求→设计→任务→测试追踪、未完成边界 | 任务拆解、过程追溯、答辩 |
 
 
 ---
@@ -28,10 +28,10 @@
 | 项目 | 内容 |
 |---|---|
 | 文档 | 第一部分：规格说明书（Specification） |
-| 版本 | v7.0 · 期末提交版 |
-| 基线日期 | 2026-12-28 |
-| 代码基线 | `f9fc7e9`（功能冻结），最终文档提交见仓库历史 |
-| 线上版本 | `deploy=f5334a94` |
+| 版本 | v7.1 · 期末提交版 |
+| 基线日期 | 2026-12-29 |
+| 代码基线 | `f9fc7e9`（功能冻结）+ 2026-12-29 HTTP Origin 安全加固，最终提交见仓库历史 |
+| 线上版本 | `deploy=c607dc9f` |
 | 适用课程 | 《智能体开发技术（Python+FastAPI版）》期末考核 |
 
 > 历史版本 `docs/01-规格说明书.md`（v4.0）与技术设计、任务清单已归档，仅用于过程追溯；本文档是本次期末提交的唯一 SDD，本部分即最终规格基线。
@@ -104,7 +104,7 @@ FridgeChef 面向“想吃得合适，但没时间做营养计算”的个人用
 
 ### 5. 非功能需求
 
-- **性能**：常见非图片入口目标 <1 秒。最终线上实测：首页建议 218ms、制定菜谱 245ms、推荐 609ms、周餐单 764ms、普通问候 336ms；本地浏览器聊天 30–179ms。视觉/识别的模型推理不纳入该硬指标。
+- **性能**：常见非图片入口目标 <1 秒。最终线上（`c607dc9f`）实测：首页建议 328ms、制定菜谱 208ms、推荐 379ms、周餐单 514ms、普通问候 225ms；进度 778ms、明天餐单 170ms；本地浏览器聊天 30–179ms。视觉/识别的模型推理不纳入该硬指标。
 - **可用性**：LLM 无 Key、超时或失败时，本地规则仍可回答可确定的饮食/记录/进度问题；首页建议模型刷新失败不影响先返回的规则版。
 - **正确性**：营养/慢病/过敏约束由确定性规则计算；餐单只在达到原热量、蛋白、碳水、脂肪容差与上限时标为达标；不可达时保留 partial 并说明。
 - **隐私与安全**：密钥只在环境变量；密码 bcrypt；会话与 CSRF；工具以 `current_user` 执行；导出不含密码哈希/token；图片 EXIF/GPS 不保留；网页抓取防 SSRF。
@@ -180,9 +180,9 @@ FridgeChef 面向“想吃得合适，但没时间做营养计算”的个人用
 
 | 维度 | 指标 | 最终证据 |
 |---|---|---|
-| 回归 | 全量 pytest | **860 passed / 11 skipped / 0 failed** |
+| 回归 | 全量 pytest | **864 passed / 11 skipped / 0 failed** |
 | 评测 | 推荐金标 / 营养一致性 / 蛋白来源 | 18/18、52/52、31/31 |
-| 性能 | 非图片常用入口 | 线上 218–764ms；浏览器 30–179ms |
+| 性能 | 非图片常用入口 | 线上 170–778ms；浏览器 30–179ms |
 | 无障碍 | 代表路由 | 13 路由、0 issue、0 page error |
 | 端到端 | 聊天、按钮、首页、制定菜谱、无障碍 | Playwright 通过 |
 | 视觉/语音 | 菜品与营养标签识别、语音 WebSocket、TTS | 实现保留；真实语音仅 Windows 本机，其他环境跳过或文字降级 |
@@ -204,9 +204,9 @@ FridgeChef 面向“想吃得合适，但没时间做营养计算”的个人用
 | 项目 | 内容 |
 |---|---|
 | 文档 | 第二部分：技术设计文档（Technical Design） |
-| 版本 | v7.0 · 期末提交版（2026-12-28） |
-| 功能基线 | `f9fc7e9` |
-| 线上版本 | `deploy=f5334a94` |
+| 版本 | v7.1 · 期末提交版（2026-12-29） |
+| 功能基线 | `f9fc7e9` + 2026-12-29 HTTP Origin 安全加固 |
+| 线上版本 | `deploy=c607dc9f` |
 | 规格对应 | 第一部分（规格说明书） |
 
 > 历史 `docs/02-技术设计文档.md`（v4.0）已归档；本文按最终代码重新核对。工具数量以 `app/services/tools.py` 的 `TOOLS` 为准，数据表以 `SQLModel.metadata.tables` 为准。
@@ -252,7 +252,7 @@ flowchart LR
 | 智能体 | Function Calling + 白名单 Schema + 显式计划 | 23 个工具，多轮工具循环，结果回灌 |
 | 语音 | 浏览器 MediaRecorder、WebSocket、Windows System.Speech、speechSynthesis | 转写入同一 Agent；TTS 本地/浏览器能力 |
 | 前端 | 原生 HTML/CSS/JS，无构建步骤 | 聊天、健康/健身/菜谱工作区、设置、档案、进度 |
-| 质量 | pytest、Playwright、Ruff、node --check、固定评测 | 全量 860 passed / 11 skipped；固定评测 18/18、52/52、31/31 |
+| 质量 | pytest、Playwright、Ruff、node --check、固定评测 | 全量 864 passed / 11 skipped；固定评测 18/18、52/52、31/31 |
 | 部署 | 本地启动器；Docker/Compose 可选；WorkBuddy 线上站点 | 本地 Windows 语音，线上 Linux 降级为文字 |
 
 ### 3. 模块划分
@@ -376,6 +376,7 @@ flowchart LR
 
 - 会话：短时 access JWT + refresh 轮换/重用检测 + HttpOnly Cookie + CSRF double-submit；登录/注册/限流/审计。
 - 模式访问：普通不能查看健身档案和医疗病例；健身只能看健身档案；医疗只开放医疗相关接口。前端、API、聊天工具三层一致。
+- 跨站来源：HTTP 与 WebSocket 共用同源判断。带 `Origin` 的 HTTP 请求必须 Host 一致，或由浏览器不可伪造的 `Sec-Fetch-Site: same-origin` 证明同源（用于反代改写 Host）；跨站/同站子域在路由前返回 403。即使托管网关回显任意 `Access-Control-Allow-Origin`，应用也不执行跨站请求。详见 `docs/64-HTTP跨站Origin防护-2026-12-29.md`。
 - 输入/外发：视觉/语音上传受 MIME/大小/时长限制；图片不保留 EXIF/GPS；网页抓取仅 http/https、拒私网/元数据、DNS pin 与重定向校验。
 - 账号删除显式清理从属数据、清 Cookie；导出不含密码哈希/token；匿名审计保留。
 - 观测：请求 ID、结构化日志、Prometheus 指标、AI token 预算；日志不记密码/token 或健康正文全文。
@@ -383,7 +384,7 @@ flowchart LR
 ### 9. 部署与配置
 
 - 开发/演示：`python -m venv .venv` → 安装 `requirements.txt` → 复制 `.env.example` 为 `.env` → 配 `JWT_SECRET`（≥32 字节）；需要云端时配 `LLM_API_KEY`；启动 `.venv\Scripts\python.exe run_local.py --no-browser` → `http://127.0.0.1:8000/ui`。
-- 线上已有入口：<https://fridgechef-health.app.workbuddy.host/?sharecode=7YOC6MA6VD>，最终发布 `f5334a94`。
+- 线上已有入口：<https://fridgechef-health.app.workbuddy.host/?sharecode=7YOC6MA6VD>，最终发布 `c607dc9f`。
 - Windows 语音：系统中文 System.Speech 离线包；浏览器录音需授权麦克风；TTS 由浏览器 `speechSynthesis` 完成。
 - Docker/PostgreSQL/Redis 可选：见根 README 的数据库与运维章节；生产需 HTTPS、强密钥、可信主机、长时共享限流/缓存；本课程版本不宣称已完成临床或第三方合规审计。
 
@@ -391,9 +392,9 @@ flowchart LR
 
 | 项目 | 结果 |
 |---|---|
-| 全量 pytest | 860 passed / 11 skipped / 0 failed |
+| 全量 pytest | 864 passed / 11 skipped / 0 failed |
 | 固定评测 | 推荐 18/18（top1 16/16）、营养一致 52/52、蛋白优先级 6/6、来源 31/31 |
-| 线上非图片入口 | 首页建议 218ms、制定菜谱 245ms、问候 336ms、推荐 609ms、周餐单 764ms、日餐单 305ms、进度 464ms |
+| 线上非图片入口 | 首页建议 328ms、制定菜谱 208ms、问候 225ms、推荐 379ms、周餐单 514ms、日餐单 170ms、进度 778ms、病例权限拒绝 450ms |
 | 本地浏览器 | 聊天 30.1–178.8ms；按钮跳转 `/ui/recipe/31` |
 | 无障碍 | 13 路由、0 issue、0 page error |
 | 数据库迁移 | SQLite 从 0017 升级补 `recommendations`，head=0018 回归通过 |
@@ -410,9 +411,9 @@ flowchart LR
 | 项目 | 内容 |
 |---|---|
 | 文档 | 第三部分：任务清单（Tasks） |
-| 版本 | v7.0 · 期末提交版（2026-12-28） |
-| 功能基线 | `f9fc7e9`（功能冻结） |
-| 线上版本 | `deploy=f5334a94` |
+| 版本 | v7.1 · 期末提交版（2026-12-29） |
+| 功能基线 | `f9fc7e9`（功能冻结）+ 2026-12-29 HTTP Origin 安全加固 |
+| 线上版本 | `deploy=c607dc9f` |
 | 规格/设计 | 第一部分（规格说明书） · 第二部分（技术设计文档） |
 
 > 早期 T-01～T-62 的逐条历史保留在 `docs/03-任务清单.md` 与 Git 历史中；本表是最终提交阶段的 WBS 与需求—设计—任务—测试追踪。状态只写真实完成情况，不把外部验证写成已完成。
@@ -448,7 +449,8 @@ flowchart LR
 | F17 | 普通/健身/医疗模式访问规则 | `app/deps.py`、profile/medical/chat 路由、前端入口、工具层 | `tests/test_mode_access.py`（及定向回归）、线上病例拒绝 343ms | 完成 |
 | F18 | 语音输入/TTS、视觉/视频识别与前端上传 | `/ws/voice`、`local_speech.py`、`vision.py`、`video_meal.py`、聊天/工作区 JS | `tests/test_ws_voice.py`、`test_vision.py`、`test_sdd_vision.py`、语音/图片 E2E；真实语音仅 Windows 本机 | 完成 |
 | F19 | 工作区融合、共享侧栏、长会话与移动端 | `/ui/health`、`/ui/fitness`、`/ui/recipes`、`app-nav.js`、`conversations.py` | 工作区 E2E、无障碍审计 13 路由 0 issue、13 路由移动/200% 文本检查 | 完成 |
-| F20 | 最终测试、提交物与线上验收 | `tests/`、`submission/`、`docs/62-其他非图片入口一秒响应-2026-12-28.md`、`docs/63-推荐菜看做法按钮-2026-12-28.md`、PPT v5 | 全量 860 passed/11 skipped；线上 `f5334a94`；README 与提交说明 | 完成 |
+| F20 | 最终测试、提交物与线上验收 | `tests/`、`submission/`、`docs/62-其他非图片入口一秒响应-2026-12-28.md`、`docs/63-推荐菜看做法按钮-2026-12-28.md`、PPT v5 | 全量 864 passed/11 skipped；线上 `c607dc9f`；README 与提交说明 | 完成 |
+| F21 | HTTP 跨站 Origin 防护 | `app/services/request_origin.py`、`app/middleware.py`、`app/routers/ws.py` | `tests/test_http_origin_guard.py`；线上 Cookie 跨站 403、同源 200；Chromium 同源通过；见 `docs/64` | 完成 |
 
 ### 3. 交付阶段时间线与提交追溯
 
@@ -461,6 +463,7 @@ flowchart LR
 | 2026-12-28 | `e91da0e` / `3b38cfc5` | 本地聊天快答上线，常见问答不调用模型 | `docs/61-本地快答与一秒响应-2026-12-28.md`、F11 |
 | 2026-12-28 | `f9fc7e9` / `f5334a94` | 首页/菜谱/周餐单 1 秒快路径，推荐“看做法”按钮与迁移 0018 | `docs/62-其他非图片入口一秒响应-2026-12-28.md`、`docs/63-推荐菜看做法按钮-2026-12-28.md`、F12–F15 |
 | 2026-12-28 | 本次提交 | 单一最终 SDD（含规格/设计/任务清单）、README、PPT v5、提交说明 | `submission/`、F20 |
+| 2026-12-29 | 安全加固 / `c607dc9f` | 应用层 HTTP Origin 防护：跨站/同站子域拒绝，反代场景用 Sec-Fetch-Site 同源兜底 | `docs/64-HTTP跨站Origin防护-2026-12-29.md`、F21 |
 
 > 说明：以上为便于答辩追溯列出的代表性提交；完整历史以 `git log --oneline --decorate` 与双远端为准。截图中的 `f9fc7e9` 是功能冻结提交，最终文档提交在其后。
 
@@ -477,7 +480,7 @@ flowchart LR
 | FR-07 健身 | §4、数据表 workout_*；workout_coach | F07 | 自评/课表/计时/打卡/提醒/归档测试 |
 | FR-08 医疗 | §4、数据表 medical_*；medical_today/rules | F08 | 慢病上限、风险提示、行动打卡、归档、照片识别测试 |
 | FR-09 Function Calling | §7；`tools.py`、`agent.py` | F09/F10 | 工具白名单/参数/隔离/多轮/SSE 单测；线上工具推荐返回 3 个动作 |
-| FR-10 本地快答/1 秒 | §4.1–4.4；`local_chat.py`、`home_suggestions.py`、`fitness_plan.py` | F11–F14 | `test_one_second_services.py`、`test_local_chat.py`、本地 E2E 30–179ms、线上 218–764ms |
+| FR-10 本地快答/1 秒 | §4.1–4.4；`local_chat.py`、`home_suggestions.py`、`fitness_plan.py` | F11–F14 | `test_one_second_services.py`、`test_local_chat.py`、本地 E2E 30–179ms、线上 170–778ms |
 | FR-11 语音/TTS | §4.5；`/ws/voice`、System.Speech、speechSynthesis | F18 | WS 协议单测、真实语音 e2e（Windows）；Linux 跳过 |
 | FR-12 视觉 | §4.5；`vision.py`、`video_meal.py` | F18 | 图片/OCR/视频帧/确认入账单测与 E2E |
 | FR-13 长期记忆 | 数据表 user_memory；工具/路由 | F09 | 记忆增删改查、关闭记忆不注入；用户数据导出/删除 |

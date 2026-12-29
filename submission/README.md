@@ -9,7 +9,7 @@
 | 细 则 清 单 | 本次提交位置 | 说明 |
 |---|---|---|
 | 1. Git 远程仓库链接（含完整提交历史） | Gitee：<https://gitee.com/tsbl-87/fridge-chef>；GitHub：<https://github.com/tsbl-87/fridge-chef> | 主分支 `main` 收录最终文档合并；功能链保留在 `feat/protein-quality-hardening` 及 50+ 条 feature/fix 历史中。按 **1 人组**申报，独立完成，不伪造 PR/MR。 |
-| 2. SDD 文档 | [FridgeChef 期末 SDD（单一文档）](SDD/FridgeChef-期末SDD-2026-12-28.md) | 只有这一份 SDD，内含规格说明书、技术设计文档、任务清单三部分；2026-12-28 最终版 v7.0，与代码基线 `f9fc7e9`、线上版本 `f5334a94` 对齐。 |
+| 2. SDD 文档 | [FridgeChef 期末 SDD（单一文档）](SDD/FridgeChef-期末SDD-2026-12-28.md) | 只有这一份 SDD，内含规格说明书、技术设计文档、任务清单三部分；2026-12-29 最终版 v7.1，功能基线 `f9fc7e9` + HTTP Origin 安全加固，线上版本 `c607dc9f`。 |
 | 3. 项目源码 + README + 部署运行说明 | 仓库根目录、[根 README](../README.md)、本页“部署运行” | 源码、静态资源、迁移、测试、Docker/Compose 与运行手册都在仓库内。 |
 | 4. 汇报 PPT | [PPTX](PPT/FridgeChef-5min-v5-2026-12-28.pptx)、[PDF 预览](PPT/FridgeChef-5min-v5-2026-12-28.pdf)、[5 分钟提词卡](PPT/5分钟答辩提词卡.md) | 13 页、16:9、每页含时间标记的讲稿备注；第 4 页含最终版 SDD 文档与真实 Git 提交记录截图；按 3 分钟讲解 + 2 分钟演示设计。 |
 
@@ -23,9 +23,10 @@ FridgeChef 是一个“健康饮食 → 健身 → 医疗健康”三线合一�
 - 语音：浏览器录音 → WebSocket → Windows System.Speech 离线转写 → 同一 Agent → 浏览器 TTS；Linux 环境明确降级为文字与 TTS。
 - 视觉：菜品/食材识图、营养标签 OCR、新鲜度、短视频抽帧、照片记餐、病例照片识别；结果先确认再写入业务。
 - 数据库：SQLModel **26 张表**，Alembic 到 `0018_chat_recommendations`；支持 SQLite / PostgreSQL 可选。
-- 性能：高频非图片入口本地快答或本地先返回；最终线上实测 218–764 ms，浏览器 30–179 ms；视觉推理不纳入该 1 秒指标。
+- 性能：高频非图片入口本地快答或本地先返回；最终线上实测 170–778 ms，浏览器 30–179 ms；视觉推理不纳入该 1 秒指标。
 - 数据权：导出、修改、删除账号；新用户从空档案、空菜谱、空营养库开始，不预置参考画像或内置菜谱。
 - 访问边界：普通对话不能看健身档案/医疗病例；健身对话不能看病例；病例仅在医疗健康对话开放。
+- 跨站防护：HTTP/WS 共用同源校验；跨站或同站子域请求在路由前 403，反代改写 Host 时以浏览器 `Sec-Fetch-Site: same-origin` 兜底。
 - 推荐后可直接点「看做法 · 菜名」进入完整步骤；按钮随 SSE 和聊天历史持久化。
 
 ## 3. 部署运行
@@ -61,7 +62,7 @@ Copy-Item .env.example .env
 
 <https://fridgechef-health.app.workbuddy.host/?sharecode=7YOC6MA6VD>
 
-最终发布 `deploy=f5334a94`（2026-12-28 16:55:17 UTC+8）。线上是 Linux 环境，语音转写不提供 Windows System.Speech；浏览器 TTS、文字对话、视觉上传与识别链路仍可用。
+最终发布 `deploy=c607dc9f`（2026-12-29 10:21:09 UTC+8）。线上是 Linux 环境，语音转写不提供 Windows System.Speech；浏览器 TTS、文字对话、视觉上传与识别链路仍可用。
 
 ### 3.3 Docker / PostgreSQL（可选）
 
@@ -73,7 +74,7 @@ Copy-Item .env.example .env
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
-# 最终结果：860 passed / 11 skipped / 0 failed
+# 最终结果：864 passed / 11 skipped / 0 failed
 
 # 常见非图片入口 1 秒回归（需先启动本地测试服务 8144，见 e2e 脚本说明）
 python e2e\local_chat_speed_smoke.py
@@ -85,12 +86,13 @@ python e2e\accessibility_smoke.py
 
 最终已验证证据：
 
-- 全量 pytest：**860 passed / 11 skipped**。
+- 全量 pytest：**864 passed / 11 skipped**。
 - 固定评测：推荐金标 18/18（top1 16/16）、营养一致性 52/52、蛋白优先级 6/6、蛋白来源 31/31。
-- 线上非图片入口：首页建议 218.3ms、制定菜谱 245.4ms、普通问候 336.2ms、推荐 608.9ms、下周餐单 764.0ms、明天餐单 305.3ms、进度 463.9ms、病例权限拒绝 342.9ms。
+- 线上非图片入口（安全加固后复测）：首页建议 327.9ms、制定菜谱 208.2ms、普通问候 225.1ms、推荐 378.5ms、下周餐单 514.3ms、明天餐单 169.5ms、进度 777.8ms、病例权限拒绝 450.4ms。
 - 本地浏览器 E2E：聊天 30.1–178.8ms、周餐单 178.8ms、首页建议 5.8ms、制定菜谱 65.1ms；推荐“看做法”跳转 `/ui/recipe/31`。
 - 无障碍：13 个路由、0 issue、0 page error。
 - 迁移：`0017_chat_meal_plan_artifact` → `0018_chat_recommendations`，SQLite 自动补列并通过。
+- HTTP 跨站防护：安全相邻回归 14 passed；线上有效 Cookie 跨站/同站子域 403、同源 200；真实 Chromium 同源访问通过。
 
 证据详见根 README 顶部更新块、`docs/62-其他非图片入口一秒响应-2026-12-28.md`、`docs/63-推荐菜看做法按钮-2026-12-28.md` 与 `docs/` 下各阶段记录。
 
