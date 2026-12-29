@@ -83,6 +83,7 @@
   let wsVoiceRequestId = 0;
   let wsVoiceSocket = null;
   let voiceBackendMode = null;
+  let voiceServerEngine = "";
   let browserSpeechSession = null;
   let browserSpeechKind = "";
   let autoSpeak = localStorage.getItem("fridgechef_auto_speak") !== "0";
@@ -476,6 +477,7 @@
       if (response.ok) {
         const data = await readJson(response);
         voiceBackendMode = data.server_available ? "server" : "browser";
+        voiceServerEngine = typeof data.engine === "string" ? data.engine : "";
         return voiceBackendMode;
       }
     } catch (_error) {
@@ -629,7 +631,10 @@
         authError.textContent = "登录已过期，请重新登录。";
         return;
       }
-      if (!response.ok) throw new Error("speech transcription failed");
+      if (!response.ok) {
+        const data = await readJson(response);
+        throw new Error(errorText(data) || "语音识别失败，请重试或用文字输入。");
+      }
       const data = await readJson(response);
       if (requestId !== voiceRequestId) return;
       const text = (data.text || "").trim();
@@ -643,11 +648,12 @@
       } else {
         setVoiceStatus("没有听清，请再试一次或直接用文字输入。");
       }
-    } catch (_error) {
+    } catch (error) {
       if (requestId !== voiceRequestId) return;
       voiceState = "idle";
       updateVoiceUi();
-      setVoiceStatus("语音识别失败，请重试或用文字输入。");
+      const detail = error && typeof error.message === "string" ? error.message : "";
+      setVoiceStatus(/[\u4e00-\u9fff]/.test(detail) ? detail : "语音识别失败，请重试或用文字输入。");
     }
   }
 
@@ -1009,6 +1015,22 @@
     return { transcript: data.transcript || text, ...data };
   }
 
+  async function askVoiceAudioHttp(wav) {
+    const response = await fetch("/api/voice/ask-audio", {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": "audio/wav" },
+      body: wav,
+    });
+    if (response.status === 401) {
+      const error = new Error("登录已过期，请重新登录。");
+      error.code = "unauthorized";
+      throw error;
+    }
+    const data = await readJson(response);
+    if (!response.ok) throw new Error(errorText(data) || "语音快问失败，请用文字输入。");
+    return data;
+  }
+
   function finishVoiceWsReply(reply, requestId) {
     if (requestId !== wsVoiceRequestId) return;
     wsVoiceState = "idle";
@@ -1065,9 +1087,19 @@
     try {
       const wav = await encodeBlobToWav(new Blob(captured, { type: mimeType || "audio/webm" }));
       if (requestId !== wsVoiceRequestId) return;
-      const audioBase64 = await blobToBase64(wav);
-      if (requestId !== wsVoiceRequestId) return;
-      const reply = await askVoiceWs(audioBase64);
+      let reply;
+      if (voiceServerEngine === "windows-speech-offline") {
+        try {
+          const audioBase64 = await blobToBase64(wav);
+          if (requestId !== wsVoiceRequestId) return;
+          reply = await askVoiceWs(audioBase64);
+        } catch (_error) {
+          if (requestId !== wsVoiceRequestId) return;
+          reply = await askVoiceAudioHttp(wav);
+        }
+      } else {
+        reply = await askVoiceAudioHttp(wav);
+      }
       finishVoiceWsReply(reply, requestId);
     } catch (error) {
       if (requestId !== wsVoiceRequestId) return;

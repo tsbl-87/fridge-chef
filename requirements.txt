@@ -22,3 +22,7 @@ pytest>=9.0.3,<10.0
 httpx>=0.27,<1.0
 # 图片解码校验、EXIF 剥离与限像素重编码（视觉上传/OCR 隐私清洗）
 Pillow>=13,<14
+
+# 服务器侧离线语音识别（Linux 线上语音输入；Windows 仍优先 System.Speech）
+sherpa-onnx>=2.0.4,<2.1
+numpy>=1.26,<3.0

@@ -1,4 +1,4 @@
-"""本地离线语音输入：Windows System.Speech 转写 + 登录后的 WAV 接口。"""
+"""离线语音输入：Windows System.Speech / Linux sherpa-onnx 转写 + WAV 接口。"""
 
 from collections.abc import Generator
 from pathlib import Path
@@ -35,14 +35,14 @@ def client_ctx():
     app.dependency_overrides.clear()
 
 
-@pytest.mark.skipif(not local_speech.available(), reason="仅 Windows 有本机 System.Speech")
+@pytest.mark.skipif(not local_speech.available(), reason="当前环境没有可用的离线语音引擎")
 def test_local_speech_engine_transcribes_offline() -> None:
     text = local_speech.transcribe_wav(FIXTURE)
     assert "今天" in text
     assert "什么" in text
 
 
-@pytest.mark.skipif(not local_speech.available(), reason="仅 Windows 有本机 System.Speech")
+@pytest.mark.skipif(not local_speech.available(), reason="当前环境没有可用的离线语音引擎")
 def test_transcribe_endpoint_requires_login_and_returns_text(client_ctx) -> None:
     client = client_ctx
     payload = FIXTURE.read_bytes()
@@ -64,7 +64,7 @@ def test_transcribe_endpoint_requires_login_and_returns_text(client_ctx) -> None
     assert response.status_code == 200
     data = response.json()
     assert "今天" in data["text"]
-    assert data["engine"] == "windows-speech-offline"
+    assert data["engine"] == local_speech.engine_name()
 
     bad = client.post(
         "/api/voice/transcribe",
@@ -72,3 +72,35 @@ def test_transcribe_endpoint_requires_login_and_returns_text(client_ctx) -> None
         content=b"not a wav",
     )
     assert bad.status_code == 400
+
+
+def test_engine_selection_prefers_windows_then_sherpa(monkeypatch) -> None:
+    monkeypatch.delenv("VOICE_ASR_ENGINE", raising=False)
+    monkeypatch.setattr(local_speech, "_windows_engine_ready", lambda: True)
+    monkeypatch.setattr(local_speech, "_sherpa_ready", lambda: True)
+    assert local_speech.engine_name() == local_speech.WINDOWS_ENGINE
+
+    monkeypatch.setattr(local_speech, "_windows_engine_ready", lambda: False)
+    assert local_speech.engine_name() == local_speech.SHERPA_ENGINE
+    assert local_speech.available() is True
+
+    monkeypatch.setattr(local_speech, "_sherpa_ready", lambda: False)
+    assert local_speech.engine_name() is None
+    assert local_speech.available() is False
+
+
+def test_engine_can_be_forced_with_environment(monkeypatch) -> None:
+    monkeypatch.setattr(local_speech, "_windows_engine_ready", lambda: True)
+    monkeypatch.setattr(local_speech, "_sherpa_ready", lambda: True)
+    monkeypatch.setenv("VOICE_ASR_ENGINE", "sherpa")
+    assert local_speech.engine_name() == local_speech.SHERPA_ENGINE
+    monkeypatch.setenv("VOICE_ASR_ENGINE", "windows")
+    assert local_speech.engine_name() == local_speech.WINDOWS_ENGINE
+
+
+def test_transcribe_without_any_engine_fails_clearly(monkeypatch) -> None:
+    monkeypatch.delenv("VOICE_ASR_ENGINE", raising=False)
+    monkeypatch.setattr(local_speech, "_windows_engine_ready", lambda: False)
+    monkeypatch.setattr(local_speech, "_sherpa_ready", lambda: False)
+    with pytest.raises(local_speech.LocalSpeechError, match="没有可用的语音识别引擎"):
+        local_speech.transcribe_wav(FIXTURE)

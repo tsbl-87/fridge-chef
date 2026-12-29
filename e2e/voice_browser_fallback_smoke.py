@@ -56,11 +56,10 @@ def _status_unavailable(route) -> None:
         status=200,
         content_type="application/json",
         body=json.dumps({
-            "server_available": False,
-            "engine": None,
-            "browser_fallback": True,
-            "browser_fallback_online": True,
-        }),
+        "server_available": False,
+        "engine": None,
+        "browser_fallback": True,
+    }),
     )
 
 

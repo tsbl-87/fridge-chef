@@ -28,7 +28,9 @@
 
 > **2026-12-29 HTTP 跨站 Origin 防护**：复测确认 WorkBuddy 分享网关会对任意 Origin 回显 `Access-Control-Allow-Origin` 与 `Allow-Credentials`。应用层新增统一同源校验：HTTP 请求的 Origin 必须匹配 Host，或由浏览器不可伪造的 `Sec-Fetch-Site: same-origin` 证明同源（兼容反代改写 Host）；跨站和同站子域在路由前返回 403，WebSocket 复用同一逻辑。线上用有效登录 Cookie 验证：跨站/同站子域 403、同源 200；真实 Chromium 同源请求正常。全量 pytest **864 passed / 11 skipped**，最终发布 `deploy=c607dc9f`。网关仍会回显 CORS 头并直接应答 OPTIONS，这是平台层残余；详见 [docs/64](docs/64-HTTP跨站Origin防护-2026-12-29.md)。
 
-> **2026-12-29 在线语音识别兜底**：线上 Linux 没有 Windows `System.Speech`，且 WorkBuddy 网关转发后的 WebSocket 握手 Cookie 鉴权不可用。新增 `GET /api/voice/status` 探测语音能力：本机 Windows 有离线引擎时仍走原来的 WAV 转写；否则聊天「按住说话」、聊天「语音快问」、菜谱「边做边问」改用浏览器 `SpeechRecognition` / `webkitSpeechRecognition` 识别，文字经带登录 Cookie 的 `POST /api/voice/ask` 走同一语音问答逻辑（不写入聊天记录、限流、需登录）。浏览器识别通常依赖浏览器厂商在线服务与网络，界面会明示；不冒充本地离线识别。全量 pytest **867 passed / 11 skipped**，Node 前端测试 38 passed；线上真实前端 + 真实后端验证状态接口、按住说话填入输入框、语音快问返回进度回答，临时验证账号已删除。最终发布 `deploy=a0b261cf`；真实麦克风/厂商听写无法在无头环境自动验证，使用需最新版 Chrome/Edge、允许麦克风并联网。详见 [docs/65](docs/65-在线语音识别兜底-2026-12-29.md)。
+> **2026-12-29 在线语音识别兜底（已被服务器离线识别取代）**：线上 Linux 没有 Windows `System.Speech`，且 WorkBuddy 网关转发后的 WebSocket 握手 Cookie 鉴权不可用。该轮新增 `GET /api/voice/status` 并暂用浏览器 `SpeechRecognition`；后续实测浏览器厂商在线识别在当前网络返回 `network`，不能作为线上方案。最终改为服务器侧 sherpa-onnx 离线模型，见 [docs/66](docs/66-服务器离线语音识别-2026-12-29.md) 与下方 2026-12-29 服务器离线语音更新块。
+
+> **2026-12-29 服务器离线语音识别（本轮修改，待用户授权上传）**：Linux 线上新增 `sherpa-onnx` Paraformer 中文小模型（`model.int8.onnx` 约 82MB，纯离线；不入 Git，用 `scripts/download_asr_model.py` 获取）；Windows 仍优先 `System.Speech`。新增 `POST /api/voice/ask-audio`（WAV → 离线转写 → 同一语音问答，不写入聊天记录），sherpa 模式下聊天语音快问直接走 HTTP、不依赖 WebSocket Cookie；`GET /api/voice/status` 返回实际引擎。模型在启动时后台预热。真实 Chromium `MediaRecorder` + 假麦克风 WAV + 真实后端的本地 E2E 已验证聊天按住说话、语音快问、菜谱语音问答；全量 pytest **871 passed / 12 skipped**，Node 测试 38 passed；Windows System.Speech 旧链路 E2E 通过。按用户要求尚未上传，线上仍为 `a0b261cf`；详见 [docs/66](docs/66-服务器离线语音识别-2026-12-29.md)。
 
 ## 一句话
 
@@ -58,7 +60,7 @@
 | [FridgeChef 期末 SDD（单一文档）](submission/SDD/FridgeChef-期末SDD-2026-12-28.md) | 第一部分规格（FR-01～FR-16、用户故事/验收）；第二部分技术设计（架构、26 表、接口、23 工具、语音/视觉、安全部署）；第三部分任务清单（F01–F22、提交追溯、测试矩阵、边界） |
 | [期末提交说明](submission/README.md) | 四类提交物索引、双远端链接、本地/线上部署运行、验证命令、2 分钟演示与提词 |
 
-> 历史记录：`docs/01-03`（v4.0）与 `docs/45`（2026-12-27 阶段性 SDD）保留用于过程追溯，其中旧工具数量/迁移号/测试数不代表最终状态。课程评阅、现场答辩和提交请以 `submission/SDD/` 的 v7.2 单一 SDD 与 `submission/PPT/` 的 v5 为准。
+> 历史记录：`docs/01-03`（v4.0）与 `docs/45`（2026-12-27 阶段性 SDD）保留用于过程追溯，其中旧工具数量/迁移号/测试数不代表最终状态。课程评阅、现场答辩和提交请以 `submission/SDD/` 的 v7.3 单一 SDD 与 `submission/PPT/` 的 v5 为准。
 
 ## 技术栈
 
@@ -66,13 +68,13 @@
 - 数据：SQLModel · SQLite
 - 大模型：OpenAI 兼容接口（对话 + 多模态视觉），流式 SSE
 - 智能体：Function Calling（23 个工具，含营养库 / 公共营养数据库查询、联网搜索 / 读网页、慢病规则、周 / 月统计、餐单与运动消耗；以 `app/services/tools.py` 的 TOOLS 为准）
-- 语音：浏览器 MediaRecorder 录音 → 本机 Windows System.Speech 离线转写；服务端没有离线引擎时由浏览器 `SpeechRecognition` 识别兜底；speechSynthesis（TTS 朗读，优先本地语音）
+- 语音：浏览器 MediaRecorder 录音 → 服务器离线转写（Windows 用 System.Speech，Linux 用 sherpa-onnx Paraformer 中文小模型）；服务端没有引擎时才回退浏览器识别；speechSynthesis（TTS 朗读，优先本地语音）
 - 前端：原生 HTML / CSS / JS（无构建）
 
 ## 评分点对齐（速查）
 
 - **智能体（Function Calling）**：云端模型通过 23 个白名单工具查询档案/菜谱、推荐、制定菜谱、记餐、运动、提醒、购物与记忆；有参数校验、用户隔离、多轮循环与失败兜底。
-- **语音输入 + 朗读**：浏览器录音 → `/ws/voice` → Windows System.Speech 离线转写 → 同一 Agent → 回答 → 浏览器 `speechSynthesis` 朗读；线上没有服务端离线引擎时改用浏览器语音识别（通常需联网），识别文字经 `POST /api/voice/ask` 进入同一语音问答，并如实说明依赖。
+- **语音输入 + 朗读**：浏览器录音 → `/api/voice/transcribe`（或 Windows 语音快问的 `/ws/voice`）→ 服务器离线转写 → 同一 Agent → 回答 → 浏览器 `speechSynthesis` 朗读。Linux 线上使用 sherpa-onnx Paraformer 小模型，语音快问走 `POST /api/voice/ask-audio`，不依赖 WebSocket 握手 Cookie 或浏览器厂商在线语音服务。
 - **视觉应用**：菜品/食材识图、营养标签 OCR、新鲜度、短视频抽帧、照片记餐、病例照片识别；识别结果作为可核对草稿，确认后写业务。
 - **FastAPI / 数据库**：REST + SSE + WebSocket，Pydantic 校验，SQLModel 26 表，Alembic 到 `0018_chat_recommendations`，支持导出/删号与用户隔离。
 - **技术综合度**：JWT/Cookie + CSRF、联网搜索/抓取、定时提醒扫描、WebSocket 语音、本地字词检索/菜谱 RAG（**不冒充向量数据库或 MCP**）、可观测与 token 预算。
@@ -215,9 +217,11 @@
 
 运行依赖需要提前装进 `.venv`；没有 `.venv` 时先安装 `requirements.txt`（安装动作需要网络或本地包源）。
 
+Linux / 线上服务器语音：`pip install -r requirements.txt` 会安装 `sherpa-onnx` 与 `numpy`；再运行 `python scripts/download_asr_model.py` 下载约 82MB 的 Paraformer 中文小模型（默认放在 `app/models/`，不入 Git）。Windows 本机检测到中文 `System.Speech` 时优先使用它，不需要下载该模型。
+
 打开 <http://127.0.0.1:8000/docs>（Swagger 文档，Swagger 静态资源已本地化），健康检查 <http://127.0.0.1:8000/api/health> → `{"status":"ok"}`。
 
-聊天窗口：<http://127.0.0.1:8000/ui>（注册 / 登录后即可聊天；有 Key 走大模型，没 Key 自动用本地规则兜底；断网时页面照常可用）。输入框旁「按住说话」用浏览器录音，再发到本机 `/api/voice/transcribe` 用 Windows 离线听写（需要系统有中文语音识别包 `zh-CN`；首次要允许麦克风，不支持会提示用文字输入）。助手回复完成后会按设置页的「自动朗读」开关用 `speechSynthesis` 念出来（优先系统本地语音），可随时点「停止朗读」；自动朗读开关和音量都在设置页调，所有页面实时读取同一配置。
+聊天窗口：<http://127.0.0.1:8000/ui>（注册 / 登录后即可聊天；有 Key 走大模型，没 Key 自动用本地规则兜底；断网时页面照常可用）。输入框旁「按住说话」用浏览器录音，再发到 `/api/voice/transcribe` 由服务器离线听写：Windows 使用系统中文语音识别包 `zh-CN`，Linux 使用 sherpa-onnx 模型；首次要允许麦克风，识别失败会提示改用文字输入。助手回复完成后会按设置页的「自动朗读」开关用 `speechSynthesis` 念出来（优先系统本地语音），可随时点「停止朗读」；自动朗读开关和音量都在设置页调，所有页面实时读取同一配置。
 界面预览：![FridgeChef 聊天窗口](docs/screenshots/T-20-chat.png)
 
 登录后右上角有「菜谱步骤朗读」入口，或直接打开 <http://127.0.0.1:8000/ui/recipe/1>：页面会用 `speechSynthesis` 逐条念步骤并高亮当前一步。
@@ -226,7 +230,7 @@
 
 设置页：<http://127.0.0.1:8000/ui/settings>。语言可用可搜索下拉选择 23 种（简体中文、繁體中文、English、Español、日本語、한국어、Français、Deutsch 等，含 العربية 和 हिन्दी）；语言播报默认开启，音量默认 100%，可随时关掉播报；默认模式是普通。首次打开就是这些默认值。
 
-连通性标记：四个页面都加载 `/static/online-gate.js`，并调用 `GET /api/connectivity`（服务端探测公网连通性），每 15 秒及 `online` / `offline` 事件 / 页面重新可见时复检；结果只写入 `document.documentElement.dataset.connectivity`（`online` / `offline`）供诊断，不显示 `#offlineGate`、不设 `inert`、不做焦点封存，断网或连不上服务器时页面照常可操作。`#offlineGate` 静态结构保留但默认隐藏且不再被脚本显示。页面静态资源、Swagger 资源、菜谱 / 动作 / 健身数据仍都在本地，所以断网时页面本身能打开。语音输入使用 Windows 自带 `System.Speech` 离线听写；语音播报优先使用系统本地语音。
+连通性标记：四个页面都加载 `/static/online-gate.js`，并调用 `GET /api/connectivity`（服务端探测公网连通性），每 15 秒及 `online` / `offline` 事件 / 页面重新可见时复检；结果只写入 `document.documentElement.dataset.connectivity`（`online` / `offline`）供诊断，不显示 `#offlineGate`、不设 `inert`、不做焦点封存，断网或连不上服务器时页面照常可操作。`#offlineGate` 静态结构保留但默认隐藏且不再被脚本显示。页面静态资源、Swagger 资源、菜谱 / 动作 / 健身数据仍都在本地，所以断网时页面本身能打开。语音输入由服务器离线听写（Windows `System.Speech` / Linux sherpa-onnx）；语音播报优先使用系统本地语音。
 
 每日健身建议：`GET /api/fitness/daily-advice?goal=gain_muscle&date=2026-12-17`（需要 Bearer token；不传 date 就是今天）。聊天里问「我在增肌，给我今天的健身建议」也可以。
 
@@ -235,7 +239,7 @@
 ```powershell
 # 全量测试（Windows 本机；没有语音环境的相关项自动跳过）
 .\.venv\Scripts\python.exe -m pytest -q
-# 最终一次全量：867 passed / 11 skipped / 0 failed
+# 最终一次全量：871 passed / 12 skipped / 0 failed
 
 # 质量门禁（需 requirements-e2e.txt）
 python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py

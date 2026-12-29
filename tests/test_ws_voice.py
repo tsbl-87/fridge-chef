@@ -61,21 +61,20 @@ def test_voice_status_reports_server_capability_and_browser_fallback(api, monkey
     token, _user_id = _register(client, "语音能力探测")
     headers = {"Authorization": "Bearer " + token}
 
-    monkeypatch.setattr(local_speech, "available", lambda: False)
+    monkeypatch.setattr(local_speech, "engine_name", lambda: None)
     unavailable = client.get("/api/voice/status", headers=headers)
     assert unavailable.status_code == 200
     assert unavailable.json() == {
         "server_available": False,
         "engine": None,
         "browser_fallback": True,
-        "browser_fallback_online": True,
     }
 
-    monkeypatch.setattr(local_speech, "available", lambda: True)
+    monkeypatch.setattr(local_speech, "engine_name", lambda: local_speech.SHERPA_ENGINE)
     available = client.get("/api/voice/status", headers=headers)
     assert available.status_code == 200
     assert available.json()["server_available"] is True
-    assert available.json()["engine"] == "windows-speech-offline"
+    assert available.json()["engine"] == local_speech.SHERPA_ENGINE
     assert client.get("/api/voice/status").status_code == 401
 
 
@@ -104,6 +103,46 @@ def test_voice_http_text_answer_reuses_voice_logic_and_requires_auth(api, monkey
     assert client.post("/api/voice/ask", json={"text": "今天吃什么"}).status_code == 401
     assert client.post("/api/voice/ask", headers=headers, json={"text": ""}).status_code == 422
     assert client.post("/api/voice/ask", headers=headers, json={"text": "   "}).status_code == 400
+
+
+def test_voice_http_audio_answer_uses_server_transcription(api, monkeypatch) -> None:
+    client, _engine = api
+    token, user_id = _register(client, "语音音频兜底")
+    headers = {"Authorization": "Bearer " + token}
+    wav = (ROOT / "tests" / "fixtures" / "voice_zh.wav").read_bytes()
+    calls: list[tuple[str, int]] = []
+
+    def fake_answer(text, uid):
+        calls.append((text, uid))
+        return {
+            "matched": True,
+            "answer": "回答：" + text,
+            "speak_text": "回答：" + text,
+            "sources": [],
+            "mode": "voice-command",
+        }
+
+    monkeypatch.setattr(local_speech, "engine_name", lambda: local_speech.SHERPA_ENGINE)
+    monkeypatch.setattr(local_speech, "transcribe_wav", lambda path: "今天还能吃多少")
+    monkeypatch.setattr(ws_module, "_answer_for_user", fake_answer)
+
+    response = client.post("/api/voice/ask-audio", headers=headers, content=wav)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["transcript"] == "今天还能吃多少"
+    assert data["engine"] == local_speech.SHERPA_ENGINE
+    assert data["answer"] == "回答：今天还能吃多少"
+    assert calls == [("今天还能吃多少", user_id)]
+    assert client.post("/api/voice/ask-audio", content=wav).status_code == 401
+    assert client.post("/api/voice/ask-audio", headers=headers, content=b"not a wav").status_code == 400
+
+    monkeypatch.setattr(local_speech, "transcribe_wav", lambda path: "   ")
+    assert client.post("/api/voice/ask-audio", headers=headers, content=wav).status_code == 400
+
+    monkeypatch.setattr(local_speech, "engine_name", lambda: None)
+    unavailable = client.post("/api/voice/ask-audio", headers=headers, content=wav)
+    assert unavailable.status_code == 503
+    assert "语音识别暂不可用" in unavailable.json()["detail"]
 
 
 def test_voice_ws_cookie_auth_and_origin_guard(api, monkeypatch) -> None:

@@ -51,6 +51,7 @@ TESTS = [
     "feedback_ui_smoke.py",
     "reminders_ui_smoke.py",
     "voice_browser_fallback_smoke.py",
+    "voice_server_http_smoke.py",
     "voice_ws_ui_smoke.py",
     "step_images_smoke.py",
     "voice_ws_real_smoke.py",

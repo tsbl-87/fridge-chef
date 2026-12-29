@@ -3,9 +3,9 @@
 | 项目 | 内容 |
 |---|---|
 | 文档 | 期末提交版 · 单一 SDD（规格说明书 + 技术设计文档 + 任务清单） |
-| 版本 | v7.2 · 2026-12-29 |
-| 功能基线 | `f9fc7e9`（功能冻结）；2026-12-29 HTTP Origin 安全加固 + 在线语音兜底 |
-| 线上版本 | `deploy=a0b261cf` |
+| 版本 | v7.3 · 2026-12-29 |
+| 功能基线 | `f9fc7e9`（功能冻结）；2026-12-29 HTTP Origin 安全加固 + 服务器侧离线语音识别（本轮待上传） |
+| 线上版本 | 待本轮上传（线上仍 `deploy=a0b261cf`） |
 | 归档说明 | 历史 v4.0 三册稿与 2026-12-27 阶段稿（见 `docs/` 目录）仅作过程追溯；本文是最终提交的唯一 SDD。 |
 
 > 本文一份文档包含三部分：第一部分回答“做什么、给谁做、如何验收”；第二部分回答“怎么设计、如何实现与部署”；第三部分回答“做了哪些任务、证据在哪里、哪些边界没有做”。三部分使用同一版本与同一代码基线。
@@ -28,10 +28,10 @@
 | 项目 | 内容 |
 |---|---|
 | 文档 | 第一部分：规格说明书（Specification） |
-| 版本 | v7.2 · 期末提交版 |
+| 版本 | v7.3 · 期末提交版 |
 | 基线日期 | 2026-12-29 |
-| 代码基线 | `f9fc7e9`（功能冻结）+ 2026-12-29 HTTP Origin 安全加固 + 在线语音兜底，最终提交见仓库历史 |
-| 线上版本 | `deploy=a0b261cf` |
+| 代码基线 | `f9fc7e9`（功能冻结）+ 2026-12-29 HTTP Origin 安全加固 + 服务器侧离线语音识别（本轮待上传），最终提交见仓库历史 |
+| 线上版本 | 待本轮上传（线上仍 `deploy=a0b261cf`） |
 | 适用课程 | 《智能体开发技术（Python+FastAPI版）》期末考核 |
 
 > 历史版本 `docs/01-规格说明书.md`（v4.0）与技术设计、任务清单已归档，仅用于过程追溯；本文档是本次期末提交的唯一 SDD，本部分即最终规格基线。
@@ -77,7 +77,7 @@ FridgeChef 面向“想吃得合适，但没时间做营养计算”的个人用
 
 - 不做诊断、处方、调药或急症监护；医疗内容为通用饮食与风险提示。
 - 不做后台推送或原生 App；提醒只在站内展示，且健身/医疗提醒默认关闭、仅在对应方向生效。
-- 不做 Linux/移动端本地语音识别；离线的 System.Speech 转写仅支持 Windows，其他平台保留文字和 TTS。
+- 不做移动端本地离线识别。桌面浏览器录音上传服务器：Windows 用 System.Speech，Linux 用 sherpa-onnx 小模型离线转写；浏览器 `SpeechRecognition` 只作为服务器没有引擎时的最后兜底。
 - 不声称所有回答都由大模型实时生成；安全与高频入口优先由确定性规则或本地快速路径完整回答。
 - 不默认加载课程演示参考画像、内置菜谱或食物营养库种子；没有数据时如实提示用户补充。
 
@@ -95,7 +95,7 @@ FridgeChef 面向“想吃得合适，但没时间做营养计算”的个人用
 | FR-08 | 医疗每日行动 | 按确认过的慢病标签给每日小行动；轻打卡；风险提示与急症红旗不被提醒开关屏蔽 |
 | FR-09 | Function Calling 智能体 | 云端模型可调用 23 个白名单工具；参数校验、用户隔离、失败恢复、规则兜底、流式 SSE |
 | FR-10 | 本地快答与 1 秒响应 | 高频聊天、首页建议、制定菜谱、常见餐单等非图片入口本地完整回答或本地先返回 |
-| FR-11 | 语音输入与朗读 | 浏览器录音 → Windows 本机离线转写，或浏览器语音识别兜底 → 同一问答链路 → 浏览器 TTS；可停止、可调开关 |
+| FR-11 | 语音输入与朗读 | 浏览器录音 → 服务器离线转写（Windows System.Speech / Linux sherpa-onnx）→ 同一问答链路 → 浏览器 TTS；浏览器识别仅最后兜底；可停止、可调开关 |
 | FR-12 | 视觉识别 | 图片/视频上传受控；识别结果为待确认草稿；确认后写餐食/推荐等业务 |
 | FR-13 | 长期记忆 | 显式记住可查/改/删的稳定事实或偏好；可关闭记忆；不编造用户信息 |
 | FR-14 | 首页与导航 | 动态建议、合并工作区 `/ui/health`、`/ui/fitness`、`/ui/recipes`，旧地址兼容跳转 |
@@ -104,7 +104,7 @@ FridgeChef 面向“想吃得合适，但没时间做营养计算”的个人用
 
 ### 5. 非功能需求
 
-- **性能**：常见非图片入口目标 <1 秒。最终线上（`a0b261cf`）实测：首页建议 300ms、制定菜谱 314ms、推荐 581ms、周餐单 593ms、普通问候 365ms；进度 325ms、明天餐单 240ms；本地浏览器聊天 30–179ms。视觉/识别的模型推理不纳入该硬指标。
+- **性能**：常见非图片入口目标 <1 秒。当前线上（`a0b261cf`）实测：首页建议 300ms、制定菜谱 314ms、推荐 581ms、周餐单 593ms、普通问候 365ms；进度 325ms、明天餐单 240ms；本地浏览器聊天 30–179ms。服务器 sherpa 模型预热后 2–3 秒语音离线解码约 95–124ms（本机 2 线程）；上传后需重测线上入口。视觉/识别模型推理不纳入该硬指标。
 - **可用性**：LLM 无 Key、超时或失败时，本地规则仍可回答可确定的饮食/记录/进度问题；首页建议模型刷新失败不影响先返回的规则版。
 - **正确性**：营养/慢病/过敏约束由确定性规则计算；餐单只在达到原热量、蛋白、碳水、脂肪容差与上限时标为达标；不可达时保留 partial 并说明。
 - **隐私与安全**：密钥只在环境变量；密码 bcrypt；会话与 CSRF；工具以 `current_user` 执行；导出不含密码哈希/token；图片 EXIF/GPS 不保留；网页抓取防 SSRF。
@@ -147,8 +147,8 @@ FridgeChef 面向“想吃得合适，但没时间做营养计算”的个人用
 **作为**做饭时双手不方便的用户，**我想**用语音提问并听回答，**以便**继续操作。
 
 - **Given** Windows 本机有中文 System.Speech 语音包且允许麦克风，**When** 用户按住说话并松开，**Then** 音频转写为文字并进入同一个聊天/餐单链路，回答完成后可按设置自动朗读或手动停止。
-- **Given** 服务端没有 Windows 离线引擎、浏览器支持语音识别且允许麦克风，**When** 用户按住说话，**Then** 使用浏览器识别（界面提示需联网），结果进入同一输入/语音快问/菜谱问答链路。
-- **Given** 环境既没有服务端语音引擎、浏览器也不支持语音识别，**Then** 页面不崩溃，明确提示改用文字输入；Linux CI 跳过真实麦克风 e2e，使用浏览器识别桩验证前端分支。
+- **Given** 服务器没有 System.Speech（如 Linux）且已安装 sherpa-onnx 中文模型，**When** 用户按住说话或语音快问，**Then** 由服务器离线转写；语音快问上传 WAV 到 `POST /api/voice/ask-audio`，不依赖 WebSocket 握手 Cookie 或外部语音服务。
+- **Given** 服务器没有任何离线语音引擎，**Then** 仅在浏览器支持时尝试浏览器识别并明确提示其依赖；否则页面不崩溃，提示改用文字输入，不伪造成功。
 
 #### US-06 拍照记餐需确认
 
@@ -181,12 +181,12 @@ FridgeChef 面向“想吃得合适，但没时间做营养计算”的个人用
 
 | 维度 | 指标 | 最终证据 |
 |---|---|---|
-| 回归 | 全量 pytest | **867 passed / 11 skipped / 0 failed** |
+| 回归 | 全量 pytest | **871 passed / 12 skipped / 0 failed** |
 | 评测 | 推荐金标 / 营养一致性 / 蛋白来源 | 18/18、52/52、31/31 |
 | 性能 | 非图片常用入口 | 线上 240–594ms；浏览器 30–179ms |
 | 无障碍 | 代表路由 | 13 路由、0 issue、0 page error |
 | 端到端 | 聊天、按钮、首页、制定菜谱、无障碍 | Playwright 通过 |
-| 视觉/语音 | 菜品与营养标签识别、语音 WebSocket、TTS | 实现保留；真实语音仅 Windows 本机，其他环境跳过或文字降级 |
+| 视觉/语音 | 菜品与营养标签识别、服务器离线语音、TTS | 本地真实浏览器假麦克风+真实后端验证；Windows System.Speech 与 Linux sherpa 离线引擎均覆盖，线上服务器版待上传 |
 
 ### 8. 双创与竞品视角（加分项）
 
@@ -205,9 +205,9 @@ FridgeChef 面向“想吃得合适，但没时间做营养计算”的个人用
 | 项目 | 内容 |
 |---|---|
 | 文档 | 第二部分：技术设计文档（Technical Design） |
-| 版本 | v7.2 · 期末提交版（2026-12-29） |
-| 功能基线 | `f9fc7e9` + 2026-12-29 HTTP Origin 安全加固 + 在线语音兜底 |
-| 线上版本 | `deploy=a0b261cf` |
+| 版本 | v7.3 · 期末提交版（2026-12-29） |
+| 功能基线 | `f9fc7e9` + 2026-12-29 HTTP Origin 安全加固 + 服务器侧离线语音识别（本轮待上传） |
+| 线上版本 | 待本轮上传（线上仍 `deploy=a0b261cf`） |
 | 规格对应 | 第一部分（规格说明书） |
 
 > 历史 `docs/02-技术设计文档.md`（v4.0）已归档；本文按最终代码重新核对。工具数量以 `app/services/tools.py` 的 `TOOLS` 为准，数据表以 `SQLModel.metadata.tables` 为准。
@@ -218,7 +218,7 @@ FridgeChef 面向“想吃得合适，但没时间做营养计算”的个人用
 flowchart LR
     U[浏览器：聊天/档案/菜谱/健身/医疗/设置] -->|HTTP + SSE / WebSocket| F[FastAPI]
     F --> A[鉴权/限流/CSRF/审计]
-    F --> R[REST 路由 47 条]
+    F --> R[REST / SSE 路由]
     F --> C[聊天任务与 SSE]
     C --> AG[Agent 编排]
     AG -->|高频确定问题| L[本地快路径 local_chat]
@@ -229,8 +229,10 @@ flowchart LR
     S --> DB[(SQLModel：26 表 / SQLite 或 PostgreSQL)]
     S --> V[视觉模型：识图/OCR/视频帧/病例照片]
     S --> SEARCH[受控联网搜索/抓取]
-    U -->|录音| WS[/ws/voice/]
-    WS --> SP[Windows System.Speech 离线转写]
+    U -->|录音 WAV| F
+    U -->|兼容 WS| WS[/ws/voice/]
+    F --> SP[服务器离线转写：Windows System.Speech / Linux sherpa-onnx]
+    WS --> SP
     SP --> AG
     U -->|speechSynthesis| TTS[TTS 朗读]
 ```
@@ -251,10 +253,10 @@ flowchart LR
 | 数据 | SQLModel、SQLite / PostgreSQL(psycopg3)、Alembic | 26 张模型表；迁移到 `0018_chat_recommendations` |
 | 模型 | OpenAI 兼容 Chat Completions（流式）、多模态视觉接口 | 通过 `LLMClient` 封装；流式、用量、超时、重试 |
 | 智能体 | Function Calling + 白名单 Schema + 显式计划 | 23 个工具，多轮工具循环，结果回灌 |
-| 语音 | 浏览器 MediaRecorder、WebSocket、Windows System.Speech、浏览器 SpeechRecognition 兜底、speechSynthesis | 离线优先；无 Windows 引擎时浏览器识别（需联网）；TTS 本地/浏览器能力 |
+| 语音 | 浏览器 MediaRecorder、HTTP WAV、WebSocket、Windows System.Speech、sherpa-onnx Paraformer、浏览器 SpeechRecognition 最后兜底、speechSynthesis | 服务器离线优先；Linux 线上用 82MB Paraformer 小模型；浏览器厂商在线识别不再作为主路径 |
 | 前端 | 原生 HTML/CSS/JS，无构建步骤 | 聊天、健康/健身/菜谱工作区、设置、档案、进度 |
-| 质量 | pytest、Playwright、Ruff、node --check、固定评测 | 全量 867 passed / 11 skipped；固定评测 18/18、52/52、31/31 |
-| 部署 | 本地启动器；Docker/Compose 可选；WorkBuddy 线上站点 | 本地 Windows 语音，线上 Linux 降级为文字 |
+| 质量 | pytest、Playwright、Ruff、node --check、固定评测 | 全量 871 passed / 12 skipped；固定评测 18/18、52/52、31/31；sherpa 真模型测试在强制引擎下通过 |
+| 部署 | 本地启动器；Docker/Compose 可选；WorkBuddy 线上站点 | Windows 用 System.Speech；Linux 用 sherpa-onnx 离线模型（模型由下载脚本或部署副本提供） |
 
 ### 3. 模块划分
 
@@ -315,7 +317,7 @@ flowchart LR
 
 #### 4.5 语音与视觉
 
-- 语音：`GET /api/voice/status` 探测服务端能力。Windows 本机有引擎时走 `MediaRecorder → /ws/voice → System.Speech 离线转写 → 同一 Agent/工具 → 回答 → 可选自动 TTS`；线上 Linux 无此引擎时走 `浏览器 SpeechRecognition → 聊天输入 / HTTP /api/voice/ask / 菜谱烹饪问答 → 浏览器 TTS`。浏览器识别由厂商在线服务完成、需联网，页面明确提示；音频不上传本站。没有浏览器识别能力或不支持时提示改用文字，不伪造成功。
+- 语音：`GET /api/voice/status` 返回实际引擎。Windows 有 `System.Speech` 时走 `MediaRecorder → /api/voice/transcribe（或兼容的 /ws/voice）→ System.Speech 离线转写 → 同一 Agent/工具 → 回答 → 可选自动 TTS`；Linux 无 `System.Speech` 时走 sherpa-onnx Paraformer 离线模型，聊天语音快问上传 WAV 到 `POST /api/voice/ask-audio`，菜谱问答仍走 `/api/voice/transcribe`。浏览器 `SpeechRecognition` 仅在服务器完全没有引擎时作为最后兜底；本轮实测浏览器厂商在线识别在当前网络返回 `network`，不作为线上主路径。模型路径可由 `VOICE_ASR_MODEL_DIR` 覆盖，服务启动时后台预热；没有引擎时提示文字输入，不伪造成功。
 - 视觉：图片/视频先校验大小、类型、时长，再调用视觉模型；结果作为可核对草稿，确认后才写餐食/推荐等业务。识别失败明确提示，不编造。
 
 ### 5. 数据模型
@@ -354,10 +356,10 @@ flowchart LR
 | 饮食/身体 | `/api/fitness/meals`、`/api/fitness/weight`、`/api/fitness/workouts`、`/progress`、`/report/weekly`、`/report/monthly`、`/meal-plan` |
 | 健身教练 | `/api/fitness/coach/exercises|today|summary|checkins|preferences|archive|restore` |
 | 医疗健康 | `/api/medical/today`、`/api/medical/today/checkins`、`/api/medical/reminder`、`/api/medical/archive|restore`、病例照片识别 |
-| 多模态 | `/api/recipes/recognize`、`/api/vision/*`、`POST /api/voice/transcribe`、`WS /ws/voice` |
+| 多模态 | `/api/recipes/recognize`、`/api/vision/*`、`GET /api/voice/status`、`POST /api/voice/transcribe|ask|ask-audio`、`WS /ws/voice` |
 | 数据/工具 | `/api/foods`、`/api/web/*`、`/api/shopping`、`/api/reminders`、`/api/cook-history`、`/api/feedback`、`/api/recipe-rag/ask` |
 
-完整 schema 以运行时 `/openapi.json` 和 `/docs` 为准；最终应用注册 47 条路由。
+完整 schema 以运行时 `/openapi.json` 和 `/docs` 为准。
 
 ### 7. Function Calling 设计
 
@@ -385,23 +387,23 @@ flowchart LR
 ### 9. 部署与配置
 
 - 开发/演示：`python -m venv .venv` → 安装 `requirements.txt` → 复制 `.env.example` 为 `.env` → 配 `JWT_SECRET`（≥32 字节）；需要云端时配 `LLM_API_KEY`；启动 `.venv\Scripts\python.exe run_local.py --no-browser` → `http://127.0.0.1:8000/ui`。
-- 线上已有入口：<https://fridgechef-health.app.workbuddy.host/?sharecode=7YOC6MA6VD>，最终发布 `a0b261cf`。
-- 语音：本机 Windows 使用系统中文 System.Speech 离线包；无该引擎时由浏览器 SpeechRecognition 识别（需联网）；两种方式都需要麦克风授权，TTS 由浏览器 `speechSynthesis` 完成。线上代理的 WS 握手 Cookie 不兼容时，语音快问改走同源 HTTP `/api/voice/ask`。
+- 线上已有入口：<https://fridgechef-health.app.workbuddy.host/?sharecode=7YOC6MA6VD>，当前线上仍为 `a0b261cf`；本轮服务器离线语音版待用户授权上传。
+- 语音：Windows 使用系统中文 System.Speech 离线包；Linux 使用 sherpa-onnx Paraformer 中文小模型（约 82MB，纯离线；仓库不入模型，运行 `python scripts/download_asr_model.py` 获取，部署副本已放置）。语音快问在 Linux 走同源 HTTP `/api/voice/ask-audio`，不依赖反代后的 WS Cookie；TTS 由浏览器 `speechSynthesis` 完成。
 - Docker/PostgreSQL/Redis 可选：见根 README 的数据库与运维章节；生产需 HTTPS、强密钥、可信主机、长时共享限流/缓存；本课程版本不宣称已完成临床或第三方合规审计。
 
 ### 10. 性能与验证
 
 | 项目 | 结果 |
 |---|---|
-| 全量 pytest | 867 passed / 11 skipped / 0 failed |
+| 全量 pytest | 871 passed / 12 skipped / 0 failed |
 | 固定评测 | 推荐 18/18（top1 16/16）、营养一致 52/52、蛋白优先级 6/6、来源 31/31 |
 | 线上非图片入口 | 首页建议 300ms、制定菜谱 314ms、问候 365ms、推荐 581ms、周餐单 593ms、日餐单 240ms、进度 325ms、病例权限拒绝 485ms |
 | 本地浏览器 | 聊天 30.1–178.8ms；按钮跳转 `/ui/recipe/31` |
 | 无障碍 | 13 路由、0 issue、0 page error |
 | 数据库迁移 | SQLite 从 0017 升级补 `recommendations`，head=0018 回归通过 |
-| 语音兜底 | Node 浏览器识别测试 4 条 + 全量 JS 38 passed；新 UI E2E 通过；线上浏览器识别 → HTTP 语音快问通过；真实麦克风需用户现场授权 |
+| 语音（本地验证） | 强制 sherpa 的语音定向测试 16 passed；全量 JS 38 passed；真实 Chromium `MediaRecorder` + 假麦克风音频 + 真实后端完成聊天按住说话、语音快问（`/api/voice/ask-audio`，无 `/ws/voice`）与菜谱语音问答，临时账号删除 204；真实 Windows System.Speech 旧链路 E2E 通过 |
 
-边界：视觉模型推理不计入 1 秒硬指标；本地无法完整回答的开放问题仍走云端，耗时取决于模型；Linux 不提供 Windows 离线语音识别。
+边界：视觉模型推理不计入 1 秒硬指标；本地无法完整回答的开放问题仍走云端，耗时取决于模型；Linux 服务器使用 sherpa-onnx 离线小模型而不是 Windows System.Speech；本轮语音验证用假麦克风音频，仍需真机麦克风现场试一次；线上服务器版待上传。
 
 
 ---
@@ -413,9 +415,9 @@ flowchart LR
 | 项目 | 内容 |
 |---|---|
 | 文档 | 第三部分：任务清单（Tasks） |
-| 版本 | v7.2 · 期末提交版（2026-12-29） |
-| 功能基线 | `f9fc7e9`（功能冻结）+ 2026-12-29 HTTP Origin 安全加固 + 在线语音兜底 |
-| 线上版本 | `deploy=a0b261cf` |
+| 版本 | v7.3 · 期末提交版（2026-12-29） |
+| 功能基线 | `f9fc7e9`（功能冻结）+ 2026-12-29 HTTP Origin 安全加固 + 服务器侧离线语音识别（本轮待上传） |
+| 线上版本 | 待本轮上传（线上仍 `deploy=a0b261cf`） |
 | 规格/设计 | 第一部分（规格说明书） · 第二部分（技术设计文档） |
 
 > 早期 T-01～T-62 的逐条历史保留在 `docs/03-任务清单.md` 与 Git 历史中；本表是最终提交阶段的 WBS 与需求—设计—任务—测试追踪。状态只写真实完成情况，不把外部验证写成已完成。
@@ -449,11 +451,11 @@ flowchart LR
 | F15 | 推荐结果持久化“看做法”按钮 | `app/models.py`、`app/services/chat_jobs.py`、`app/static/chat.js`、`app/static/chat.css`、迁移 0018 | `tests/test_local_chat.py`、`test_chat.py`、`test_alembic_migrations.py`；E2E 按钮跳转 | 完成 |
 | F16 | 移除默认参考画像、内置菜谱与营养库种子 | `app/database.py`、`data/seed.py`；测试夹具移入 `test_support/` | `tests/test_seed.py`、`tests/test_data_reset.py`、`tests/test_local_chat.py::test_fast_answers_without_default_recipe_or_nutrition_seed`；线上新用户首次注册与空数据验证记录 | 完成 |
 | F17 | 普通/健身/医疗模式访问规则 | `app/deps.py`、profile/medical/chat 路由、前端入口、工具层 | `tests/test_mode_access.py`（及定向回归）、线上病例拒绝 343ms | 完成 |
-| F18 | 语音输入/TTS、视觉/视频识别与前端上传 | `/ws/voice`、`local_speech.py`、`vision.py`、`video_meal.py`、聊天/工作区 JS | `tests/test_ws_voice.py`、`test_vision.py`、`test_sdd_vision.py`、语音/图片 E2E；真实语音仅 Windows 本机 | 完成 |
+| F18 | 语音输入/TTS、视觉/视频识别与前端上传 | `/ws/voice`、`local_speech.py`、`vision.py`、`video_meal.py`、聊天/工作区 JS | `tests/test_ws_voice.py`、`test_local_speech.py`、`test_vision.py`、`test_sdd_vision.py`、语音/图片 E2E；Windows System.Speech 与 Linux sherpa 离线引擎均覆盖 | 完成 |
 | F19 | 工作区融合、共享侧栏、长会话与移动端 | `/ui/health`、`/ui/fitness`、`/ui/recipes`、`app-nav.js`、`conversations.py` | 工作区 E2E、无障碍审计 13 路由 0 issue、13 路由移动/200% 文本检查 | 完成 |
-| F20 | 最终测试、提交物与线上验收 | `tests/`、`submission/`、`docs/62-其他非图片入口一秒响应-2026-12-28.md`、`docs/63-推荐菜看做法按钮-2026-12-28.md`、PPT v5 | 全量 867 passed/11 skipped；线上 `a0b261cf`；README 与提交说明 | 完成 |
+| F20 | 最终测试、提交物与线上验收 | `tests/`、`submission/`、`docs/62-其他非图片入口一秒响应-2026-12-28.md`、`docs/63-推荐菜看做法按钮-2026-12-28.md`、PPT v5 | 全量 871 passed/12 skipped；当前线上 `a0b261cf`；README、SDD v7.3 与提交说明（本轮服务器语音版待上传） | 完成 |
 | F21 | HTTP 跨站 Origin 防护 | `app/services/request_origin.py`、`app/middleware.py`、`app/routers/ws.py` | `tests/test_http_origin_guard.py`；线上 Cookie 跨站 403、同源 200；Chromium 同源通过；见 `docs/64` | 完成 |
-| F22 | 在线语音识别兜底 | `app/static/browser-speech.js`、`app/routers/voice.py`、`app/static/chat.js`、`app/static/recipe.js`、chat/recipe 页面 | Node 4 条 + 全量 JS 38 passed；`e2e/voice_browser_fallback_smoke.py`；线上状态探测与文字链路通过；见 `docs/65` | 完成 |
+| F22 | 在线语音识别可用：服务器离线转写 + 浏览器最后兜底 | `app/services/local_speech.py`、`app/routers/voice.py`、`app/main.py`、`app/static/chat.js`、`app/static/browser-speech.js`、`scripts/download_asr_model.py`、`requirements.txt` | 全量 871 passed/12 skipped；强制 sherpa 的定向 16 passed；真实浏览器 `MediaRecorder` + 假麦克风 + 真实后端验证按住说话/语音快问/菜谱语音；Windows 旧链路 E2E 通过；见 `docs/65`、`docs/66`；线上服务器版待上传 | 完成（本地） |
 
 ### 3. 交付阶段时间线与提交追溯
 
@@ -468,6 +470,7 @@ flowchart LR
 | 2026-12-28 | 本次提交 | 单一最终 SDD（含规格/设计/任务清单）、README、PPT v5、提交说明 | `submission/`、F20 |
 | 2026-12-29 | 安全加固 / `c607dc9f` | 应用层 HTTP Origin 防护：跨站/同站子域拒绝，反代场景用 Sec-Fetch-Site 同源兜底 | `docs/64-HTTP跨站Origin防护-2026-12-29.md`、F21 |
 | 2026-12-29 | 语音兜底 / `a0b261cf` | 浏览器 SpeechRecognition 兜底 + `/api/voice/status` + `/api/voice/ask`；线上 WebSocket Cookie 不兼容时语音快问走 HTTP | `docs/65-在线语音识别兜底-2026-12-29.md`、F22 |
+| 2026-12-29 | 服务器离线语音（本轮本地上传前） | 浏览器识别在当前网络 `network` 失败；Linux 改用 sherpa-onnx Paraformer 离线模型，`/api/voice/ask-audio` 走 HTTP，模型后台预热；真实浏览器本地链路通过，待上传 | `docs/66-服务器离线语音识别-2026-12-29.md`、F22 |
 
 > 说明：以上为便于答辩追溯列出的代表性提交；完整历史以 `git log --oneline --decorate` 与双远端为准。截图中的 `f9fc7e9` 是功能冻结提交，最终文档提交在其后。
 
@@ -485,7 +488,7 @@ flowchart LR
 | FR-08 医疗 | §4、数据表 medical_*；medical_today/rules | F08 | 慢病上限、风险提示、行动打卡、归档、照片识别测试 |
 | FR-09 Function Calling | §7；`tools.py`、`agent.py` | F09/F10 | 工具白名单/参数/隔离/多轮/SSE 单测；线上工具推荐返回 3 个动作 |
 | FR-10 本地快答/1 秒 | §4.1–4.4；`local_chat.py`、`home_suggestions.py`、`fitness_plan.py` | F11–F14 | `test_one_second_services.py`、`test_local_chat.py`、本地 E2E 30–179ms、线上 170–778ms |
-| FR-11 语音/TTS | §4.5；`/ws/voice`、System.Speech、浏览器 SpeechRecognition、`/api/voice/ask`、speechSynthesis | F18/F22 | WS 协议单测、真实语音 e2e（Windows）；浏览器识别 Node 4 + UI E2E；线上状态与 HTTP 链路 |
+| FR-11 语音/TTS | §4.5；`/ws/voice`、`/api/voice/transcribe|ask|ask-audio`、System.Speech、sherpa-onnx、最后兜底浏览器 SpeechRecognition、speechSynthesis | F18/F22 | WS 协议单测、真实 Windows 语音 e2e；sherpa 真模型测试；真实浏览器录音 + 假麦克风 + 真实后端本地 E2E；线上服务器版待上传 |
 | FR-12 视觉 | §4.5；`vision.py`、`video_meal.py` | F18 | 图片/OCR/视频帧/确认入账单测与 E2E |
 | FR-13 长期记忆 | 数据表 user_memory；工具/路由 | F09 | 记忆增删改查、关闭记忆不注入；用户数据导出/删除 |
 | FR-14 首页/导航 | §3、`home_suggestions.py`、工作区前端 | F12/F19 | 规则版即时返回、后台刷新缓存、工作区 E2E、13 路由无障碍 |
@@ -502,6 +505,8 @@ flowchart LR
 | 2026-12-28 | 首页/菜谱/餐单一秒快路径与预算 | `docs/62-其他非图片入口一秒响应-2026-12-28.md`、`test_one_second_services.py`、`other_speed_smoke.py` | 完成 |
 | 2026-12-28 | 推荐菜“看做法”按钮与历史持久化 | `docs/63-推荐菜看做法按钮-2026-12-28.md`、迁移 0018、推荐按钮单测/E2E | 完成 |
 | 2026-12-28 | 整理最终三件 SDD、README、PPT v5 与提交说明 | `submission/`、README 顶部提交入口、PPT 验收图 | 完成 |
+| 2026-12-29 | HTTP 跨站 Origin 防护 | `docs/64-HTTP跨站Origin防护-2026-12-29.md`、`tests/test_http_origin_guard.py`、线上 403/200 验证 | 完成 |
+| 2026-12-29 | 服务器侧离线语音识别（本轮待上传） | `docs/66-服务器离线语音识别-2026-12-29.md`、`tests/test_local_speech.py`、`tests/test_sherpa_speech.py`、`tests/test_ws_voice.py`、`e2e/voice_server_http_smoke.py`、README | 本地完成，待上传 |
 
 ### 6. 未完成/边界（不冒充完成）
 
@@ -509,6 +514,6 @@ flowchart LR
 |---|---|---|
 | 真实用户访谈/可用性研究 | 未做 | 课程演示使用临时账号与受控夹具，不代表真实用户留存 |
 | 临床/注册营养师逐条审校 | 未做 | 蛋白来源 31 条可追溯不等于临床处方；部分 USDA 代理值与疾控网页值需专家复核 |
-| 语音跨平台 | 本机离线仅 Windows；线上用浏览器识别 | System.Speech 不适用于 Linux；线上再走浏览器 SpeechRecognition（通常需厂商在线服务与网络），无支持则提示用文字；不冒充本地离线识别 |
+| 语音跨平台 | Windows 用 System.Speech；Linux 用 sherpa-onnx 离线小模型 | 模型约 82MB，不入 Git，由 `scripts/download_asr_model.py` 获取；部署副本已放置模型。浏览器厂商在线识别经实测在当前网络不可用，仅保留为服务器无引擎时的最后兜底；本轮真实浏览器音频验证尚未上传线上，需用户授权后部署并现场真机麦克风试一次 |
 | 后台推送/原生 App/药物提醒 | 未做 | 仅站内提醒，关闭/归档规则明确；不构成医疗监护 |
 | 生产级多机/备份加密/合规审计 | 未做/课程外 | Docker/PostgreSQL/Redis 可选能力有测试，但不宣称生产 SLA 或第三方认证 |

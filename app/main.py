@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import logging
+import threading
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -46,7 +47,7 @@ from app.routers.voice import router as voice_router
 from app.routers.web import router as web_router
 from app.routers.workout import router as workout_router
 from app.routers.ws import router as ws_router
-from app.services import tracing
+from app.services import local_speech, tracing
 from app.services.adaptive_tdee import calibrate_due_users
 from app.services.connectivity import is_online
 from app.services.fitness import profile_direction
@@ -138,6 +139,8 @@ async def lifespan(_: FastAPI):
     set_shared_http_client(shared_http)
     shared_web = create_shared_web_client()
     set_shared_web_client(shared_web)
+    if local_speech.engine_name() == local_speech.SHERPA_ENGINE:
+        threading.Thread(target=local_speech.preload, name="voice-asr-preload", daemon=True).start()
     interval = settings.token_cleanup_interval_seconds
     cleanup_task = (
         asyncio.create_task(_token_cleanup_loop(interval)) if interval > 0 else None
