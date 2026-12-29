@@ -82,6 +82,33 @@
     return input.files && input.files[0] ? input.files[0] : null;
   }
 
+  function bindImagePreview(input, wrapper, image, altPrefix) {
+    if (!input || !wrapper || !image) return;
+    let previewUrl = "";
+    const clear = () => {
+      image.removeAttribute("src");
+      wrapper.hidden = true;
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        previewUrl = "";
+      }
+    };
+    input.addEventListener("change", () => {
+      clear();
+      const file = fileFrom(input);
+      if (!file) return;
+      previewUrl = URL.createObjectURL(file);
+      image.src = previewUrl;
+      image.alt = altPrefix + "：" + file.name;
+      wrapper.hidden = false;
+    });
+    window.addEventListener("pagehide", clear);
+  }
+
+  bindImagePreview($("ocrPhoto"), $("ocrPhotoPreview"), $("ocrPhotoPreviewImg"), "营养成分表照片预览");
+  bindImagePreview($("freshPhoto"), $("freshPhotoPreview"), $("freshPhotoPreviewImg"), "食材照片预览");
+  bindImagePreview($("mealPhoto"), $("mealPhotoPreview"), $("mealPhotoPreviewImg"), "餐盘照片预览");
+
   function mealLabel(value) {
     return {
       breakfast: tr("早餐"),

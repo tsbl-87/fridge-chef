@@ -726,7 +726,7 @@
     setVoiceStatus("正在打开麦克风…");
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await window.FridgeChefAudioInput.openMicrophone();
     } catch (_error) {
       if (requestId !== voiceRequestId) return;
       voiceState = "idle";
@@ -1177,7 +1177,7 @@
     setVoiceStatus("正在打开麦克风…");
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await window.FridgeChefAudioInput.openMicrophone();
     } catch (_error) {
       if (requestId !== wsVoiceRequestId) return;
       wsVoiceState = "idle";
@@ -2568,13 +2568,22 @@
       return;
     }
     imageBusy = true;
-    addMessage("user", "发送了一张图片");
+    const userBubble = addMessage("user", "发送了一张图片");
     const bubble = addMessage("assistant", "正在看这张图片…");
+    const paragraph = bubble.querySelector("p");
     setBusy(true);
     chatStatus.textContent = "正在看这张图片，请稍等一下。";
+    let streamedText = "";
     try {
       const dataUrl = await readImageAsDataUrl(file);
-      const response = await fetch("/api/recipes/recognize", {
+      const preview = document.createElement("img");
+      preview.className = "message-image";
+      preview.src = dataUrl;
+      preview.alt = "发送的菜品照片";
+      const previewTarget = userBubble.querySelector("p");
+      if (previewTarget) userBubble.insertBefore(preview, previewTarget);
+      else userBubble.appendChild(preview);
+      const response = await fetch("/api/recipes/recognize/stream", {
         method: "POST",
         headers: { ...authHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({ image_base64: dataUrl, mime_type: file.type, limit: 5 }),
@@ -2583,21 +2592,81 @@
         showAuth();
         return;
       }
-      const data = await readJson(response);
       if (!response.ok) {
-        bubble.querySelector("p").textContent = errorText(data);
+        const data = await readJson(response);
+        paragraph.textContent = errorText(data);
         return;
       }
-      const text = data.recognized
-        ? imageAnswerText(data)
-        : data.message || "没能准确识别出照片里的食材或菜品，你可以直接告诉我手边有什么食材，我来帮你推荐～";
-      const displayText = plainAssistantText(text);
-      bubble.querySelector("p").textContent = displayText;
-      if (data.recommendations) renderRecipeActions(bubble, data.recommendations);
+      if (!response.body || typeof response.body.getReader !== "function") {
+        throw new Error("当前浏览器不支持流式图片回答，请换用最新版 Chrome 或 Edge。");
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finalData = null;
+      let streamError = "";
+      const handleEvent = (event) => {
+        if (!event || typeof event !== "object") return;
+        if (event.type === "delta" && typeof event.text === "string") {
+          streamedText += event.text;
+          paragraph.textContent = streamedText;
+          scrollMessages();
+        } else if (event.type === "final" && event.data && typeof event.data === "object") {
+          finalData = event.data;
+        } else if (event.type === "error") {
+          streamError = event.message || "图片识别失败，请稍后再试。";
+        }
+      };
+      const consumeBlocks = () => {
+        let boundary = buffer.indexOf("\n\n");
+        while (boundary >= 0) {
+          const block = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          const dataLines = block
+            .split("\n")
+            .filter((line) => line.startsWith("data:"))
+            .map((line) => line.slice(5).trimStart());
+          if (dataLines.length) {
+            try {
+              handleEvent(JSON.parse(dataLines.join("\n")));
+            } catch (_error) {
+              // 非 JSON 的心跳或局部片段忽略，等下一块完整事件。
+            }
+          }
+          boundary = buffer.indexOf("\n\n");
+        }
+      };
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+        consumeBlocks();
+      }
+      buffer += decoder.decode().replace(/\r\n/g, "\n");
+      if (buffer.trim()) {
+        buffer += "\n\n";
+        consumeBlocks();
+      }
+      if (streamError) throw new Error(streamError);
+      if (!streamedText && finalData && typeof finalData.message === "string") {
+        streamedText = plainAssistantText(finalData.message);
+        paragraph.textContent = streamedText;
+      }
+      if (!streamedText) {
+        paragraph.textContent = "没能准确识别出照片里的食材或菜品，可以换一张更清楚的图片再试。";
+      }
+      if (finalData && finalData.recommendations) {
+        renderRecipeActions(bubble, finalData.recommendations);
+      }
       scrollMessages();
-      speakReply(displayText, bubble);
-    } catch (_error) {
-      bubble.querySelector("p").textContent = "图片没有发出去，请稍后再试。";
+      if (streamedText) speakReply(streamedText, bubble);
+    } catch (error) {
+      const message = error && error.message ? error.message : "";
+      if (streamedText) {
+        paragraph.textContent = streamedText + "\n\n回答中断：" + (message || "请重试。");
+      } else {
+        paragraph.textContent = message || "图片没有发出去，请稍后再试。";
+      }
     } finally {
       imageBusy = false;
       setBusy(false);

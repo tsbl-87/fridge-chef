@@ -48,3 +48,7 @@ def test_browser_speech_fallback_is_loaded_and_used_when_server_engine_missing()
     assert "/api/voice/ask" in chat_js
     assert "/api/voice/ask-audio" in chat_js
     assert "voiceServerEngine" in chat_js
+    assert "/static/audio-input.js" in chat_html
+    assert "/static/audio-input.js" in recipe_html
+    assert "FridgeChefAudioInput.openMicrophone" in chat_js
+    assert "FridgeChefAudioInput.openMicrophone" in recipe_js

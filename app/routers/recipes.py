@@ -1,11 +1,15 @@
 """菜谱接口：list / detail / recommend（T-17）。"""
 
+import asyncio
 import base64
 import binascii
+import json
+import logging
 from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import desc, func, or_, text
 from sqlmodel import Session, col, select
@@ -55,9 +59,11 @@ from app.services.vision import (
     RECOGNITION_FAILURE_MESSAGE,
     recognize_dish,
     recommend_from_image,
+    stream_recipe_from_image,
 )
 
 router = APIRouter(prefix="/api/recipes", tags=["recipes"])
+logger = logging.getLogger(__name__)
 
 
 def _visible(recipe: Recipe, current_user: User) -> bool:
@@ -255,14 +261,7 @@ def recipe_filter_options(
     }
 
 
-@router.post("/recognize", summary="用户主动发图后识别菜品 / 食材，并给出收藏优先的推荐")
-@ai_quota_guard
-async def recognize_recipe_image(
-    payload: ImageRecognitionRequest,
-    current_user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
-) -> dict:
-    user_id = current_user.id or 0
+def _decode_recognition_image(payload: ImageRecognitionRequest) -> tuple[bytes, str]:
     mime_type = payload.mime_type.strip().lower()
     if mime_type not in {"image/jpeg", "image/jpg", "image/png", "image/webp"}:
         raise HTTPException(status_code=415, detail="只支持 JPG、PNG 或 WebP 图片。")
@@ -277,6 +276,18 @@ async def recognize_recipe_image(
         raise HTTPException(status_code=400, detail="图片数据格式不对，请重新选择图片。") from exc
     if not image_bytes or len(image_bytes) > 8 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="图片不能超过 8 MB。")
+    return image_bytes, mime_type
+
+
+@router.post("/recognize", summary="用户主动发图后识别菜品 / 食材，并给出收藏优先的推荐")
+@ai_quota_guard
+async def recognize_recipe_image(
+    payload: ImageRecognitionRequest,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    user_id = current_user.id or 0
+    image_bytes, mime_type = _decode_recognition_image(payload)
     from app.routers.vision import _sanitize_image
 
     image_bytes, mime_type = await run_in_threadpool(_sanitize_image, image_bytes, mime_type)
@@ -309,6 +320,88 @@ async def recognize_recipe_image(
         }
     return recommend_from_image(
         session, current_user, recognition, limit=payload.limit
+    )
+
+
+@router.post("/recognize/stream", summary="图片识别并流式输出完整家常做法")
+@ai_quota_guard
+async def recognize_recipe_image_stream(
+    payload: ImageRecognitionRequest,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> StreamingResponse:
+    user_id = current_user.id or 0
+    image_bytes, mime_type = _decode_recognition_image(payload)
+    from app.routers.vision import _sanitize_image
+
+    image_bytes, mime_type = await run_in_threadpool(_sanitize_image, image_bytes, mime_type)
+    usages: list[tuple[str, dict | None]] = []
+
+    def _collect_usage(model: str, usage: dict | None) -> None:
+        usages.append((model, usage))
+
+    async def _events():
+        answer_parts: list[str] = []
+        recognition = None
+        error_sent = False
+        try:
+            async for event in stream_recipe_from_image(image_bytes, mime_type, on_usage=_collect_usage):
+                if event.get("type") == "delta":
+                    text = str(event.get("text") or "")
+                    if not text:
+                        continue
+                    answer_parts.append(text)
+                    yield "data: " + json.dumps({"type": "delta", "text": text}, ensure_ascii=False) + "\n\n"
+                elif event.get("type") == "done":
+                    recognition = event.get("recognition")
+                elif event.get("type") == "error":
+                    error_sent = True
+                    yield "data: " + json.dumps(
+                        {"type": "error", "message": event.get("message") or "图片识别失败，请稍后再试。"},
+                        ensure_ascii=False,
+                    ) + "\n\n"
+            if error_sent:
+                return
+            if recognition is None:
+                yield "data: " + json.dumps(
+                    {"type": "error", "message": "没能准确识别出照片里的食材或菜品，请重试。"},
+                    ensure_ascii=False,
+                ) + "\n\n"
+                return
+            answer_text = "".join(answer_parts).strip()
+            data = recommend_from_image(
+                session,
+                current_user,
+                recognition,
+                limit=payload.limit,
+                answer_text=answer_text or None,
+            )
+            yield "data: " + json.dumps({"type": "final", "data": data}, ensure_ascii=False) + "\n\n"
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - 流式回答中的异常通过 SSE 告知前端
+            logger.exception("流式图片识别失败")
+            yield "data: " + json.dumps(
+                {"type": "error", "message": "图片识别失败，请稍后再试。"},
+                ensure_ascii=False,
+            ) + "\n\n"
+        finally:
+            for model, usage in usages:
+                try:
+                    await record_ai_usage_async(
+                        session.get_bind(),
+                        user_id=user_id,
+                        operation="vision",
+                        model=model,
+                        usage=usage,
+                    )
+                except Exception:  # noqa: BLE001 - 用量记录失败不影响已返回的回答
+                    logger.exception("记录流式视觉用量失败")
+
+    return StreamingResponse(
+        _events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 

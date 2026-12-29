@@ -717,6 +717,15 @@ p {
   margin: 0;
 }
 
+.message-image {
+  display: block;
+  width: min(220px, 60vw);
+  max-height: 240px;
+  object-fit: cover;
+  border-radius: 12px;
+  margin: 0 0 8px;
+}
+
 /* 正在思考图标：灰色圆环 + 一段深色弧，持续旋转（与客户端提示条同款） */
 @keyframes thinking-ring-spin {
   to { transform: rotate(360deg); }

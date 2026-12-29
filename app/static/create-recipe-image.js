@@ -7,12 +7,35 @@
   const status = $("dishPhotoStatus");
   const target = $("extraIngredients");
   const fileName = $("dishPhotoFileName");
+  const preview = $("dishPhotoPreview");
+  const previewImage = $("dishPhotoPreviewImg");
   if (!input || !button || !status || !target) return;
+  let previewUrl = "";
+
+  function clearPreview() {
+    if (previewImage) previewImage.removeAttribute("src");
+    if (preview) preview.hidden = true;
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = "";
+    }
+  }
+
+  function syncPreview() {
+    clearPreview();
+    const file = input.files && input.files[0];
+    if (!file || !preview || !previewImage) return;
+    previewUrl = URL.createObjectURL(file);
+    previewImage.src = previewUrl;
+    previewImage.alt = "待识别的菜图预览：" + file.name;
+    preview.hidden = false;
+  }
 
   function syncFileName() {
     if (!fileName) return;
     const file = input.files && input.files[0];
     fileName.textContent = file ? file.name : "尚未选择菜图";
+    syncPreview();
   }
 
   function readAsDataUrl(file) {
@@ -82,5 +105,6 @@
     status.textContent = "";
     syncFileName();
   });
+  window.addEventListener("pagehide", clearPreview);
   button.addEventListener("click", recognize);
 })();

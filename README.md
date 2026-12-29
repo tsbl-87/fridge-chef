@@ -30,7 +30,9 @@
 
 > **2026-12-29 在线语音识别兜底（已被服务器离线识别取代）**：线上 Linux 没有 Windows `System.Speech`，且 WorkBuddy 网关转发后的 WebSocket 握手 Cookie 鉴权不可用。该轮新增 `GET /api/voice/status` 并暂用浏览器 `SpeechRecognition`；后续实测浏览器厂商在线识别在当前网络返回 `network`，不能作为线上方案。最终改为服务器侧 sherpa-onnx 离线模型，见 [docs/66](docs/66-服务器离线语音识别-2026-12-29.md) 与下方 2026-12-29 服务器离线语音更新块。
 
-> **2026-12-29 服务器离线语音识别（本轮修改，待用户授权上传）**：Linux 线上新增 `sherpa-onnx` Paraformer 中文小模型（`model.int8.onnx` 约 82MB，纯离线；不入 Git，用 `scripts/download_asr_model.py` 获取）；Windows 仍优先 `System.Speech`。新增 `POST /api/voice/ask-audio`（WAV → 离线转写 → 同一语音问答，不写入聊天记录），sherpa 模式下聊天语音快问直接走 HTTP、不依赖 WebSocket Cookie；`GET /api/voice/status` 返回实际引擎。模型在启动时后台预热。真实 Chromium `MediaRecorder` + 假麦克风 WAV + 真实后端的本地 E2E 已验证聊天按住说话、语音快问、菜谱语音问答；全量 pytest **871 passed / 12 skipped**，Node 测试 38 passed；Windows System.Speech 旧链路 E2E 通过。按用户要求尚未上传，线上仍为 `a0b261cf`；详见 [docs/66](docs/66-服务器离线语音识别-2026-12-29.md)。
+> **2026-12-29 服务器离线语音识别（已上线 `deploy=71b70886`）**：Linux 线上新增 `sherpa-onnx` Paraformer 中文小模型（`model.int8.onnx` 约 82MB，纯离线；不入 Git，用 `scripts/download_asr_model.py` 获取）；Windows 仍优先 `System.Speech`。新增 `POST /api/voice/ask-audio`（WAV → 离线转写 → 同一语音问答，不写入聊天记录），sherpa 模式下聊天语音快问直接走 HTTP、不依赖 WebSocket Cookie；`GET /api/voice/status` 返回实际引擎。模型在启动时后台预热。真实 Chromium `MediaRecorder` + 假麦克风 WAV + 真实后端的本地与线上 E2E 均已验证聊天按住说话、语音快问、菜谱语音问答；线上临时账号删除 204。Windows System.Speech 旧链路 E2E 通过。详见 [docs/66](docs/66-服务器离线语音识别-2026-12-29.md)。
+
+> **2026-12-29 图片与麦克风优化（本地完成，待上传）**：参考 `D:\xuexi\ai` 下的非压缩课程示例后，新增服务器麦克风选择（优先真实输入、过滤虚拟/远程设备；见 `app/static/audio-input.js`）和 sherpa 识别前静音裁剪/响度归一化。图片方面：聊天、制定菜谱、拍照记餐、识图与录入页所有图片上传入口都显示选中预览；聊天中的图片回答改为 SSE 流式展示完整家常菜谱，本地首段文字约 2.5 秒、完整约 6.7 秒（旧线上约 9.4 秒且只有识别结果）。当前全量 pytest **879 passed / 12 skipped**，Node 测试 42 passed；当前线上仍是 `71b70886`（只含语音修复），图片流式回答、预览和麦克风优化待上传；详见 [docs/67](docs/67-参考课程示例优化-2026-12-29.md)。
 
 ## 一句话
 
@@ -239,7 +241,7 @@ Linux / 线上服务器语音：`pip install -r requirements.txt` 会安装 `she
 ```powershell
 # 全量测试（Windows 本机；没有语音环境的相关项自动跳过）
 .\.venv\Scripts\python.exe -m pytest -q
-# 最终一次全量：871 passed / 12 skipped / 0 failed
+# 最终一次全量：879 passed / 12 skipped / 0 failed
 
 # 质量门禁（需 requirements-e2e.txt）
 python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py

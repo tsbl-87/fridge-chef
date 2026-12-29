@@ -148,6 +148,19 @@ def _read_pcm16_16k(audio_path: str | Path) -> Any:
         source_positions = np.linspace(0.0, len(samples) - 1, num=len(samples), dtype=np.float64)
         target_positions = np.linspace(0.0, len(samples) - 1, num=target_length, dtype=np.float64)
         samples = np.interp(target_positions, source_positions, samples).astype(np.float32)
+    if samples.size:
+        samples = samples - float(samples.mean())
+        peak = float(np.abs(samples).max())
+        if peak > 1e-4:
+            active = np.where(np.abs(samples) > peak * 0.03)[0]
+            if active.size:
+                padding = 1600
+                start = max(0, int(active[0]) - padding)
+                end = min(len(samples), int(active[-1]) + padding + 1)
+                samples = samples[start:end]
+            peak = float(np.abs(samples).max()) if samples.size else 0.0
+            if peak > 1e-4:
+                samples = samples * (0.85 / peak)
     return samples
 
 

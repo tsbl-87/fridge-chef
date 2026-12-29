@@ -649,7 +649,7 @@ let cookingBrowserSpeech = null;
     setCookingVoiceStatus("正在打开麦克风…");
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await window.FridgeChefAudioInput.openMicrophone();
     } catch (_error) {
       if (requestId !== cookingVoiceRequestId) return;
       cookingVoiceState = "idle";

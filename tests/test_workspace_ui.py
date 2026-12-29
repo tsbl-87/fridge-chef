@@ -81,6 +81,19 @@ def test_workspace_pages_have_unique_ids() -> None:
         assert len(ids) == len(set(ids)), (url, sorted({value for value in ids if ids.count(value) > 1}))
 
 
+def test_recipe_photo_picker_previews_the_selected_image() -> None:
+    page = client.get("/ui/recipes")
+    assert 'id="dishPhotoPreview"' in page.text
+    assert 'id="dishPhotoPreviewImg"' in page.text
+    assert 'alt="待识别的菜图预览"' in page.text
+    script = client.get("/static/create-recipe-image.js").text
+    assert "URL.createObjectURL" in script
+    assert "URL.revokeObjectURL" in script
+    assert "preview.hidden = false" in script
+    assert "syncPreview()" in script
+    assert ".file-picker-preview" in client.get("/static/shared.css").text
+
+
 def test_old_addresses_redirect_to_workspace_tabs_and_keep_query() -> None:
     cases = {
         "/ui/progress": ("/ui/health", "today"),

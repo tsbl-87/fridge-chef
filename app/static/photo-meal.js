@@ -9,10 +9,32 @@
   const confirmBtn = $("photoConfirmBtn");
   const confirmStatus = $("photoConfirmStatus");
   const fileName = $("photoFileName");
+  const preview = $("photoPreview");
+  const previewImage = $("photoPreviewImg");
   if (!input || !estimateBtn || !draftBox || !confirmBtn) return;
 
   const CONFIDENCE = { low: "低", medium: "中", high: "高" };
   let draft = null;
+  let previewUrl = "";
+
+  function clearPreview() {
+    if (previewImage) previewImage.removeAttribute("src");
+    if (preview) preview.hidden = true;
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = "";
+    }
+  }
+
+  function syncPreview() {
+    clearPreview();
+    const file = input.files && input.files[0];
+    if (!file || !preview || !previewImage) return;
+    previewUrl = URL.createObjectURL(file);
+    previewImage.src = previewUrl;
+    previewImage.alt = "餐盘照片预览：" + file.name;
+    preview.hidden = false;
+  }
 
   function message(data, fallback) {
     if (data && typeof data.detail === "string") return data.detail;
@@ -35,6 +57,7 @@
     if (!fileName) return;
     const file = input.files && input.files[0];
     fileName.textContent = file ? file.name : "尚未选择照片";
+    syncPreview();
   }
 
   async function estimate() {
@@ -131,6 +154,7 @@
     resetDraft("");
     syncFileName();
   });
+  window.addEventListener("pagehide", clearPreview);
   estimateBtn.addEventListener("click", estimate);
   confirmBtn.addEventListener("click", confirm);
 })();

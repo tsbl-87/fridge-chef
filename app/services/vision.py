@@ -4,19 +4,20 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from contextvars import ContextVar
 from typing import Any, Literal
 
 import httpx
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlmodel import Session, col, select
 
 from app.config import settings
 from app.models import Recipe, User
 from app.services.favorite_profile import build_favorite_profile
-from app.services.llm import get_shared_http_client
+from app.services.llm import chat_stream_options, get_shared_http_client
 from app.services.metrics import metrics
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes
@@ -75,6 +76,222 @@ async def recognize_dish(
     return result if isinstance(result, DishRecognition) else None
 
 
+STREAM_RECIPE_PROMPT = """你是家常菜助手。先看照片识别菜品或食材；只识别食物，忽略餐具、桌面、手和背景。
+如果不是食物、照片过暗/模糊/拿不准，is_food 设为 false，菜品名和食材留空，不要猜。
+如果能看到成品菜，再写一份可照着做的家常菜说明；照片看不清的调料按这道菜的常见家常做法补充，不虚构照片里的具体细节。
+
+严格按以下格式输出，不要代码块、不要额外解释：
+第一行只输出一行合法 JSON：
+{"is_food": true, "kind": "dish 或 ingredients", "dish_name": "常见菜名", "main_ingredients": ["照片里可辨认的主要食材，最多10个"]}
+从第二行开始输出给用户看的纯文本菜谱正文，不要重复 JSON，不要用 Markdown 星号或井号。正文包含：
+菜名（可带常见别名）；
+食材：主料和调料，带大致用量；
+特点：一句话口感和下饭特点；
+家常做法：按顺序编号的 3 步左右，每步不超过 60 字；
+小技巧：1-2 条关键技巧；
+最后一句追问，例如问要不要另一个口味版本的小技巧。
+如果只是生食材不是成品，kind 用 ingredients，正文给一个最合适的家常做法建议。"""
+
+
+def _stream_json_object_end(text: str, start: int) -> int:
+    """返回从 start 开始的 JSON 对象结束位置；字符串内的花括号与转义不计数。"""
+    depth = 0
+    in_string = False
+    escaped = False
+    for index in range(start, len(text)):
+        char = text[index]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
+
+
+def _extract_stream_recipe_head(buffer: str) -> tuple[DishRecognition, str] | None:
+    """取流式开头的元数据 JSON；返回 (识别结果, JSON 之后的原文)。"""
+    start = buffer.find("{")
+    if start < 0:
+        return None
+    end = _stream_json_object_end(buffer, start)
+    if end < 0:
+        return None
+    try:
+        payload = json.loads(buffer[start : end + 1])
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(payload, dict) or "is_food" not in payload or "main_ingredients" not in payload:
+        return None
+    try:
+        recognition = DishRecognition.model_validate(payload)
+    except ValidationError:
+        return None
+    rest = buffer[end + 1 :]
+    return recognition, rest
+
+
+def _clean_stream_recipe_body(text: str) -> str:
+    """去掉元数据/正文之间的空行和代码围栏。"""
+    cleaned = text.lstrip()
+    while cleaned.startswith("```"):
+        newline = cleaned.find("\n")
+        if newline < 0:
+            return ""
+        cleaned = cleaned[newline + 1 :].lstrip()
+    return cleaned
+
+
+def _vision_stream_content(delta: dict[str, Any]) -> str:
+    content = delta.get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(str(part.get("text", "")) for part in content if isinstance(part, dict))
+    return ""
+
+
+async def stream_recipe_from_image(
+    image_bytes: bytes,
+    mime_type: str,
+    *,
+    on_usage: Callable[[str, dict[str, Any] | None], None] | None = None,
+) -> AsyncIterator[dict[str, Any]]:
+    """流式识图：先回元数据，再把完整菜谱正文按模型增量交给调用方。
+
+    事件：delta(text) / done(recognition) / error(message)。
+    """
+    started = time.monotonic()
+    if not settings.vision_api_key:
+        yield {"type": "error", "message": "视觉识别服务尚未开启（未配置视觉模型 Key）；请手动录入。"}
+        return
+    timeout = settings.vision_timeout_seconds
+    encoded = base64.b64encode(image_bytes).decode("ascii")
+    payload: dict[str, Any] = {
+        "model": settings.vision_model,
+        "temperature": 0,
+        "max_tokens": 600,
+        "stream": True,
+        "messages": [{
+            "role": "user",
+            "content": [
+                {"type": "text", "text": STREAM_RECIPE_PROMPT},
+                {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{encoded}"}},
+            ],
+        }],
+    }
+    payload.update(chat_stream_options(settings.vision_model))
+    if str(settings.vision_model or "").lower().startswith("doubao-"):
+        payload["stream_options"] = {"include_usage": True}
+    headers = {"Authorization": "Bearer " + settings.vision_api_key}
+    url = settings.vision_base_url.rstrip("/") + "/chat/completions"
+    metadata: DishRecognition | None = None
+    header_buffer = ""
+    usage_dict: dict[str, Any] | None = None
+    outcome = "ok"
+    failure_cause = ""
+    error_emitted = False
+    client: httpx.AsyncClient | None = None
+    try:
+        shared_client = get_shared_http_client()
+        if shared_client is not None:
+            response_context = shared_client.stream("POST", url, json=payload, headers=headers, timeout=timeout)
+        else:
+            client = httpx.AsyncClient(timeout=timeout)
+            response_context = client.stream("POST", url, json=payload, headers=headers, timeout=timeout)
+        try:
+            async with response_context as response:
+                if response.status_code >= 400:
+                    outcome = "upstream_error"
+                    failure_cause = f"http_{response.status_code}"
+                    metrics.record_vision(
+                        "recognize_stream", outcome, (time.monotonic() - started) * 1000.0,
+                        failure_cause=failure_cause,
+                    )
+                    yield {"type": "error", "message": "视觉识别服务暂时不可用，请稍后重试或直接输入食材。"}
+                    return
+                async for raw_line in response.aiter_lines():
+                    line = raw_line.strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data_text = line[5:].strip()
+                    if data_text == "[DONE]":
+                        break
+                    try:
+                        data = json.loads(data_text)
+                    except ValueError:
+                        continue
+                    if isinstance(data.get("usage"), dict):
+                        usage_dict = data["usage"]
+                    choices = data.get("choices")
+                    if not isinstance(choices, list):
+                        continue
+                    for choice in choices:
+                        if not isinstance(choice, dict):
+                            continue
+                        delta = choice.get("delta") or {}
+                        if not isinstance(delta, dict):
+                            continue
+                        content = _vision_stream_content(delta)
+                        if not content:
+                            continue
+                        if metadata is None:
+                            header_buffer += content
+                            parsed = _extract_stream_recipe_head(header_buffer)
+                            if parsed is None:
+                                if len(header_buffer) > 4096:
+                                    outcome = "parse_error"
+                                    failure_cause = "metadata_too_long"
+                                    metrics.record_vision(
+                                        "recognize_stream", outcome, (time.monotonic() - started) * 1000.0,
+                                        failure_cause=failure_cause,
+                                    )
+                                    yield {"type": "error", "message": "没能准确识别出照片里的食材或菜品，请重试。"}
+                                    return
+                                continue
+                            metadata, rest = parsed
+                            body = _clean_stream_recipe_body(rest)
+                            if body:
+                                yield {"type": "delta", "text": body}
+                        else:
+                            yield {"type": "delta", "text": content}
+        finally:
+            if shared_client is None and client is not None:
+                await client.aclose()
+    except httpx.HTTPError as exc:
+        outcome = "upstream_error"
+        failure_cause = type(exc).__name__
+        error_emitted = True
+        yield {"type": "error", "message": "视觉识别服务暂时不可用，请稍后重试或直接输入食材。"}
+    if usage_dict is not None:
+        metrics.record_llm_usage(settings.vision_model, usage_dict)
+        if on_usage is not None:
+            on_usage(settings.vision_model, usage_dict)
+    if metadata is None and outcome == "ok":
+        outcome = "parse_error"
+        failure_cause = "metadata_missing"
+    elapsed_ms = (time.monotonic() - started) * 1000.0
+    metrics.record_vision("recognize_stream", outcome, elapsed_ms, failure_cause=failure_cause)
+    if metadata is None:
+        if not error_emitted:
+            _LAST_VISION_ERROR.set(("recognize_stream", "metadata_missing"))
+            yield {"type": "error", "message": "没能准确识别出照片里的食材或菜品，请重试。"}
+        return
+    if outcome != "ok":
+        _LAST_VISION_ERROR.set(("recognize_stream", failure_cause or outcome))
+    yield {"type": "done", "recognition": metadata}
+
+
 MEAL_ESTIMATE_NOTICE = "没认出食物，请重拍或手动输入"
 MEAL_ESTIMATE_DISCLAIMER = "AI 粗估（误差未校准），仅供参考"
 MEAL_ESTIMATE_PROMPT = """你是餐盘营养估算助手。只看照片里的食物，忽略餐具、桌面、手、背景。
@@ -115,6 +332,7 @@ def recommend_from_image(
     recognition: DishRecognition,
     *,
     limit: int = 5,
+    answer_text: str | None = None,
 ) -> dict:
     """图里的食材 + 健身健康限制 + 收藏画像 → 3-5 道收藏优先的推荐。"""
     if (
@@ -185,12 +403,15 @@ def recommend_from_image(
         if has_favorite
         else "收藏里暂时没有匹配的菜，这次先按口味画像和通用适配来推荐。"
     )
+    message = "识别到：" + recognized_text
+    if answer_text and answer_text.strip():
+        message = answer_text.strip()
     return {
         "recognized": True,
         "dish_name": recognition.dish_name,
         "main_ingredients": list(recognition.main_ingredients),
         "kind": recognition.kind,
-        "message": "识别到：" + recognized_text,
+        "message": message,
         "recommendations": recommendations,
         "favorite_note": favorite_note,
         "favorite_match_count": sum(1 for item in recommendations if item["is_favorite"]),
