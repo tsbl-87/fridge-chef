@@ -36,6 +36,8 @@
 
 > **2026-12-29 合并识图模块（本地完成，待上传）**：识图与录入不再作为独立导航模块，并入「健康」工作区的「识图与录入」标签；旧地址 `/ui/tools` 保留 307 跳转到 `/ui/health?tab=tools`。左侧/顶部导航移除独立入口，功能、图片预览与接口不变。当前全量 pytest **880 passed / 12 skipped**，Node 42 passed；当前线上仍是 `1e0b35c7`，这次导航合并待上传。
 
+> **2026-12-29 聊天图片多选（本地完成，待上传）**：聊天输入区的「发送图片」改为「图片选择（可多选）」，文件选择框加 `multiple`；多选后按顺序逐张识别并分别显示缩略图和菜谱回答，单张失败不阻断后续图片。本地浏览器实测两张图片分别显示并识别；全量 pytest **881 passed / 12 skipped**，Node 42 passed。线上仍是 `1e0b35c7`，与识图模块合并一起待上传。
+
 ## 一句话
 
 从「手边有什么、身体需要什么」出发 → 每日饮食建议 / 推荐或生成菜谱 → 跟做 → 记一餐、看体重和进度 → 越用越懂你。
@@ -243,7 +245,7 @@ Linux / 线上服务器语音：`pip install -r requirements.txt` 会安装 `she
 ```powershell
 # 全量测试（Windows 本机；没有语音环境的相关项自动跳过）
 .\.venv\Scripts\python.exe -m pytest -q
-# 最终一次全量：880 passed / 12 skipped / 0 failed
+# 最终一次全量：881 passed / 12 skipped / 0 failed
 
 # 质量门禁（需 requirements-e2e.txt）
 python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py
