@@ -48,9 +48,11 @@
   let cookingTimerButton = null;
   let cookingVoiceState = "idle";
   let cookingVoiceStream = null;
-  let cookingVoiceRecorder = null;
-  let cookingVoiceChunks = [];
-  let cookingVoiceRequestId = 0;
+let cookingVoiceRecorder = null;
+let cookingVoiceChunks = [];
+let cookingVoiceRequestId = 0;
+let cookingVoiceBackendMode = null;
+let cookingBrowserSpeech = null;
 
   const synth = window.speechSynthesis;
   const SpeechUtterance = window.SpeechSynthesisUtterance;
@@ -343,6 +345,28 @@
     );
   }
 
+  function browserCookingSpeechAvailable() {
+    return Boolean(
+      window.FridgeChefBrowserSpeech
+      && window.FridgeChefBrowserSpeech.isSupported()
+    );
+  }
+
+  async function detectCookingVoiceBackend() {
+    if (cookingVoiceBackendMode) return cookingVoiceBackendMode;
+    try {
+      const response = await fetch("/api/voice/status");
+      if (response.ok) {
+        const data = await response.json();
+        cookingVoiceBackendMode = data.server_available ? "server" : "browser";
+        return cookingVoiceBackendMode;
+      }
+    } catch (_error) {
+      // 状态探测失败时按浏览器能力兜底；登录过期由实际请求处理。
+    }
+    return "browser";
+  }
+
   function stopCookingVoiceStream(stream) {
     if (!stream || typeof stream.getTracks !== "function") return;
     stream.getTracks().forEach((track) => {
@@ -477,6 +501,40 @@
     }
   }
 
+  async function submitCookingVoiceText(text, requestId) {
+    if (requestId !== cookingVoiceRequestId) return;
+    const clean = String(text || "").trim();
+    if (!clean) {
+      cookingVoiceState = "idle";
+      updateCookingVoiceUi();
+      setCookingVoiceStatus("没有听清，再点一下说一次，或直接打字。");
+      return;
+    }
+    cookingQuestion.value = clean;
+    cookingVoiceState = "asking";
+    updateCookingVoiceUi();
+    setCookingVoiceStatus("听到：" + clean + "。正在问这一步…");
+    try {
+      await askCookingQuestion(clean);
+      const hasAnswer = !cookingAnswer.hidden && cookingAnswer.textContent.trim().length > 0;
+      if (hasAnswer && speakCookingAnswer(cookingAnswer.textContent.trim())) {
+        setCookingVoiceStatus("回答已念出，可以接着做，或再点一下继续问。");
+      } else if (hasAnswer) {
+        setCookingVoiceStatus("回答在上方；语音播报已关闭，可在设置里打开。");
+      } else {
+        setCookingVoiceStatus("这句没问到，稍后再点一下试试，或用文字问。");
+      }
+    } catch (_error) {
+      if (requestId !== cookingVoiceRequestId) return;
+      setCookingVoiceStatus("语音提问失败，请重试或用文字问。");
+    } finally {
+      if (requestId === cookingVoiceRequestId) {
+        cookingVoiceState = "idle";
+        updateCookingVoiceUi();
+      }
+    }
+  }
+
   async function handleCookingVoiceStop(requestId) {
     const captured = cookingVoiceChunks.slice();
     cookingVoiceChunks = [];
@@ -514,47 +572,80 @@
         setCookingVoiceStatus(readError(data, "语音识别失败，请重试或用文字问。"));
         return;
       }
-      const text = String(data.text || "").trim();
-      if (!text) {
-        cookingVoiceState = "idle";
-        updateCookingVoiceUi();
-        setCookingVoiceStatus("没有听清，再点一下说一次，或直接打字。");
-        return;
-      }
-      cookingQuestion.value = text;
-      cookingVoiceState = "asking";
-      updateCookingVoiceUi();
-      setCookingVoiceStatus("听到：" + text + "。正在问这一步…");
-      await askCookingQuestion(text);
-      const hasAnswer = !cookingAnswer.hidden && cookingAnswer.textContent.trim().length > 0;
-      if (hasAnswer && speakCookingAnswer(cookingAnswer.textContent.trim())) {
-        setCookingVoiceStatus("回答已念出，可以接着做，或再点一下继续问。");
-      } else if (hasAnswer) {
-        setCookingVoiceStatus("回答在上方；语音播报已关闭，可在设置里打开。");
-      } else {
-        setCookingVoiceStatus("这句没问到，稍后再点一下试试，或用文字问。");
-      }
+      await submitCookingVoiceText(data.text, requestId);
     } catch (_error) {
       if (requestId !== cookingVoiceRequestId) return;
+      cookingVoiceState = "idle";
+      updateCookingVoiceUi();
       setCookingVoiceStatus("语音提问失败，请重试或用文字问。");
-    } finally {
-      if (requestId === cookingVoiceRequestId) {
-        cookingVoiceState = "idle";
-        updateCookingVoiceUi();
-      }
     }
   }
 
   async function startCookingVoice() {
     if (cookingVoiceState !== "idle") return;
-    if (!supportsCookingVoice()) {
-      setCookingVoiceStatus("这个浏览器不能录音，请用下方文字问。");
-      return;
-    }
     stopStepSpeechForVoice();
     const requestId = ++cookingVoiceRequestId;
     cookingVoiceState = "starting";
     updateCookingVoiceUi();
+    setCookingVoiceStatus("正在准备语音识别…");
+    const backend = await detectCookingVoiceBackend();
+    if (requestId !== cookingVoiceRequestId) return;
+    if (backend === "browser") {
+      if (!browserCookingSpeechAvailable()) {
+        cookingVoiceState = "idle";
+        updateCookingVoiceUi();
+        setCookingVoiceStatus("当前浏览器不支持在线语音识别，请用最新版 Chrome / Edge，或直接用文字问。");
+        return;
+      }
+      try {
+        cookingBrowserSpeech = window.FridgeChefBrowserSpeech.start({
+          lang: "zh-CN",
+          onInterim: (finalText, interim) => {
+            if (requestId !== cookingVoiceRequestId) return;
+            const heard = String(interim || finalText || "").trim();
+            if (heard) setCookingVoiceStatus("正在听…" + heard);
+          },
+          onResult: (text) => {
+            if (requestId !== cookingVoiceRequestId) return;
+            cookingBrowserSpeech = null;
+            void submitCookingVoiceText(text, requestId);
+          },
+          onError: (error) => {
+            if (requestId !== cookingVoiceRequestId) return;
+            cookingBrowserSpeech = null;
+            cookingVoiceState = "idle";
+            updateCookingVoiceUi();
+            setCookingVoiceStatus((error && error.message) || "浏览器语音识别失败，请用文字问。");
+          },
+          onEnd: () => {
+            if (cookingBrowserSpeech) {
+              cookingBrowserSpeech = null;
+              if (cookingVoiceState === "recording") {
+                cookingVoiceState = "idle";
+                updateCookingVoiceUi();
+                setCookingVoiceStatus("没有听清，再点一下说一次，或直接打字。");
+              }
+            }
+          },
+        });
+      } catch (_error) {
+        cookingBrowserSpeech = null;
+        cookingVoiceState = "idle";
+        updateCookingVoiceUi();
+        setCookingVoiceStatus("浏览器语音识别启动失败，请用文字问。");
+        return;
+      }
+      cookingVoiceState = "recording";
+      updateCookingVoiceUi();
+      setCookingVoiceStatus("正在听（浏览器语音识别，需联网）…点一下结束。");
+      return;
+    }
+    if (!supportsCookingVoice()) {
+      cookingVoiceState = "idle";
+      updateCookingVoiceUi();
+      setCookingVoiceStatus("这个浏览器不能录音，请用下方文字问。");
+      return;
+    }
     setCookingVoiceStatus("正在打开麦克风…");
     let stream;
     try {
@@ -611,10 +702,27 @@
       void startCookingVoice();
       return;
     }
-    if (cookingVoiceState !== "recording" || !cookingVoiceRecorder) return;
+    if (cookingVoiceState !== "recording") return;
     cookingVoiceState = "transcribing";
     updateCookingVoiceUi();
     setCookingVoiceStatus("正在转成文字…");
+    if (cookingBrowserSpeech) {
+      try {
+        cookingBrowserSpeech.stop();
+      } catch (_error) {
+        cookingBrowserSpeech = null;
+        cookingVoiceState = "idle";
+        updateCookingVoiceUi();
+        setCookingVoiceStatus("语音提问失败，请重试或用文字问。");
+      }
+      return;
+    }
+    if (!cookingVoiceRecorder) {
+      cookingVoiceState = "idle";
+      updateCookingVoiceUi();
+      setCookingVoiceStatus("语音提问失败，请重试或用文字问。");
+      return;
+    }
     try {
       cookingVoiceRecorder.stop();
     } catch (_error) {
@@ -631,6 +739,10 @@
 
   function cancelCookingVoice() {
     cookingVoiceRequestId += 1;
+    if (cookingBrowserSpeech) {
+      cookingBrowserSpeech.abort();
+      cookingBrowserSpeech = null;
+    }
     if (cookingVoiceRecorder) {
       cookingVoiceRecorder.onstop = null;
       try {

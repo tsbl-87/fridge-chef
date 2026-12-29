@@ -28,6 +28,8 @@
 
 > **2026-12-29 HTTP 跨站 Origin 防护**：复测确认 WorkBuddy 分享网关会对任意 Origin 回显 `Access-Control-Allow-Origin` 与 `Allow-Credentials`。应用层新增统一同源校验：HTTP 请求的 Origin 必须匹配 Host，或由浏览器不可伪造的 `Sec-Fetch-Site: same-origin` 证明同源（兼容反代改写 Host）；跨站和同站子域在路由前返回 403，WebSocket 复用同一逻辑。线上用有效登录 Cookie 验证：跨站/同站子域 403、同源 200；真实 Chromium 同源请求正常。全量 pytest **864 passed / 11 skipped**，最终发布 `deploy=c607dc9f`。网关仍会回显 CORS 头并直接应答 OPTIONS，这是平台层残余；详见 [docs/64](docs/64-HTTP跨站Origin防护-2026-12-29.md)。
 
+> **2026-12-29 在线语音识别兜底**：线上 Linux 没有 Windows `System.Speech`，且 WorkBuddy 网关转发后的 WebSocket 握手 Cookie 鉴权不可用。新增 `GET /api/voice/status` 探测语音能力：本机 Windows 有离线引擎时仍走原来的 WAV 转写；否则聊天「按住说话」、聊天「语音快问」、菜谱「边做边问」改用浏览器 `SpeechRecognition` / `webkitSpeechRecognition` 识别，文字经带登录 Cookie 的 `POST /api/voice/ask` 走同一语音问答逻辑（不写入聊天记录、限流、需登录）。浏览器识别通常依赖浏览器厂商在线服务与网络，界面会明示；不冒充本地离线识别。全量 pytest **867 passed / 11 skipped**，Node 前端测试 38 passed；线上真实前端 + 真实后端验证状态接口、按住说话填入输入框、语音快问返回进度回答，临时验证账号已删除。最终发布 `deploy=a0b261cf`；真实麦克风/厂商听写无法在无头环境自动验证，使用需最新版 Chrome/Edge、允许麦克风并联网。详见 [docs/65](docs/65-在线语音识别兜底-2026-12-29.md)。
+
 ## 一句话
 
 从「手边有什么、身体需要什么」出发 → 每日饮食建议 / 推荐或生成菜谱 → 跟做 → 记一餐、看体重和进度 → 越用越懂你。
@@ -53,10 +55,10 @@
 
 | 文档 | 内容 |
 |---|---|
-| [FridgeChef 期末 SDD（单一文档）](submission/SDD/FridgeChef-期末SDD-2026-12-28.md) | 第一部分规格（FR-01～FR-16、用户故事/验收）；第二部分技术设计（架构、26 表、接口、23 工具、语音/视觉、安全部署）；第三部分任务清单（F01–F21、提交追溯、测试矩阵、边界） |
+| [FridgeChef 期末 SDD（单一文档）](submission/SDD/FridgeChef-期末SDD-2026-12-28.md) | 第一部分规格（FR-01～FR-16、用户故事/验收）；第二部分技术设计（架构、26 表、接口、23 工具、语音/视觉、安全部署）；第三部分任务清单（F01–F22、提交追溯、测试矩阵、边界） |
 | [期末提交说明](submission/README.md) | 四类提交物索引、双远端链接、本地/线上部署运行、验证命令、2 分钟演示与提词 |
 
-> 历史记录：`docs/01-03`（v4.0）与 `docs/45`（2026-12-27 阶段性 SDD）保留用于过程追溯，其中旧工具数量/迁移号/测试数不代表最终状态。课程评阅、现场答辩和提交请以 `submission/SDD/` 的 v7.1 单一 SDD 与 `submission/PPT/` 的 v5 为准。
+> 历史记录：`docs/01-03`（v4.0）与 `docs/45`（2026-12-27 阶段性 SDD）保留用于过程追溯，其中旧工具数量/迁移号/测试数不代表最终状态。课程评阅、现场答辩和提交请以 `submission/SDD/` 的 v7.2 单一 SDD 与 `submission/PPT/` 的 v5 为准。
 
 ## 技术栈
 
@@ -64,13 +66,13 @@
 - 数据：SQLModel · SQLite
 - 大模型：OpenAI 兼容接口（对话 + 多模态视觉），流式 SSE
 - 智能体：Function Calling（23 个工具，含营养库 / 公共营养数据库查询、联网搜索 / 读网页、慢病规则、周 / 月统计、餐单与运动消耗；以 `app/services/tools.py` 的 TOOLS 为准）
-- 语音：浏览器 MediaRecorder 录音 → 本机 Windows System.Speech 离线转写；speechSynthesis（TTS 朗读，优先本地语音）
+- 语音：浏览器 MediaRecorder 录音 → 本机 Windows System.Speech 离线转写；服务端没有离线引擎时由浏览器 `SpeechRecognition` 识别兜底；speechSynthesis（TTS 朗读，优先本地语音）
 - 前端：原生 HTML / CSS / JS（无构建）
 
 ## 评分点对齐（速查）
 
 - **智能体（Function Calling）**：云端模型通过 23 个白名单工具查询档案/菜谱、推荐、制定菜谱、记餐、运动、提醒、购物与记忆；有参数校验、用户隔离、多轮循环与失败兜底。
-- **语音输入 + 朗读**：浏览器录音 → `/ws/voice` → Windows System.Speech 离线转写 → 同一 Agent → 回答 → 浏览器 `speechSynthesis` 朗读；Linux 环境明确降级为文字 + TTS。
+- **语音输入 + 朗读**：浏览器录音 → `/ws/voice` → Windows System.Speech 离线转写 → 同一 Agent → 回答 → 浏览器 `speechSynthesis` 朗读；线上没有服务端离线引擎时改用浏览器语音识别（通常需联网），识别文字经 `POST /api/voice/ask` 进入同一语音问答，并如实说明依赖。
 - **视觉应用**：菜品/食材识图、营养标签 OCR、新鲜度、短视频抽帧、照片记餐、病例照片识别；识别结果作为可核对草稿，确认后写业务。
 - **FastAPI / 数据库**：REST + SSE + WebSocket，Pydantic 校验，SQLModel 26 表，Alembic 到 `0018_chat_recommendations`，支持导出/删号与用户隔离。
 - **技术综合度**：JWT/Cookie + CSRF、联网搜索/抓取、定时提醒扫描、WebSocket 语音、本地字词检索/菜谱 RAG（**不冒充向量数据库或 MCP**）、可观测与 token 预算。
@@ -233,7 +235,7 @@
 ```powershell
 # 全量测试（Windows 本机；没有语音环境的相关项自动跳过）
 .\.venv\Scripts\python.exe -m pytest -q
-# 最终一次全量：864 passed / 11 skipped / 0 failed
+# 最终一次全量：867 passed / 11 skipped / 0 failed
 
 # 质量门禁（需 requirements-e2e.txt）
 python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py

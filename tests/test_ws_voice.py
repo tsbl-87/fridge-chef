@@ -56,6 +56,56 @@ def test_voice_ws_unauthorized_closes(api) -> None:
         assert message["type"] == "error" and message["code"] == "unauthorized"
 
 
+def test_voice_status_reports_server_capability_and_browser_fallback(api, monkeypatch) -> None:
+    client, _engine = api
+    token, _user_id = _register(client, "语音能力探测")
+    headers = {"Authorization": "Bearer " + token}
+
+    monkeypatch.setattr(local_speech, "available", lambda: False)
+    unavailable = client.get("/api/voice/status", headers=headers)
+    assert unavailable.status_code == 200
+    assert unavailable.json() == {
+        "server_available": False,
+        "engine": None,
+        "browser_fallback": True,
+        "browser_fallback_online": True,
+    }
+
+    monkeypatch.setattr(local_speech, "available", lambda: True)
+    available = client.get("/api/voice/status", headers=headers)
+    assert available.status_code == 200
+    assert available.json()["server_available"] is True
+    assert available.json()["engine"] == "windows-speech-offline"
+    assert client.get("/api/voice/status").status_code == 401
+
+
+def test_voice_http_text_answer_reuses_voice_logic_and_requires_auth(api, monkeypatch) -> None:
+    client, _engine = api
+    token, user_id = _register(client, "语音文字兜底")
+    headers = {"Authorization": "Bearer " + token}
+    calls = []
+
+    def fake_answer(text, uid):
+        calls.append((text, uid))
+        return {
+            "matched": True,
+            "answer": "回答：" + text,
+            "speak_text": "回答：" + text,
+            "sources": [],
+            "mode": "voice-command",
+        }
+
+    monkeypatch.setattr(ws_module, "_answer_for_user", fake_answer)
+    response = client.post("/api/voice/ask", headers=headers, json={"text": "今天吃什么"})
+    assert response.status_code == 200
+    assert response.json()["transcript"] == "今天吃什么"
+    assert response.json()["answer"] == "回答：今天吃什么"
+    assert calls == [("今天吃什么", user_id)]
+    assert client.post("/api/voice/ask", json={"text": "今天吃什么"}).status_code == 401
+    assert client.post("/api/voice/ask", headers=headers, json={"text": ""}).status_code == 422
+    assert client.post("/api/voice/ask", headers=headers, json={"text": "   "}).status_code == 400
+
+
 def test_voice_ws_cookie_auth_and_origin_guard(api, monkeypatch) -> None:
     client, _engine = api
     monkeypatch.setattr(settings, "auth_cookie_enabled", True)

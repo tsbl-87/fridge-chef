@@ -82,6 +82,9 @@
   let wsVoiceChunks = [];
   let wsVoiceRequestId = 0;
   let wsVoiceSocket = null;
+  let voiceBackendMode = null;
+  let browserSpeechSession = null;
+  let browserSpeechKind = "";
   let autoSpeak = localStorage.getItem("fridgechef_auto_speak") !== "0";
   let speakingUtterance = null;
   let speakingBubble = null;
@@ -459,6 +462,78 @@
     );
   }
 
+  function browserSpeechFallbackAvailable() {
+    return Boolean(
+      window.FridgeChefBrowserSpeech
+      && window.FridgeChefBrowserSpeech.isSupported()
+    );
+  }
+
+  async function detectVoiceBackend() {
+    if (voiceBackendMode) return voiceBackendMode;
+    try {
+      const response = await fetch("/api/voice/status", { headers: authHeaders() });
+      if (response.ok) {
+        const data = await readJson(response);
+        voiceBackendMode = data.server_available ? "server" : "browser";
+        return voiceBackendMode;
+      }
+    } catch (_error) {
+      // 状态探测失败时按浏览器能力兜底；状态码 401 会在实际回答请求时处理。
+    }
+    return "browser";
+  }
+
+  function startBrowserSpeechSession(kind, handlers) {
+    if (browserSpeechSession) {
+      browserSpeechSession.abort();
+      browserSpeechSession = null;
+    }
+    browserSpeechKind = kind;
+    const finish = () => {
+      if (browserSpeechKind !== kind) return;
+      browserSpeechSession = null;
+      browserSpeechKind = "";
+    };
+    let session;
+    try {
+      session = window.FridgeChefBrowserSpeech.start({
+        lang: "zh-CN",
+        onInterim: handlers.onInterim,
+        onResult: (text) => {
+          finish();
+          handlers.onResult(text);
+        },
+        onError: (error) => {
+          finish();
+          handlers.onError(error);
+        },
+        onEnd: finish,
+      });
+    } catch (_error) {
+      browserSpeechSession = null;
+      browserSpeechKind = "";
+      throw _error;
+    }
+    browserSpeechSession = session;
+    return session;
+  }
+
+  function stopBrowserSpeechSession(kind) {
+    if (browserSpeechKind !== kind || !browserSpeechSession) return false;
+    browserSpeechSession.stop();
+    return true;
+  }
+
+  function abortBrowserSpeechSession(kind) {
+    if (browserSpeechKind !== kind || !browserSpeechSession) return false;
+    const session = browserSpeechSession;
+    browserSpeechSession = null;
+    browserSpeechKind = "";
+    session.abort();
+    return true;
+  }
+
   function stopLocalStream(stream) {
     if (!stream || typeof stream.getTracks !== "function") return;
     stream.getTracks().forEach((track) => {
@@ -582,14 +657,66 @@
       setVoiceStatus("小胜还在回复，请稍等一下再语音输入。");
       return;
     }
-    if (!supportsLocalVoice()) {
-      setVoiceStatus("麦克风不可用，请用文字输入");
-      return;
-    }
     voiceTranscript = "";
     stopSpeaking();
     voiceState = "starting";
     const requestId = ++voiceRequestId;
+    updateVoiceUi();
+    setVoiceStatus("正在准备语音识别…");
+    const backend = await detectVoiceBackend();
+    if (requestId !== voiceRequestId) return;
+    if (backend === "browser") {
+      if (!browserSpeechFallbackAvailable()) {
+        voiceState = "idle";
+        updateVoiceUi();
+        setVoiceStatus("当前浏览器不支持在线语音识别，请用最新版 Chrome / Edge，或直接用文字输入。");
+        return;
+      }
+      try {
+        startBrowserSpeechSession("input", {
+          onInterim: (finalText, interim) => {
+            if (requestId !== voiceRequestId) return;
+            const heard = String(interim || finalText || "").trim();
+            if (heard) setVoiceStatus("正在听…" + heard);
+          },
+          onResult: (text) => {
+            if (requestId !== voiceRequestId) return;
+            voiceState = "idle";
+            updateVoiceUi();
+            const clean = String(text || "").trim();
+            if (!clean) {
+              setVoiceStatus("没有听清，请再试一次或直接用文字输入。");
+              return;
+            }
+            voiceTranscript = clean;
+            messageInput.value = voiceTranscript;
+            setVoiceStatus("已转成文字（浏览器语音识别），确认后点发送。");
+            messageInput.focus();
+          },
+          onError: (error) => {
+            if (requestId !== voiceRequestId) return;
+            voiceState = "idle";
+            updateVoiceUi();
+            setVoiceStatus((error && error.message) || "浏览器语音识别失败，请用文字输入。");
+          },
+        });
+      } catch (_error) {
+        voiceState = "idle";
+        updateVoiceUi();
+        setVoiceStatus("浏览器语音识别启动失败，请用文字输入。");
+        return;
+      }
+      voiceState = "recording";
+      updateVoiceUi();
+      setVoiceStatus("正在听（浏览器语音识别，需联网），松开按钮结束。");
+      return;
+    }
+    if (!supportsLocalVoice()) {
+      voiceState = "idle";
+      updateVoiceUi();
+      setVoiceStatus("麦克风不可用，请用文字输入");
+      return;
+    }
     setVoiceStatus("正在打开麦克风…");
     let stream;
     try {
@@ -644,15 +771,23 @@
   function stopVoiceInput() {
     if (voiceState === "starting") {
       voiceRequestId += 1;
+      abortBrowserSpeechSession("input");
       voiceState = "idle";
       updateVoiceUi();
       setVoiceStatus("");
       return;
     }
-    if (voiceState !== "recording" || !localRecorder) return;
+    if (voiceState !== "recording") return;
     voiceState = "transcribing";
     updateVoiceUi();
     setVoiceStatus("正在转成文字…");
+    if (stopBrowserSpeechSession("input")) return;
+    if (!localRecorder) {
+      voiceState = "idle";
+      updateVoiceUi();
+      setVoiceStatus("语音识别失败，请重试或用文字输入。");
+      return;
+    }
     try {
       localRecorder.stop();
     } catch (_error) {
@@ -669,6 +804,7 @@
 
   function abortVoiceInput() {
     voiceRequestId += 1;
+    abortBrowserSpeechSession("input");
     if (localRecorder) {
       localRecorder.onstop = null;
       try {
@@ -707,6 +843,7 @@
 
   function abortVoiceWsInput() {
     wsVoiceRequestId += 1;
+    abortBrowserSpeechSession("quick");
     if (wsVoiceSocket) {
       wsVoiceSocket.onopen = null;
       wsVoiceSocket.onmessage = null;
@@ -743,10 +880,17 @@
       setVoiceStatus("");
       return;
     }
-    if (wsVoiceState !== "recording" || !wsVoiceRecorder) return;
+    if (wsVoiceState !== "recording") return;
     wsVoiceState = "transcribing";
     updateVoiceWsUi();
     setVoiceStatus("正在识别并查答案…");
+    if (stopBrowserSpeechSession("quick")) return;
+    if (!wsVoiceRecorder) {
+      wsVoiceState = "idle";
+      updateVoiceWsUi();
+      setVoiceStatus("语音快问失败，请用文字输入。");
+      return;
+    }
     try {
       wsVoiceRecorder.stop();
     } catch (_error) {
@@ -767,7 +911,7 @@
     });
   }
 
-  function askVoiceWsOnce(audioBase64) {
+  function askVoiceSocketOnce(payload) {
     return new Promise((resolve, reject) => {
       const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
       const socket = new WebSocket(scheme + "//" + window.location.host + "/ws/voice");
@@ -795,9 +939,7 @@
         reject(error);
       };
       socket.onopen = () => {
-        socket.send(JSON.stringify({
-          type: "audio", audio_base64: audioBase64, mime_type: "audio/wav",
-        }));
+        socket.send(JSON.stringify(payload));
       };
       socket.onmessage = (event) => {
         let message;
@@ -833,15 +975,75 @@
     });
   }
 
-  async function askVoiceWs(audioBase64) {
+  async function askVoiceWithRefresh(payload) {
     try {
-      return await askVoiceWsOnce(audioBase64);
+      return await askVoiceSocketOnce(payload);
     } catch (error) {
       if (error && error.code === "unauthorized" && window.fridgechefAuth) {
         const refreshed = await window.fridgechefAuth.refresh();
-        if (refreshed) return await askVoiceWsOnce(audioBase64);
+        if (refreshed) return await askVoiceSocketOnce(payload);
       }
       throw error;
+    }
+  }
+
+  function askVoiceWs(audioBase64) {
+    return askVoiceWithRefresh({
+      type: "audio", audio_base64: audioBase64, mime_type: "audio/wav",
+    });
+  }
+
+  async function askVoiceAnswerHttp(text) {
+    const response = await fetch("/api/voice/ask", {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    if (response.status === 401) {
+      const error = new Error("登录已过期，请重新登录。");
+      error.code = "unauthorized";
+      throw error;
+    }
+    const data = await readJson(response);
+    if (!response.ok) throw new Error(errorText(data) || "语音快问失败，请用文字输入。");
+    return { transcript: data.transcript || text, ...data };
+  }
+
+  function finishVoiceWsReply(reply, requestId) {
+    if (requestId !== wsVoiceRequestId) return;
+    wsVoiceState = "idle";
+    updateVoiceWsUi();
+    addMessage("user", reply.transcript || "语音提问");
+    const bubble = addMessage("assistant", reply.answer || "菜谱库里暂时没有找到相关做法。");
+    speakReply(reply.speak_text || reply.answer || "", bubble);
+    setVoiceStatus("已回答（语音快问不写入聊天记录）。");
+  }
+
+  async function answerBrowserVoiceText(text, requestId) {
+    if (requestId !== wsVoiceRequestId) return;
+    const clean = String(text || "").trim();
+    if (!clean) {
+      wsVoiceState = "idle";
+      updateVoiceWsUi();
+      setVoiceStatus("没有听清，请再试一次或直接用文字输入。");
+      return;
+    }
+    wsVoiceState = "transcribing";
+    updateVoiceWsUi();
+    setVoiceStatus("听到了：" + clean + "，正在查答案…");
+    try {
+      const reply = await askVoiceAnswerHttp(clean);
+      finishVoiceWsReply(reply, requestId);
+    } catch (error) {
+      if (requestId !== wsVoiceRequestId) return;
+      wsVoiceState = "idle";
+      updateVoiceWsUi();
+      if (error && error.code === "unauthorized") {
+        showAuth();
+        authError.textContent = "登录已过期，请重新登录。";
+        return;
+      }
+      setVoiceStatus((error && error.message) || "语音快问失败，请用文字输入。");
     }
   }
 
@@ -866,13 +1068,7 @@
       const audioBase64 = await blobToBase64(wav);
       if (requestId !== wsVoiceRequestId) return;
       const reply = await askVoiceWs(audioBase64);
-      if (requestId !== wsVoiceRequestId) return;
-      wsVoiceState = "idle";
-      updateVoiceWsUi();
-      addMessage("user", reply.transcript || "语音提问");
-      const bubble = addMessage("assistant", reply.answer || "菜谱库里暂时没有找到相关做法。");
-      speakReply(reply.speak_text || reply.answer || "", bubble);
-      setVoiceStatus("已回答（语音快问不写入聊天记录）。");
+      finishVoiceWsReply(reply, requestId);
     } catch (error) {
       if (requestId !== wsVoiceRequestId) return;
       wsVoiceState = "idle";
@@ -892,8 +1088,8 @@
       setVoiceStatus("小胜还在回复，请稍等一下再语音输入。");
       return;
     }
-    if (!supportsLocalVoice() || typeof WebSocket === "undefined") {
-      setVoiceStatus("麦克风不可用，请用文字输入");
+    if (typeof WebSocket === "undefined") {
+      setVoiceStatus("当前浏览器不支持语音快问，请用文字输入");
       return;
     }
     askedSinceNewChat = true;
@@ -902,6 +1098,50 @@
     wsVoiceState = "starting";
     const requestId = ++wsVoiceRequestId;
     updateVoiceWsUi();
+    setVoiceStatus("正在准备语音识别…");
+    const backend = await detectVoiceBackend();
+    if (requestId !== wsVoiceRequestId) return;
+    if (backend === "browser") {
+      if (!browserSpeechFallbackAvailable()) {
+        wsVoiceState = "idle";
+        updateVoiceWsUi();
+        setVoiceStatus("当前浏览器不支持在线语音识别，请用最新版 Chrome / Edge，或直接用文字输入。");
+        return;
+      }
+      try {
+        startBrowserSpeechSession("quick", {
+          onInterim: (finalText, interim) => {
+            if (requestId !== wsVoiceRequestId) return;
+            const heard = String(interim || finalText || "").trim();
+            if (heard) setVoiceStatus("正在听…" + heard);
+          },
+          onResult: (text) => {
+            void answerBrowserVoiceText(text, requestId);
+          },
+          onError: (error) => {
+            if (requestId !== wsVoiceRequestId) return;
+            wsVoiceState = "idle";
+            updateVoiceWsUi();
+            setVoiceStatus((error && error.message) || "浏览器语音识别失败，请用文字输入。");
+          },
+        });
+      } catch (_error) {
+        wsVoiceState = "idle";
+        updateVoiceWsUi();
+        setVoiceStatus("浏览器语音识别启动失败，请用文字输入。");
+        return;
+      }
+      wsVoiceState = "recording";
+      updateVoiceWsUi();
+      setVoiceStatus("正在听（浏览器语音识别，需联网），松开后直接回答。");
+      return;
+    }
+    if (!supportsLocalVoice()) {
+      wsVoiceState = "idle";
+      updateVoiceWsUi();
+      setVoiceStatus("麦克风不可用，请用文字输入");
+      return;
+    }
     setVoiceStatus("正在打开麦克风…");
     let stream;
     try {

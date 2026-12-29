@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
@@ -17,6 +19,47 @@ from app.services.rate_limit import enforce_rate_limit_async
 router = APIRouter(prefix="/api/voice", tags=["voice"])
 
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
+
+
+class VoiceTextRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=800)
+
+
+@router.get("/status", summary="当前语音识别后端能力")
+async def voice_status(
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """前端据此决定用服务器离线引擎，还是回退到浏览器语音识别。"""
+    del current_user
+    available = bool(local_speech.available())
+    return {
+        "server_available": available,
+        "engine": "windows-speech-offline" if available else None,
+        "browser_fallback": True,
+        "browser_fallback_online": True,
+    }
+
+
+@router.post("/ask", summary="语音转写后的短问答（不写入聊天记录）")
+async def voice_ask(
+    payload: VoiceTextRequest,
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """浏览器语音识别兜底后经 HTTP 回答；线上代理的 WebSocket 不转发 Cookie 时仍可用。"""
+    user_id = int(current_user.id or 0)
+    await enforce_rate_limit_async(
+        "voice-ask",
+        user_id,
+        limit=settings.ai_rate_limit_per_minute,
+        window_seconds=60,
+    )
+    text = payload.text.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="请先说一句问题")
+    from app.routers.ws import _answer_for_user
+
+    reply = await run_in_threadpool(_answer_for_user, text, user_id)
+    return {"transcript": text, **reply}
 
 
 @router.post("/transcribe", summary="本地离线语音转文字（WAV）")
