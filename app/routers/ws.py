@@ -32,6 +32,7 @@ from app.security import decode_access_token
 from app.services import local_speech
 from app.services.auth_cookies import ACCESS_COOKIE
 from app.services.recipe_rag import answer_recipe_question
+from app.services.request_origin import origin_matches_host as _origin_matches_host
 
 router = APIRouter(tags=["voice-ws"])
 logger = logging.getLogger(__name__)
@@ -178,19 +179,6 @@ def _origin_allowed(origin: str | None) -> bool:
         return False
     hosts = [item.strip().strip("[]").lower() for item in settings.trusted_hosts.split(",") if item.strip()]
     return bool(hostname) and any(fnmatch(hostname, allowed) for allowed in hosts)
-
-
-def _origin_matches_host(origin: str | None, host: str | None) -> bool:
-    """Cookie 鉴权只接受与当前 WebSocket Host 完全同源（scheme+host+port）的 Origin。"""
-    if not origin or not host:
-        return False
-    try:
-        parsed = urlparse(origin)
-    except ValueError:
-        return False
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        return False
-    return parsed.netloc.lower() == str(host).strip().lower()
 
 
 def _user_from_token(token: str) -> User | None:

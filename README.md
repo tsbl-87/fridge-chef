@@ -26,6 +26,8 @@
 
 > **2026-12-28 期末提交物已定稿**：按课程评审细则整理四类提交物——Git 双远程与完整历史、一份最终 SDD（内含规格说明书、技术设计文档、任务清单）、源码/README/部署说明、汇报 PPT v5。统一入口见 [submission/README.md](submission/README.md)：[FridgeChef 期末 SDD](submission/SDD/FridgeChef-期末SDD-2026-12-28.md)、[5 分钟汇报 PPT v5（含 SDD/Git 实拍）](submission/PPT/FridgeChef-5min-v5-2026-12-28.pptx)。全量回归 **860 passed / 11 skipped**，线上发布 `deploy=f5334a94`。
 
+> **2026-12-29 HTTP 跨站 Origin 防护**：复测确认 WorkBuddy 分享网关会对任意 Origin 回显 `Access-Control-Allow-Origin` 与 `Allow-Credentials`。应用层新增统一同源校验：HTTP 请求的 Origin 必须匹配 Host，或由浏览器不可伪造的 `Sec-Fetch-Site: same-origin` 证明同源（兼容反代改写 Host）；跨站和同站子域在路由前返回 403，WebSocket 复用同一逻辑。线上用有效登录 Cookie 验证：跨站/同站子域 403、同源 200；真实 Chromium 同源请求正常。全量 pytest **864 passed / 11 skipped**，最终发布 `deploy=c607dc9f`。网关仍会回显 CORS 头并直接应答 OPTIONS，这是平台层残余；详见 [docs/64](docs/64-HTTP跨站Origin防护-2026-12-29.md)。
+
 ## 一句话
 
 从「手边有什么、身体需要什么」出发 → 每日饮食建议 / 推荐或生成菜谱 → 跟做 → 记一餐、看体重和进度 → 越用越懂你。
@@ -51,10 +53,10 @@
 
 | 文档 | 内容 |
 |---|---|
-| [FridgeChef 期末 SDD（单一文档）](submission/SDD/FridgeChef-期末SDD-2026-12-28.md) | 第一部分规格（FR-01～FR-16、用户故事/验收）；第二部分技术设计（架构、26 表、接口、23 工具、语音/视觉、安全部署）；第三部分任务清单（F01–F20、提交追溯、测试矩阵、边界） |
+| [FridgeChef 期末 SDD（单一文档）](submission/SDD/FridgeChef-期末SDD-2026-12-28.md) | 第一部分规格（FR-01～FR-16、用户故事/验收）；第二部分技术设计（架构、26 表、接口、23 工具、语音/视觉、安全部署）；第三部分任务清单（F01–F21、提交追溯、测试矩阵、边界） |
 | [期末提交说明](submission/README.md) | 四类提交物索引、双远端链接、本地/线上部署运行、验证命令、2 分钟演示与提词 |
 
-> 历史记录：`docs/01-03`（v4.0）与 `docs/45`（2026-12-27 阶段性 SDD）保留用于过程追溯，其中旧工具数量/迁移号/测试数不代表最终状态。课程评阅、现场答辩和提交请以 `submission/SDD/` 的 v7.0 单一 SDD 与 `submission/PPT/` 的 v5 为准。
+> 历史记录：`docs/01-03`（v4.0）与 `docs/45`（2026-12-27 阶段性 SDD）保留用于过程追溯，其中旧工具数量/迁移号/测试数不代表最终状态。课程评阅、现场答辩和提交请以 `submission/SDD/` 的 v7.1 单一 SDD 与 `submission/PPT/` 的 v5 为准。
 
 ## 技术栈
 
@@ -231,7 +233,7 @@
 ```powershell
 # 全量测试（Windows 本机；没有语音环境的相关项自动跳过）
 .\.venv\Scripts\python.exe -m pytest -q
-# 最终一次全量：860 passed / 11 skipped / 0 failed
+# 最终一次全量：864 passed / 11 skipped / 0 failed
 
 # 质量门禁（需 requirements-e2e.txt）
 python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py

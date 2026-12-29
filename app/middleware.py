@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from app.services import tracing
 from app.services.logging_setup import access_event_fields
 from app.services.metrics import metrics
+from app.services.request_origin import http_origin_allowed
 
 access_log = logging.getLogger("fridgechef.access")
 if not access_log.handlers:
@@ -79,6 +80,12 @@ async def security_and_request_log_middleware(
 ) -> Response:
     request_id = _request_id(request)
     request.state.request_id = request_id
+    origin = request.headers.get("origin")
+    cross_origin = not http_origin_allowed(
+        origin,
+        request.headers.get("host"),
+        request.headers.get("sec-fetch-site"),
+    )
     limit = _max_body_bytes(request.url.path)
     content_length = request.headers.get("content-length")
     if content_length:
@@ -116,7 +123,15 @@ async def security_and_request_log_middleware(
         trace_id = tracing.trace_id_of(span)
         request.state.trace_id = trace_id
         try:
-            response = await call_next(request)
+            if cross_origin:
+                # 平台网关可能对任意 Origin 回显 ACAO/ACAC；应用层必须自己阻断，
+                # 尤其是同站攻击者控制其他子域时，SameSite 不能替代来源校验。
+                response = JSONResponse(
+                    status_code=403,
+                    content={"detail": "跨站请求已拒绝。"},
+                )
+            else:
+                response = await call_next(request)
         except _BodyTooLarge:
             return JSONResponse(status_code=413, content={"detail": "请求体过大，已拒绝。"})
         except Exception:
