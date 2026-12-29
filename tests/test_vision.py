@@ -171,7 +171,8 @@ def test_passive_image_ui_and_prompt_rules_are_present() -> None:
     prompt = PROMPT_FILE.read_text(encoding="utf-8")
     assert 'id="imageInput"' in html
     assert 'accept="image/jpeg,image/png,image/webp"' in html
-    assert "发送图片" in html
+    assert "图片选择（可多选）" in html
+    assert "发送图片" not in html
     assert "拍照" not in html
     assert "/api/recipes/recognize" in script
     assert "imageAnswerText" in script

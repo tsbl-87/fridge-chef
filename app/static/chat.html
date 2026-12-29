@@ -184,11 +184,11 @@
             <label class="sr-only" for="messageInput">输入消息</label>
             <textarea id="messageInput" name="message" rows="3" maxlength="2000" placeholder="说说今天吃了什么，或现在想吃什么…" required></textarea>
             <div class="composer-actions">
-              <label id="imagePickBtn" class="image-button" for="imageInput" title="发送图片">
+              <label id="imagePickBtn" class="image-button" for="imageInput" title="图片选择（可多选）">
                 <svg class="icon" aria-hidden="true"><use href="#icon-image"></use></svg>
-                <span class="sr-only">发送图片</span>
+                <span class="sr-only">图片选择（可多选）</span>
               </label>
-              <input id="imageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+              <input id="imageInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
               <button id="voiceBtn" class="voice-button" type="button" aria-label="按住说话，松开结束" aria-pressed="false">
                 <svg class="icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
                 <span id="voiceLabel">按住说话</span>

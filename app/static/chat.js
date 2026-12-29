@@ -2554,24 +2554,18 @@
     });
   }
 
-  async function handleImageFile() {
-    const file = imageInput && imageInput.files ? imageInput.files[0] : null;
-    if (!file) return;
-    imageInput.value = "";
-    if (busy || imageBusy) return;
+  async function processImageFile(file) {
     if (!["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file.type)) {
       addMessage("assistant", "只支持 JPG、PNG 或 WebP 图片。");
-      return;
+      return true;
     }
     if (file.size > 8 * 1024 * 1024) {
       addMessage("assistant", "图片不能超过 8 MB。");
-      return;
+      return true;
     }
-    imageBusy = true;
-    const userBubble = addMessage("user", "发送了一张图片");
+    const userBubble = addMessage("user", "选择了一张图片");
     const bubble = addMessage("assistant", "正在看这张图片…");
     const paragraph = bubble.querySelector("p");
-    setBusy(true);
     chatStatus.textContent = "正在看这张图片，请稍等一下。";
     let streamedText = "";
     try {
@@ -2579,7 +2573,7 @@
       const preview = document.createElement("img");
       preview.className = "message-image";
       preview.src = dataUrl;
-      preview.alt = "发送的菜品照片";
+      preview.alt = "选择的图片：" + file.name;
       const previewTarget = userBubble.querySelector("p");
       if (previewTarget) userBubble.insertBefore(preview, previewTarget);
       else userBubble.appendChild(preview);
@@ -2590,7 +2584,7 @@
       });
       if (response.status === 401) {
         showAuth();
-        return;
+        return false;
       }
       if (!response.ok) {
         const data = await readJson(response);
@@ -2660,12 +2654,29 @@
       }
       scrollMessages();
       if (streamedText) speakReply(streamedText, bubble);
+      return true;
     } catch (error) {
       const message = error && error.message ? error.message : "";
       if (streamedText) {
         paragraph.textContent = streamedText + "\n\n回答中断：" + (message || "请重试。");
       } else {
         paragraph.textContent = message || "图片没有发出去，请稍后再试。";
+      }
+      return true;
+    }
+  }
+
+  async function handleImageFile() {
+    const files = imageInput && imageInput.files ? Array.from(imageInput.files) : [];
+    if (!files.length) return;
+    imageInput.value = "";
+    if (busy || imageBusy) return;
+    imageBusy = true;
+    setBusy(true);
+    try {
+      for (const file of files) {
+        const shouldContinue = await processImageFile(file);
+        if (shouldContinue === false) break;
       }
     } finally {
       imageBusy = false;
