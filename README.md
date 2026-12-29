@@ -32,7 +32,7 @@
 
 > **2026-12-29 服务器离线语音识别（已上线 `deploy=71b70886`）**：Linux 线上新增 `sherpa-onnx` Paraformer 中文小模型（`model.int8.onnx` 约 82MB，纯离线；不入 Git，用 `scripts/download_asr_model.py` 获取）；Windows 仍优先 `System.Speech`。新增 `POST /api/voice/ask-audio`（WAV → 离线转写 → 同一语音问答，不写入聊天记录），sherpa 模式下聊天语音快问直接走 HTTP、不依赖 WebSocket Cookie；`GET /api/voice/status` 返回实际引擎。模型在启动时后台预热。真实 Chromium `MediaRecorder` + 假麦克风 WAV + 真实后端的本地与线上 E2E 均已验证聊天按住说话、语音快问、菜谱语音问答；线上临时账号删除 204。Windows System.Speech 旧链路 E2E 通过。详见 [docs/66](docs/66-服务器离线语音识别-2026-12-29.md)。
 
-> **2026-12-29 图片与麦克风优化（本地完成，待上传）**：参考 `D:\xuexi\ai` 下的非压缩课程示例后，新增服务器麦克风选择（优先真实输入、过滤虚拟/远程设备；见 `app/static/audio-input.js`）和 sherpa 识别前静音裁剪/响度归一化。图片方面：聊天、制定菜谱、拍照记餐、识图与录入页所有图片上传入口都显示选中预览；聊天中的图片回答改为 SSE 流式展示完整家常菜谱，本地首段文字约 2.5 秒、完整约 6.7 秒（旧线上约 9.4 秒且只有识别结果）。当前全量 pytest **879 passed / 12 skipped**，Node 测试 42 passed；当前线上仍是 `71b70886`（只含语音修复），图片流式回答、预览和麦克风优化待上传；详见 [docs/67](docs/67-参考课程示例优化-2026-12-29.md)。
+> **2026-12-29 图片与麦克风优化（已上线 `deploy=1e0b35c7`）**：参考 `D:\xuexi\ai` 下的非压缩课程示例后，新增服务器麦克风选择（优先真实输入、过滤虚拟/远程设备；见 `app/static/audio-input.js`）和 sherpa 识别前静音裁剪/响度归一化。图片方面：聊天、制定菜谱、拍照记餐、识图与录入页所有图片上传入口都显示选中预览；聊天中的图片回答改为 SSE 流式展示完整家常菜谱。线上真实 Chromium 上传菜图实测：用户消息显示 720px 缩略图，首段文字约 **2.06 秒**开始出现、完整回答约 **7.13 秒**（旧线上约 9.4 秒且只有识别结果），返回食材、特点、3 步做法、小技巧和追问；临时账号删除 204。当前全量 pytest **879 passed / 12 skipped**，Node 测试 42 passed；详见 [docs/67](docs/67-参考课程示例优化-2026-12-29.md)。
 
 ## 一句话
 
