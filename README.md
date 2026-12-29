@@ -15,7 +15,7 @@
 | 1. Git 远程仓库（含完整提交历史） | Gitee <https://gitee.com/tsbl-87/fridge-chef> · GitHub <https://github.com/tsbl-87/fridge-chef> |
 | 2. SDD（规格 + 技术设计 + 任务清单） | [好好吃饭 期末 SDD](submission/SDD/好好吃饭-期末SDD-2026-12-29.md)（一份文档三部分） |
 | 3. 源码 + README + 部署运行说明 | 本仓库；三步启动见本节「快速开始」，完整提交说明见 [submission/README.md](submission/README.md) |
-| 4. 汇报 PPT | [PPT v6](submission/PPT/好好吃饭-5min-v6-2026-12-29.pptx) · [PDF](submission/PPT/好好吃饭-5min-v6-2026-12-29.pdf) · [有声讲解](submission/PPT/好好吃饭-5min-v6-2026-12-29.mp4) · [产品演示（真实界面）](submission/PPT/好好吃饭-产品演示-2min-2026-12-29.mp4) · [提词卡](submission/PPT/5分钟答辩提词卡.md) |
+| 4. 汇报 PPT | [PPT v6](submission/PPT/好好吃饭-5min-v6-2026-12-29.pptx) · [PDF](submission/PPT/好好吃饭-5min-v6-2026-12-29.pdf) · [有声讲解](submission/PPT/好好吃饭-5min-v6-2026-12-29.mp4) · [产品演示（真实界面）](submission/PPT/好好吃饭-产品演示-3min-2026-12-29.mp4) · [提词卡](submission/PPT/5分钟答辩提词卡.md) |
 
 ## 三分钟看懂
 
