@@ -34,6 +34,8 @@
 
 > **2026-12-29 图片与麦克风优化（已上线 `deploy=1e0b35c7`）**：参考 `D:\xuexi\ai` 下的非压缩课程示例后，新增服务器麦克风选择（优先真实输入、过滤虚拟/远程设备；见 `app/static/audio-input.js`）和 sherpa 识别前静音裁剪/响度归一化。图片方面：聊天、制定菜谱、拍照记餐、识图与录入页所有图片上传入口都显示选中预览；聊天中的图片回答改为 SSE 流式展示完整家常菜谱。线上真实 Chromium 上传菜图实测：用户消息显示 720px 缩略图，首段文字约 **2.06 秒**开始出现、完整回答约 **7.13 秒**（旧线上约 9.4 秒且只有识别结果），返回食材、特点、3 步做法、小技巧和追问；临时账号删除 204。当前全量 pytest **879 passed / 12 skipped**，Node 测试 42 passed；详见 [docs/67](docs/67-参考课程示例优化-2026-12-29.md)。
 
+> **2026-12-29 合并识图模块（本地完成，待上传）**：识图与录入不再作为独立导航模块，并入「健康」工作区的「识图与录入」标签；旧地址 `/ui/tools` 保留 307 跳转到 `/ui/health?tab=tools`。左侧/顶部导航移除独立入口，功能、图片预览与接口不变。当前全量 pytest **880 passed / 12 skipped**，Node 42 passed；当前线上仍是 `1e0b35c7`，这次导航合并待上传。
+
 ## 一句话
 
 从「手边有什么、身体需要什么」出发 → 每日饮食建议 / 推荐或生成菜谱 → 跟做 → 记一餐、看体重和进度 → 越用越懂你。
@@ -241,7 +243,7 @@ Linux / 线上服务器语音：`pip install -r requirements.txt` 会安装 `she
 ```powershell
 # 全量测试（Windows 本机；没有语音环境的相关项自动跳过）
 .\.venv\Scripts\python.exe -m pytest -q
-# 最终一次全量：879 passed / 12 skipped / 0 failed
+# 最终一次全量：880 passed / 12 skipped / 0 failed
 
 # 质量门禁（需 requirements-e2e.txt）
 python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py

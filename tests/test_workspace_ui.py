@@ -44,6 +44,24 @@ def test_health_workspace_merges_today_report_and_shopping() -> None:
     assert page.text.count('id="offlineGate"') == 1
 
 
+def test_recognition_tools_are_merged_into_health_workspace() -> None:
+    page = client.get("/ui/health?tab=tools")
+    assert page.status_code == 200
+    for token in (
+        'data-workspace-tab="tools"', 'id="panel-tools"', 'id="ocrPhoto"',
+        'id="freshPhoto"', 'id="videoFile"', 'id="mealPhoto"',
+        'data-workspace-script-group="tools"', "/static/tools.js",
+        "/static/sdd.css", 'id="visionConsent"',
+    ):
+        assert token in page.text, token
+    path, query = _location(client.get("/ui/tools", follow_redirects=False))
+    assert path == "/ui/health" and query.get("tab") == ["tools"]
+    chat = client.get("/ui").text
+    assert 'href="/ui/tools"' not in chat
+    nav = client.get("/static/app-nav.js").text
+    assert '["/ui/tools",' not in nav
+
+
 def test_fitness_workspace_merges_today_and_profile() -> None:
     page = client.get("/ui/fitness")
     assert page.status_code == 200
@@ -131,8 +149,9 @@ def test_workspace_tabs_script_keeps_other_query_parameters() -> None:
 
 def test_top_level_navigation_only_exposes_merged_workspaces() -> None:
     chat = client.get("/ui").text
-    for href in ("/ui/health", "/ui/fitness", "/ui/recipes", "/ui/health-rules", "/ui/tools", "/ui/settings"):
+    for href in ("/ui/health", "/ui/fitness", "/ui/recipes", "/ui/health-rules", "/ui/settings"):
         assert f'href="{href}"' in chat, href
+    assert 'href="/ui/tools"' not in chat
     for old in ("/ui/progress", "/ui/report", "/ui/shopping", "/ui/profile",
                 "/ui/favorites", "/ui/my-recipes", "/ui/recipes/new", "/ui/recipe/1"):
         assert f'href="{old}"' not in chat, old
@@ -140,7 +159,7 @@ def test_top_level_navigation_only_exposes_merged_workspaces() -> None:
     assert '["/ui/health", "健康"]' in nav
     assert '["/ui/fitness", "健身"]' in nav
     assert '["/ui/recipes", "菜谱"]' in nav
-    assert '["/ui/tools", "识图与录入"]' in nav
+    assert '["/ui/tools",' not in nav
 
 
 def test_shared_sidebar_shows_conversation_history_on_workspace_pages() -> None:
@@ -172,7 +191,6 @@ def test_shared_sidebar_uses_the_same_navigation_icons_as_chat() -> None:
         'M4.5 21c.7-3.8 3.7-6 7.5-6s6.8 2.2 7.5 6',
         "M4 12h16a8 8 0 0 1-16 0ZM8 12c0-3 8-3 8-7M6 20h12",
         "M5 20V10M12 20V4M19 20v-7M3 20h18",
-        "M4 7h16M4 12h16M4 17h10",
     )
     for path in icon_paths:
         assert path in nav, path

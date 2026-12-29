@@ -71,7 +71,7 @@ class WorkspaceSpec:
 
 
 WORKSPACES: dict[str, WorkspaceSpec] = {
-    "health": WorkspaceSpec("health.html", "today", frozenset({"today", "week", "shopping"})),
+    "health": WorkspaceSpec("health.html", "today", frozenset({"today", "week", "shopping", "tools"})),
     "fitness": WorkspaceSpec("fitness.html", "today", frozenset({"today", "profile"})),
     "recipes": WorkspaceSpec("recipes.html", "create", frozenset({"create", "mine", "favorites"})),
 }
@@ -316,7 +316,7 @@ def profile_ui(request: Request) -> RedirectResponse:
 
 @app.get("/ui/health", include_in_schema=False)
 def health_workspace_ui(request: Request) -> HTMLResponse:
-    """健康工作区：今日总览、周报、购物清单同一页标签切换。"""
+    """健康工作区：今日总览、周报、购物清单、识图与录入同一页标签切换。"""
     return _workspace_page(request, WORKSPACES["health"])
 
 
@@ -369,9 +369,9 @@ def settings_ui() -> FileResponse:
 
 
 @app.get("/ui/tools", include_in_schema=False)
-def recognition_tools_ui() -> FileResponse:
-    """SDD V1.0：营养标签 OCR、食材新鲜度、短视频整餐与餐盘照片记一餐。"""
-    return FileResponse(STATIC_DIR / "tools.html")
+def recognition_tools_ui(request: Request) -> RedirectResponse:
+    """识图与录入已并入健康工作区，旧地址保留跳转。"""
+    return _workspace_redirect(request, "/ui/health", "tools")
 
 
 @app.get("/ui/health-rules", include_in_schema=False, response_model=None)

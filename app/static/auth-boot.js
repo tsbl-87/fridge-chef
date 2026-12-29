@@ -18,7 +18,7 @@
   document.documentElement.classList.add("auth-boot-pending");
   if (document.body) document.body.classList.add("is-authenticated");
   // 病例录入只在医疗健康对话中可访问；它的预取由 app-nav.js 按当前方向判断。
-  for (const href of ["/ui/health", "/ui/fitness", "/ui/recipes", "/ui/tools", "/ui/settings"]) {
+  for (const href of ["/ui/health", "/ui/fitness", "/ui/recipes", "/ui/settings"]) {
     const link = document.createElement("link");
     link.rel = "prefetch";
     link.href = href;

@@ -28,6 +28,7 @@
     <a class="workspace-tab" role="tab" id="tab-today" data-workspace-tab="today" href="?tab=today" aria-controls="panel-today" aria-selected="false" tabindex="-1">今日总览</a>
     <a class="workspace-tab" role="tab" id="tab-week" data-workspace-tab="week" href="?tab=week" aria-controls="panel-week" aria-selected="false" tabindex="-1">周报</a>
     <a class="workspace-tab" role="tab" id="tab-shopping" data-workspace-tab="shopping" href="?tab=shopping" aria-controls="panel-shopping" aria-selected="false" tabindex="-1">购物清单</a>
+    <a class="workspace-tab" role="tab" id="tab-tools" data-workspace-tab="tools" href="?tab=tools" aria-controls="panel-tools" aria-selected="false" tabindex="-1">识图与录入</a>
   </nav>
   <section class="progress-page workspace-panel" id="panel-today" data-workspace-panel="today" role="tabpanel" aria-labelledby="tab-today" hidden>
     <p id="progressLoading" class="paper-card progress-state" role="status">正在读取今天的饮食和体重记录…</p>
@@ -453,6 +454,194 @@
     </div>
   
   </section>
+  <section class="progress-page workspace-panel sdd-page" id="panel-tools" data-workspace-panel="tools" role="tabpanel" aria-labelledby="tab-tools" hidden>
+        <header class="sdd-intro">
+          <p class="section-kicker">拍照识别与录入</p>
+          <h1>拍下来，交给小胜</h1>
+          <p class="sdd-lede">营养标签、食材新鲜度、餐盘照片与 10 秒内的用餐短视频都可以在这里识别。识别结果是估算，保存前可核对并修改；疑似变质的食材不要食用。</p>
+        </header>
+        <div class="sdd-consent-box">
+          <label class="sdd-consent" for="visionConsent">
+            <input id="visionConsent" type="checkbox" aria-describedby="visionConsentHint">
+            <span>我已知悉并同意：上传的照片或视频会发送至第三方视觉模型处理。</span>
+          </label>
+          <p id="visionConsentHint" class="field-hint">未勾选时，下方四类识别按钮都不会发送请求；识别结果保存前可核对/修改。</p>
+        </div>
+
+        <div class="sdd-grid">
+          <section class="paper-card sdd-card" aria-labelledby="ocrTitle">
+            <p class="section-kicker">营养标签 OCR</p>
+            <h2 id="ocrTitle">预包装食品营养表</h2>
+            <p class="field-hint">拍营养成分表，按每 100g 解析，再按你实际吃的克数折算。缺失的营养素会用菜名估算补齐；识别后可核对/修改菜名、餐次、份量及营养值再保存。</p>
+            <label for="ocrPhoto">营养成分表照片（JPG / PNG / WebP）</label>
+            <input id="ocrPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+            <div id="ocrPhotoPreview" class="file-picker-preview" hidden>
+              <img id="ocrPhotoPreviewImg" alt="营养成分表照片预览">
+            </div>
+            <div class="sdd-row">
+              <label for="ocrServing">食用量（克）<input id="ocrServing" type="number" min="1" max="5000" step="1" value="100" inputmode="decimal"></label>
+              <label for="ocrMealType">餐次
+                <select id="ocrMealType">
+                  <option value="snack">加餐</option>
+                  <option value="breakfast">早餐</option>
+                  <option value="lunch">午餐</option>
+                  <option value="dinner">晚餐</option>
+                </select>
+              </label>
+            </div>
+            <label for="ocrName">食品名称（可空，识别不出时自己填）<input id="ocrName" type="text" maxlength="80" placeholder="例如：无糖酸奶"></label>
+            <div class="sdd-actions">
+              <button id="ocrBtn" class="primary-button" type="button">识别营养表</button>
+            </div>
+            <p id="ocrStatus" class="form-status" role="status" aria-live="polite"></p>
+            <div id="ocrResult" class="sdd-result" hidden>
+              <h3 id="ocrResultTitle"></h3>
+              <div id="ocrNumbers" class="sdd-numbers"></div>
+              <div id="ocrRisks" class="sdd-risks"></div>
+              <fieldset class="sdd-edit-set">
+                <legend>保存前核对/修改</legend>
+                <div class="sdd-edit-grid">
+                  <label for="ocrEditName">菜名<input id="ocrEditName" type="text" maxlength="80" required></label>
+                  <label for="ocrEditMealType">餐次
+                    <select id="ocrEditMealType">
+                      <option value="snack">加餐</option>
+                      <option value="breakfast">早餐</option>
+                      <option value="lunch">午餐</option>
+                      <option value="dinner">晚餐</option>
+                    </select>
+                  </label>
+                  <label for="ocrEditServing">本次份量（克）<input id="ocrEditServing" type="number" min="1" max="5000" step="1" inputmode="decimal" required></label>
+                  <label for="ocrEditCalories">本次热量（kcal）<input id="ocrEditCalories" type="number" min="0" max="5000" step="1" inputmode="decimal" required></label>
+                  <label for="ocrEditProtein">蛋白质（g）<input id="ocrEditProtein" type="number" min="0" max="500" step="0.1" inputmode="decimal" required></label>
+                  <label for="ocrEditCarbs">碳水（g）<input id="ocrEditCarbs" type="number" min="0" max="1000" step="0.1" inputmode="decimal" required></label>
+                  <label for="ocrEditFat">脂肪（g）<input id="ocrEditFat" type="number" min="0" max="1000" step="0.1" inputmode="decimal" required></label>
+                  <label for="ocrEditSodium">钠（mg）<input id="ocrEditSodium" type="number" min="0" max="20000" step="0.1" inputmode="decimal"></label>
+                  <label for="ocrEditAddedSugar">添加糖（g）<input id="ocrEditAddedSugar" type="number" min="0" max="1000" step="0.1" inputmode="decimal"></label>
+                </div>
+              </fieldset>
+              <button id="ocrSaveBtn" class="primary-button" type="button">确认并记入饮食记录</button>
+            </div>
+          </section>
+
+          <section class="paper-card sdd-card" aria-labelledby="freshTitle">
+            <p class="section-kicker">食材新鲜度</p>
+            <h2 id="freshTitle">看看食材还新不新鲜</h2>
+            <p class="field-hint">只根据照片外观给出分级、食用与保存建议和大致剩余天数；不能替代闻气味、摸质地和核对保质期。</p>
+            <label for="freshPhoto">食材照片（蔬菜 / 肉类）</label>
+            <input id="freshPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+            <div id="freshPhotoPreview" class="file-picker-preview" hidden>
+              <img id="freshPhotoPreviewImg" alt="食材照片预览">
+            </div>
+            <div class="sdd-actions">
+              <button id="freshBtn" class="primary-button" type="button">识别新鲜度</button>
+            </div>
+            <p id="freshStatus" class="form-status" role="status" aria-live="polite"></p>
+            <div id="freshResult" class="sdd-result" hidden>
+              <h3 id="freshResultTitle"></h3>
+              <div id="freshNumbers" class="sdd-numbers"></div>
+              <div id="freshAdvice"></div>
+            </div>
+          </section>
+
+          <section class="paper-card sdd-card" aria-labelledby="videoTitle">
+            <p class="section-kicker">短视频整餐</p>
+            <h2 id="videoTitle">10 秒内的用餐视频</h2>
+            <p class="field-hint">最多抽 5 个关键帧并去重，再识别整餐；同名菜品取平均，不同菜品求和。需要本机有 ffmpeg。识别后可核对/修改菜名、餐次、份量和四项宏量营养再保存。</p>
+            <label for="videoFile">用餐短视频（MP4 / WebM / MOV，≤10 秒，≤40MB）</label>
+            <input id="videoFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska">
+            <label for="videoMealType">餐次
+              <select id="videoMealType">
+                <option value="lunch">午餐</option>
+                <option value="breakfast">早餐</option>
+                <option value="dinner">晚餐</option>
+                <option value="snack">加餐</option>
+              </select>
+            </label>
+            <div class="sdd-actions">
+              <button id="videoBtn" class="primary-button" type="button">识别整餐</button>
+            </div>
+            <p id="videoStatus" class="form-status" role="status" aria-live="polite"></p>
+            <div id="videoResult" class="sdd-result" hidden>
+              <h3 id="videoResultTitle"></h3>
+              <div id="videoNumbers" class="sdd-numbers"></div>
+              <ul id="videoDishes" class="sdd-list"></ul>
+              <div id="videoRisks" class="sdd-risks"></div>
+              <fieldset class="sdd-edit-set">
+                <legend>保存前核对/修改</legend>
+                <div class="sdd-edit-grid">
+                  <label for="videoEditName">菜名<input id="videoEditName" type="text" maxlength="80" required></label>
+                  <label for="videoEditMealType">餐次
+                    <select id="videoEditMealType">
+                      <option value="lunch">午餐</option>
+                      <option value="breakfast">早餐</option>
+                      <option value="dinner">晚餐</option>
+                      <option value="snack">加餐</option>
+                    </select>
+                  </label>
+                  <label for="videoEditServings">份量（份）<input id="videoEditServings" type="number" min="0.1" max="20" step="0.1" inputmode="decimal" required></label>
+                  <label for="videoEditCalories">总热量（kcal）<input id="videoEditCalories" type="number" min="0" max="5000" step="1" inputmode="decimal" required></label>
+                  <label for="videoEditProtein">蛋白质（g）<input id="videoEditProtein" type="number" min="0" max="500" step="0.1" inputmode="decimal" required></label>
+                  <label for="videoEditCarbs">碳水（g）<input id="videoEditCarbs" type="number" min="0" max="1000" step="0.1" inputmode="decimal" required></label>
+                  <label for="videoEditFat">脂肪（g）<input id="videoEditFat" type="number" min="0" max="1000" step="0.1" inputmode="decimal" required></label>
+                </div>
+              </fieldset>
+              <button id="videoSaveBtn" class="primary-button" type="button">保存为这一餐</button>
+            </div>
+          </section>
+
+          <section class="paper-card sdd-card" aria-labelledby="photoTitle">
+            <p class="section-kicker">餐盘照片记一餐</p>
+            <h2 id="photoTitle">拍一张，先估算再入账</h2>
+            <p class="field-hint">识别菜名、份量与营养，营养值为 AI 粗估（误差未校准，仅供参考）；保存前请核对/修改菜名、餐次、份量和营养值。</p>
+            <label for="mealPhoto">餐盘照片（JPG / PNG / WebP，≤10MB）</label>
+            <input id="mealPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+            <div id="mealPhotoPreview" class="file-picker-preview" hidden>
+              <img id="mealPhotoPreviewImg" alt="餐盘照片预览">
+            </div>
+            <label for="mealPhotoType">餐次
+              <select id="mealPhotoType">
+                <option value="lunch">午餐</option>
+                <option value="breakfast">早餐</option>
+                <option value="dinner">晚餐</option>
+                <option value="snack">加餐</option>
+              </select>
+            </label>
+            <div class="sdd-actions">
+              <button id="mealPhotoBtn" class="primary-button" type="button">识别并估算</button>
+            </div>
+            <p id="mealPhotoStatus" class="form-status" role="status" aria-live="polite"></p>
+            <div id="mealPhotoResult" class="sdd-result" hidden>
+              <h3 id="mealPhotoTitle"></h3>
+              <div id="mealPhotoNumbers" class="sdd-numbers"></div>
+              <div id="mealPhotoRisks" class="sdd-risks"></div>
+              <fieldset class="sdd-edit-set">
+                <legend>保存前核对/修改</legend>
+                <div class="sdd-edit-grid">
+                  <label for="mealPhotoEditName">菜名<input id="mealPhotoEditName" type="text" maxlength="80" required></label>
+                  <label for="mealPhotoEditMealType">餐次
+                    <select id="mealPhotoEditMealType">
+                      <option value="lunch">午餐</option>
+                      <option value="breakfast">早餐</option>
+                      <option value="dinner">晚餐</option>
+                      <option value="snack">加餐</option>
+                    </select>
+                  </label>
+                  <label for="mealPhotoEditServings">份量（份）<input id="mealPhotoEditServings" type="number" min="0.1" max="20" step="0.1" inputmode="decimal" required></label>
+                  <label for="mealPhotoEditCalories">热量（kcal）<input id="mealPhotoEditCalories" type="number" min="0" max="5000" step="1" inputmode="decimal" required></label>
+                  <label for="mealPhotoEditProtein">蛋白质（g）<input id="mealPhotoEditProtein" type="number" min="0" max="500" step="0.1" inputmode="decimal" required></label>
+                  <label for="mealPhotoEditCarbs">碳水（g）<input id="mealPhotoEditCarbs" type="number" min="0" max="1000" step="0.1" inputmode="decimal" required></label>
+                  <label for="mealPhotoEditFat">脂肪（g）<input id="mealPhotoEditFat" type="number" min="0" max="1000" step="0.1" inputmode="decimal" required></label>
+                  <label for="mealPhotoEditSodium">钠（mg）<input id="mealPhotoEditSodium" type="number" min="0" max="20000" step="0.1" inputmode="decimal"></label>
+                  <label for="mealPhotoEditAddedSugar">添加糖（g）<input id="mealPhotoEditAddedSugar" type="number" min="0" max="1000" step="0.1" inputmode="decimal"></label>
+                </div>
+              </fieldset>
+              <button id="mealPhotoSaveBtn" class="primary-button" type="button">保存到饮食记录</button>
+            </div>
+          </section>
+        </div>
+        <p class="page-disclaimer">营养数字为估算，仅供参考，不构成医疗建议；新鲜度识别不保证食品安全。</p>
+  
+  </section>
   </main>
 
   <footer class="site-footer">FridgeChef · 记录、复盘、采购都在这一页</footer>
@@ -482,6 +671,9 @@
   </template>
   <template data-workspace-script-group="shopping">
     <script src="/static/shopping.js"></script>
+  </template>
+  <template data-workspace-script-group="tools">
+    <script src="/static/tools.js"></script>
   </template>
 </body>
 </html>

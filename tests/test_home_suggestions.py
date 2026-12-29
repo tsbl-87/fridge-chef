@@ -117,10 +117,10 @@ def test_home_markup_has_state_containers_but_no_hardcoded_suggestions() -> None
         "/ui/fitness",
         "/ui/recipes",
         "/ui/health-rules",
-        "/ui/tools",
         "/ui/settings",
     ):
         assert f'href="{href}"' in html
+    assert 'href="/ui/tools"' not in html
     for old in ("/ui/report", "/ui/shopping", "/ui/profile", "/ui/recipes/new",
                 "/ui/my-recipes", "/ui/favorites", "/ui/recipe/1"):
         assert f'href="{old}"' not in html, old

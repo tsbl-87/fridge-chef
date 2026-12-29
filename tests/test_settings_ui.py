@@ -170,7 +170,7 @@ def test_appearance_preferences_are_loaded_on_every_page() -> None:
     for url in (
         "/ui", "/ui/settings", "/ui/profile", "/ui/progress", "/ui/recipe/1",
         "/ui/favorites", "/ui/my-recipes", "/ui/recipes/new", "/ui/report",
-        "/ui/shopping", "/ui/health-rules", "/ui/tools",
+        "/ui/shopping", "/ui/health-rules", "/ui/health?tab=tools",
     ):
         html = client.get(url).text
         assert "/static/appearance.js" in html, url

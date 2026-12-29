@@ -8,7 +8,7 @@ client = TestClient(app)
 
 
 def test_sdd_tools_page_and_script_contract() -> None:
-    page = client.get("/ui/tools")
+    page = client.get("/ui/health?tab=tools")
     assert page.status_code == 200 and "text/html" in page.headers["content-type"]
     for token in (
         'id="ocrPhoto"', 'id="ocrServing"', 'id="ocrMealType"', 'id="ocrBtn"', 'id="ocrResult"',
@@ -119,15 +119,15 @@ def test_sdd_progress_report_recipe_ui_hooks() -> None:
 
     nav = client.get("/static/app-nav.js").text
     # 顶层只保留合并后的工作区，不再出现旧的八个入口。
-    assert "/ui/tools" in nav and "/ui/health-rules" in nav and "appMobileNav" in nav
-    assert '["/ui/tools", "识图与录入"]' in nav
+    assert "/ui/tools" not in nav and "/ui/health-rules" in nav and "appMobileNav" in nav
+    assert '["/ui/tools", "识图与录入"]' not in nav
     for old in ("/ui/progress", "/ui/report", "/ui/shopping", "/ui/profile",
                 "/ui/favorites", "/ui/my-recipes", "/ui/recipes/new", "/ui/recipe/1"):
         assert f'["{old}",' not in nav, old
     nav_css = client.get("/static/app-nav.css").text
     assert ".app-mobile-nav" in nav_css and "max-width: 1023px" in nav_css
     chat = client.get("/ui").text
-    assert 'href="/ui/tools"' in chat and 'href="/ui/health-rules"' in chat
+    assert 'href="/ui/tools"' not in chat and 'href="/ui/health-rules"' in chat
 
 
 def test_sdd_ws_speak_text_uses_server_speak_text() -> None:
@@ -137,7 +137,7 @@ def test_sdd_ws_speak_text_uses_server_speak_text() -> None:
 
 def test_sdd_shared_accessibility_i18n_and_style_contracts() -> None:
     pages = (
-        "/ui", "/ui/progress", "/ui/report", "/ui/recipe/1", "/ui/tools", "/ui/health-rules",
+        "/ui", "/ui/progress", "/ui/report", "/ui/recipe/1", "/ui/health?tab=tools", "/ui/health-rules",
         "/ui/profile", "/ui/shopping", "/ui/settings", "/ui/recipes/new",
         "/ui/my-recipes", "/ui/favorites",
     )

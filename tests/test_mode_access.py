@@ -123,10 +123,8 @@ def test_normal_pages_do_not_prefetch_or_fetch_medical_case_data() -> None:
     client = TestClient(app)
     auth_boot = client.get("/static/auth-boot.js").text
     assert '"/ui/health-rules"' not in auth_boot
-    assert (
-        '["/ui/health", "/ui/fitness", "/ui/recipes", "/ui/tools", "/ui/settings"]'
-        in auth_boot
-    )
+    assert '["/ui/health", "/ui/fitness", "/ui/recipes", "/ui/settings"]' in auth_boot
+    assert '"/ui/tools"' not in auth_boot
     report_plus = client.get("/static/report-plus.js").text
     assert 'api("/api/profile/direction")' in report_plus
     direction_at = report_plus.index('api("/api/profile/direction")')

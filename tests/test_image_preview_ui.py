@@ -29,7 +29,7 @@ def test_health_plate_photo_previews_selection() -> None:
 
 
 def test_tools_all_image_uploads_preview_selection() -> None:
-    html = client.get("/ui/tools").text
+    html = client.get("/ui/health").text
     script = client.get("/static/tools.js").text
     for prefix in ("ocr", "fresh", "meal"):
         assert f'id="{prefix}PhotoPreview"' in html

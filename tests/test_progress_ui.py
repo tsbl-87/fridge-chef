@@ -51,8 +51,9 @@ def test_progress_page_structure_and_navigation() -> None:
         assert client.get(path).status_code == 200
 
     chat = client.get("/ui").text
-    for href in ("/ui/health", "/ui/fitness", "/ui/recipes", "/ui/health-rules", "/ui/tools", "/ui/settings"):
+    for href in ("/ui/health", "/ui/fitness", "/ui/recipes", "/ui/health-rules", "/ui/settings"):
         assert f'href="{href}"' in chat
+    assert 'href="/ui/tools"' not in chat
     assert 'href="/ui/progress"' not in chat
 
 

@@ -60,7 +60,6 @@ def test_shared_sidebar_links_every_function_page_instead_of_chat_prompts() -> N
         ("/ui/fitness", "健身"),
         ("/ui/recipes", "菜谱"),
         ("/ui/health-rules", "病例录入"),
-        ("/ui/tools", "识图与录入"),
         ("/ui/settings", "设置"),
     ):
         assert f'["{href}", "{label}"]' in script, href
