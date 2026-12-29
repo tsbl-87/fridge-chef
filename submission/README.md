@@ -33,7 +33,7 @@ FridgeChef 是一个“健康饮食 → 健身 → 医疗健康”三线合一�
 
 ### 3.1 本地运行（Windows，打开即用）
 
-要求：Python 3.11+、可联网安装依赖（或使用已有 `.venv`）。Windows 本机语音优先用 System.Speech；Linux/线上首次需要运行 `python scripts/download_asr_model.py` 下载约 82MB 的 Paraformer 中文小模型（默认 `app/models/sherpa-onnx-paraformer-zh-small-2024-03-09/`，不入 Git）。
+要求：Python 3.11+、可联网安装依赖（或使用已有 `.venv`）。Windows 本机语音优先用 System.Speech；Linux/线上首次需要运行 `python scripts/download_asr_model.py` 下载约 82MB 的 Paraformer 中文小模型（默认放在 app/models 的 sherpa-onnx-paraformer-zh-small-2024-03-09 子目录，不入 Git）。
 
 ```powershell
 # 1) 在仓库根目录创建/使用虚拟环境并安装依赖
