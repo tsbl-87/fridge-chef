@@ -40,6 +40,7 @@ from app.services.exercise_engine import (
     normalize_scene,
 )
 from app.services.exercise_engine import recommend_scene_plans as _engine_recommend_scene_plans
+from app.services.favorite_profile import build_favorite_profile
 from app.services.fitness_advice import build_daily_advice
 from app.services.nutrition_context import build_nutrition_context
 from app.services.recipe_engine import recommend_recipes as _engine_recommend
@@ -117,6 +118,7 @@ def recommend_recipes(
         ).all()
     )
     context = build_nutrition_context(current_user, goal_override=goal or current_user.goal)
+    favorite_profile = build_favorite_profile(session, current_user.id or 0)
     rows = _engine_recommend(
         recipes,
         extra,
@@ -127,6 +129,8 @@ def recommend_recipes(
         taste_prefs=taste if taste is not None else (current_user.taste_prefs or []),
         exclude_allergens=current_user.allergens or [],
         exclude_ingredient_terms=context.avoid_terms,
+        favorite_recipe_ids=favorite_profile.get("favorite_ids") or None,
+        favorite_profile=favorite_profile,
         prefer_high_quality_protein=bool(
             getattr(current_user, "prefer_high_quality_protein", True)
         ),
@@ -812,7 +816,7 @@ def set_fitness_goals(
     fitness_goals: list[str],
     primary_goal: str | None = None,
 ) -> dict[str, Any]:
-    """设置健身方向和多选目标；fitness_goals=[] 表示普通模式，主目标为 maintain。"""
+    """设置健身方向和多选目标；fitness_goals=[] 表示爱吃模式，主目标为 maintain。"""
     try:
         targets = fitness_service.apply_goal_choice(
             current_user, fitness_goals, primary_goal
@@ -835,7 +839,7 @@ def set_health_mode(
     session: Session,
     mode: str,
 ) -> dict[str, Any]:
-    """切换普通 / 医疗健康模式。健身模式请用 set_fitness_goals 带上目标。"""
+    """切换爱吃 / 医疗健康模式。健身模式请用 set_fitness_goals 带上目标。"""
     if mode not in ("healthy", "medical"):
         raise ToolError("mode 只能是 healthy 或 medical；健身请用 set_fitness_goals 并选目标")
     try:
@@ -848,7 +852,7 @@ def set_health_mode(
     if mode == "medical":
         message = "已切换到医疗健康模式。这里只做饮食与健康信息参考，不诊断、不开药，不能替代医生。"
     else:
-        message = "已切换到普通模式。"
+        message = "已切换到爱吃模式。"
     return {
         "profile": fitness_service.profile_dict(current_user),
         "targets": targets,
@@ -1246,7 +1250,10 @@ def build_meal_plan(
     from app.services.weekly_menu import build_weekly_menu
 
     if fitness_service.targets_for_user(current_user) is None:
-        raise ToolError("身体档案还不完整，先请你填写性别、年龄、身高、体重和活动量，再生成餐单。")
+        raise ToolError(
+            "身体档案还不完整，暂时没法按热量和蛋白质目标生成定量餐单。"
+            "可以直接按普通成年人的日常搭配给具体菜名和份量建议（注明是估算），并提醒用户填档案后再按目标算。"
+        )
     planning_user = current_user
     reference_mode = False
     try:
@@ -1360,6 +1367,61 @@ def manage_memory(
     raise ToolError("action 只能是 remember 或 forget")
 
 
+def update_diet_profile(
+    *,
+    current_user: User,
+    session: Session,
+    allergens: list[str] | None = None,
+    dietary_restrictions: list[str] | None = None,
+) -> dict[str, Any]:
+    """把用户明确说出的过敏原/忌口追加进档案；不覆盖已有项，重复项不重复写。"""
+    def _clean(values: list[str] | None) -> list[str]:
+        result: list[str] = []
+        for value in values or []:
+            text = str(value or "").strip()[:20]
+            if text and text not in result:
+                result.append(text)
+        return result
+
+    new_allergens = _clean(allergens)
+    new_restrictions = _clean(dietary_restrictions)
+    if not new_allergens and not new_restrictions:
+        raise ToolError("allergens 和 dietary_restrictions 至少传一个")
+    record = session.get(User, current_user.id) if current_user.id else None
+    if record is None:
+        raise ToolError("账号不存在")
+    added_allergens = [item for item in new_allergens if item not in (record.allergens or [])]
+    added_restrictions = [
+        item for item in new_restrictions if item not in (record.dietary_restrictions or [])
+    ]
+    if added_allergens:
+        record.allergens = [*(record.allergens or []), *added_allergens]
+    if added_restrictions:
+        record.dietary_restrictions = [*(record.dietary_restrictions or []), *added_restrictions]
+    if not added_allergens and not added_restrictions:
+        return {
+            "ok": True,
+            "allergens": list(record.allergens or []),
+            "dietary_restrictions": list(record.dietary_restrictions or []),
+            "added_allergens": [],
+            "added_restrictions": [],
+            "message": "档案里已经有这些过敏原/忌口，没有重复添加。",
+        }
+    session.add(record)
+    session.commit()
+    session.refresh(record)
+    current_user.allergens = list(record.allergens or [])
+    current_user.dietary_restrictions = list(record.dietary_restrictions or [])
+    return {
+        "ok": True,
+        "allergens": list(record.allergens or []),
+        "dietary_restrictions": list(record.dietary_restrictions or []),
+        "added_allergens": added_allergens,
+        "added_restrictions": added_restrictions,
+        "message": "已写进档案，之后的推荐和餐单会避开。",
+    }
+
+
 TOOL_FUNCTIONS: dict[str, Callable[..., Any]] = {
     "recommend_recipes": recommend_recipes,
     "get_recipe": get_recipe,
@@ -1384,6 +1446,7 @@ TOOL_FUNCTIONS: dict[str, Callable[..., Any]] = {
     "replace_recipe_ingredient": replace_recipe_ingredient,
     "build_meal_plan": build_meal_plan,
     "manage_memory": manage_memory,
+    "update_diet_profile": update_diet_profile,
 }
 
 
@@ -1584,7 +1647,7 @@ TOOLS = [
     ),
     _tool(
         "get_fitness_profile",
-        "读当前用户的档案：方向（健身 / 普通 / 医疗健康）、多选健身目标、主目标、fitness_scene 运动场景记忆以及 BMR / TDEE / 热量 / 蛋白质目标。用户问每天吃多少、目标或模式设置时先调用。",
+        "读当前用户的档案：方向（健身 / 爱吃 / 医疗健康）、多选健身目标、主目标、fitness_scene 运动场景记忆以及 BMR / TDEE / 热量 / 蛋白质目标。用户问每天吃多少、目标或模式设置时先调用。",
         {},
     ),
     _tool(
@@ -1640,7 +1703,7 @@ TOOLS = [
     ),
     _tool(
         "set_fitness_goals",
-        "设置当前用户的健身方向：fitness_goals 传一个或多个健身子目标；传空数组表示普通模式。primary_goal 必须是已选的子目标之一，普通模式用 maintain。",
+        "设置当前用户的健身方向：fitness_goals 传一个或多个健身子目标；传空数组表示爱吃模式。primary_goal 必须是已选的子目标之一，爱吃模式用 maintain。",
         {
             "fitness_goals": {
                 "type": "array",
@@ -1648,24 +1711,24 @@ TOOLS = [
                     "type": "string",
                     "enum": ["gain_muscle", "gain_weight", "lose_fat", "lose_weight", "body_recomp"],
                 },
-                "description": "可多选：增肌 / 增重 / 减脂 / 减肥 / 塑形；普通模式传 []",
+                "description": "可多选：增肌 / 增重 / 减脂 / 减肥 / 塑形；爱吃模式传 []",
             },
             "primary_goal": {
                 "type": "string",
                 "enum": ["gain_muscle", "gain_weight", "lose_fat", "lose_weight", "body_recomp", "maintain"],
-                "description": "用来算热量和蛋白质的主目标；必须是 fitness_goals 之一；普通模式为 maintain",
+                "description": "用来算热量和蛋白质的主目标；必须是 fitness_goals 之一；爱吃模式为 maintain",
             },
         },
         ["fitness_goals"],
     ),
     _tool(
         "set_health_mode",
-        "切到普通或医疗健康模式。医疗健康只做饮食和健康信息参考，不诊断、不开药、不替代医生；健身模式请用 set_fitness_goals 并带目标。",
+        "切到爱吃或医疗健康模式。医疗健康只做饮食和健康信息参考，不诊断、不开药、不替代医生；健身模式请用 set_fitness_goals 并带目标。",
         {
             "mode": {
                 "type": "string",
                 "enum": ["healthy", "medical"],
-                "description": "healthy=普通，medical=医疗健康",
+                "description": "healthy=爱吃，medical=医疗健康",
             },
         },
         ["mode"],
@@ -1813,6 +1876,22 @@ TOOLS = [
             "memory_id": {"type": "integer", "description": "action=forget 时必填，记忆编号", "minimum": 1},
         },
         ["action"],
+    ),
+    _tool(
+        "update_diet_profile",
+        "把用户明确说出的过敏原或忌口写进身体档案（如「对虾过敏」「我不吃香菜」）。写入后推荐、餐单会自动避开。",
+        {
+            "allergens": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "过敏原，用中文，如 [\"虾\", \"花生\"]",
+            },
+            "dietary_restrictions": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "忌口，用中文，如 [\"香菜\", \"内脏\"]",
+            },
+        },
     ),
 ]
 

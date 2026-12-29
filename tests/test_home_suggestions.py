@@ -49,12 +49,16 @@ def test_fresh_user_gets_default_dynamic_suggestions_and_copy(ctx) -> None:
     client, _ = ctx
     headers = _register(client)
     data = client.get("/api/chat/suggestions", headers=headers).json()
-    assert [item["label"] for item in data["suggestions"]] == ["今天吃什么", "营养建议", "来道新菜"]
-    assert [item["label"] for item in data["plan_suggestions"]] == ["安排今天的三餐", "减脂怎么吃", "列采购清单"]
-    assert data["suggestions"][0]["prompt"] == "今天吃什么？推荐 3 道菜"
-    assert data["suggestions"][2]["prompt"] == "给我推荐一道适合我的新菜"
-    assert data["plan_suggestions"][0]["prompt"] == "帮我安排今天的健康饮食计划"
+    labels = [item["label"] for item in data["suggestions"]]
+    assert len(labels) == 3 and len(set(labels)) == 3
+    # 每天轮换：三条都来自固定候选池，不再是写死的同一个组合。
+    assert labels[0] not in {"营养建议", "来道新菜"}
+    assert labels[1] in {"营养建议", "怎么吃更均衡", "控糖怎么吃", "多吃点蔬菜"}
+    assert labels[2] in {"来道新菜", "换个新口味", "便宜又好吃"}
+    assert all(item["prompt"] for item in data["suggestions"])
     assert all(item["icon"] for item in data["suggestions"])
+    assert len(data["plan_suggestions"]) == 3
+    assert data["plan_suggestions"][2]["label"] in {"列采购清单", "这周买什么", "省钱怎么买"}
     assert len(data["rotating_copy"]) >= 2
     assert "怎么吃" in data["rotating_copy"][-2] or "每一餐" in data["rotating_copy"][-1]
     assert data["context"] == {
@@ -91,10 +95,25 @@ def test_suggestions_reflect_favorites_and_fitness_goal(ctx) -> None:
     assert data["context"]["goal_label"] == "减脂"
     assert data["suggestions"][0]["label"] == "按收藏来一道"
     assert data["suggestions"][1]["label"] == "减脂怎么吃"
-    assert data["suggestions"][2]["label"] == "来道新菜"
+    assert data["suggestions"][2]["label"] in {"来道新菜", "换道高蛋白", "便宜又补蛋白"}
     assert data["plan_suggestions"][0]["label"] == "按减脂排三餐"
     assert any("收藏了 1 道菜" in line for line in data["rotating_copy"])
     assert any("减脂" in line for line in data["rotating_copy"])
+
+
+def test_recommended_chips_differ_per_mode(ctx) -> None:
+    client = TestClient(app)
+    headers = _register(client, "模式问法测试")
+    seen: dict[str, set[str]] = {}
+    for direction in ("healthy", "fitness", "medical"):
+        resp = client.post("/api/profile/direction", headers=headers, json={"direction": direction})
+        assert resp.status_code == 200
+        data = client.get("/api/chat/suggestions", headers=headers).json()
+        seen[direction] = {item["label"] for item in data["suggestions"]}
+
+    assert seen["healthy"] != seen["fitness"]
+    assert seen["healthy"] != seen["medical"]
+    assert seen["fitness"].isdisjoint(seen["medical"])
 
 
 def test_home_markup_has_state_containers_but_no_hardcoded_suggestions() -> None:
@@ -170,6 +189,33 @@ def test_single_file_deliverable_contains_template_style_script_and_storage() ->
         'preferredState === "error"',
     ):
         assert token in html
+
+def test_home_suggestions_rotate_daily_and_prioritize_frequent_questions(ctx) -> None:
+    from datetime import date
+
+    from sqlmodel import Session, select
+
+    from app.models import ChatMessage, User
+    from app.services.home_suggestions import build_home_suggestions
+
+    client, engine = ctx
+    _register(client, "轮换测试")
+    with Session(engine) as session:
+        user = session.exec(select(User)).first()
+        assert user is not None
+        day_one = build_home_suggestions(session, user, today=date(2026, 12, 29))
+        day_two = build_home_suggestions(session, user, today=date(2026, 12, 30))
+        assert [item["label"] for item in day_one["suggestions"]] != [
+            item["label"] for item in day_two["suggestions"]
+        ], "同一个人不同日期应看到不同的问法"
+
+        for _ in range(2):
+            session.add(ChatMessage(user_id=user.id, role="user", content="早餐吃什么好？"))
+        session.commit()
+        after = build_home_suggestions(session, user, today=date(2026, 12, 30))
+        assert after["frequent_questions"] == ["早餐吃什么好"]
+        assert after["suggestions"][0]["prompt"] == "早餐吃什么好"
+
 
 def test_home_suggestions_use_llm_personalization_and_cache(ctx, monkeypatch) -> None:
     import asyncio

@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/consent", tags=["consent"])
 
 SENSITIVE_CONSENT_VERSION = "fridgechef-sensitive-2026-12-22-v1"
 SENSITIVE_CONSENT_TEXT = (
-    "我已阅读并同意 FridgeChef 处理我的健康档案、过敏原、慢病标签、饮食/体重记录等"
+    "我已阅读并同意好好吃饭处理我的健康档案、过敏原、慢病标签、饮食/体重记录等"
     "敏感个人信息，用于饮食管理、过敏/慢病安全过滤与个性化推荐。我了解这些信息"
     "属于敏感个人信息，可随时撤回同意；撤回不影响撤回前的处理。"
 )

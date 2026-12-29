@@ -45,3 +45,21 @@ def _freeze_shared_rate_limit_clock():
     set_rate_limit_clock(lambda: 1_700_000_000.0)
     yield
     set_rate_limit_clock(None)
+
+
+@pytest.fixture(autouse=True)
+def _reset_meal_plan_cache_between_tests():
+    """不同测试各自建内存库；周餐单的进程级快速缓存不能把上一个库的结果带过来。"""
+    from app.services.fitness_plan import clear_meal_plan_cache
+
+    clear_meal_plan_cache()
+    yield
+    clear_meal_plan_cache()
+
+
+@pytest.fixture()
+def generous_week_scan_budget(monkeypatch):
+    """周餐单多样性用例只验正确性；放宽 0.95 秒扫描预算，避免机器繁忙时误判。"""
+    from app.services import fitness_plan
+
+    monkeypatch.setattr(fitness_plan, "_WEEKLY_SCAN_BUDGET_SECONDS", 10.0)

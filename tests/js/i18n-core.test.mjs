@@ -54,8 +54,7 @@ test("translates inline en/es dictionaries and interpolates only known params", 
   assert.equal(harness("en").i18n.t("{days} 天", { days: 3 }), "3 days");
   assert.equal(harness("en").i18n.t("{days} 天", {}), "{days} days");
   assert.equal(harness("en").i18n.t("{days} 天"), "{days} days");
-  const es = harness("es").i18n.t("FridgeChef 健康饮食管家");
-  assert.ok(es.length > 0 && es !== "FridgeChef 健康饮食管家" && es !== "FridgeChef Diet & Health Assistant");
+  assert.equal(harness("es").i18n.t("设置"), "Ajustes");
   assert.equal(harness("en").i18n.t("没有这条翻译的句子"), "没有这条翻译的句子");
 });
 

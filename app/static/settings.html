@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>设置 · FridgeChef</title>
+  <title>设置 · 好好吃饭</title>
   <link rel="stylesheet" href="/static/shared.css">
   <link rel="stylesheet" href="/static/app-nav.css">
   <link rel="stylesheet" href="/static/settings.css">
   <link rel="stylesheet" href="/static/appearance.css">
+  <link rel="stylesheet" href="/static/design-system.css">
   <script src="/static/appearance.js"></script>
 </head>
 <body>
@@ -15,8 +16,8 @@
   <header class="site-header">
     <div class="header-inner">
       <div class="brand-block">
-        <span class="brand-mark" aria-hidden="true">FC</span>
-        <p class="settings-brand-title">FridgeChef <span>健康饮食管家</span></p>
+        <span class="brand-mark" aria-hidden="true">饭</span>
+        <p class="settings-brand-title">好好吃饭</p>
       </div>
       <nav class="settings-nav" aria-label="设置页面导航">
         <a class="ghost-button settings-nav-link" href="/ui/fitness?tab=profile">健身档案</a>
@@ -115,7 +116,7 @@
           <div class="paper-card settings-card">
             <section class="settings-section settings-profile-section" aria-labelledby="personalHeading">
               <div class="settings-profile-head">
-                <div id="settingsAvatar" class="settings-avatar" aria-hidden="true">FC</div>
+                <div id="settingsAvatar" class="settings-avatar" aria-hidden="true">饭</div>
                 <div class="settings-profile-heading">
                   <h2 id="personalHeading">个人主页</h2>
                   <p class="settings-hint">管理你的账号名称，查看档案摘要并快速前往个人页面。</p>
@@ -234,7 +235,7 @@
             <section class="settings-section" aria-labelledby="consentHeading" id="consentSection">
               <h2 id="consentHeading">敏感信息处理单独同意</h2>
               <p class="settings-hint">健康档案、过敏原、慢病标签、饮食和体重记录等属于敏感个人信息。为提供饮食管理与安全过滤，需要你单独同意；可随时撤回，撤回不影响撤回前的处理。</p>
-              <label class="consent-check"><input id="sensitiveConsentToggle" type="checkbox"> 我已阅读并同意 FridgeChef 处理我的敏感个人信息</label>
+              <label class="consent-check"><input id="sensitiveConsentToggle" type="checkbox"> 我已阅读并同意好好吃饭处理我的敏感个人信息</label>
               <div class="settings-actions">
                 <button id="saveSensitiveConsent" class="ghost-button" type="button">保存同意</button>
               </div>
@@ -253,7 +254,7 @@
 
             <section class="settings-section" aria-labelledby="memoryHeading" id="memorySection">
               <h2 id="memoryHeading">长期记忆</h2>
-              <p class="settings-hint">开启后，FridgeChef 会在聊天里自动记住你自然说出的长期偏好、忌口、目标或习惯（例如「我不吃香菜」「我在减脂」），并在后续对话里自动参考，不需要在设置里手动输入。</p>
+              <p class="settings-hint">开启后，好好吃饭会在聊天里自动记住你自然说出的长期偏好、忌口、目标或习惯（例如「我不吃香菜」「我在减脂」），并在后续对话里自动参考，不需要在设置里手动输入。</p>
               <p class="settings-hint">关闭只停止自动写入和引用，不删除已经保存的记忆；仍可逐条删除。</p>
               <label class="consent-check memory-toggle" for="memoryEnabledToggle">
                 <input id="memoryEnabledToggle" type="checkbox" role="switch">
@@ -269,12 +270,12 @@
     </div>
   </main>
 
-  <footer class="site-footer">FridgeChef · 语言、播报、个人主页和外观，都可以自己选</footer>
+  <footer class="site-footer">好好吃饭 · 语言、播报、个人主页和外观，都可以自己选</footer>
   <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
     <div class="offline-card">
       <p class="offline-kicker">当前离线</p>
-      <h2 id="offlineTitle">页面已打开，但暂时无法使用 FridgeChef</h2>
-      <p id="offlineDesc">FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。</p>
+      <h2 id="offlineTitle">页面已打开，但暂时无法使用好好吃饭</h2>
+      <p id="offlineDesc">好好吃饭需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。</p>
       <button id="offlineRetryBtn" class="primary-button" type="button">重新检测</button>
       <p id="offlineRetryStatus" class="offline-retry-status" role="status" aria-live="polite"></p>
     </div>

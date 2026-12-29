@@ -48,14 +48,14 @@
   const conversationList = $("conversationList");
   const directionTabs = Array.from(document.querySelectorAll("[data-direction]"));
   const modeStatus = $("modeStatus");
-  const DIRECTION_LABELS = { fitness: "健身", healthy: "普通", medical: "医疗健康" };
+  const DIRECTION_LABELS = { fitness: "健身", healthy: "爱吃", medical: "医疗健康" };
   const DIRECTION_GUIDES = {
     fitness: {
       title: "健身模式已开启",
       text: "告诉我你的目标、今天练什么，或让我把训练和今天的三餐一起安排好。",
     },
     healthy: {
-      title: "普通模式已开启",
+      title: "爱吃模式已开启",
       text: "先问一句「今天吃什么」，或者说说手边有什么食材，我帮你安排下一顿。",
     },
     medical: {
@@ -1529,7 +1529,7 @@
       : "";
     const title = activeTitle || conversationTitleFromText(raw);
     conversationTitle.textContent = hasMessages
-      ? (title || (DIRECTION_LABELS[currentDirection] || "普通") + "模式对话")
+      ? (title || (DIRECTION_LABELS[currentDirection] || "爱吃") + "模式对话")
       : "新的对话";
   }
 
@@ -1748,7 +1748,7 @@
   const TERM_LABELS = {
     gain_muscle: "增肌", gain_weight: "增重", lose_fat: "减脂", lose_weight: "减肥",
     body_recomp: "塑形", maintain: "维持", fitness_goals: "健身目标", profile_direction: "饮食方向",
-    fitness: "健身", healthy: "普通", medical: "医疗健康",
+    fitness: "健身", healthy: "爱吃", medical: "医疗健康",
     ...TOOL_LABELS,
   };
 

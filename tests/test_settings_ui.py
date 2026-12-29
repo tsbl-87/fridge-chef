@@ -50,8 +50,10 @@ def test_settings_page_controls_and_defaults() -> None:
     assert client.get("/static/settings.css").status_code == 200
     assert client.get("/static/i18n.js").status_code == 200
     settings_js = client.get("/static/settings.js").text
-    for name in ("English", "Español", "日本語", "한국어", "Français", "Deutsch", "العربية", "हिन्दी"):
-        assert name in settings_js
+    # 目前只提供简体中文：语言下拉里不再出现其它语种。
+    assert "简体中文" in settings_js
+    for removed in ("English", "Español", "日本語", "한국어", "Français", "Deutsch", "العربية", "हिन्दी"):
+        assert removed not in settings_js
 
 
 def test_settings_links_exist_and_default_mode_is_normal() -> None:
@@ -61,8 +63,8 @@ def test_settings_links_exist_and_default_mode_is_normal() -> None:
     for url in ("/ui/profile", "/ui/recipe/1", "/ui/health", "/ui/fitness", "/ui/recipes"):
         assert "/static/app-nav.js" in client.get(url).text, url
     profile = client.get("/ui/profile").text
-    assert "健康饮食" not in profile.replace("健康饮食管家", "")
-    assert "普通" in profile
+    assert "健康饮食管家" not in profile
+    assert "爱吃" in profile
 
 
 def test_settings_delete_account_uses_inline_confirmation() -> None:
@@ -184,8 +186,8 @@ def test_locale_catalog_has_complete_major_languages() -> None:
     baseline = None
     for path in files:
         data = json.loads(path.read_text(encoding="utf-8"))
-        # 2026-12-21：补齐到与 i18n.js EN 字典一致的 506 键（原 138 键只有早期隐私文案）。
-        assert len(data) == 506
+        # 2026-12-29：品牌只留「好好吃饭」，移除 3 个旧品牌键后与 i18n.js EN 字典一致的 503 键。
+        assert len(data) == 503
         assert all(isinstance(value, str) and value.strip() for value in data.values())
         for privacy_key in ("我的数据", "导出我的数据", "删除账号"):
             assert privacy_key in data
@@ -199,12 +201,12 @@ def test_locale_catalog_has_complete_major_languages() -> None:
             baseline = set(data)
         else:
             assert set(data) == baseline
-    # 2026-12-22：按语言懒加载——locales.js 只是很小的引导脚本，不再内嵌 20 个语种；
-    # 每个语种由 /static/locales/<code>.js 单独提供，体积从约 1 MB 降到几 KB 引导。
+    # 2026-12-29：目前只提供简体中文。语言包仍按语种拆分保留，但引导脚本只放行 active 里的语种。
     loader = client.get("/static/locales.js")
     assert loader.status_code == 200
     assert len(loader.content) < 5000
-    assert "document.write" in loader.text and "FridgeChefLocales" in loader.text
+    assert 'var active = ["zh-CN"]' in loader.text
+    assert "/static/locales/" in loader.text
     for path in files:
         code = path.stem
         assert json.dumps(code) in loader.text
@@ -225,7 +227,7 @@ def test_all_locales_preserve_placeholders() -> None:
     placeholder = re.compile(r"\{[A-Za-z_]\w*\}")
     for path in sorted(locales.glob("*.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
-        assert len(data) == 506
+        assert len(data) == 503
         for key, value in data.items():
             # 键是中文源文案、值是译文；位占符必须原样保留（不因翻译丢参数或重命名变量）。
             assert placeholder.findall(value) == placeholder.findall(key), (path.stem, key)

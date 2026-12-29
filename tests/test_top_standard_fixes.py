@@ -226,7 +226,9 @@ def _make_user(session: Session, name: str, **kwargs) -> User:
     return user
 
 
-def test_sdd_plan_macro_targets_chronic_limits_and_week_diversity(ctx) -> None:
+def test_sdd_plan_macro_targets_chronic_limits_and_week_diversity(
+    ctx, generous_week_scan_budget
+) -> None:
     _, engine = ctx
     with Session(engine) as session:
         fitness = _make_user(session, "餐单健身", goal="gain_muscle", fitness_goals=["gain_muscle"], profile_direction="fitness", training_days_per_week=4)

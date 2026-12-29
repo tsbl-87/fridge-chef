@@ -1,4 +1,4 @@
-"""个人营养上下文：普通 / 健身 / 医疗健康三类人群的生成约束（v3.2）。"""
+"""个人营养上下文：爱吃 / 健身 / 医疗健康三类人群的生成约束（v3.2）。"""
 
 from __future__ import annotations
 
@@ -162,7 +162,7 @@ def build_nutrition_context(
     """为当前用户组装可注入 prompt 的饮食约束和给页面看的短说明。
 
     ignore_goal=True 用于单次「不按健身目标」：不注入宏量目标/目标偏好，也不把
-    普通方向升级成 fitness；但仍保留过敏原、忌口、慢病标签与医疗方向提示。
+    爱吃方向升级成 fitness；但仍保留过敏原、忌口、慢病标签与医疗方向提示。
     """
     stored_direction = profile_direction(user)
     allergens = _clean_terms(user.allergens or [])
@@ -225,7 +225,8 @@ def build_nutrition_context(
             prompt += "\n必须完全避开这些过敏原和忌口食材：" + "、".join(avoid) + "。"
     else:
         prompt = (
-            "普通用户：以营养均衡为核心，搭配做法清晰、可家庭制作的多样菜式，不默认限定家常菜。"
+            "爱吃模式：优先推荐用户真的爱吃、平时常做的菜，同时用蛋白、蔬菜和主食把营养均衡起来；"
+            "不默认限定家常菜，搭配做法清晰、可家庭制作的多样菜式。"
             "一餐尽量包括主食、优质蛋白和蔬菜，食材多样，少油少盐。"
         )
         if macro:
@@ -234,9 +235,9 @@ def build_nutrition_context(
                 f"\n每日维持热量参考：{kcal} kcal，蛋白质约 {protein} g，脂肪约 {fat} g，"
                 f"碳水约 {carbs} g；这是一份主餐，每份尽量在 {meal_min}-{meal_max} kcal。"
             )
-            summary = f"普通饮食：以营养均衡为主；每日维持热量参考 {kcal} kcal。"
+            summary = f"爱吃模式：优先你爱吃的菜、兼顾营养均衡；每日维持热量参考 {kcal} kcal。"
         else:
-            summary = "普通饮食：以营养均衡为主，搭配多样、可家庭制作的菜式。"
+            summary = "爱吃模式：优先你爱吃的菜、兼顾营养均衡，搭配多样、可家庭制作。"
         if avoid:
             prompt += "\n必须完全避开这些过敏原和忌口食材：" + "、".join(avoid) + "。"
 

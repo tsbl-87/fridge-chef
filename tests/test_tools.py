@@ -44,10 +44,10 @@ def test_tool_schemas() -> None:
         "get_day_targets",
         "log_exercise", "replace_recipe_ingredient", "build_meal_plan",
         "get_health_report", "lookup_nutrition", "web_lookup",
-        "get_fitness_advice", "health_rules", "manage_memory",
+        "get_fitness_advice", "health_rules", "manage_memory", "update_diet_profile",
     }
     chat_names = {t["function"]["name"] for t in CHAT_TOOLS}
-    assert len(names) == len(chat_names) == len(TOOL_FUNCTIONS) == 23
+    assert len(names) == len(chat_names) == len(TOOL_FUNCTIONS) == 24
     assert chat_names == names
     for legacy in (
         "get_daily_progress", "get_weekly_report", "get_monthly_report",

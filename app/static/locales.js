@@ -2,10 +2,11 @@
 (function () {
   "use strict";
   window.FridgeChefLocales = window.FridgeChefLocales || {};
+  var active = ["zh-CN"];
   var codes = ["ar", "cs", "da", "de", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "sv", "th", "tr", "uk", "vi", "zh-TW"];
   var lang = null;
   try { lang = window.localStorage.getItem("fridgechef_language"); } catch (e) {}
-  if (!lang || lang === "zh-CN" || lang === "en" || lang === "es" || codes.indexOf(lang) < 0) return;
+  if (!lang || active.indexOf(lang) < 0 || codes.indexOf(lang) < 0) return;
   if (document.readyState === "loading") {
     document.write('<script src="/static/locales/' + lang + '.js"><\/script>');
   } else {

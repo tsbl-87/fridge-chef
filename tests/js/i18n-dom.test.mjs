@@ -161,7 +161,7 @@ function harness({
 
 test("translates DOM text and attributes, caches sources, ignores scripts and restores Chinese", async () => {
   const heading = text("登录", "H1");
-  const tagline = text("健康饮食管家", "P");
+  const tagline = text("健身档案", "P");
   const scriptText = text("登录", "SCRIPT");
   const styleText = text("设置", "STYLE");
   const orphanText = text("登录", "P", null);
@@ -169,15 +169,16 @@ test("translates DOM text and attributes, caches sources, ignores scripts and re
   const titleOnly = new FakeElement("BUTTON", { title: "设置" });
   const missingAttrs = new FakeElement("DIV");
   const h = harness({
-    savedLang: "en",
     textNodes: [heading, tagline, scriptText, styleText, orphanText],
     attrElements: [allAttrs, titleOnly, missingAttrs],
   });
+  // 启动默认简体中文；这里显式切到英文/西语，验证翻译引擎本身仍可用。
+  await h.i18n.setLanguage("en");
 
   assert.equal(h.document.documentElement.lang, "en");
   assert.equal(h.document.documentElement.dir, "ltr");
   assert.equal(heading.nodeValue, "Log in");
-  assert.equal(tagline.nodeValue, "Diet & Health Assistant");
+  assert.equal(tagline.nodeValue, "Fitness profile");
   assert.equal(scriptText.nodeValue, "登录");
   assert.equal(styleText.nodeValue, "设置");
   assert.equal(orphanText.nodeValue, "登录");
@@ -194,13 +195,13 @@ test("translates DOM text and attributes, caches sources, ignores scripts and re
 
   await h.i18n.setLanguage("es");
   assert.equal(heading.nodeValue, "Iniciar sesión");
-  assert.equal(tagline.nodeValue, "Asistente de Dieta y Salud");
+  assert.equal(tagline.nodeValue, "Perfil de fitness");
   assert.equal(allAttrs.getAttribute("placeholder"), "Nombre de usuario");
   assert.equal(titleOnly.getAttribute("title"), "Ajustes");
 
   await h.i18n.setLanguage("zh-CN");
   assert.equal(heading.nodeValue, "登录");
-  assert.equal(tagline.nodeValue, "健康饮食管家");
+  assert.equal(tagline.nodeValue, "健身档案");
   assert.equal(allAttrs.getAttribute("placeholder"), "用户名");
   assert.equal(allAttrs.getAttribute("title"), "发送");
 
@@ -213,8 +214,9 @@ test("translates DOM text and attributes, caches sources, ignores scripts and re
   assert.equal(scriptText.nodeValue, "登录");
 });
 
-test("handles whitespace, empty strings, missing dictionaries and invalid saved languages", () => {
-  const en = harness({ savedLang: "en" }).i18n;
+test("handles whitespace, empty strings, missing dictionaries and invalid saved languages", async () => {
+  const en = harness().i18n;
+  await en.setLanguage("en");
   assert.equal(en.t("  登录  "), "  Log in  ");
   assert.equal(en.t("   "), "   ");
   assert.equal(en.t("登录", { unknown: "ignored" }), "Log in");
@@ -327,7 +329,7 @@ test("script onerror is swallowed by setLanguage, clears the entry and allows re
   assert.equal(h.document.documentElement.lang, "fr");
 });
 
-test("DOMContentLoaded starts translation and the observer coalesces mutations into one frame", () => {
+test("DOMContentLoaded starts in Simplified Chinese and the observer coalesces mutations into one frame", async () => {
   const heading = text("登录", "H1");
   const h = harness({ savedLang: "en", readyState: "loading", textNodes: [heading] });
   assert.equal(h.document.documentElement.lang, "");
@@ -336,8 +338,9 @@ test("DOMContentLoaded starts translation and the observer coalesces mutations i
   assert.equal(h.readyListeners[0].options.once, true);
 
   h.fireReady();
-  assert.equal(h.document.documentElement.lang, "en");
-  assert.equal(heading.nodeValue, "Log in");
+  // 历史保存了英文也回落简体中文，页面不会出现外文。
+  assert.equal(h.document.documentElement.lang, "zh-CN");
+  assert.equal(heading.nodeValue, "登录");
   assert.equal(h.observers.length, 1);
   const observer = h.observers[0];
   assert.equal(observer.target, h.document.documentElement);
@@ -350,6 +353,8 @@ test("DOMContentLoaded starts translation and the observer coalesces mutations i
   });
   assert.equal(h.frames.length, 0);
 
+  // 显式切英文后，观察器仍要把同一帧里的多次变更合并成一次刷新。
+  await h.i18n.setLanguage("en");
   heading.nodeValue = "设置";
   observer.trigger();
   observer.trigger();
@@ -364,7 +369,7 @@ test("DOMContentLoaded starts translation and the observer coalesces mutations i
   assert.equal(heading.nodeValue, "Send");
 });
 
-test("complete documents start immediately; RTL dictionaries apply direction and attributes", () => {
+test("complete documents start immediately in Simplified Chinese, ignoring saved RTL locales", () => {
   const heading = text("登录", "H1");
   const attr = new FakeElement("INPUT", { placeholder: "登录", "aria-label": "设置" });
   const h = harness({
@@ -374,54 +379,33 @@ test("complete documents start immediately; RTL dictionaries apply direction and
     attrElements: [attr],
     locales: { ar: { "登录": "AR-LOGIN", "设置": "AR-SETTINGS" } },
   });
-  assert.equal(h.document.documentElement.lang, "ar");
-  assert.equal(h.document.documentElement.dir, "rtl");
-  assert.equal(heading.nodeValue, "AR-LOGIN");
-  assert.equal(attr.getAttribute("placeholder"), "AR-LOGIN");
-  assert.equal(attr.getAttribute("aria-label"), "AR-SETTINGS");
+  // 目前只提供简体中文：历史保存的阿拉伯语不再生效，方向也回到从左到右。
+  assert.equal(h.document.documentElement.lang, "zh-CN");
+  assert.equal(h.document.documentElement.dir, "ltr");
+  assert.equal(heading.nodeValue, "登录");
+  assert.equal(attr.getAttribute("placeholder"), "登录");
+  assert.equal(attr.getAttribute("aria-label"), "设置");
   assert.equal(attr.getAttribute("title"), null);
   assert.equal(h.observers.length, 1);
 });
 
-test("start retries a missing saved locale, applies after load and installs the observer", async () => {
+test("start falls back to Simplified Chinese when a foreign language was saved", async () => {
   const heading = text("登录", "H1");
   const h = harness({ savedLang: "de", readyState: "complete", textNodes: [heading] });
-  assert.equal(h.appended.length, 1);
-  assert.equal(h.appended[0].src, "/static/locales/de.js");
-  assert.equal(h.document.documentElement.lang, "");
-  assert.equal(h.observers.length, 0);
-
-  h.window.FridgeChefLocales = { de: { "登录": "DE-LOGIN" } };
-  h.appended[0].onload();
-  await h.flush();
-  assert.equal(heading.nodeValue, "DE-LOGIN");
-  assert.equal(h.document.documentElement.lang, "de");
+  // 目前只提供简体中文：不再请求德语语言包，历史保存的语种直接回落中文。
+  assert.equal(h.appended.length, 0);
+  assert.equal(h.window.localStorage.getItem("fridgechef_language"), "zh-CN");
+  assert.equal(h.i18n.getLanguage(), "zh-CN");
+  assert.equal(heading.nodeValue, "登录");
+  assert.equal(h.document.documentElement.lang, "zh-CN");
   assert.equal(h.observers.length, 1);
 });
 
-test("start skips applying a late locale if the saved language changed during loading", async () => {
-  const heading = text("登录", "H1");
-  const h = harness({ savedLang: "de", readyState: "complete", textNodes: [heading] });
-  await h.i18n.setLanguage("en");
-  assert.equal(heading.nodeValue, "Log in");
-  assert.equal(h.observers.length, 0);
-
-  h.window.FridgeChefLocales = { de: { "登录": "DE-LOGIN" } };
-  h.appended[0].onload();
-  await h.flush();
-  assert.equal(h.i18n.getLanguage(), "en");
-  assert.equal(heading.nodeValue, "Log in");
-  assert.equal(h.document.documentElement.lang, "en");
-  assert.equal(h.observers.length, 1);
-});
-
-test("start installs the observer even when the saved locale chunk fails to load", async () => {
+test("start installs the observer even when a stale foreign locale was saved", async () => {
   const heading = text("登录", "H1");
   const h = harness({ savedLang: "fr", readyState: "complete", textNodes: [heading] });
-  assert.equal(h.appended.length, 1);
-  h.appended[0].onerror();
   await h.flush();
-  assert.equal(h.document.documentElement.lang, "");
+  assert.equal(h.appended.length, 0);
   assert.equal(heading.nodeValue, "登录");
   assert.equal(h.observers.length, 1);
 });

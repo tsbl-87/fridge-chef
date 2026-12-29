@@ -118,7 +118,7 @@ let cookingBrowserSpeech = null;
   }
 
   function renderRecipe(recipe) {
-    document.title = (recipe.title || "菜谱") + " · FridgeChef";
+    document.title = (recipe.title || "菜谱") + " · 好好吃饭";
     recipeTitle.textContent = recipe.title || "未命名菜谱";
     recipeDescription.textContent = recipe.description || "";
     recipeDescription.hidden = !recipe.description;

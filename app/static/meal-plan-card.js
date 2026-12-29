@@ -137,7 +137,7 @@
       return {
         scope: "week",
         title: formatRange(plan.start_date, plan.end_date) || "一周餐单",
-        kicker: "FRIDGECHEF · 一周餐单",
+      kicker: "好好吃饭 · 一周餐单",
         chips: chips,
         days: dayViews,
         warnings: warnings,
@@ -163,7 +163,7 @@
     return {
       scope: scope === "meal" ? "meal" : "day",
       title: scope === "meal" ? "单餐推荐" : "今日餐单",
-      kicker: "FRIDGECHEF · 餐单",
+      kicker: "好好吃饭 · 餐单",
       chips: singleChips,
       meals: singleMeals,
       warnings: warnings,
@@ -360,7 +360,7 @@
       var csv = buildCsvText(plan);
       if (!csv) return;
       var start = plan && plan.start_date ? plan.start_date : "menu";
-      var filename = "FridgeChef一周餐单_" + start + ".csv";
+      var filename = "好好吃饭一周餐单_" + start + ".csv";
       var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       var url = URL.createObjectURL(blob);
       var link = document.createElement("a");

@@ -22,7 +22,7 @@ def test_prompt_file_named_with_version_and_metadata_consistent() -> None:
     assert meta["version"] == PROMPT_VERSION
     assert meta["file"] == "app/prompts/system.v6.md"
     assert len(meta["sha256"]) == 64
-    assert "FridgeChef 健康饮食管家" in text
+    assert "好好吃饭" in text
     assert "回答收尾（一次最多一个追问）" in text
     assert "医疗红线、急症或就医提示后不追问" in text
 

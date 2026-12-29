@@ -1,4 +1,4 @@
-// 前端 i18n 引导器（app/static/locales.js）的 Node 单测：只加载当前保存语种，不加载全量语言包。
+// 前端 i18n 引导器（app/static/locales.js）的 Node 单测：目前只启用简体中文，不加载任何语言包。
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -29,27 +29,13 @@ function harness({ lang = null, readyState = "loading", storageThrows = false } 
   return { written, appended, window: context.window };
 }
 
-test("ja with parser loading writes only the ja chunk synchronously", () => {
-  const h = harness({ lang: "ja" });
-  assert.equal(h.written.length, 1);
-  assert.match(h.written[0], /\/static\/locales\/ja\.js/);
-  assert.equal(h.appended.length, 0);
-  assert.deepEqual(Object.keys(h.window.FridgeChefLocales), []);
-});
-
-test("built-in languages and missing/invalid choices load no extra chunk", () => {
-  for (const lang of ["zh-CN", "en", "es", null, "xx", ""]) {
+test("简体中文是唯一启用的语种，历史保存的外语种也不再拉取语言包", () => {
+  assert.match(SCRIPT, /var active = \["zh-CN"\]/);
+  for (const lang of ["zh-CN", "en", "es", "ja", "de", "ar", null, "xx", ""]) {
     const h = harness({ lang });
     assert.equal(h.written.length, 0, `lang=${lang}`);
     assert.equal(h.appended.length, 0, `lang=${lang}`);
   }
-});
-
-test("non-loading document appends the chunk instead of document.write", () => {
-  const h = harness({ lang: "de", readyState: "interactive" });
-  assert.equal(h.written.length, 0);
-  assert.equal(h.appended.length, 1);
-  assert.equal(h.appended[0].src, "/static/locales/de.js");
 });
 
 test("disabled localStorage fails closed without throwing or loading", () => {

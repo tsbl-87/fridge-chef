@@ -173,7 +173,7 @@ def test_generate_goal_none_ignores_fitness_goal_but_keeps_safety(ctx, monkeypat
     context = captured["context"]
     assert context.direction == "healthy"
     assert context.daily_calorie_target is None and context.protein_target_g is None
-    assert context.summary.startswith("普通饮食")
+    assert context.summary.startswith("爱吃模式")
     assert "减脂" not in context.prompt and "每日蛋白质目标" not in context.prompt
     # 安全边界必须保留。
     assert {"花生", "不吃香菜"}.issubset(set(context.avoid_terms))

@@ -84,7 +84,7 @@ def test_ui_page_and_assets(ctx) -> None:
     html = client.get("/ui")
     assert html.status_code == 200
     assert "text/html" in html.headers["content-type"]
-    assert "FridgeChef" in html.text
+    assert "好好吃饭" in html.text
     assert "/static/chat.js" in html.text
     assert "messageInput" in html.text
     assert "viewport" in html.text
@@ -271,7 +271,7 @@ def test_chat_fallback_goal_selection_multi(ctx, monkeypatch) -> None:
     prompt_final = next(e for e in prompt_events if e["type"] == "final")
     assert prompt_final["engine"] == "rule"
     assert "可以多选" in prompt_final["content"]
-    assert "普通" in prompt_final["content"]
+    assert "爱吃" in prompt_final["content"]
 
     chosen = client.post(
         "/api/chat", headers=headers, json={"message": "增肌、塑形，主目标增肌"}

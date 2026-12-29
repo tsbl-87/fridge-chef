@@ -95,7 +95,7 @@
     renderSceneSummary(profile);
     if (!profile) {
       goalSummary.textContent = "还没设置";
-      goalSummaryDetail.textContent = "在聊天里点「选健身目标」，可以选健身、普通或医疗健康；健身可多选目标。";
+      goalSummaryDetail.textContent = "在聊天里点「选健身目标」，可以选健身、爱吃或医疗健康；健身可多选目标。";
       return;
     }
     const goals = profile.fitness_goals || [];
@@ -109,7 +109,7 @@
       goalSummaryDetail.textContent =
         "主目标：" + goalLabel(profile.goal) + "，每日热量按主目标算。要改就去聊天里说「选健身目标」。";
     } else {
-      goalSummary.textContent = "普通：按维持热量吃";
+      goalSummary.textContent = "爱吃：优先推荐你爱吃的菜，热量按保持算";
       goalSummaryDetail.textContent = "不设健身目标。要换成健身或改目标，去聊天里说「选健身目标」。";
     }
   }
@@ -150,7 +150,7 @@
     const tdee = Number(targets.tdee) || 0;
     const calorie = Number(targets.calorie_target_kcal) || 0;
     let label = targets.mode_label || mode;
-    if (currentDirection === "healthy" && mode === "maintain") label = "普通";
+    if (currentDirection === "healthy" && mode === "maintain") label = "爱吃";
 
     if (currentDirection === "medical" && mode === "maintain") {
       $("targetMode").textContent = "医疗健康：按 TDEE 估算";

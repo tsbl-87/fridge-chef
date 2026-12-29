@@ -500,7 +500,7 @@
     const body = document.createElement("tbody");
     const names = { added_sugar_g: "添加糖", sodium_mg: "钠", purine_mg: "嘌呤", fat_g: "脂肪" };
     for (const row of rows) {
-      const tr = document.createElement("tr");
+      const line = document.createElement("tr");
       const totals = row.totals || {};
       const values = [
         row.date, row.meal_count, totals.calories_kcal, totals.protein_g,
@@ -511,9 +511,9 @@
       for (const value of values) {
         const td = document.createElement("td");
         td.textContent = value === null || value === undefined ? "—" : String(value);
-        tr.appendChild(td);
+        line.appendChild(td);
       }
-      body.appendChild(tr);
+      body.appendChild(line);
     }
     table.appendChild(body);
     wrap.appendChild(table);

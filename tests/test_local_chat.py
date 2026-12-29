@@ -251,7 +251,8 @@ def test_fast_answers_without_default_recipe_or_nutrition_seed(local_ctx, monkey
     elapsed, events = _ask(client, headers, "推荐几道高蛋白的家常菜")
     final = next(event for event in events if event["type"] == "final")
     assert final["engine"] == "local"
-    assert "没有可用菜谱" in final["content"]
+    assert "你的菜谱库还没有菜" in final["content"]
+    assert "kcal" in final["content"]
     assert elapsed < 1.0
 
     elapsed, events = _ask(client, headers, "100克鸡胸肉有多少蛋白质")

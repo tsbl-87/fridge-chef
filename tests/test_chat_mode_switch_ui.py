@@ -12,7 +12,7 @@ def test_mode_switch_resets_chat_with_mode_guide_and_keeps_history_list() -> Non
     for token in (
         "DIRECTION_GUIDES",
         "健身模式已开启",
-        "普通模式已开启",
+        "爱吃模式已开启",
         "医疗健康模式已开启",
         "resetConversationForDirection",
         "showModeGuide",

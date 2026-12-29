@@ -91,7 +91,7 @@ def test_diabetes_gl_education_warnings_are_separate_from_macro_status(db) -> No
     assert isinstance(saw_warning, bool)
 
 
-def test_weekly_status_rolls_up_all_days(db) -> None:
+def test_weekly_status_rolls_up_all_days(db, generous_week_scan_budget) -> None:
     user = _user(db, "contract_weekly", sex="male", age=30, height_cm=175, weight_kg=70,
                  activity_level="moderate", goal="maintain", profile_direction="medical",
                  fitness_goals=[], chronic_tags=["hypertension"])

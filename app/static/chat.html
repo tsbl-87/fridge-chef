@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FridgeChef 健康饮食管家</title>
+  <title>好好吃饭</title>
   <link rel="stylesheet" href="/static/chat.css">
   <link rel="stylesheet" href="/static/meal-plan-card.css">
   <link rel="stylesheet" href="/static/appearance.css">
   <link rel="stylesheet" href="/static/auth-boot.css">
+  <link rel="stylesheet" href="/static/design-system.css">
   <script src="/static/appearance.js"></script>
 </head>
 <body class="chat-app">
@@ -39,11 +40,10 @@
   <div class="app-shell">
     <aside id="appSidebar" class="app-sidebar" aria-label="侧边导航">
       <div class="sidebar-head">
-        <a class="brand-lockup" href="/ui" aria-label="FridgeChef 健康饮食管家 首页">
-          <span class="brand-mark" aria-hidden="true">FC</span>
+        <a class="brand-lockup" href="/ui" aria-label="好好吃饭 首页">
+          <span class="brand-mark" aria-hidden="true">饭</span>
           <span class="brand-lockup-text">
-            <strong>FridgeChef</strong>
-            <span>健康饮食管家</span>
+            <strong>好好吃饭</strong>
           </span>
         </a>
         <button id="sidebarCloseBtn" class="icon-button sidebar-close" type="button" aria-label="关闭导航">
@@ -95,8 +95,8 @@
             <svg class="icon" aria-hidden="true"><use href="#icon-menu"></use></svg>
           </button>
           <a class="topbar-brand" href="/ui">
-            <span class="brand-mark brand-mark-small" aria-hidden="true">FC</span>
-            <span>FridgeChef</span>
+            <span class="brand-mark brand-mark-small" aria-hidden="true">饭</span>
+            <span>好好吃饭</span>
           </a>
         </div>
         <div id="conversationHead" class="conversation-head" hidden>
@@ -117,10 +117,10 @@
           <p>正在打开你的饮食档案…</p>
         </section>
         <section id="authPanel" class="auth-card" aria-labelledby="authHeading" hidden>
-          <p class="auth-kicker">FridgeChef 健康饮食管家</p>
+          <p class="auth-kicker">好好吃饭</p>
           <h1 id="authHeading">登录你的健康饮食档案</h1>
           <p class="intro-copy">登录后，你的食材、饮食目标、聊天记录和收藏都只属于你。</p>
-          <p class="field-hint auth-storage-hint">账号和你的食材、饮食记录、聊天、收藏保存在 FridgeChef 服务端的数据库；换设备登录同一账号会看到同一份数据。语言和朗读偏好只保存在当前浏览器。</p>
+          <p class="field-hint auth-storage-hint">账号和你的食材、饮食记录、聊天、收藏保存在好好吃饭服务端的数据库；换设备登录同一账号会看到同一份数据。语言和朗读偏好只保存在当前浏览器。</p>
 
           <div class="auth-tabs" role="group" aria-label="登录或注册">
             <button id="loginTab" class="tab-button is-active" type="button" aria-pressed="true">登录</button>
@@ -146,7 +146,7 @@
             <h1 id="chatHeading">今天，怎么吃更合适？</h1>
             <div class="mode-switch" role="group" aria-label="饮食方向">
               <button class="mode-tab" type="button" data-direction="fitness" aria-pressed="false">健身</button>
-              <button class="mode-tab is-active" type="button" data-direction="healthy" aria-pressed="true">普通</button>
+              <button class="mode-tab is-active" type="button" data-direction="healthy" aria-pressed="true">爱吃</button>
               <button class="mode-tab" type="button" data-direction="medical" aria-pressed="false">医疗健康</button>
             </div>
             <p id="modeStatus" class="mode-status" role="status" aria-live="polite"></p>
@@ -216,8 +216,8 @@
   <div id="offlineGate" class="offline-gate" role="alertdialog" aria-modal="true" aria-labelledby="offlineTitle" aria-describedby="offlineDesc" hidden>
     <div class="offline-card">
       <p class="offline-kicker">当前离线</p>
-      <h2 id="offlineTitle">页面已打开，但暂时无法使用 FridgeChef</h2>
-      <p id="offlineDesc">FridgeChef 需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。</p>
+      <h2 id="offlineTitle">页面已打开，但暂时无法使用好好吃饭</h2>
+      <p id="offlineDesc">好好吃饭需要联网才能使用。请连接网络后再试；恢复后页面会自动解锁。</p>
       <button id="offlineRetryBtn" class="primary-button" type="button">重新检测</button>
       <p id="offlineRetryStatus" class="offline-retry-status" role="status" aria-live="polite"></p>
     </div>

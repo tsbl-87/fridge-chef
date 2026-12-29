@@ -1,0 +1,731 @@
+/* 设计系统覆盖层。
+   只做视觉收敛：圆角 / 阴影 / 边线 / 字级 / 交互态 / 表单控件 / 空态与提示条。
+   本文件在所有页面样式之后加载，用「同优先级后置声明」覆盖前面各页的散值，
+   不删除任何既有规则，也不改动 DOM、类名与文案。 */
+
+/* ---------- 1. 设计令牌 ---------- */
+:root {
+  /* 圆角：小控件 10 / 卡片 16 / 大容器 20 / 胶囊 999 */
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+  --radius: var(--r-lg);
+
+  /* 边线只留两级：--line 是分隔用的极细线，--line-strong 是控件描边（保持 3:1 对比度）。 */
+  --line: #d9e3db;
+  --line-strong: #7e8f82;
+  --control: var(--line-strong);
+  --line-danger: #e3b9b3;
+
+  /* 阴影只留两级：静置 / 浮层。 */
+  --shadow-1: 0 1px 2px rgba(21, 34, 25, 0.04), 0 2px 6px rgba(21, 34, 25, 0.05);
+  --shadow-2: 0 6px 16px rgba(21, 34, 25, 0.08), 0 18px 40px rgba(21, 34, 25, 0.1);
+
+  /* 字级：kicker → 标题 → 正文 → 辅助 */
+  --fs-kicker: 0.78rem;
+  --fs-title: 1.5rem;
+  --fs-body: 1rem;
+  --fs-note: 0.84rem;
+  --lh-title: 1.35;
+  --lh-body: 1.6;
+
+  --dur: 160ms;
+  --ease: cubic-bezier(0.2, 0.6, 0.25, 1);
+}
+
+/* ---------- 2. 字级与行高 ---------- */
+body {
+  line-height: var(--lh-body);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: var(--lh-title);
+}
+
+/* 首屏大标题收紧一点行高，其余标题走 1.35。 */
+.chat-intro h1 {
+  line-height: 1.16;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.auth-card h1,
+.settings-intro h1,
+.recipe-intro h1,
+.progress-intro h1,
+.profile-intro h1,
+.sdd-intro h1,
+.fitness-hero h1,
+.offline-card h2 {
+  line-height: 1.28;
+  letter-spacing: -0.03em;
+}
+
+h2 {
+  font-size: var(--fs-title);
+}
+
+.section-kicker,
+.auth-kicker,
+.kitchen-cue-label,
+.prompt-heading,
+.sidebar-section-label,
+.app-nav-section-label {
+  margin-bottom: 8px;
+  color: var(--green);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+}
+
+.prompt-heading {
+  margin-top: 24px;
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+.field-hint,
+.disclaimer,
+.voice-status,
+.meter-detail,
+.progress-date,
+.settings-hint,
+.editor-hint,
+.picker-help,
+.sidebar-signature,
+.message-role,
+.fitness-meta,
+.report-stat-note,
+.report-chart-note {
+  font-size: var(--fs-note);
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* ---------- 3. 圆角收敛 ---------- */
+/* 大容器 20px */
+.paper-card,
+.auth-card,
+.offline-card,
+.composer,
+.recipe-card,
+.settings-card,
+.favorites-toolbar,
+.settings-category-nav {
+  border-radius: var(--r-lg);
+}
+
+/* 卡片 16px */
+.message-bubble,
+.my-recipe-card,
+.library-item,
+.fitness-block,
+.fitness-stat,
+.fitness-choice,
+.fitness-badge,
+.progress-metric,
+.recommend-item,
+.reminder-item,
+.report-stat,
+.settings-fact,
+.settings-choice,
+.settings-profile-link,
+.settings-avatar,
+.sdd-number,
+.sdd-risk,
+.sdd-food-item,
+.sdd-table-wrap,
+.sdd-consent-box,
+.sdd-plan-rule,
+.file-picker-preview,
+.delete-confirm,
+.kitchen-cue,
+.cooking-guide-step,
+.cooking-answer,
+.fitness-adaptation,
+.editor-context,
+.empty-note,
+.target-empty,
+.message-error,
+.mode-access-note {
+  border-radius: var(--r-md);
+}
+
+/* 小控件 10px */
+.ghost-button,
+.primary-button,
+.side-item,
+.conversation-row,
+.conversation-open,
+.conversation-rename,
+.icon-button,
+.image-button,
+.voice-button,
+.feedback-button,
+.topbar-link,
+.topbar-brand,
+.file-picker-button,
+.skip-link,
+.brand-mark,
+.lang-option,
+.language-button,
+.settings-category,
+.taste-options label,
+.ingredient-check,
+.fitness-weekday-row label,
+.fitness-day,
+.cooking-question-chip,
+.text-button,
+.more-prompts > summary,
+.app-nav-link,
+.app-nav-conversation,
+.app-mobile-nav a,
+.app-mobile-conversations,
+.topbar-brand .brand-mark {
+  border-radius: var(--r-sm);
+}
+
+/* 胶囊 999px */
+.mode-switch,
+.mode-tab,
+.auth-tabs,
+.tab-button,
+.workspace-tab,
+.tool-chip,
+.message-recipe-action,
+.prompt-retry,
+.group-chip,
+.fitness-filter-row button,
+.fitness-pill,
+.library-tag,
+.sdd-chip,
+.recommendation-dot,
+.switch-track {
+  border-radius: var(--r-pill);
+}
+
+/* ---------- 4. 阴影只留两级 ---------- */
+.paper-card,
+.auth-card,
+.settings-category-nav,
+.favorites-toolbar,
+.report-stat,
+.composer,
+.settings-card {
+  box-shadow: var(--shadow-1);
+}
+
+.offline-card,
+.language-menu {
+  box-shadow: var(--shadow-2);
+}
+
+/* ---------- 5. 触控高度：主要可点元素不低于 44px ---------- */
+.ghost-button,
+.prompt-chip,
+.file-picker-button,
+.message-recipe-action,
+.lang-option,
+.conversation-open,
+.app-nav-conversation,
+.sidebar-more-nav a {
+  min-height: 44px;
+}
+
+/* ---------- 6. 边线收敛 ---------- */
+.message-bubble,
+.tool-chip,
+.prompt-chip,
+.prompt-skeleton,
+.messages,
+.workspace-tab,
+.recipe-meta li,
+.recipe-mark,
+.step-item,
+.ingredient-check,
+.report-table th,
+.report-table td,
+.shopping-row,
+.memory-item,
+.settings-section,
+.settings-category-nav,
+.meal-list,
+.weight-history,
+.weight-history li,
+.my-recipe-card,
+.fitness-block,
+.fitness-item,
+.library-item,
+.favorite-edit-form,
+.recipe-note,
+.draft-references,
+.draft-section,
+.page-disclaimer,
+.cooking-panel,
+.recipe-desk-rail,
+.kitchen-cue,
+.cooking-guide-step,
+.fitness-safety,
+.sidebar-more,
+.sidebar-foot,
+.app-nav-more,
+.app-nav-conversations {
+  border-color: var(--line);
+}
+
+/* ---------- 7. 交互态：底色 / 描边 / 轻微位移，140–180ms ---------- */
+.ghost-button,
+.primary-button,
+.prompt-chip,
+.topbar-link,
+.side-item,
+.conversation-row,
+.conversation-open,
+.conversation-rename,
+.icon-button,
+.image-button,
+.voice-button,
+.text-button,
+.mode-tab,
+.workspace-tab,
+.settings-category,
+.lang-option,
+.language-button,
+.feedback-button,
+.message-recipe-action,
+.group-chip,
+.fitness-choice,
+.fitness-filter-row button,
+.fitness-weekday-row label,
+.settings-choice,
+.settings-profile-link,
+.ingredient-check,
+.my-recipe-card,
+.library-item,
+.taste-options label,
+.more-prompts > summary,
+.app-nav-link,
+.app-nav-conversation,
+.app-mobile-nav a,
+.file-picker-button,
+.switch-track,
+.tool-chip,
+.sdd-food-item,
+.report-stat {
+  transition: background-color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+
+.ghost-button:hover:not(:disabled),
+.file-picker-button:hover {
+  border-color: var(--green);
+}
+
+.primary-button:hover:not(:disabled) {
+  box-shadow: var(--shadow-1);
+  transform: translateY(-1px);
+}
+
+.primary-button:active:not(:disabled) {
+  box-shadow: none;
+  transform: translateY(0);
+}
+
+.prompt-chip:hover {
+  border-color: var(--green);
+  background: #ffffff;
+  box-shadow: var(--shadow-1);
+  transform: translateY(-1px);
+}
+
+.prompt-chip:active {
+  background: var(--green-soft);
+  box-shadow: none;
+  transform: translateY(0);
+}
+
+.workspace-tab:hover {
+  background: var(--green-soft);
+}
+
+.workspace-tab[aria-selected="true"] {
+  box-shadow: var(--shadow-1);
+}
+
+.my-recipe-card:hover,
+.settings-profile-link:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-2);
+  transform: translateY(-1px);
+}
+
+.side-item:active,
+.app-nav-link:active,
+.settings-category:active,
+.conversation-row:active {
+  background: #dfeadf;
+}
+
+.tool-chip:hover {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+/* ---------- 8. 表单控件：46px 高、12px 圆角、focus 主色描边 ---------- */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+select,
+textarea {
+  min-height: 46px;
+  border-radius: 12px;
+  border-color: var(--line-strong);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):hover:not(:disabled),
+select:hover:not(:disabled),
+textarea:hover:not(:disabled) {
+  border-color: var(--green);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(29, 107, 67, 0.12);
+}
+
+/* 聊天输入区自己就是描边容器，内层 textarea 不再加边框和焦点环。 */
+.composer textarea,
+.composer textarea:hover,
+.composer textarea:focus-visible {
+  min-height: 64px;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+/* ---------- 9. 空状态 / 提示条 / 错误条 ---------- */
+.empty-note {
+  padding: 28px 20px;
+  border: 1px dashed var(--line);
+  background: #fbfdfb;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.empty-title {
+  margin-bottom: 6px;
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: var(--lh-title);
+}
+
+.empty-state,
+.inline-empty {
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+
+.preview-empty {
+  border-color: var(--line);
+  background: #fbfdfb;
+}
+
+.prompt-state {
+  color: var(--muted);
+  font-size: var(--fs-note);
+  line-height: 1.55;
+}
+
+.mode-access-note,
+.sdd-consent-box,
+.fitness-adaptation {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  background: #f6faf7;
+  color: var(--ink);
+  font-size: 0.9rem;
+  line-height: var(--lh-body);
+}
+
+.message-error,
+.target-missing,
+.recipe-note.is-error,
+.progress-state.is-error,
+.profile-state.is-error,
+.recipe-state.is-error,
+.delete-confirm {
+  border: 1px solid var(--line-danger);
+  background: var(--accent-soft);
+  color: var(--danger);
+  font-size: 0.89rem;
+  line-height: var(--lh-body);
+}
+
+.message-error,
+.target-missing,
+.delete-confirm {
+  padding: 10px 14px;
+}
+
+.fitness-banner {
+  border-radius: var(--r-md);
+}
+
+/* ---------- 10. 聊天页重点 ---------- */
+.mode-switch {
+  padding: 5px;
+  background: #f4f6f4;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.mode-tab {
+  min-height: 44px;
+}
+
+.mode-tab.is-active {
+  background: #ffffff;
+  color: var(--green);
+  text-decoration: none;
+  box-shadow: var(--shadow-1);
+}
+
+.quick-prompts {
+  gap: 10px;
+}
+
+.quick-prompts .prompt-chip {
+  min-height: 46px;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  background: #f7faf8;
+  line-height: 1.45;
+}
+
+.more-prompts-list .prompt-chip {
+  min-height: 44px;
+}
+
+.more-prompts > summary {
+  color: var(--muted);
+  font-size: var(--fs-note);
+}
+
+.messages {
+  gap: 16px;
+}
+
+body.is-authenticated .chat-home.is-chatting > #messages {
+  gap: 20px;
+}
+
+.message-bubble {
+  padding: 11px 15px;
+  border-radius: var(--r-md) var(--r-md) var(--r-md) var(--r-sm);
+  line-height: 1.65;
+}
+
+.message-row.is-user .message-bubble {
+  padding: 11px 16px;
+  border-radius: var(--r-md) var(--r-md) var(--r-sm) var(--r-md);
+}
+
+.tool-chip {
+  margin: 4px 0 8px;
+  padding: 4px 10px;
+  background: #f1f6f1;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+}
+
+.is-assistant .tool-chip {
+  padding: 4px 10px;
+}
+
+.message-feedback {
+  margin-top: 10px;
+}
+
+.feedback-button[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+.composer {
+  padding: 16px 18px 12px;
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-1);
+}
+
+.composer:focus-within {
+  border-color: var(--green);
+  box-shadow: var(--shadow-1), 0 0 0 3px rgba(29, 107, 67, 0.1);
+}
+
+.composer-actions {
+  gap: 6px;
+}
+
+.image-button,
+.voice-button {
+  color: var(--muted);
+}
+
+.image-button:hover,
+.voice-button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.send-button {
+  width: 46px;
+  height: 46px;
+  box-shadow: var(--shadow-1);
+  transition: background-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+
+.send-button:hover:not(:disabled) {
+  box-shadow: var(--shadow-2);
+  transform: translateY(-1px);
+}
+
+.send-button:active:not(:disabled) {
+  box-shadow: none;
+  transform: translateY(0);
+}
+
+.text-button {
+  text-underline-offset: 4px;
+}
+
+.disclaimer {
+  max-width: 640px;
+  line-height: 1.6;
+}
+
+/* 侧栏对话记录：行高抬到 44px，触控更好点。 */
+.conversation-open,
+.app-nav-conversation,
+.sidebar-more-nav a {
+  min-height: 44px;
+}
+
+.sidebar-more-nav a {
+  padding: 8px;
+}
+
+.conversation-row.is-active {
+  background: var(--green-soft);
+}
+
+/* ---------- 11. 工作区：页头 / 标签页 / 卡片网格 / 列表行高 ---------- */
+.workspace-tabs {
+  gap: 6px;
+  padding: 12px 0 10px;
+  margin-bottom: 24px;
+}
+
+.workspace-tab {
+  padding: 9px 18px;
+}
+
+.progress-intro,
+.fitness-hero,
+.settings-intro,
+.recipe-intro,
+.profile-intro {
+  margin-bottom: 24px;
+}
+
+.mode-access-note {
+  margin-bottom: 20px;
+}
+
+.progress-metrics,
+.fitness-stats,
+.sdd-numbers,
+.settings-facts,
+.my-recipe-list,
+.fitness-library,
+.report-grid,
+.settings-profile-links {
+  gap: 12px;
+}
+
+.sdd-card {
+  margin-bottom: 20px;
+}
+
+.report-table th,
+.report-table td {
+  padding: 10px 8px;
+}
+
+.sdd-table-wrap th,
+.sdd-table-wrap td {
+  padding: 10px 8px;
+}
+
+.meal-item {
+  padding: 14px 0;
+}
+
+.weight-history li {
+  padding: 10px 0;
+}
+
+.shopping-row {
+  padding: 12px 0;
+}
+
+.settings-section {
+  padding: 20px 0;
+}
+
+.fitness-item summary {
+  padding: 12px 0;
+}
+
+.recipe-mark,
+.fitness-pill,
+.library-tag,
+.sdd-chip {
+  padding: 3px 9px;
+}
+
+/* ---------- 12. 尊重「减少动态」 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur: 0ms;
+  }
+
+  .primary-button:hover:not(:disabled),
+  .prompt-chip:hover,
+  .send-button:hover:not(:disabled),
+  .my-recipe-card:hover,
+  .settings-profile-link:hover {
+    transform: none;
+  }
+}
+
+html[data-reduce-motion="1"] {
+  --dur: 0ms;
+}
+
+html[data-reduce-motion="1"] .primary-button:hover:not(:disabled),
+html[data-reduce-motion="1"] .prompt-chip:hover,
+html[data-reduce-motion="1"] .send-button:hover:not(:disabled),
+html[data-reduce-motion="1"] .my-recipe-card:hover,
+html[data-reduce-motion="1"] .settings-profile-link:hover {
+  transform: none;
+}

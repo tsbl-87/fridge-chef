@@ -14,6 +14,12 @@ from sqlmodel import Session
 
 from app.models import User
 from app.services import fitness as fitness_service
+from app.services.common_dishes import (
+    dish_line,
+    needs_diet_question,
+    recommend_common_dishes,
+)
+from app.services.favorite_profile import build_favorite_profile
 from app.services.meal_plan_artifact import (
     build_meal_plan_artifact,
     meal_plan_fallback_text,
@@ -21,7 +27,7 @@ from app.services.meal_plan_artifact import (
 from app.services.meal_plan_intent import detect_meal_plan_intent
 from app.services.tools import execute_tool
 
-MODE_LABELS = {"healthy": "普通", "fitness": "健身", "medical": "医疗健康"}
+MODE_LABELS = {"healthy": "爱吃", "fitness": "健身", "medical": "医疗健康"}
 _SEX_LABELS = {"male": "男", "female": "女"}
 _GOAL_LABELS = getattr(fitness_service, "GOAL_LABELS", {})
 _ACTIVITY_LABELS = getattr(fitness_service, "ACTIVITY_LABELS", {})
@@ -40,12 +46,12 @@ _SWITCH_RE = re.compile(
     r"^(?:我要|我想|请帮我|请|帮我|麻烦)?"
     r"(?:切换|切到|换到|进入|回到|改为|改成|换成)"
     r"(?:到|为|至)?"
-    r"(健身|医疗健康|医疗|普通|健康饮食)"
+    r"(健身|医疗健康|医疗|爱吃|普通|健康饮食)"
     r"(?:模式|对话)?[。.!！~～\s]*$"
 )
 
 _GREETING_TEXT = (
-    "你好，我是 FridgeChef 健康饮食管家。我可以按你的档案推荐菜谱、安排今天/明天三餐或每周餐单，"
+    "你好，我是好好吃饭。我可以按你的档案推荐菜谱、安排今天/明天三餐或每周餐单，"
     "也能记餐、查进度、记体重和运动；健身档案与医疗病例只在对应模式里开放。你想先做哪件事？"
 )
 _HELP_TEXT = (
@@ -78,7 +84,7 @@ def _direction(user: User) -> str:
 
 
 def _mode_restricted(user: User, *, subject: str) -> str:
-    current = MODE_LABELS.get(_direction(user), "普通")
+    current = MODE_LABELS.get(_direction(user), "爱吃")
     if subject == "fitness":
         return (
             f"当前是{current}对话，不能查看或保存健身档案。健身档案只在「健身」对话中开放，"
@@ -196,7 +202,7 @@ def _case_summary(user: User, session: Session) -> str:
 
 
 def _switch_mode(user: User, session: Session, target: str) -> str:
-    direction = {"健身": "fitness", "医疗健康": "medical", "医疗": "medical", "普通": "healthy", "健康饮食": "healthy"}[target]
+    direction = {"健身": "fitness", "医疗健康": "medical", "医疗": "medical", "爱吃": "healthy", "普通": "healthy", "健康饮食": "healthy"}[target]
     goals = (
         fitness_service.selected_fitness_goals(user) if direction == "fitness" else None
     )
@@ -226,7 +232,7 @@ def _switch_mode(user: User, session: Session, target: str) -> str:
             "已切换到医疗健康模式。这里可以查看或更新病例、慢病饮食规则；"
             "只做饮食参考，不诊断、不开药，不能替代医生。"
         )
-    return "已切换到普通模式。可以问我今天吃什么、查营养或记一餐。"
+    return "已切换到爱吃模式。可以问我今天吃什么、查营养或记一餐。"
 
 
 def _basis_line(user: User) -> str:
@@ -261,7 +267,7 @@ def _basis_line(user: User) -> str:
         if notes:
             basis += "，医嘱：" + notes
     else:
-        basis = "依据：普通均衡饮食"
+        basis = "依据：爱吃优先、营养均衡"
     if direction != "medical" and (user.chronic_tags or []):
         basis += "；同时按饮食安全约束筛选"
     if avoid:
@@ -279,39 +285,68 @@ def _wants_recipe_recommendation(text: str) -> bool:
     )
 
 
-def _recipe_empty_guidance(user: User) -> str:
+def _recipe_empty_guidance(
+    user: User, *, session: Session | None = None, query: str = ""
+) -> str:
+    """菜谱库为空时也要给具体菜名：改用常见菜品参考库，并主动问一次忌口。"""
     direction = _direction(user)
     lines = [_basis_line(user)]
+    profile = build_favorite_profile(session, user.id or 0) if session is not None else None
+    dishes = recommend_common_dishes(user, limit=3, query=query, profile=profile)
     if direction == "fitness":
         targets = fitness_service.targets_for_user(user) or {}
         if targets:
             lines.append(
-                f"目前你的菜谱库没有可用菜谱，我不能编造具体菜名。按每日约 "
-                f"{targets.get('calorie_target_kcal')} kcal、蛋白质约 "
-                f"{targets.get('protein_target_g')} g，可以先把每餐搭成："
-                "优质蛋白一掌心（鸡蛋、鱼虾、鸡胸肉、豆腐、瘦牛肉、无糖奶中选你不过敏的）、"
-                "主食一拳（粗细搭配）、蔬菜两拳（深色蔬菜占一半）。"
+                f"你的菜谱库还没有菜。按每日约 {targets.get('calorie_target_kcal')} kcal、"
+                f"蛋白质约 {targets.get('protein_target_g')} g，先给你几道常吃的菜："
             )
         else:
             lines.append(
-                "目前你的菜谱库没有可用菜谱，档案也还不完整，我不能编造具体菜名和目标数字。"
-                "每餐可以先按「优质蛋白一掌心 + 主食一拳 + 蔬菜两拳」搭配，"
-                "并避开你的过敏原和忌口。"
+                "你的菜谱库还没有菜，健身档案也不完整，我先按均衡家常菜给你几道："
             )
     elif direction == "medical":
         lines.append(
-            "目前你的菜谱库没有可用菜谱，我不能编造具体菜名。请按病例和医嘱选择你不过敏、"
-            "符合限制的食材，少量多样、清淡烹调；个体化方案请咨询医生或注册营养师。"
+            "你的菜谱库还没有菜。先按清淡、少油盐的方向给你几道常见的菜，"
+            "具体仍请按你的病例和医嘱来选："
         )
     else:
+        lines.append("你的菜谱库还没有菜，先按大家常吃的家常菜给你挑几道：")
+    if dishes:
+        lines.extend(dish_line(index, dish) for index, dish in enumerate(dishes, 1))
+        lines.append("这几道搭配着吃，蛋白和蔬菜都有；营养是每份估算，仅供参考。")
+    if needs_diet_question(user):
         lines.append(
-            "目前你的菜谱库没有可用菜谱，我不能编造具体菜名。可以先按「优质蛋白一掌心"
-            "（鸡蛋、鱼虾、鸡胸肉、豆腐、瘦牛肉、无糖奶中选你不过敏的）+ 主食一拳 + 蔬菜两拳」搭配。"
+            "对了，你有没有忌口或过敏？直接告诉我（比如「我不吃香菜」「对虾过敏」），"
+            "我记下来，以后推荐会自动避开。"
         )
-    lines.append(
-        "先在「制定菜谱」保存 2-3 道你常做的菜，我就能按档案排出具体菜名和份量。"
-    )
+    lines.append("把常做的菜存进「我的菜谱」后，我还能按你的档案算份量和热量。")
     return "\n".join(lines)
+
+
+def _adult_daily_guidance(
+    user: User, session: Session, *, scope: str, query: str = ""
+) -> dict[str, Any]:
+    """档案没填全时的兜底：按普通成年人的日常搭配给具体建议，不按目标编造热量数字。"""
+    profile = build_favorite_profile(session, user.id or 0)
+    dishes = recommend_common_dishes(user, limit=3, query=query, profile=profile)
+    lines = [_basis_line(user)]
+    lines.append(
+        "你的身体档案还没填全，我先按普通成年人的日常搭配给建议，不按目标编热量数字："
+    )
+    lines.append("早餐：主食配蛋白和一点水果，比如燕麦牛奶加水煮蛋、再抓一小把坚果。")
+    if dishes:
+        lines.append("午餐和晚餐从这几道里挑着搭，一荤一素再加主食：")
+        lines.extend(dish_line(index, dish) for index, dish in enumerate(dishes, 1))
+    lines.append("每顿按「有蛋白、有蔬菜、主食一小碗」配，油盐别放重，份量随你平时的饭量调。")
+    if scope == "week":
+        lines.append("先把一天的框架定下来，填完档案我再按你的目标排整周菜单。")
+    else:
+        lines.append("在「健身档案」填好性别、年龄、身高、体重和活动量后，我能按你的热量和蛋白质目标算份量。")
+    if needs_diet_question(user):
+        lines.append(
+            "顺便问一句：有没有忌口或过敏？告诉我一声（比如「不吃香菜」「对虾过敏」），我记下来，之后都会避开。"
+        )
+    return _answer("\n".join(lines), intent="meal_plan_reference")
 
 
 def _meal_plan_answer(
@@ -321,7 +356,12 @@ def _meal_plan_answer(
         "build_meal_plan", args, current_user=user, session=session
     )
     if isinstance(result, dict) and result.get("error"):
-        return _answer(str(result["error"]), intent="meal_plan_error")
+        error = str(result["error"])
+        if "身体档案还不完整" in error:
+            return _adult_daily_guidance(
+                user, session, scope=str(args.get("scope") or "day")
+            )
+        return _answer(error, intent="meal_plan_error")
     artifact = build_meal_plan_artifact(result)
     if artifact is None:
         message = result.get("message") if isinstance(result, dict) else ""
@@ -377,7 +417,7 @@ def local_chat_answer(
     if _HELP_RE.search(text) and len(text) <= 30:
         return _answer(_HELP_TEXT, intent="help")
     if _MODE_QUERY_RE.search(text) and len(text) <= 30:
-        current = MODE_LABELS.get(_direction(current_user), "普通")
+        current = MODE_LABELS.get(_direction(current_user), "爱吃")
         return _answer(
             f"你当前是「{current}」对话。健身档案只在健身对话开放，医疗病例只在医疗健康对话开放；"
             "「今天练什么」一般健康功能各模式都可看。要切换时直接说「切换到健身模式」等。",
@@ -432,10 +472,18 @@ def local_chat_answer(
         if not _wants_recipe_recommendation(text):
             return _unhandled(local_only)
         if not result.get("recommendations"):
-            return _answer(_recipe_empty_guidance(current_user), intent="recipe_empty")
+            return _answer(
+                _recipe_empty_guidance(current_user, session=session, query=text),
+                intent="recipe_empty",
+            )
         result["text"] = _basis_line(current_user) + "\n" + result["text"]
+        if needs_diet_question(current_user):
+            result["text"] += (
+                "\n顺便问一下：你有没有忌口或过敏？告诉我一声（比如「不吃香菜」「对虾过敏」），"
+                "我记进档案，之后推荐都避开。"
+            )
     elif local_intent == "recipe_empty":
-        result["text"] = _recipe_empty_guidance(current_user)
+        result["text"] = _recipe_empty_guidance(current_user, session=session, query=text)
     elif local_intent in {"recipe_missing", "network_unavailable"} and not local_only:
         return _unhandled(local_only)
     result = dict(result)

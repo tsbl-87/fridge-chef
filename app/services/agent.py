@@ -22,6 +22,12 @@ from app.services import fitness as fitness_service
 from app.services import food_data as food_data_service
 from app.services import web as web_service
 from app.services.ai_usage import record_ai_usage_async
+from app.services.common_dishes import (
+    dish_line,
+    needs_diet_question,
+    recommend_common_dishes,
+)
+from app.services.favorite_profile import build_favorite_profile
 from app.services.followup import suggest_followup
 from app.services.llm import (
     LLMAPIError,
@@ -39,7 +45,7 @@ from app.services.metrics import extract_usage_tokens, metrics
 from app.services.prompt_registry import (
     system_prompt,
 )
-from app.services.recipe_engine import recommend_recipes
+from app.services.recipe_engine import rating_norm, recommend_recipes
 from app.services.tools import CHAT_TOOLS, execute_tool, tool_result_for_model, tool_result_to_json
 
 MAX_TOOL_ROUNDS = 3
@@ -199,14 +205,14 @@ def _fitness_goal_prompt(current_user: User) -> str:
     elif direction == "fitness":
         current = "现在是健身模式，还没选具体健身目标。"
     else:
-        current = "现在是普通模式，按维持热量吃"
+        current = "现在是爱吃模式，优先推荐你爱吃的菜，热量按保持算"
     return "\n".join([
         "你想选哪个方向？",
         "1. 健身：增肌、增重、减脂、减肥、塑形，可以多选。",
-        "2. 普通：不设健身目标，按日常均衡饮食和维持热量算。",
+        "2. 爱吃：不设健身目标，优先推荐你爱吃的菜，同时注意营养均衡。",
         "3. 医疗健康：做饮食与健康信息参考，不诊断、不开药，不能替代医生。",
         current + "。",
-        "直接回复就行，例如「增肌、塑形，主目标增肌」「普通」或「医疗健康」。",
+        "直接回复就行，例如「增肌、塑形，主目标增肌」「爱吃」或「医疗健康」。",
     ])
 
 
@@ -240,7 +246,7 @@ def _goal_choice_answer(
             "如果出现胸痛、呼吸困难、意识不清等急症，请立即就医或拨打急救电话。",
         ]
     else:
-        lines = ["已切换到普通模式：不设健身子目标，热量按保持（TDEE）计算。"]
+        lines = ["已切换到爱吃模式：不设健身子目标，优先推荐你爱吃的菜，热量按保持（TDEE）计算。"]
     if targets is not None:
         if direction == "medical":
             lines.append(
@@ -263,7 +269,7 @@ def _fitness_goal_selection_fallback(
     current_user: User,
     session: Session,
 ) -> dict[str, Any] | None:
-    """在聊天里切换健身 / 普通 / 医疗健康方向，支持多选健身目标与主目标。"""
+    """在聊天里切换健身 / 爱吃 / 医疗健康方向，支持多选健身目标与主目标。"""
     goal_hits = [
         (message.find(word), code)
         for word, code in _FITNESS_SUBGOAL_WORDS
@@ -279,9 +285,9 @@ def _fitness_goal_selection_fallback(
     has_exercise = any(word in message for word in _EXERCISE_HINTS)
     cleaned = message.strip(" \t\r\n。！!.")
     is_health_choice = (
-        "健康饮食" in message or "普通" in message
+        "健康饮食" in message or "普通" in message or "爱吃" in message
     ) and (
-        cleaned in ("健康饮食", "健康饮食模式", "普通", "普通模式")
+        cleaned in ("健康饮食", "健康饮食模式", "普通", "普通模式", "爱吃", "爱吃模式")
         or any(word in message for word in ("选", "改", "切换", "换", "设置", "我要"))
     )
     is_medical_choice = "医疗" in message and (
@@ -744,6 +750,50 @@ def _sdd_fallback(
     return None
 
 
+_BALANCE_VEG_WORDS = (
+    "菠菜", "生菜", "西兰花", "黄瓜", "茄子", "番茄", "西红柿", "冬瓜", "木耳",
+    "包菜", "香菇", "土豆", "玉米", "胡萝卜", "青菜", "韭菜", "豆腐", "蔬菜",
+)
+
+
+def _meal_balance(recipe: Recipe) -> int:
+    """0~2：有蛋白、有蔬菜各记一分，用来在「大众菜」排序里偏向均衡的搭配。"""
+    names = " ".join(
+        str(item.get("name") or "")
+        for item in (recipe.ingredients or [])
+        if isinstance(item, dict)
+    )
+    text = f"{recipe.title or ''} {names}"
+    return int((recipe.protein_g or 0) >= 12) + int(
+        any(word in text for word in _BALANCE_VEG_WORDS)
+    )
+
+
+def _common_dish_text(
+    current_user: User,
+    session: Session,
+    message: str,
+    *,
+    prefix: str,
+) -> str:
+    """菜谱库为空时的常见菜推荐：给具体中文菜名，而不是只说「不能编造」。"""
+    profile = build_favorite_profile(session, current_user.id or 0)
+    dishes = recommend_common_dishes(
+        current_user, limit=3, query=message, profile=profile
+    )
+    if not dishes:
+        return prefix + "先按有蛋白、有蔬菜、主食不省的方向吃；营养为估算，仅供参考。"
+    lines = [prefix]
+    lines.extend(dish_line(index, dish) for index, dish in enumerate(dishes, 1))
+    lines.append("营养是每份估算，仅供参考。")
+    if needs_diet_question(current_user):
+        lines.append(
+            "另外问一下：你有没有忌口或过敏？告诉我一声（比如「不吃香菜」「对虾过敏」），"
+            "我记进档案，之后的推荐都会避开。"
+        )
+    return "\n".join(lines)
+
+
 def fallback_chat(
     message: str,
     *,
@@ -862,6 +912,7 @@ def fallback_chat(
     from app.services.nutrition_context import build_nutrition_context
 
     diet_context = build_nutrition_context(current_user)
+    favorite_profile = build_favorite_profile(session, current_user.id or 0)
     rows = recommend_recipes(
         recipes,
         mentioned,
@@ -871,6 +922,8 @@ def fallback_chat(
         taste_prefs=current_user.taste_prefs or [],
         exclude_allergens=current_user.allergens or [],
         exclude_ingredient_terms=diet_context.avoid_terms,
+        favorite_recipe_ids=favorite_profile.get("favorite_ids") or None,
+        favorite_profile=favorite_profile,
         prefer_high_quality_protein=bool(
             getattr(current_user, "prefer_high_quality_protein", True)
         ),
@@ -882,13 +935,33 @@ def fallback_chat(
                 return web_answer
         if local_only:
             return {
-                "text": "你的本地菜谱库暂时没有可用菜谱，我不能编造具体菜名。",
+                "text": _common_dish_text(
+                    current_user, session, message,
+                    prefix="你的菜谱库里还没有菜，先按常见的家常菜给你挑几道：",
+                ),
                 "engine": "local",
                 "recommendations": [],
                 "local_intent": "recipe_empty",
             }
-        text = "AI 服务暂时不可用，已用本地规则。暂时没找到合适的菜谱，可以告诉我想吃什么或手边有哪些食材。"
+        text = _common_dish_text(
+            current_user, session, message,
+            prefix="AI 服务暂时不可用，已用本地规则。你的菜谱库里还没有菜，先按常见的家常菜给你挑几道：",
+        )
         return {"text": text, "engine": "rule", "recommendations": []}
+
+    if not (
+        favorite_profile.get("favorite_count")
+        or current_user.taste_prefs
+        or message_goal
+        or current_user.goal
+        or mentioned
+    ):
+        # 没有任何个人偏好时，按大众爱吃的排序，并把有蛋白有蔬菜的搭配往前放。
+        rows.sort(
+            key=lambda row: -(
+                rating_norm(row["recipe"]) + 0.08 * _meal_balance(row["recipe"])
+            )
+        )
 
     lines = [
         "按你的档案和现有菜谱，我筛了这几道（本地规则，营养为估算）："
@@ -911,6 +984,24 @@ def fallback_chat(
             "protein_badge": row.get("protein_badge") or "",
             "missing_ingredients": row["missing_ingredients"],
         })
+    if len(rows) < 3:
+        # 菜谱库里的菜不够三道时，补几道常见菜品，而不是让用户只能在这几道里选。
+        owned = {row["recipe"].title for row in rows}
+        extra_dishes = [
+            dish for dish in recommend_common_dishes(
+                current_user,
+                limit=3 - len(rows),
+                query=message,
+                profile=favorite_profile,
+            )
+            if dish["title"] not in owned
+        ]
+        if extra_dishes:
+            lines.append("菜谱库里就这几道，再从常见做法里补几道：")
+            lines.extend(
+                dish_line(index, dish)
+                for index, dish in enumerate(extra_dishes, len(rows) + 1)
+            )
     lines.append("（以上为本地规则推荐，营养为估算。）")
     return {
         "text": "\n".join(lines),
@@ -998,6 +1089,16 @@ async def run_agent(
         yield {"type": "text", "text": str(screening["message"])}
         yield {"type": "done", "finish_reason": "stop", "engine": "rule"}
         return
+    # 用户说「对虾过敏」「我不吃香菜」时先写进档案，本条回答就能按新忌口推荐。
+    from app.services.diet_profile import apply_diet_mentions
+
+    try:
+        diet_notice = apply_diet_mentions(session, current_user, message)
+    except Exception:  # noqa: BLE001 - 档案写入失败不能挡住这次回答
+        logger.exception("diet profile update failed")
+        diet_notice = ""
+    if diet_notice:
+        yield {"type": "text", "text": diet_notice + "\n"}
     engine = session.get_bind()
     user_id = current_user.id or 0
     if client is None and (settings.chat_fast_path or settings.chat_local_only):

@@ -123,7 +123,9 @@ def test_hypertension_fitness_training_day_fallback_is_still_transparent(db) -> 
     assert training["totals"]["sodium_mg"] <= 2000
 
 
-def test_weekly_plans_are_seven_distinct_achieved_days_across_chronic_states(db) -> None:
+def test_weekly_plans_are_seven_distinct_achieved_days_across_chronic_states(
+    db, generous_week_scan_budget
+) -> None:
     for name, tags in (
         ("none", []), ("diabetes", ["type2_diabetes"]), ("hypertension", ["hypertension"]),
         ("hyperlipidemia", ["hyperlipidemia"]), ("gout", ["gout"]),

@@ -1,4 +1,4 @@
-"""FridgeChef API 入口（T-06）。"""
+"""好好吃饭 API 入口（T-06）。"""
 
 import asyncio
 import contextlib
@@ -170,8 +170,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="FridgeChef API",
-    description="FridgeChef 健康饮食管家 —— 根据身体档案、饮食目标、口味与忌口，帮助用户安排每天吃什么、怎么吃",
+    title="好好吃饭 API",
+    description="好好吃饭 —— 根据身体档案、饮食目标、口味与忌口，帮助用户安排每天吃什么、怎么吃",
     version="0.1.0",
     lifespan=lifespan,
     docs_url=None,
@@ -385,7 +385,7 @@ def health_rules_ui(
             content=(
                 '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
                 '<meta name="viewport" content="width=device-width, initial-scale=1">'
-                "<title>病例录入 · FridgeChef</title>"
+                "<title>病例录入 · 好好吃饭</title>"
                 '<link rel="stylesheet" href="/static/shared.css">'
                 '<link rel="stylesheet" href="/static/app-nav.css"></head>'
                 '<body><main id="mainContent" tabindex="-1" class="page-shell">'
@@ -409,7 +409,7 @@ def root(request: Request) -> dict[str, str] | RedirectResponse:
             target += "?" + request.url.query
         return RedirectResponse(url=target, status_code=307)
     return {
-        "message": "FridgeChef API",
+        "message": "好好吃饭 API",
         "docs": "/docs",
         "health": "/api/health",
         "ui": "/ui",

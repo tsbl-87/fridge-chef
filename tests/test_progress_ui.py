@@ -44,7 +44,7 @@ def test_progress_page_structure_and_navigation() -> None:
         assert token in page.text
     assert 'href="/ui/fitness?tab=profile"' in page.text
     assert "/static/app-nav.js" in page.text
-    assert "FridgeChef 需要联网才能使用" in page.text
+    assert "好好吃饭需要联网才能使用" in page.text
     assert "营养数据为估算，仅供参考，不构成医疗建议。" in page.text
     assert "营养数据为估算，仅供参考，不构成医疗建议。" in client.get("/ui/recipe/1").text
     for path in ("/static/progress.css", "/static/progress.js"):

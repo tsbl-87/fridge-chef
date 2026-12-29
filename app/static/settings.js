@@ -5,30 +5,10 @@
   const LANGUAGE_KEY = "fridgechef_language";
   const SPEAK_KEY = "fridgechef_auto_speak";
   const VOLUME_KEY = "fridgechef_tts_volume";
+  // 目前只提供简体中文；其余语种的语言包仍保留在 /static/locales/ 下，
+  // 恢复多语言时把对应选项加回这个数组，并去掉 i18n.js 启动时的中文兜底。
   const LANGUAGE_OPTIONS = [
-    { code: "zh-CN", name: "简体中文", search: "chinese simplified 简体 繁体 英文 中文 简体中文" },
-    { code: "zh-TW", name: "繁體中文", search: "chinese traditional 繁體 繁体 中文" },
-    { code: "en", name: "English", search: "english 英语 英文" },
-    { code: "es", name: "Español", search: "spanish espanol 西班牙语" },
-    { code: "ja", name: "日本語", search: "japanese 日语" },
-    { code: "ko", name: "한국어", search: "korean 韩语" },
-    { code: "fr", name: "Français", search: "french francais 法语" },
-    { code: "de", name: "Deutsch", search: "german 德语" },
-    { code: "it", name: "Italiano", search: "italian 意大利语" },
-    { code: "pt", name: "Português", search: "portuguese portugues 葡萄牙语" },
-    { code: "ru", name: "Русский", search: "russian 俄语" },
-    { code: "ar", name: "العربية", search: "arabic 阿拉伯语" },
-    { code: "hi", name: "हिन्दी", search: "hindi 印地语" },
-    { code: "th", name: "ไทย", search: "thai 泰语" },
-    { code: "vi", name: "Tiếng Việt", search: "vietnamese tieng viet 越南语" },
-    { code: "id", name: "Bahasa Indonesia", search: "indonesian 印尼语" },
-    { code: "tr", name: "Türkçe", search: "turkish turkce 土耳其语" },
-    { code: "nl", name: "Nederlands", search: "dutch 荷兰语" },
-    { code: "pl", name: "Polski", search: "polish 波兰语" },
-    { code: "sv", name: "Svenska", search: "swedish 瑞典语" },
-    { code: "uk", name: "Українська", search: "ukrainian 乌克兰语" },
-    { code: "cs", name: "Čeština", search: "czech cestina 捷克语" },
-    { code: "da", name: "Dansk", search: "danish 丹麦语" },
+    { code: "zh-CN", name: "简体中文", search: "chinese simplified 简体 中文" },
   ];
   const languages = LANGUAGE_OPTIONS.map((option) => option.code);
 
@@ -170,7 +150,7 @@
       const data = await response.json();
       loadedUsername = data.username || "";
       if (settingsUsername) settingsUsername.textContent = loadedUsername || "未命名";
-      if (settingsAvatar) settingsAvatar.textContent = (loadedUsername.trim().slice(0, 1) || "FC").toUpperCase();
+      if (settingsAvatar) settingsAvatar.textContent = (loadedUsername.trim().slice(0, 1) || "饭").toUpperCase();
       if (settingsUsernameInput) {
         settingsUsernameInput.value = loadedUsername;
         settingsUsernameInput.disabled = false;
@@ -230,7 +210,7 @@
       loadedUsername = (data && data.username) || next;
       if (settingsUsername) settingsUsername.textContent = loadedUsername;
       settingsUsernameInput.value = loadedUsername;
-      if (settingsAvatar) settingsAvatar.textContent = (loadedUsername.trim().slice(0, 1) || "FC").toUpperCase();
+      if (settingsAvatar) settingsAvatar.textContent = (loadedUsername.trim().slice(0, 1) || "饭").toUpperCase();
       setProfileAccountStatus("用户名已更新。下次登录请使用新用户名。", false);
     } catch (error) {
       setProfileAccountStatus(error.message || "用户名没有保存成功。", true);
@@ -303,7 +283,7 @@
     languageButton.setAttribute("aria-expanded", "true");
     languageSearch.value = "";
     renderLanguageOptions("");
-    languageSearch.focus();
+    if (!languageSearch.hidden) languageSearch.focus();
   }
 
   function closeLanguageMenu(returnFocus = false) {
@@ -372,7 +352,7 @@
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "fridgechef-data-" + new Date().toISOString().slice(0, 10) + ".json";
+      link.download = "好好吃饭-数据-" + new Date().toISOString().slice(0, 10) + ".json";
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -690,6 +670,8 @@
     if (!document.hidden) syncVoiceControls();
   });
 
+  // 只有一个语种时不需要搜索框。
+  languageSearch.hidden = LANGUAGE_OPTIONS.length < 2;
   syncLanguageControls();
   syncVoiceControls();
   syncAppearanceControls();

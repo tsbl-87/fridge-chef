@@ -1,12 +1,64 @@
-# FridgeChef 健康饮食管家
+# 好好吃饭
 
-> 远程仓库：<https://gitee.com/tsbl-87/fridge-chef>
+> 远程仓库：Gitee <https://gitee.com/tsbl-87/fridge-chef> · GitHub <https://github.com/tsbl-87/fridge-chef>
 
-> **健康饮食管家** —— 不只是告诉你今晚吃什么，而是围绕你的身体档案、饮食目标、口味和忌口，把每天的饮食安排明白；菜谱只是执行的一环。
+> **好好吃饭** —— 不只是告诉你今晚吃什么，而是围绕你的身体档案、饮食目标、口味和忌口，把每天的饮食安排明白；菜谱只是执行的一环。
 
 > **v3.0 打开即用**：网页打开即可使用，联网状态不再锁定任何操作。断网时本地功能照常可用，只有需要外网的大模型对话 / 联网搜索会自行失败并提示。
 
-《智能体开发技术（Python+FastAPI版）》期末项目 · SDD v5.0 单一文档 · 2026-12-23
+《智能体开发技术（Python+FastAPI版）》期末项目 · 最终 SDD v7.4 单一文档 · 2026-12-29
+
+## 提交物
+
+| 评审清单 | 位置 |
+|---|---|
+| 1. Git 远程仓库（含完整提交历史） | Gitee <https://gitee.com/tsbl-87/fridge-chef> · GitHub <https://github.com/tsbl-87/fridge-chef> |
+| 2. SDD（规格 + 技术设计 + 任务清单） | [好好吃饭 期末 SDD](submission/SDD/好好吃饭-期末SDD-2026-12-29.md)（一份文档三部分） |
+| 3. 源码 + README + 部署运行说明 | 本仓库；三步启动见本节「快速开始」，完整提交说明见 [submission/README.md](submission/README.md) |
+| 4. 汇报 PPT | [PPT v6](submission/PPT/好好吃饭-5min-v6-2026-12-29.pptx) · [PDF](submission/PPT/好好吃饭-5min-v6-2026-12-29.pdf) · [有声讲解](submission/PPT/好好吃饭-5min-v6-2026-12-29.mp4) · [产品演示（真实界面）](submission/PPT/好好吃饭-产品演示-2min-2026-12-29.mp4) · [提词卡](submission/PPT/5分钟答辩提词卡.md) |
+
+## 三分钟看懂
+
+**难的不是「知道该吃什么」，是每天都要重算一遍**：今天想吃什么、目标允不允许、哪些不能碰、已经吃了多少、这周怎么样。菜谱 App 只解决其中一段，热量 App 要你手动搜半天，健身和吃饭分成两个 App。「好好吃饭」把这一串问题压成一次对话，并在后台用工具把答案落到记录上。
+
+| 方向 | 用户说的话 | 智能体要做的事 |
+|---|---|---|
+| 爱吃 | 「今晚吃点什么」 | 按口味、忌口、手边食材给推荐并标热量蛋白；菜谱库空时直接给常见家常菜 |
+| 健身 | 「增肌，今天吃什么、练什么」 | 每日热量与蛋白目标 → 按目标（增重/增肌/减肥/减脂/塑形/保持）排队菜与餐单 → 今天练什么、计时跟练、打卡 |
+| 医疗健康 | 「血压高，今天注意什么」 | 按已确认的慢病标签给上限提示与每日小行动；不诊断、不开药 |
+
+**为什么不是又一个菜谱 App**：决策（档案 → 目标 → 约束）、执行（推荐 → 做法 → 跟做）、记录（记餐 → 体重 → 周月报）在同一条链路里；过敏原、慢病上限、医疗红线由确定性代码兜底，不交给模型自由发挥。工具执行以当前登录用户身份进行，写入前先校验。
+
+**技术骨架**：FastAPI + SQLModel + Alembic，原生 HTML/CSS/JS 无构建；云端模型走 OpenAI 兼容流式接口 + Function Calling（24 个白名单工具），常见问题走本地确定性快答，模型挂了仍能回答可确定的部分。
+
+## 已验证
+
+| 项 | 结果 |
+|---|---|
+| 全量回归 | pytest **893 passed / 12 skipped / 0 failed**；Node 前端测试 39 passed；ruff 通过 |
+| 固定评测 | 推荐金标 18/18（top1 16/16）、蛋白优先级 6/6、营养内部一致性 52/52、蛋白来源 31/31 |
+| 数据与规模 | SQLModel 26 张表，Alembic head `0018_chat_recommendations`，Function Calling 24 个工具 |
+| 常用入口 | 高频非图片入口本地快答或本地先返回，上一轮线上实测 240–593 ms |
+
+## 快速开始
+
+```bash
+python -m venv .venv                     # Windows: .venv\Scripts\python.exe
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env                     # 必填 JWT_SECRET（≥32 字节）；接云端模型再填 LLM_API_KEY
+.venv/bin/python run_local.py            # Windows: run_local.py 或双击 start_local.bat
+```
+
+打开 <http://127.0.0.1:8000/ui> 注册即可用；`/docs` 是接口文档，`/api/health` 是健康检查。没有模型 Key 时本地快答、记录、进度与已有菜谱的推荐仍可用。端口、迁移、PostgreSQL、Docker 与线上语音模型下载等细节见下文「本地运行」与 [submission/README.md](submission/README.md)。
+
+## 边界（不做什么）
+
+- 医疗只给通用饮食参考：不诊断、不处方、不调药、不解读检查指标；急症先就医。
+- 不预置演示数据：新用户从空档案、空菜谱、空营养库开始，没有数据就如实说没有。
+- 视觉模型推理与开放问题不承诺 1 秒；本地答不了的才交给云端模型。
+- 未做真人用户研究、营养师/临床逐条审校与第三方合规审计，文档里不冒充「已通过」。
+
+> 以下为按时间倒序的开发记录，包含每次改动的测试数字与踩坑，用于过程追溯。首次阅读或评阅可以跳过，直接看上面的提交物入口。
 
 > **2026-12-24 更新**：已下架「我的冰箱」用户功能（左侧入口、`/ui/pantry` 页面、制定菜谱冰箱勾选、首页冰箱问法、临期食材卡片、识图加入冰箱、购物页冰箱链接及 Agent 三个冰箱工具）。菜谱生成/推荐改为直接写想吃的或手边的食材；旧 `/api/pantry` 与 `pantry_item` 表仅保留历史数据兼容，不再有界面入口。SDD 修订见 [docs/45](docs/45-健康饮食管家-SDD-v5.0-2026-12-23.md) 文首说明。
 
@@ -24,7 +76,7 @@
 
 > **2026-12-28 推荐菜看做法按钮**：聊天推荐结果在回答文字后显示 `看做法 · 菜名` 按钮，点击进入对应菜谱做法页；按钮随 SSE final 下发并存入聊天历史，刷新、重进对话仍可用；兼容本地快答、云端工具推荐与图片推荐。`ChatMessage` 新增 `recommendations` 列，Alembic 迁移到 `0018_chat_recommendations`，旧 SQLite 库启动自动补列。全量 pytest **860 passed / 11 skipped**，线上推荐返回 3 个做法入口、历史原样返回、菜谱详情 200；发布 `deploy=f5334a94`，分享链接不变。详见 [docs/63](docs/63-推荐菜看做法按钮-2026-12-28.md)。
 
-> **2026-12-28 期末提交物已定稿**：按课程评审细则整理四类提交物——Git 双远程与完整历史、一份最终 SDD（内含规格说明书、技术设计文档、任务清单）、源码/README/部署说明、汇报 PPT v5。统一入口见 [submission/README.md](submission/README.md)：[FridgeChef 期末 SDD](submission/SDD/FridgeChef-期末SDD-2026-12-28.md)、[5 分钟汇报 PPT v5（含 SDD/Git 实拍）](submission/PPT/FridgeChef-5min-v5-2026-12-28.pptx)。全量回归 **860 passed / 11 skipped**，线上发布 `deploy=f5334a94`。
+> **2026-12-28 期末提交物已定稿**：按课程评审细则整理四类提交物——Git 双远程与完整历史、一份最终 SDD（内含规格说明书、技术设计文档、任务清单）、源码/README/部署说明、汇报 PPT。统一入口见 [submission/README.md](submission/README.md)：[好好吃饭 期末 SDD](submission/SDD/好好吃饭-期末SDD-2026-12-29.md)、[5 分钟汇报 PPT v6（含 SDD/Git 实拍与有声视频）](submission/PPT/好好吃饭-5min-v6-2026-12-29.pptx)。
 
 > **2026-12-29 HTTP 跨站 Origin 防护**：复测确认 WorkBuddy 分享网关会对任意 Origin 回显 `Access-Control-Allow-Origin` 与 `Allow-Credentials`。应用层新增统一同源校验：HTTP 请求的 Origin 必须匹配 Host，或由浏览器不可伪造的 `Sec-Fetch-Site: same-origin` 证明同源（兼容反代改写 Host）；跨站和同站子域在路由前返回 403，WebSocket 复用同一逻辑。线上用有效登录 Cookie 验证：跨站/同站子域 403、同源 200；真实 Chromium 同源请求正常。全量 pytest **864 passed / 11 skipped**，最终发布 `deploy=c607dc9f`。网关仍会回显 CORS 头并直接应答 OPTIONS，这是平台层残余；详见 [docs/64](docs/64-HTTP跨站Origin防护-2026-12-29.md)。
 
@@ -40,17 +92,13 @@
 
 > **2026-12-29 新对话输入区居中（本地完成，待上传）**：新对话空态且视口足够高时，输入区停在页面中部；用户发出第一条消息（输入或点击推荐问法）后，立刻回到底部。空间不足的矮屏/手机仍自动回退贴底，不遮挡推荐内容；新对话与初始首页统一空态，不再显示额外的「新的一页」空提示。本地 921×1471 浏览器实测输入区中心为 735px（视口中线），提问后 31ms 内贴底；原有 `chat_layout_smoke.py` 7 项通过。全量 pytest **882 passed / 12 skipped**，Node 42 passed；线上仍是 `1e0b35c7`，这项改动待上传。详见 [docs/68](docs/68-聊天空态输入区居中-2026-12-29.md)。
 
-> **2026-12-29 导航文案与图标（本地完成，待上传）**：左侧导航和登录后共享导航中，「健康」改为「医疗健康」并换成医生图标；「健身」仍保留文字，图标换成肌肉手臂。聊天首页侧栏、各工作区共享导航与移动端导航同步更新，链接和访问规则不变。浏览器已验证桌面共享导航、聊天侧栏和 390px 移动端导航；全量 pytest **883 passed / 12 skipped**，Node 42 passed。线上仍是 `1e0b35c7`，本次改动待上传。详见 [docs/69](docs/69-导航文案与图标-2026-12-29.md)。
+> **2026-12-29 导航文案与图标（本地完成，待上传）**：左侧导航和登录后共享导航中，「健康」改为「医疗健康」并换成医生图标；「健身」仍保留文字，图标换成肌肉手臂。聊天首页侧栏、各工作区共享导航与移动端导航同步更新，链接和访问规则不变。浏览器已验证桌面共享导航、聊天侧栏和 390px 移动端导航；全量 pytest **893 passed / 12 skipped**，Node 42 passed。线上仍是 `1e0b35c7`，本次改动待上传。详见 [docs/69](docs/69-导航文案与图标-2026-12-29.md)。
 
-## 一句话
+> **2026-12-29 期末提交版定稿（本地完成，待上传）**：按评审细则「四、提交物清单」收口。品牌统一为「好好吃饭」（界面、提示词、接口文档、交付说明不再出现旧英文名）；三个方向改名「爱吃 / 健身 / 医疗健康」；界面语言只保留简体中文（其余语言包文件保留但不加载）；新增第 24 个工具 `update_diet_profile`，推荐时主动问忌口并写回档案；首页推荐问法按三个方向各自一套并按日期轮换；菜谱库为空时直接给常见家常菜并过滤过敏原/忌口；未填完整档案时按普通成年人给建议，不再拦着先建档。全量 pytest **893 passed / 12 skipped / 0 failed**，Node 前端测试 **39 passed**，ruff 通过。最终 SDD v7.4：[好好吃饭 期末 SDD](submission/SDD/好好吃饭-期末SDD-2026-12-29.md)；汇报 PPT v6 含 [PPTX](submission/PPT/好好吃饭-5min-v6-2026-12-29.pptx)、[PDF](submission/PPT/好好吃饭-5min-v6-2026-12-29.pdf)、[有声视频](submission/PPT/好好吃饭-5min-v6-2026-12-29.mp4)；提交说明见 [submission/README.md](submission/README.md)。线上仍是 `deploy=1e0b35c7`，本轮改动待上传。
 
-从「手边有什么、身体需要什么」出发 → 每日饮食建议 / 推荐或生成菜谱 → 跟做 → 记一餐、看体重和进度 → 越用越懂你。
+## 历史：SDD V1.0 全量功能补齐（已合入，数字为当时口径）
 
-**也照顾健身的人**：填一次身体数据 + 目标（增重 / 增肌 / 减肥 / 减脂 / 塑形 / 保持）→ 给你每日热量和蛋白质目标 → 每道推荐菜标「热量 kcal · 蛋白质 g」并按目标排序 → 记一餐 / 记体重看进度。
-
-## SDD V1.0 全量功能补齐（feat/sdd-full-coverage）
-
-> 依据桌面《健康饮食管家智能体_软件设计说明书SDD.docx》V1.0 的需求清单逐项补齐；详细对照见 [docs/23-SDD-V1.0-全量功能补齐记录](docs/23-SDD-V1.0-全量功能补齐记录.md)。
+> 依据桌面《健康饮食管家智能体_软件设计说明书SDD.docx》V1.0 的需求清单逐项补齐；详细对照见 [docs/23-SDD-V1.0-全量功能补齐记录](docs/23-SDD-V1.0-全量功能补齐记录.md)。本节保留当时的工具数、迁移号与测试数，**不代表当前状态**（以文首「已验证」为准）。
 
 - 新页面：`/ui/tools`（营养标签 OCR、食材新鲜度、短视频整餐识别、餐盘照片记一餐，均可保存 / 加入冰箱 / 修正）、`/ui/health-rules`（慢病标签、每日上限、红黑榜、进餐顺序、周度风险复盘）；聊天与共享侧栏已加入口。
 - 新能力：慢病标签（2型糖尿病 / 高血压 / 痛风 / 高血脂）与上限校验、餐食风险提示与食材红黑榜；饮食记录字段扩展为三大营养素 + 纤维 / 钠 / GI / 嘌呤 / 添加糖等并支持 GET / PATCH 手动修正；月报与均衡度；训练日 / 休息日两套摄入标准、练后加餐与周度食谱；运动消耗记录与额度上调；同营养量级食材替换 / 整道菜替换；语音口述记餐、读早餐 / 下一道 / 重复一遍与近音确认。
@@ -63,36 +111,36 @@
 
 > 独立复评 7.0/10 后的第三轮工程冲刺见 [docs/25-9.5分冲刺整改记录](docs/25-9.5分冲刺整改记录-2026-12-20.md)：红线组合模式与后置输出守卫、过敏原同义词本体（拦截隐藏配料保存）、一般膳食参考告警、撤下未校准 ±20%、食物来源版本与 WS query-token 同源校验。**“九维≥9.5”仍未达成，外部真实用户/营养师/临床/第三方审计与部分餐单策略缺口如实保留。**
 
-## SDD（期末提交版 2026-12-28）
+## SDD（期末提交版 2026-12-29）
 
 | 文档 | 内容 |
 |---|---|
-| [FridgeChef 期末 SDD（单一文档）](submission/SDD/FridgeChef-期末SDD-2026-12-28.md) | 第一部分规格（FR-01～FR-16、用户故事/验收）；第二部分技术设计（架构、26 表、接口、23 工具、语音/视觉、安全部署）；第三部分任务清单（F01–F22、提交追溯、测试矩阵、边界） |
+| [好好吃饭 期末 SDD（单一文档）](submission/SDD/好好吃饭-期末SDD-2026-12-29.md) | 第一部分规格（FR-01～FR-16、用户故事/验收）；第二部分技术设计（架构、26 表、接口、24 工具、语音/视觉、安全部署）；第三部分任务清单（F01–F22、提交追溯、测试矩阵、边界） |
 | [期末提交说明](submission/README.md) | 四类提交物索引、双远端链接、本地/线上部署运行、验证命令、2 分钟演示与提词 |
 
-> 历史记录：`docs/01-03`（v4.0）与 `docs/45`（2026-12-27 阶段性 SDD）保留用于过程追溯，其中旧工具数量/迁移号/测试数不代表最终状态。课程评阅、现场答辩和提交请以 `submission/SDD/` 的 v7.3 单一 SDD 与 `submission/PPT/` 的 v5 为准。
+> 历史记录：`docs/01-03`（v4.0）与 `docs/45`（2026-12-27 阶段性 SDD）保留用于过程追溯，其中旧工具数量/迁移号/测试数不代表最终状态。课程评阅、现场答辩和提交请以 `submission/SDD/` 的 v7.4 单一 SDD 与 `submission/PPT/` 的 v6 为准。
 
 ## 技术栈
 
 - 后端：Python 3.11+ · FastAPI · Uvicorn · Pydantic v2
 - 数据：SQLModel · SQLite
 - 大模型：OpenAI 兼容接口（对话 + 多模态视觉），流式 SSE
-- 智能体：Function Calling（23 个工具，含营养库 / 公共营养数据库查询、联网搜索 / 读网页、慢病规则、周 / 月统计、餐单与运动消耗；以 `app/services/tools.py` 的 TOOLS 为准）
+- 智能体：Function Calling（24 个工具，含营养库 / 公共营养数据库查询、联网搜索 / 读网页、慢病规则、周 / 月统计、餐单与运动消耗、忌口档案写入；以 `app/services/tools.py` 的 TOOLS 为准）
 - 语音：浏览器 MediaRecorder 录音 → 服务器离线转写（Windows 用 System.Speech，Linux 用 sherpa-onnx Paraformer 中文小模型）；服务端没有引擎时才回退浏览器识别；speechSynthesis（TTS 朗读，优先本地语音）
 - 前端：原生 HTML / CSS / JS（无构建）
 
 ## 评分点对齐（速查）
 
-- **智能体（Function Calling）**：云端模型通过 23 个白名单工具查询档案/菜谱、推荐、制定菜谱、记餐、运动、提醒、购物与记忆；有参数校验、用户隔离、多轮循环与失败兜底。
+- **智能体（Function Calling）**：云端模型通过 24 个白名单工具查询档案/菜谱、推荐、制定菜谱、记餐、运动、提醒、购物与记忆；有参数校验、用户隔离、多轮循环与失败兜底。
 - **语音输入 + 朗读**：浏览器录音 → `/api/voice/transcribe`（或 Windows 语音快问的 `/ws/voice`）→ 服务器离线转写 → 同一 Agent → 回答 → 浏览器 `speechSynthesis` 朗读。Linux 线上使用 sherpa-onnx Paraformer 小模型，语音快问走 `POST /api/voice/ask-audio`，不依赖 WebSocket 握手 Cookie 或浏览器厂商在线语音服务。
 - **视觉应用**：菜品/食材识图、营养标签 OCR、新鲜度、短视频抽帧、照片记餐、病例照片识别；识别结果作为可核对草稿，确认后写业务。
 - **FastAPI / 数据库**：REST + SSE + WebSocket，Pydantic 校验，SQLModel 26 表，Alembic 到 `0018_chat_recommendations`，支持导出/删号与用户隔离。
 - **技术综合度**：JWT/Cookie + CSRF、联网搜索/抓取、定时提醒扫描、WebSocket 语音、本地字词检索/菜谱 RAG（**不冒充向量数据库或 MCP**）、可观测与 token 预算。
 - **个性化闭环**：BMR/TDEE 目标、过敏/忌口/慢病硬约束、蛋白证据排序、健身 20 动作/6 套课表、医疗每日小行动；训练/休息日餐单与周报。
 - **1 秒体验**：常见聊天、首页建议、制定菜谱、日/周餐单走本地快路径；视觉推理和本地无法完整回答的云端开放问题不纳入 1 秒硬指标。
-- **期末提交**：一份 SDD（内含规格/设计/任务清单）+ PPT v5 见 [submission/README.md](submission/README.md)；1 人组独立完成，不伪造 PR/MR。
+- **期末提交**：一份 SDD（内含规格/设计/任务清单）+ PPT v6 见 [submission/README.md](submission/README.md)；小组协作完成。
 
-## 当前状态
+## 开发记录（按时间倒序，可跳过）
 
 - ✅ **2026-12-20 真实模型验收通过（豆包）**：本地 `.env` 的文本/视觉模型已切到火山方舟 `doubao-seed-2-1-pro-260915`（Key 不入库），并开启只消耗免费额度的安心体验模式；`scripts/live_ai_acceptance.py` 三项全 PASS：聊天真实用了 `get_pantry` + `recommend_recipes`；菜谱生成通过 `RecipeDraft`；识图把测试图识别为「番茄炒蛋」并给出 3 条推荐。结果见 `evaluation/results/live-ai.json`。
 - ✅ **首页建议适配豆包**：对豆包短文案任务使用 `reasoning_effort=low`，超时从 20 秒调到 60 秒；实测约 15 秒返回 AI 生成的问法与播报，不再因旧 20 秒超时回退规则版。全量 pytest 469 passed / 2 skipped，E2E 31/31。
@@ -232,13 +280,13 @@ Linux / 线上服务器语音：`pip install -r requirements.txt` 会安装 `she
 打开 <http://127.0.0.1:8000/docs>（Swagger 文档，Swagger 静态资源已本地化），健康检查 <http://127.0.0.1:8000/api/health> → `{"status":"ok"}`。
 
 聊天窗口：<http://127.0.0.1:8000/ui>（注册 / 登录后即可聊天；有 Key 走大模型，没 Key 自动用本地规则兜底；断网时页面照常可用）。输入框旁「按住说话」用浏览器录音，再发到 `/api/voice/transcribe` 由服务器离线听写：Windows 使用系统中文语音识别包 `zh-CN`，Linux 使用 sherpa-onnx 模型；首次要允许麦克风，识别失败会提示改用文字输入。助手回复完成后会按设置页的「自动朗读」开关用 `speechSynthesis` 念出来（优先系统本地语音），可随时点「停止朗读」；自动朗读开关和音量都在设置页调，所有页面实时读取同一配置。
-界面预览：![FridgeChef 聊天窗口](docs/screenshots/T-20-chat.png)
+界面预览：![好好吃饭 聊天窗口](docs/screenshots/T-20-chat.png)
 
 登录后右上角有「菜谱步骤朗读」入口，或直接打开 <http://127.0.0.1:8000/ui/recipe/1>：页面会用 `speechSynthesis` 逐条念步骤并高亮当前一步。
 
 登录后右上角还有「健身档案」入口，或打开 <http://127.0.0.1:8000/ui/profile>：填身体数据、活动量并保存，右侧会算出 BMR、TDEE、每日热量与蛋白质目标。档案页只读显示当前方向与目标，要改就在聊天里点「选健身目标」或「去聊天里改」：回复「增肌、塑形，主目标增肌」「普通」或「医疗健康」。医疗健康模式只做饮食与健康信息参考，不诊断、不开药、不能替代医生；急症请及时就医。
 
-设置页：<http://127.0.0.1:8000/ui/settings>。语言可用可搜索下拉选择 23 种（简体中文、繁體中文、English、Español、日本語、한국어、Français、Deutsch 等，含 العربية 和 हिन्दी）；语言播报默认开启，音量默认 100%，可随时关掉播报；默认模式是普通。首次打开就是这些默认值。
+设置页：<http://127.0.0.1:8000/ui/settings>。界面语言当前只保留简体中文（语言设置页仅显示「简体中文」，其余语言包文件保留但不加载）；语言播报默认开启，音量默认 100%，可随时关掉播报；默认模式是爱吃。首次打开就是这些默认值。
 
 连通性标记：四个页面都加载 `/static/online-gate.js`，并调用 `GET /api/connectivity`（服务端探测公网连通性），每 15 秒及 `online` / `offline` 事件 / 页面重新可见时复检；结果只写入 `document.documentElement.dataset.connectivity`（`online` / `offline`）供诊断，不显示 `#offlineGate`、不设 `inert`、不做焦点封存，断网或连不上服务器时页面照常可操作。`#offlineGate` 静态结构保留但默认隐藏且不再被脚本显示。页面静态资源、Swagger 资源、菜谱 / 动作 / 健身数据仍都在本地，所以断网时页面本身能打开。语音输入由服务器离线听写（Windows `System.Speech` / Linux sherpa-onnx）；语音播报优先使用系统本地语音。
 
@@ -249,7 +297,7 @@ Linux / 线上服务器语音：`pip install -r requirements.txt` 会安装 `she
 ```powershell
 # 全量测试（Windows 本机；没有语音环境的相关项自动跳过）
 .\.venv\Scripts\python.exe -m pytest -q
-# 最终一次全量：883 passed / 12 skipped / 0 failed
+# 最终一次全量：893 passed / 12 skipped / 0 failed
 
 # 质量门禁（需 requirements-e2e.txt）
 python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py
@@ -302,9 +350,10 @@ python scripts/run_e2e.py
 ## 目录
 
 ```
-FridgeChef/
+好好吃饭/
 ├─ app/                 # FastAPI 路由、服务、模型、静态前端
-├─ data/                # 菜谱、动作库、逐菜谱烹饪提示
+├─ submission/          # 期末四类提交物：SDD / PPT / 提词卡
+├─ data/                # 菜谱、动作库、逐菜谱烹饪提示（运行时数据，不入库）
 ├─ evaluation/          # 推荐金标、营养核验、验收图（脚本与结果）
 ├─ e2e/                 # 13 条可复跑 Playwright 冒烟
 ├─ migrations/          # Alembic 迁移（0001_baseline 起）

@@ -165,8 +165,8 @@
     aside.innerHTML = [
       '<div class="app-nav-head">',
       '  <a class="app-nav-brand" href="/ui">',
-      '    <span class="brand-mark" aria-hidden="true">FC</span>',
-      '    <span class="app-nav-brand-text"><strong>FridgeChef</strong><span>健康饮食管家</span></span>',
+      '    <span class="brand-mark" aria-hidden="true">饭</span>',
+      '    <span class="app-nav-brand-text"><strong>好好吃饭</strong></span>',
       '  </a>',
       '</div>',
       ...TOP_NAV.map(([href, label]) => link(href, label)),

@@ -40,7 +40,7 @@ def test_health_workspace_merges_today_report_and_shopping() -> None:
         "/static/workspace-tabs.js", "/static/workspace.css",
     ):
         assert token in page.text, token
-    assert "FridgeChef 需要联网才能使用" in page.text
+    assert "好好吃饭需要联网才能使用" in page.text
     assert page.text.count('id="offlineGate"') == 1
 
 
