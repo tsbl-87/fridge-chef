@@ -156,7 +156,8 @@ def test_top_level_navigation_only_exposes_merged_workspaces() -> None:
                 "/ui/favorites", "/ui/my-recipes", "/ui/recipes/new", "/ui/recipe/1"):
         assert f'href="{old}"' not in chat, old
     nav = client.get("/static/app-nav.js").text
-    assert '["/ui/health", "健康"]' in nav
+    assert '["/ui/health", "医疗健康"]' in nav
+    assert '["/ui/health", "健康"]' not in nav
     assert '["/ui/fitness", "健身"]' in nav
     assert '["/ui/recipes", "菜谱"]' in nav
     assert '["/ui/tools",' not in nav
@@ -187,8 +188,11 @@ def test_shared_sidebar_uses_the_same_navigation_icons_as_chat() -> None:
     chat_html = client.get("/ui").text
     icon_paths = (
         "M12 5v14M5 12h14",
-        "M4 19V5M4 19h16M8 15l3-4 3 2 4-6",
-        'M4.5 21c.7-3.8 3.7-6 7.5-6s6.8 2.2 7.5 6',
+        'M5 21v-1.8A5.7 5.7 0 0 1 10.7 13.5h2.6A5.7 5.7 0 0 1 19 19.2V21',
+        "M12 15.5v4M10 17.5h4",
+        "M12.409 13.017A5 5 0 0 1 22 15c0 3.866-4 7-9 7-4.077 0-8.153-.82-10.371-2.462-.426-.316-.631-.832-.62-1.362C2.118 12.723 2.627 2 10 2a3 3 0 0 1 3 3 2 2 0 0 1-2 2c-1.105 0-1.64-.444-2-1",
+        "M15 14a5 5 0 0 0-7.584 2",
+        "M9.964 6.825C8.019 7.977 9.5 13 8 15",
         "M4 12h16a8 8 0 0 1-16 0ZM8 12c0-3 8-3 8-7M6 20h12",
         "M5 20V10M12 20V4M19 20v-7M3 20h18",
     )

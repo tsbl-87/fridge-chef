@@ -56,7 +56,7 @@ def test_shared_sidebar_links_every_function_page_instead_of_chat_prompts() -> N
     script = client.get("/static/app-nav.js").text
     for href, label in (
         ("/ui", "新对话"),
-        ("/ui/health", "健康"),
+        ("/ui/health", "医疗健康"),
         ("/ui/fitness", "健身"),
         ("/ui/recipes", "菜谱"),
         ("/ui/health-rules", "病例录入"),
@@ -72,6 +72,17 @@ def test_shared_sidebar_links_every_function_page_instead_of_chat_prompts() -> N
     assert 'link("/ui/pantry"' not in script
     assert "减脂怎么办" not in script
     assert "app-nav-more" not in script
+
+
+def test_chat_sidebar_uses_doctor_and_muscle_navigation_icons() -> None:
+    html = client.get("/ui").text
+    assert 'id="icon-doctor"' in html and 'id="icon-muscle"' in html
+    assert 'id="icon-overview"' not in html and 'id="icon-user"' not in html
+    health = html.split('href="/ui/health"', 1)[1].split("</a>", 1)[0]
+    fitness = html.split('href="/ui/fitness"', 1)[1].split("</a>", 1)[0]
+    assert "#icon-doctor" in health and "<span>医疗健康</span>" in health
+    assert "#icon-muscle" in fitness and "<span>健身</span>" in fitness
+    assert "#icon-user" not in fitness
 
 
 def test_health_home_css_has_sidebar_states_and_safe_mobile_layout() -> None:

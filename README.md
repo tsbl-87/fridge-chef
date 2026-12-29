@@ -40,6 +40,8 @@
 
 > **2026-12-29 新对话输入区居中（本地完成，待上传）**：新对话空态且视口足够高时，输入区停在页面中部；用户发出第一条消息（输入或点击推荐问法）后，立刻回到底部。空间不足的矮屏/手机仍自动回退贴底，不遮挡推荐内容；新对话与初始首页统一空态，不再显示额外的「新的一页」空提示。本地 921×1471 浏览器实测输入区中心为 735px（视口中线），提问后 31ms 内贴底；原有 `chat_layout_smoke.py` 7 项通过。全量 pytest **882 passed / 12 skipped**，Node 42 passed；线上仍是 `1e0b35c7`，这项改动待上传。详见 [docs/68](docs/68-聊天空态输入区居中-2026-12-29.md)。
 
+> **2026-12-29 导航文案与图标（本地完成，待上传）**：左侧导航和登录后共享导航中，「健康」改为「医疗健康」并换成医生图标；「健身」仍保留文字，图标换成肌肉手臂。聊天首页侧栏、各工作区共享导航与移动端导航同步更新，链接和访问规则不变。浏览器已验证桌面共享导航、聊天侧栏和 390px 移动端导航；全量 pytest **883 passed / 12 skipped**，Node 42 passed。线上仍是 `1e0b35c7`，本次改动待上传。详见 [docs/69](docs/69-导航文案与图标-2026-12-29.md)。
+
 ## 一句话
 
 从「手边有什么、身体需要什么」出发 → 每日饮食建议 / 推荐或生成菜谱 → 跟做 → 记一餐、看体重和进度 → 越用越懂你。
@@ -247,7 +249,7 @@ Linux / 线上服务器语音：`pip install -r requirements.txt` 会安装 `she
 ```powershell
 # 全量测试（Windows 本机；没有语音环境的相关项自动跳过）
 .\.venv\Scripts\python.exe -m pytest -q
-# 最终一次全量：882 passed / 12 skipped / 0 failed
+# 最终一次全量：883 passed / 12 skipped / 0 failed
 
 # 质量门禁（需 requirements-e2e.txt）
 python -m coverage run --branch --source=app -m pytest -q --ignore=tests/test_local_speech.py

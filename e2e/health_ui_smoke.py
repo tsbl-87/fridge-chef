@@ -1,17 +1,10 @@
-# -*- coding: utf-8 -*-
 """Health-manager chat home redesign: screenshot + interaction + responsive smoke."""
 
 import json
 import time
-import urllib.request
-from pathlib import Path
 
+from _support import BASE, SHOTS, wait_for_function
 from playwright.sync_api import sync_playwright
-
-from _support import BASE
-from _support import ROOT
-from _support import SHOTS
-from _support import wait_for_function
 
 
 def main():
@@ -54,11 +47,10 @@ def main():
         assert rects["chips"]["y"] < rects["composer"]["y"]
         assert page.locator("#chatPanel .quick-prompts .prompt-chip:visible").count() == 3
         expected_links = {
-            "/ui/health": "健康",
+            "/ui/health": "医疗健康",
             "/ui/fitness": "健身",
             "/ui/recipes": "菜谱",
             "/ui/health-rules": "病例录入",
-            "/ui/tools": "识图与录入",
             "/ui/settings": "设置",
         }
         for href, label in expected_links.items():
@@ -69,6 +61,9 @@ def main():
             else:
                 assert link.is_visible(), href
         assert page.locator("#appSidebar a.side-item").count() == len(expected_links)
+        assert page.locator("#appSidebar a.side-item[href='/ui/tools']").count() == 0
+        assert page.locator("#appSidebar a.side-item[href='/ui/health'] use").get_attribute("href") == "#icon-doctor"
+        assert page.locator("#appSidebar a.side-item[href='/ui/fitness'] use").get_attribute("href") == "#icon-muscle"
         assert page.locator("#appSidebar [data-prompt]").count() == 0
         assert page.locator("#appSidebar #newChatBtn").is_visible()
         assert page.locator("#topbarNewChatBtn").is_visible()

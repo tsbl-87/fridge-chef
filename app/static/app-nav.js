@@ -4,7 +4,7 @@
   const path = window.location.pathname;
   const TOP_NAV = [
     ["/ui", "新对话"],
-    ["/ui/health", "健康"],
+    ["/ui/health", "医疗健康"],
     ["/ui/fitness", "健身"],
     ["/ui/recipes", "菜谱"],
     ["/ui/health-rules", "病例录入"],
@@ -12,10 +12,15 @@
   const FOOT_NAV = [["/ui/settings", "设置"]];
   const MODE_REQUIRED = {"/ui/health-rules": "medical"};
   let currentMode = "healthy";
+  // 肌肉手臂线稿参考 Lucide Icons (ISC) 的 biceps-flexed；医生图标为本项目线稿。
   const ICON_PATHS = {
     "/ui": '<path d="M12 5v14M5 12h14"/>',
-    "/ui/health": '<path d="M4 19V5M4 19h16M8 15l3-4 3 2 4-6"/>',
-    "/ui/fitness": '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c.7-3.8 3.7-6 7.5-6s6.8 2.2 7.5 6"/>',
+    "/ui/health": '<circle cx="12" cy="7" r="3.2"/>'
+      + '<path d="M5 21v-1.8A5.7 5.7 0 0 1 10.7 13.5h2.6A5.7 5.7 0 0 1 19 19.2V21"/>'
+      + '<path d="M12 15.5v4M10 17.5h4"/>',
+    "/ui/fitness": '<path d="M12.409 13.017A5 5 0 0 1 22 15c0 3.866-4 7-9 7-4.077 0-8.153-.82-10.371-2.462-.426-.316-.631-.832-.62-1.362C2.118 12.723 2.627 2 10 2a3 3 0 0 1 3 3 2 2 0 0 1-2 2c-1.105 0-1.64-.444-2-1"/>'
+      + '<path d="M15 14a5 5 0 0 0-7.584 2"/>'
+      + '<path d="M9.964 6.825C8.019 7.977 9.5 13 8 15"/>',
     "/ui/recipes": '<path d="M4 12h16a8 8 0 0 1-16 0ZM8 12c0-3 8-3 8-7M6 20h12"/>',
     "/ui/health-rules": '<path d="M5 20V10M12 20V4M19 20v-7M3 20h18"/>',
     "/ui/settings": '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1a7 7 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.5c.1-.3.1-.7.1-1Z"/>',
